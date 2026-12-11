@@ -1,0 +1,157 @@
+
+import os, io, csv, secrets
+from pathlib import Path
+from datetime import datetime, timezone
+from fastapi import FastAPI, Depends, HTTPException, Request, Form
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func
+from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from itsdangerous import URLSafeSerializer, BadSignature
+from dotenv import load_dotenv
+import httpx
+
+load_dotenv()
+ADMIN_USER=os.getenv("ADMIN_USERNAME","admin")
+ADMIN_PASS=os.getenv("ADMIN_PASSWORD","CHANGE-ME")
+SECRET=os.getenv("SECRET_KEY","replace-this-secret")
+DB=os.getenv("DATABASE_URL","sqlite:///./data/yemen_radar.db")
+if DB.startswith("sqlite"): Path("data").mkdir(exist_ok=True)
+engine=create_engine(DB,connect_args={"check_same_thread":False} if DB.startswith("sqlite") else {})
+SessionLocal=sessionmaker(bind=engine,autoflush=False,autocommit=False)
+Base=declarative_base()
+signer=URLSafeSerializer(SECRET,salt="yr-session")
+
+class Event(Base):
+ __tablename__="events"
+ id=Column(Integer,primary_key=True)
+ title=Column(String(500),nullable=False); summary=Column(Text,default="")
+ category=Column(String(80),default="عام"); country=Column(String(120),default="")
+ location=Column(String(250),default=""); latitude=Column(String(40),default=""); longitude=Column(String(40),default="")
+ source_url=Column(Text,default=""); source_name=Column(String(250),default="")
+ published_at=Column(String(80),default=""); confidence=Column(String(40),default="غير محدد")
+ status=Column(String(60),default="قيد المراجعة"); created_at=Column(DateTime,default=datetime.utcnow)
+class Source(Base):
+ __tablename__="sources"
+ id=Column(Integer,primary_key=True); name=Column(String(250),nullable=False); url=Column(Text,default="")
+ source_type=Column(String(80),default="إعلام"); reliability=Column(String(40),default="غير مصنف")
+ notes=Column(Text,default=""); created_at=Column(DateTime,default=datetime.utcnow)
+class Verification(Base):
+ __tablename__="verifications"
+ id=Column(Integer,primary_key=True); claim=Column(Text,nullable=False); verdict=Column(String(80),default="غير محسوم")
+ evidence=Column(Text,default=""); analyst=Column(String(120),default="admin"); created_at=Column(DateTime,default=datetime.utcnow)
+class Alert(Base):
+ __tablename__="alerts"
+ id=Column(Integer,primary_key=True); title=Column(String(300),nullable=False); details=Column(Text,default="")
+ severity=Column(String(40),default="متوسطة"); acknowledged=Column(Boolean,default=False); created_at=Column(DateTime,default=datetime.utcnow)
+class Audit(Base):
+ __tablename__="audit"
+ id=Column(Integer,primary_key=True); action=Column(String(120)); details=Column(Text,default=""); created_at=Column(DateTime,default=datetime.utcnow)
+Base.metadata.create_all(engine)
+def get_db():
+ s=SessionLocal()
+ try: yield s
+ finally: s.close()
+def admin(req:Request):
+ token=req.cookies.get("yr_session")
+ if not token: raise HTTPException(401,"يلزم تسجيل الدخول")
+ try:
+  d=signer.loads(token)
+  if d.get("exp",0)<datetime.now(timezone.utc).timestamp(): raise ValueError()
+  return d["user"]
+ except Exception: raise HTTPException(401,"انتهت الجلسة")
+def log(s,action,details=""):
+ s.add(Audit(action=action,details=details));s.commit()
+def obj(x,keys): return {k:getattr(x,k) for k in keys}
+EVENT_KEYS=["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","confidence","status"]
+app=FastAPI(title="Yemen Radar API",version="1.0")
+app.mount("/static",StaticFiles(directory="app/static"),name="static")
+@app.get("/",response_class=HTMLResponse)
+def home(): return Path("app/static/index.html").read_text(encoding="utf8")
+@app.post("/api/login")
+def login(request:Request,username:str=Form(...),password:str=Form(...)):
+ if not secrets.compare_digest(username,ADMIN_USER) or not secrets.compare_digest(password,ADMIN_PASS): raise HTTPException(401,"بيانات الدخول غير صحيحة")
+ tok=signer.dumps({"user":username,"exp":datetime.now(timezone.utc).timestamp()+43200})
+ r=RedirectResponse("/",303);r.set_cookie("yr_session",tok,httponly=True,secure=request.url.scheme=="https",samesite="lax",max_age=43200);return r
+@app.post("/api/logout")
+def logout():
+ r=RedirectResponse("/",303);r.delete_cookie("yr_session");return r
+@app.get("/api/me")
+def me(u=Depends(admin)): return {"user":u}
+@app.get("/api/dashboard")
+def dashboard(s:Session=Depends(get_db),u=Depends(admin)):
+ return {"events":s.scalar(select(func.count(Event.id))) or 0,"sources":s.scalar(select(func.count(Source.id))) or 0,"verifications":s.scalar(select(func.count(Verification.id))) or 0,"alerts":s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged==False)) or 0,"latest":[obj(x,EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+@app.get("/api/events")
+def events(q:str="",s:Session=Depends(get_db),u=Depends(admin)):
+ rows=s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+ if q: rows=[x for x in rows if q.lower() in (x.title+" "+x.summary+" "+x.country+" "+x.location).lower()]
+ return [obj(x,EVENT_KEYS) for x in rows]
+@app.post("/api/events")
+def add_event(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
+ if len(str(d.get("title","")).strip())<3: raise HTTPException(400,"العنوان مطلوب")
+ x=Event(**{k:d.get(k,"") for k in EVENT_KEYS if k!="id"});s.add(x);s.commit();s.refresh(x);log(s,"إضافة حدث",x.title);return obj(x,EVENT_KEYS)
+@app.put("/api/events/{i}")
+def edit_event(i:int,d:dict,s:Session=Depends(get_db),u=Depends(admin)):
+ x=s.get(Event,i)
+ if not x: raise HTTPException(404,"غير موجود")
+ for k in EVENT_KEYS:
+  if k!="id" and k in d:setattr(x,k,d[k])
+ s.commit();log(s,"تعديل حدث",str(i));return obj(x,EVENT_KEYS)
+@app.delete("/api/events/{i}")
+def del_event(i:int,s:Session=Depends(get_db),u=Depends(admin)):
+ x=s.get(Event,i)
+ if not x: raise HTTPException(404,"غير موجود")
+ s.delete(x);s.commit();log(s,"حذف حدث",str(i));return {"ok":True}
+@app.get("/api/sources")
+def sources(s:Session=Depends(get_db),u=Depends(admin)):
+ return [obj(x,["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
+@app.post("/api/sources")
+def add_source(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
+ if not d.get("name"):raise HTTPException(400,"اسم المصدر مطلوب")
+ x=Source(name=d["name"],url=d.get("url",""),source_type=d.get("source_type","إعلام"),reliability=d.get("reliability","غير مصنف"),notes=d.get("notes",""));s.add(x);s.commit();s.refresh(x);log(s,"إضافة مصدر",x.name);return obj(x,["id","name","url","source_type","reliability","notes"])
+@app.delete("/api/sources/{i}")
+def del_source(i:int,s:Session=Depends(get_db),u=Depends(admin)):
+ x=s.get(Source,i)
+ if not x:raise HTTPException(404,"غير موجود")
+ s.delete(x);s.commit();log(s,"حذف مصدر",str(i));return {"ok":True}
+@app.get("/api/verifications")
+def verifications(s:Session=Depends(get_db),u=Depends(admin)):
+ return [obj(x,["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
+@app.post("/api/verifications")
+def add_verification(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
+ if not d.get("claim"):raise HTTPException(400,"الادعاء مطلوب")
+ x=Verification(claim=d["claim"],verdict=d.get("verdict","غير محسوم"),evidence=d.get("evidence",""),analyst=u);s.add(x);s.commit();s.refresh(x);log(s,"تسجيل تحقق",x.verdict);return obj(x,["id","claim","verdict","evidence","analyst","created_at"])
+@app.get("/api/alerts")
+def alerts(s:Session=Depends(get_db),u=Depends(admin)):
+ return [obj(x,["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
+@app.post("/api/alerts")
+def add_alert(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
+ if not d.get("title"):raise HTTPException(400,"العنوان مطلوب")
+ x=Alert(title=d["title"],details=d.get("details",""),severity=d.get("severity","متوسطة"));s.add(x);s.commit();s.refresh(x);log(s,"إنشاء تنبيه",x.title);return obj(x,["id","title","details","severity","acknowledged","created_at"])
+@app.post("/api/alerts/{i}/ack")
+def ack(i:int,s:Session=Depends(get_db),u=Depends(admin)):
+ x=s.get(Alert,i)
+ if not x:raise HTTPException(404,"غير موجود")
+ x.acknowledged=True;s.commit();log(s,"إغلاق تنبيه",str(i));return {"ok":True}
+@app.get("/api/audit")
+def audit(s:Session=Depends(get_db),u=Depends(admin)):
+ return [obj(x,["id","action","details","created_at"]) for x in s.scalars(select(Audit).order_by(Audit.id.desc()).limit(100)).all()]
+@app.get("/api/export.csv")
+def export(s:Session=Depends(get_db),u=Depends(admin)):
+ out=io.StringIO();w=csv.writer(out);w.writerow(EVENT_KEYS)
+ for x in s.scalars(select(Event)).all():w.writerow([getattr(x,k) for k in EVENT_KEYS])
+ return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=yemen-radar.csv"})
+@app.post("/api/ingest/gdelt")
+async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
+ try:
+  async with httpx.AsyncClient(timeout=25) as c:
+   r=await c.get("https://api.gdeltproject.org/api/v2/doc/doc",params={"query":"Yemen OR Red Sea OR Gulf of Aden","mode":"ArtList","format":"json","maxrecords":50,"sort":"DateDesc"});r.raise_for_status();data=r.json()
+ except Exception as e:raise HTTPException(502,"تعذر الاتصال بخدمة GDELT")
+ n=0
+ for a in data.get("articles",[]):
+  url=a.get("url","")
+  if url and s.scalar(select(Event.id).where(Event.source_url==url)):continue
+  s.add(Event(title=(a.get("title") or "خبر دون عنوان")[:500],category="أخبار",country=a.get("sourceCountry",""),source_url=url,source_name=a.get("domain","GDELT"),published_at=a.get("seendate",""),confidence="غير متحقق",status="قيد المراجعة"));n+=1
+ s.commit();log(s,"استيراد GDELT",str(n));return {"added":n}
+@app.get("/health")
+def health():return {"status":"ok","service":"Yemen Radar"}
