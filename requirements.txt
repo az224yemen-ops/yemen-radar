@@ -1,1 +1,8 @@
-fastapi==0.115.12\nuvicorn[standard]==0.34.2\nsqlalchemy==2.0.40\npython-multipart==0.0.20\nitsdangerous==2.2.0\nhttpx==0.28.1\npython-dotenv==1.1.0\n
+
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+sqlalchemy==2.0.40
+python-multipart==0.0.20
+itsdangerous==2.2.0
+httpx==0.28.1
+python-dotenv==1.1.0
