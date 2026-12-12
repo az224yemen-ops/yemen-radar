@@ -7,8 +7,43 @@
   border-radius: 10px;
   z-index: 1;
   background: #152738;
-  overflow: hidden;
-}.card{display:flex;justify-content:space-between;gap:12px}.card p{color:var(--muted);margin:5px 0}.tag{color:var(--gold);font-size:11px;white-space:nowrap}.toolbar{display:flex;gap:10px;margin:12px 0}.toolbar input{flex:1}.table{overflow:auto}table{width:100%;border-collapse:collapse;background:var(--panel)}td,th{padding:11px;text-align:right;border-bottom:1px solid var(--line)}th{color:var(--green)}input,select,textarea{width:100%;padding:10px;background:#0b1926;color:var(--txt);border:1px solid var(--line);border-radius:7px;margin-top:5px}label{display:block;color:var(--muted);margin:10px 0;font-size:12px}.form{margin:15px 0}.cols{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle,#173d43,#08121d 60%)}.login form{width:min(410px,100%);background:var(--panel);border:1px solid var(--line);padding:28px;border-radius:15px}.login .logo{margin:auto}.login h1,.login p{text-align:center}.login p{color:var(--muted)}.login button{width:100%;margin-top:12px}#loginError{display:block;color:#e88;margin-top:10px}.note{color:var(--gold)}#toast{position:fixed;bottom:20px;left:20px;background:#17463e;padding:12px 20px;border-radius:8px;opacity:0;transition:.2s}#toast.show{opacity:1}@media(max-width:850px){.shell{grid-template-columns:1fr}aside{display:flex;overflow:auto;padding:7px;border:0;border-bottom:1px solid var(--line)}aside button{white-space:nowrap;width:auto}.hint{display:none}main{padding:14px}.stats{grid-template-columns:repeat(2,1fr)}.head{align-items:flex-start;gap:12px;flex-direction:column}}@media(max-width:520px){header{padding:0 12px}.cols{grid-template-columns:1fr}.card{flex-direction:column}.toolbar{flex-wrap:wrap}.toolbar input{flex-basis:100%}}
+   overflow: hidden;
+}
+
+.table {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.table table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--panel);
+}
+
+.table td,
+.table th {
+  padding: 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  vertical-align: top;
+}
+
+.table th {
+  color: var(--green);
+}
+
+.table td {
+  white-space: normal;
+  line-height: 1.8;
+}
+
 #ingestRss {
   display: inline-block !important;
   visibility: visible !important;
