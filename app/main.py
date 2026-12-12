@@ -246,7 +246,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
      if exists:
       continue
 
-     coords = detect_city(title + " " + a.get("summary", ""))
+     coords = detect_city(title)
      latitude = str(coords[0]) if coords else ""
      longitude = str(coords[1]) if coords else ""
 
@@ -256,7 +256,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
       category="أخبار",
       country=a.get("source", {}).get("country", ""),
-      location="موقع مستنتج من نص الخبر" if coords else "",
+      location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
       latitude=latitude,
       longitude=longitude,
       source_url=url,
