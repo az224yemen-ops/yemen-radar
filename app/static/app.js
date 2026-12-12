@@ -111,8 +111,40 @@ function eventCard(e){
 
 async function load(v){if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
-async function loadEvents(){let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));$("#eventTable").innerHTML=`<table><thead><tr><th>العنوان</th><th>الدولة</th><th>التصنيف</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(e.country)}</td><td>${esc(e.category)}</td><td>${esc(e.status)}</td><td><button onclick="editEvent(${e.id})">تعديل</button> <button class="muted" onclick="removeEvent(${e.id})">حذف</button></td></tr>`).join("")}</tbody></table>`}
-$("#search").oninput=()=>loadEvents();
+async function loadEvents(){
+ let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
+
+ $("#eventTable").innerHTML=`
+ <div class="table">
+ <table>
+ <thead>
+ <tr>
+ <th>العنوان</th>
+ <th>الدولة</th>
+ <th>التصنيف</th>
+ <th>الحالة</th>
+ <th>إجراء</th>
+ </tr>
+ </thead>
+ <tbody>
+ ${rows.map(e=>`
+ <tr>
+ <td class="event-title-cell">
+ <div class="event-title-text">${esc(e.title)}</div>
+ </td>
+ <td>${esc(e.country)}</td>
+ <td>${esc(e.category)}</td>
+ <td>${esc(e.status)}</td>
+ <td class="event-actions">
+ <button onclick="editEvent(${e.id})">تعديل</button>
+ <button class="muted" onclick="removeEvent(${e.id})">حذف</button>
+ </td>
+ </tr>
+ `).join("")}
+ </tbody>
+ </table>
+ </div>`;
+}$("#search").oninput=()=>loadEvents();
 $("#newEvent").onclick=()=>{$("#eventForm").reset();$("#eventForm").elements.id.value="";$("#eventForm").classList.remove("hide")};
 $("#cancel").onclick=()=>$("#eventForm").classList.add("hide");
 $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;await api(id?"/api/events/"+id:"/api/events",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});e.target.classList.add("hide");toast("تم حفظ الحدث");loadEvents();dashboard()};
