@@ -161,6 +161,11 @@ def detect_city(text):
  return None
 @app.post("/api/ingest/gdelt")
 async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
+ global GDELT_LAST_REQUEST
+ now = time.time()
+ if now - GDELT_LAST_REQUEST < 60:
+  raise HTTPException(429, "يرجى الانتظار دقيقة قبل إعادة المحاولة")
+ GDELT_LAST_REQUEST = now
  try:
   async with httpx.AsyncClient(timeout=25) as c:
    r=await c.get("https://api.gdeltproject.org/api/v2/doc/doc",params={"query":"Yemen OR Red Sea OR Gulf of Aden","mode":"ArtList","format":"json","maxrecords":50,"sort":"DateDesc"});r.raise_for_status();data=r.json()
