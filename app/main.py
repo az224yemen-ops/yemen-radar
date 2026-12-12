@@ -163,7 +163,9 @@ async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
  try:
   async with httpx.AsyncClient(timeout=25) as c:
    r=await c.get("https://api.gdeltproject.org/api/v2/doc/doc",params={"query":"Yemen OR Red Sea OR Gulf of Aden","mode":"ArtList","format":"json","maxrecords":50,"sort":"DateDesc"});r.raise_for_status();data=r.json()
- except Exception as e:raise HTTPException(502,"تعذر الاتصال بخدمة GDELT")
+ except Exception as e:
+  print("GDELT ERROR:", repr(e))
+  raise HTTPException(502,"تعذر الاتصال بخدمة GDELT")
  n=0
  for a in data.get("articles",[]):
   url=a.get("url","")
