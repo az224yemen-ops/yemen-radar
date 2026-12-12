@@ -72,5 +72,14 @@ $("#alertForm").onsubmit=async e=>{e.preventDefault();await api("/api/alerts",{m
 async function loadAlerts(){let a=await api("/api/alerts");$("#alertList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.title)}</b><p>${esc(x.details)}</p><span class="tag">${esc(x.severity)} · ${x.acknowledged?"مغلق":"مفتوح"}</span></div>${x.acknowledged?"":`<button onclick="ackAlert(${x.id})">تأكيد الاطلاع</button>`}</article>`).join("")}
 window.ackAlert=async id=>{await api(`/api/alerts/${id}/ack`,{method:"POST"});loadAlerts();dashboard()};
 $("#ingest").onclick=async()=>{try{let d=await api("/api/ingest/gdelt",{method:"POST"});toast("تم استيراد "+d.added+" مادة");dashboard()}catch(e){toast(e.message)}};
+$("#ingestRss").onclick=async()=>{
+ try{
+  let d=await api("/api/ingest/rss",{method:"POST"});
+  toast("تم استيراد "+d.added+" مادة عبر RSS");
+  dashboard();
+ }catch(e){
+  toast(e.message);
+ }
+};
 $("#copyMemo").onclick=async()=>{await navigator.clipboard.writeText($("#memo").value);toast("تم نسخ المذكرة")};
 check();
