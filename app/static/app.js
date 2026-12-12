@@ -18,11 +18,10 @@ function initMap(){
     }).setView([15.5, 45.5], 5);
 
     L.tileLayer(
-  "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   {
-    attribution: "© OpenStreetMap © CARTO",
-    subdomains: "abcd",
-    maxZoom: 20
+    attribution: "© OpenStreetMap",
+    maxZoom: 19
   }
 ).addTo(map);
   }
