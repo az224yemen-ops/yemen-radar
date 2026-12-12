@@ -230,7 +230,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
       title=title[:500],
       summary=a.get("summary", "")[:5000],
       category="أخبار",
-      country="",
+      country=a.get("source", {}).get("country", ""),
       location="",
       latitude="",
       longitude="",
