@@ -142,6 +142,7 @@ def export(s:Session=Depends(get_db),u=Depends(admin)):
  out=io.StringIO();w=csv.writer(out);w.writerow(EVENT_KEYS)
  for x in s.scalars(select(Event)).all():w.writerow([getattr(x,k) for k in EVENT_KEYS])
  return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=yemen-radar.csv"})
+GDELT_LAST_REQUEST = 0
 CITY_COORDS = {
  "Aden": (12.7855, 45.0187),
  "Sanaa": (15.3694, 44.1910),
