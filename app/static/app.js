@@ -6,8 +6,23 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/login",{method:"POST",body:new FormData(e.target),redirect:"manual"});if(r.status===401){$("#loginError").textContent="بيانات الدخول غير صحيحة";return}location.reload()};
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){try{await api("/api/me");$("#login").classList.add("hide");$("#app").classList.remove("hide");await dashboard()}catch{$("#login").classList.remove("hide");$("#app").classList.add("hide")}}
-$$("aside button[data-view]").forEach(b=>b.onclick=()=>{ $$("aside button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");$$(".view").forEach(x=>x.classList.add("hide"));$("#"+b.dataset.view).classList.remove("hide");load(b.dataset.view)});
-function initMap(){
+$$("aside button[data-view]").forEach(b=>{
+  b.onclick=()=>{
+    $$("aside button").forEach(x=>x.classList.remove("sel"));
+    b.classList.add("sel");
+
+    $$(".view").forEach(x=>x.classList.add("hide"));
+    $("#"+b.dataset.view).classList.remove("hide");
+
+    load(b.dataset.view);
+
+    if(b.dataset.view==="home"){
+      setTimeout(()=>{
+        if(map) map.invalidateSize();
+      },500);
+    }
+  };
+});function initMap(){
   const container = document.getElementById("map");
   if(!container) return;
 
