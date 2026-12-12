@@ -8,6 +8,49 @@ $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.
 async function check(){try{await api("/api/me");$("#login").classList.add("hide");$("#app").classList.remove("hide");await dashboard()}catch{$("#login").classList.remove("hide");$("#app").classList.add("hide")}}
 $$("aside button[data-view]").forEach(b=>b.onclick=()=>{ $$("aside button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");$$(".view").forEach(x=>x.classList.add("hide"));$("#"+b.dataset.view).classList.remove("hide");load(b.dataset.view)});
 function initMap(){if(map)return;map=L.map("map").setView([15.5,45.5],5);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map)}
+let liveMap = null;
+let liveMarkers = null;
+
+async function initLiveMap(){
+  const container = document.getElementById("liveMap");
+  if(!container) return;
+
+  if(!liveMap){
+    liveMap = L.map("liveMap").setView([15.5,45.5],5);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      attribution:"© OpenStreetMap"
+    }).addTo(liveMap);
+
+    liveMarkers = L.layerGroup().addTo(liveMap);
+  }
+
+  setTimeout(()=>liveMap.invalidateSize(),200);
+
+  const rows = await api("/api/events");
+  liveMarkers.clearLayers();
+
+  let count = 0;
+
+  rows.forEach(e=>{
+    const lat = Number(e.latitude);
+    const lng = Number(e.longitude);
+
+    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+    if(!e.latitude || !e.longitude) return;
+
+    L.marker([lat,lng])
+      .bindPopup(`<strong>${esc(e.title)}</strong><br>${esc(e.country || "")}<br>${esc(e.location || "")}`)
+      .addTo(liveMarkers);
+
+    count++;
+  });
+
+  document.getElementById("liveMapInfo").innerHTML =
+    `<p>عدد الأحداث ذات الإحداثيات الصالحة: <strong>${count}</strong></p>`;
+}
+
 async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
 function eventCard(e){return `<article class="card"><div><b>${esc(e.title||e.claim||e.name||e.action)}</b><p>${esc(e.summary||e.evidence||e.notes||e.details||"")}</p><small>${esc(e.country||e.source_name||e.analyst||e.created_at||"")}</small></div><span class="tag">${esc(e.status||e.verdict||e.reliability||e.severity||"")}</span></article>`}
 async function load(v){if(v==="home")dashboard();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
