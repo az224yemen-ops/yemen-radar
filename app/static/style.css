@@ -52,3 +52,41 @@
   position: relative !important;
   z-index: 9999 !important;
 }
+/* تحسين عرض جدول الأخبار */
+#eventTable {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+#eventTable table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+#eventTable th:first-child,
+#eventTable td:first-child {
+  width: 42%;
+}
+
+#eventTable .event-title-text {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  line-height: 1.7;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+#eventTable td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+#eventTable .event-actions {
+  white-space: normal;
+}
