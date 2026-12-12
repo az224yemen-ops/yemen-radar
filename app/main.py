@@ -151,7 +151,7 @@ CITY_COORDS = {
  "Mukalla": (14.5425, 49.1242),
  "Riyadh": (24.7136, 46.6753),
  "Jeddah": (21.4858, 39.1925),
-}@app.post("/api/ingest/gdelt")
+}
 def detect_city(text):
  text = (text or "").lower()
  for city, coords in CITY_COORDS.items():
