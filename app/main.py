@@ -194,5 +194,65 @@ async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
   ))
   n += 1
  s.commit();log(s,"استيراد GDELT",str(n));return {"added":n}
+ 
+@app.post("/api/ingest/rss")
+async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
+ feeds = [
+  ("Google News - Yemen Arabic",
+   "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"),
+  ("Google News - Yemen English",
+   "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en")
+ ]
+ added = 0
+ errors = []
+
+ async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
+  for source_name, feed_url in feeds:
+   try:
+    r = await c.get(feed_url)
+    r.raise_for_status()
+    feed = feedparser.parse(r.text)
+
+    for a in feed.entries:
+     url = a.get("link", "")
+     title = a.get("title", "").strip()
+
+     if not url or not title:
+      continue
+
+     exists = s.scalar(
+      select(Event.id).where(Event.source_url == url)
+     )
+     if exists:
+      continue
+
+     s.add(Event(
+      title=title[:500],
+      summary=a.get("summary", "")[:5000],
+      category="أخبار",
+      country="",
+      location="",
+      latitude="",
+      longitude="",
+      source_url=url,
+      source_name=a.get("source", {}).get("title", source_name),
+      published_at=a.get("published", a.get("updated", "")),
+      confidence="غير متحقق",
+      status="قيد المراجعة"
+     ))
+     added += 1
+
+   except Exception as e:
+    print("RSS ERROR:", source_name, repr(e))
+    errors.append(source_name)
+
+ s.commit()
+ log(s, "استيراد RSS", str(added))
+
+ return {
+  "added": added,
+  "failed_sources": errors
+ }
+
 @app.get("/health")
 def health():return {"status":"ok","service":"Yemen Radar"}
