@@ -144,22 +144,42 @@ def export(s:Session=Depends(get_db),u=Depends(admin)):
  for x in s.scalars(select(Event)).all():w.writerow([getattr(x,k) for k in EVENT_KEYS])
  return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=yemen-radar.csv"})
 GDELT_LAST_REQUEST = 0
+
 CITY_COORDS = {
  "Aden": (12.7855, 45.0187),
+ "عدن": (12.7855, 45.0187),
+
  "Sanaa": (15.3694, 44.1910),
+ "Sana'a": (15.3694, 44.1910),
+ "صنعاء": (15.3694, 44.1910),
+
  "Taiz": (13.5795, 44.0209),
+ "تعز": (13.5795, 44.0209),
+
  "Hodeidah": (14.7979, 42.9545),
+ "Hodeida": (14.7979, 42.9545),
+ "الحديدة": (14.7979, 42.9545),
+
  "Marib": (15.4625, 45.3258),
+ "مأرب": (15.4625, 45.3258),
+
  "Mukalla": (14.5425, 49.1242),
+ "المكلا": (14.5425, 49.1242),
+
  "Riyadh": (24.7136, 46.6753),
+ "الرياض": (24.7136, 46.6753),
+
  "Jeddah": (21.4858, 39.1925),
+ "جدة": (21.4858, 39.1925),
 }
+
 def detect_city(text):
  text = (text or "").lower()
  for city, coords in CITY_COORDS.items():
   if city.lower() in text:
    return coords
  return None
+
 @app.post("/api/ingest/gdelt")
 async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
  global GDELT_LAST_REQUEST
