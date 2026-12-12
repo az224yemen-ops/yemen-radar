@@ -7,7 +7,29 @@ $("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/lo
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){try{await api("/api/me");$("#login").classList.add("hide");$("#app").classList.remove("hide");await dashboard()}catch{$("#login").classList.remove("hide");$("#app").classList.add("hide")}}
 $$("aside button[data-view]").forEach(b=>b.onclick=()=>{ $$("aside button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");$$(".view").forEach(x=>x.classList.add("hide"));$("#"+b.dataset.view).classList.remove("hide");load(b.dataset.view)});
-function initMap(){if(map)return;map=L.map("map").setView([15.5,45.5],5);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map)}
+function initMap(){
+  const container = document.getElementById("map");
+  if(!container) return;
+
+  if(!map){
+    map = L.map("map", {
+      zoomControl: true,
+      scrollWheelZoom: true
+    }).setView([15.5, 45.5], 5);
+
+    L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        attribution: "© OpenStreetMap",
+        maxZoom: 19
+      }
+    ).addTo(map);
+  }
+
+  setTimeout(() => {
+    map.invalidateSize();
+  }, 300);
+}
 let liveMap = null;
 let liveMarkers = null;
 
