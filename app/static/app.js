@@ -53,7 +53,10 @@ async function initLiveMap(){
 
 async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
 function eventCard(e){return `<article class="card"><div><b>${esc(e.title||e.claim||e.name||e.action)}</b><p>${esc(e.summary||e.evidence||e.notes||e.details||"")}</p><small>${esc(e.country||e.source_name||e.analyst||e.created_at||"")}</small></div><span class="tag">${esc(e.status||e.verdict||e.reliability||e.severity||"")}</span></article>`}
-async function load(v){if(v==="home")dashboard();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+
+
+async function load(v){if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+
 async function loadEvents(){let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));$("#eventTable").innerHTML=`<table><thead><tr><th>العنوان</th><th>الدولة</th><th>التصنيف</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>${rows.map(e=>`<tr><td>${esc(e.title)}</td><td>${esc(e.country)}</td><td>${esc(e.category)}</td><td>${esc(e.status)}</td><td><button onclick="editEvent(${e.id})">تعديل</button> <button class="muted" onclick="removeEvent(${e.id})">حذف</button></td></tr>`).join("")}</tbody></table>`}
 $("#search").oninput=()=>loadEvents();
 $("#newEvent").onclick=()=>{$("#eventForm").reset();$("#eventForm").elements.id.value="";$("#eventForm").classList.remove("hide")};
