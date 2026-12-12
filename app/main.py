@@ -142,7 +142,22 @@ def export(s:Session=Depends(get_db),u=Depends(admin)):
  out=io.StringIO();w=csv.writer(out);w.writerow(EVENT_KEYS)
  for x in s.scalars(select(Event)).all():w.writerow([getattr(x,k) for k in EVENT_KEYS])
  return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=yemen-radar.csv"})
-@app.post("/api/ingest/gdelt")
+CITY_COORDS = {
+ "Aden": (12.7855, 45.0187),
+ "Sanaa": (15.3694, 44.1910),
+ "Taiz": (13.5795, 44.0209),
+ "Hodeidah": (14.7979, 42.9545),
+ "Marib": (15.4625, 45.3258),
+ "Mukalla": (14.5425, 49.1242),
+ "Riyadh": (24.7136, 46.6753),
+ "Jeddah": (21.4858, 39.1925),
+}@app.post("/api/ingest/gdelt")
+def detect_city(text):
+ text = (text or "").lower()
+ for city, coords in CITY_COORDS.items():
+  if city.lower() in text:
+   return coords
+ return None
 async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
  try:
   async with httpx.AsyncClient(timeout=25) as c:
@@ -152,7 +167,22 @@ async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
  for a in data.get("articles",[]):
   url=a.get("url","")
   if url and s.scalar(select(Event.id).where(Event.source_url==url)):continue
-  s.add(Event(title=(a.get("title") or "خبر دون عنوان")[:500],category="أخبار",country=a.get("sourceCountry",""),source_url=url,source_name=a.get("domain","GDELT"),published_at=a.get("seendate",""),confidence="غير متحقق",status="قيد المراجعة"));n+=1
+  coords = detect_city(a.get("title", ""))
+  latitude = str(coords[0]) if coords else ""
+  longitude = str(coords[1]) if coords else ""
+  s.add(Event(
+   title=(a.get("title") or "خبر دون عنوان")[:500],
+   category="أخبار",
+   country=a.get("sourceCountry",""),
+   latitude=latitude,
+   longitude=longitude,
+   source_url=url,
+   source_name=a.get("domain","GDELT"),
+   published_at=a.get("seendate",""),
+   confidence="غير متحقق",
+   status="قيد المراجعة"
+  ))
+  n += 1
  s.commit();log(s,"استيراد GDELT",str(n));return {"added":n}
 @app.get("/health")
 def health():return {"status":"ok","service":"Yemen Radar"}
