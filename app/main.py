@@ -239,21 +239,26 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
      if not url or not title:
       continue
-
+      
      exists = s.scalar(
       select(Event.id).where(Event.source_url == url)
      )
      if exists:
       continue
 
+     coords = detect_city(title + " " + a.get("summary", ""))
+     latitude = str(coords[0]) if coords else ""
+     longitude = str(coords[1]) if coords else ""
+
      s.add(Event(
       title=title[:500],
       summary=a.get("summary", "")[:5000],
+
       category="أخبار",
       country=a.get("source", {}).get("country", ""),
-      location="",
-      latitude="",
-      longitude="",
+      location="موقع مستنتج من نص الخبر" if coords else "",
+      latitude=latitude,
+      longitude=longitude,
       source_url=url,
       source_name=a.get("source", {}).get("title", source_name),
       published_at=a.get("published", a.get("updated", "")),
