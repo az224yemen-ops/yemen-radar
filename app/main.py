@@ -158,6 +158,7 @@ def detect_city(text):
   if city.lower() in text:
    return coords
  return None
+@app.post("/api/ingest/gdelt")
 async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
  try:
   async with httpx.AsyncClient(timeout=25) as c:
