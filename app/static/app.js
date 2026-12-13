@@ -1,11 +1,17 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let map=null, pins=[];
-async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
+let IS_ADMIN=false;
+async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){if(!opts.method||opts.method==="GET"){throw Error("انتهت الجلسة")}$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/login",{method:"POST",body:new FormData(e.target),redirect:"manual"});if(r.status===401){$("#loginError").textContent="بيانات الدخول غير صحيحة";return}location.reload()};
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
-async function check(){try{await api("/api/me");$("#login").classList.add("hide");$("#app").classList.remove("hide");await dashboard()}catch{$("#login").classList.remove("hide");$("#app").classList.add("hide")}}
+async function check(){
+ try{await api("/api/me");IS_ADMIN=true}catch{}
+ $("#login").classList.add("hide");$("#app").classList.remove("hide");
+ document.body.classList.toggle("guest",!IS_ADMIN);
+ await dashboard();
+}
 $$("aside button[data-view]").forEach(b=>{
   b.onclick=()=>{
     $$("aside button").forEach(x=>x.classList.remove("sel"));
@@ -106,9 +112,10 @@ function eventCard(e){
  </article>`;
 }
 
- 
-
-async function load(v){if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+const ADMIN_VIEWS=["events","verify","sources","alerts","admin"];
+async function load(v){
+ if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){$("#login").classList.remove("hide");$("#app").classList.add("hide");return}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
