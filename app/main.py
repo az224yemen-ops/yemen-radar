@@ -274,11 +274,23 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
      if not url or not title:
       continue
-      
-     exists = s.scalar(
-      select(Event.id).where(Event.source_url == url)
+
+     existing_event = s.scalar(
+      select(Event).where(Event.source_url == url)
      )
-     if exists:
+     if existing_event:
+      existing_event.title = title[:500]
+      existing_event.summary = clean_html(a.get("summary", ""))[:5000]
+      existing_event.source_name = a.get("source", {}).get("title", source_name)
+      existing_event.published_at = a.get("published", a.get("updated", ""))
+      continue
+
+     coords = detect_city(title)
+     if existing_event:
+      existing_event.title = title[:500]
+      existing_event.summary = clean_html(a.get("summary", ""))[:5000]
+      existing_event.source_name = a.get("source", {}).get("title", source_name)
+      existing_event.published_at = a.get("published", a.get("updated", ""))
       continue
 
      coords = detect_city(title)
@@ -287,8 +299,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
      s.add(Event(
       title=title[:500],
-     summary=clean_html(a.get("summary", ""))[:5000],
-
+      summary=clean_html(a.get("summary", ""))[:5000],
       category="أخبار",
       country=a.get("source", {}).get("country", ""),
       location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
@@ -300,7 +311,6 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
       confidence="غير متحقق",
       status="قيد المراجعة"
      ))
-     added += 1
 
    except Exception as e:
     print("RSS ERROR:", source_name, repr(e))
