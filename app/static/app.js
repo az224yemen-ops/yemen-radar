@@ -24,11 +24,7 @@ async function check(){
     await dashboard();
   }
 }
- try{await api("/api/me");IS_ADMIN=true}catch{}
- $("#login").classList.add("hide");$("#app").classList.remove("hide");
- document.body.classList.toggle("guest",!IS_ADMIN);
- await dashboard();
-}
+
 $$("aside button[data-view]").forEach(b=>{
   b.onclick=()=>{
     $$("aside button").forEach(x=>x.classList.remove("sel"));
