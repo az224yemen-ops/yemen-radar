@@ -90,3 +90,48 @@
 #eventTable .event-actions {
   white-space: normal;
 }
+
+/* إصلاح عرض القالب الرئيسي */
+.shell {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+main {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 25px;
+}
+
+/* منع المحتوى من توسيع القالب */
+main * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ضبط الخريطة */
+#map,
+#liveMap {
+  width: 100%;
+  max-width: 100%;
+  height: 420px;
+  min-height: 350px;
+}
+
+/* منع الأخبار الطويلة من الخروج */
+.card,
+.panel,
+#latest,
+#eventTable {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.card,
+.panel {
+  overflow: hidden;
+}
