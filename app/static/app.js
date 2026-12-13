@@ -166,5 +166,14 @@ $("#ingestRss").onclick=async()=>{
   toast(e.message);
  }
 };
+$("#ingestUSGS").onclick=async()=>{
+ try{
+  let d=await api("/api/ingest/usgs",{method:"POST"});
+  toast("تم استيراد "+d.added+" حدث زلزالي من USGS");
+  dashboard();
+ }catch(e){
+  toast(e.message);
+ }
+};
 $("#copyMemo").onclick=async()=>{await navigator.clipboard.writeText($("#memo").value);toast("تم نسخ المذكرة")};
 check();
