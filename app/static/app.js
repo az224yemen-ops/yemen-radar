@@ -41,12 +41,12 @@ $$("aside button[data-view]").forEach(b=>{
   }
 ).addTo(map);
 
-  setTimeout(() => {
+    setTimeout(() => {
     map.invalidateSize();
   }, 300);
+  }
 }
 let liveMap = null;
-let liveMarkers = null;
 
 async function initLiveMap(){
   const container = document.getElementById("liveMap");
