@@ -24,6 +24,23 @@ SessionLocal=sessionmaker(bind=engine,autoflush=False,autocommit=False)
 Base=declarative_base()
 signer=URLSafeSerializer(SECRET,salt="yr-session")
 
+class GeoRecord(Base):
+ __tablename__ = "geo_records"
+ id = Column(Integer, primary_key=True)
+ layer = Column(String(40), nullable=False, index=True)
+ title = Column(String(500), nullable=False)
+ description = Column(Text, default="")
+ latitude = Column(String(40), default="")
+ longitude = Column(String(40), default="")
+ location = Column(String(250), default="")
+ source_name = Column(String(250), default="")
+ source_url = Column(Text, default="")
+ external_id = Column(String(250), unique=True, index=True)
+ published_at = Column(String(80), default="")
+ confidence = Column(String(40), default="غير محدد")
+ status = Column(String(60), default="قيد المراجعة")
+ created_at = Column(DateTime, default=datetime.utcnow)
+
 class Event(Base):
  __tablename__="events"
  id=Column(Integer,primary_key=True)
