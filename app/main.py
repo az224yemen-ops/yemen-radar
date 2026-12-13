@@ -215,114 +215,300 @@ def detect_city(text):
    return coords
  return None
 
+
 @app.post("/api/ingest/gdelt")
-async def ingest(s:Session=Depends(get_db),u=Depends(admin)):
- global GDELT_LAST_REQUEST
- now = time.time()
- if now - GDELT_LAST_REQUEST < 60:
-  raise HTTPException(429, "يرجى الانتظار دقيقة قبل إعادة المحاولة")
- GDELT_LAST_REQUEST = now
- try:
-  async with httpx.AsyncClient(timeout=25) as c:
-   r=await c.get("https://api.gdeltproject.org/api/v2/doc/doc",params={"query":"Yemen OR Red Sea OR Gulf of Aden","mode":"ArtList","format":"json","maxrecords":50,"sort":"DateDesc"});r.raise_for_status();data=r.json()
- except Exception as e:
-  print("GDELT ERROR:", repr(e))
-  raise HTTPException(502,"تعذر الاتصال بخدمة GDELT")
- n=0
- for a in data.get("articles",[]):
-  url=a.get("url","")
-  if url and s.scalar(select(Event.id).where(Event.source_url==url)):continue
-  coords = detect_city(a.get("title", ""))
-  latitude = str(coords[0]) if coords else ""
-  longitude = str(coords[1]) if coords else ""
-  s.add(Event(
-   title=(a.get("title") or "خبر دون عنوان")[:500],
-   category="أخبار",
-   country=a.get("sourceCountry",""),
-   latitude=latitude,
-   longitude=longitude,
-   source_url=url,
-   source_name=a.get("domain","GDELT"),
-   published_at=a.get("seendate",""),
-   confidence="غير متحقق",
-   status="قيد المراجعة"
-  ))
-  n += 1
- s.commit();log(s,"استيراد GDELT",str(n));return {"added":n}
- 
+async def ingest(s: Session = Depends(get_db), u=Depends(admin)):
+    global GDELT_LAST_REQUEST
+
+    now = time.time()
+
+    if now - GDELT_LAST_REQUEST < 60:
+        raise HTTPException(
+            429,
+            "يرجى الانتظار دقيقة قبل إعادة المحاولة"
+        )
+
+    GDELT_LAST_REQUEST = now
+
+    try:
+        async with httpx.AsyncClient(timeout=25) as c:
+            r = await c.get(
+                "https://api.gdeltproject.org/api/v2/doc/doc",
+                params={
+                    "query": "Yemen OR Red Sea OR Gulf of Aden",
+                    "mode": "ArtList",
+                    "format": "json",
+                    "maxrecords": 50,
+                    "sort": "DateDesc"
+                }
+            )
+            r.raise_for_status()
+            data = r.json()
+
+    except Exception as e:
+        print("GDELT ERROR:", repr(e))
+        raise HTTPException(
+            502,
+            "تعذر الاتصال بخدمة GDELT"
+        )
+
+    n = 0
+
+    for a in data.get("articles", []):
+        url = a.get("url", "")
+        title = clean_html(a.get("title", "")).strip()
+
+        if not url or not title:
+            continue
+
+        existing = s.scalar(
+            select(Event.id).where(Event.source_url == url)
+        )
+
+        if existing:
+            continue
+
+        coords = detect_city(title)
+        latitude = str(coords[0]) if coords else ""
+        longitude = str(coords[1]) if coords else ""
+
+        s.add(Event(
+            title=title[:500],
+            summary="",
+            category="أخبار",
+            country=a.get("sourceCountry", ""),
+            location=(
+                "موقع مستنتج من عنوان الخبر - يحتاج تأكيد"
+                if coords else ""
+            ),
+            latitude=latitude,
+            longitude=longitude,
+            source_url=url,
+            source_name=a.get("domain", "GDELT"),
+            published_at=a.get("seendate", ""),
+            confidence="غير متحقق",
+            status="قيد المراجعة"
+        ))
+
+        n += 1
+
+    s.commit()
+    log(s, "استيراد GDELT", str(n))
+
+    return {"added": n}
+
+
 @app.post("/api/ingest/rss")
-async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
- feeds = [
-  ("Google News - Yemen Arabic",
-   "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"),
-  ("Google News - Yemen English",
-   "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en")
- ]
- added = 0
- errors = []
+async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
+    feeds = [
+        (
+            "Google News - Yemen Arabic",
+            "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"
+        ),
+        (
+            "Google News - Yemen English",
+            "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en"
+        )
+    ]
 
- async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
-  for source_name, feed_url in feeds:
-   try:
-    r = await c.get(feed_url)
-    r.raise_for_status()
-    feed = feedparser.parse(r.text)
+    added = 0
+    errors = []
 
-    for a in feed.entries:
-     url = a.get("link", "")
-     title = clean_html(a.get("title", "")).strip()
+    async with httpx.AsyncClient(
+        timeout=20,
+        follow_redirects=True
+    ) as c:
 
-     if not url or not title:
-      continue
+        for source_name, feed_url in feeds:
+            try:
+                r = await c.get(feed_url)
+                r.raise_for_status()
 
-     existing_event = s.scalar(
-      select(Event).where(Event.source_url == url)
-     )
-     if existing_event:
-      existing_event.title = title[:500]
-      existing_event.summary = clean_html(a.get("summary", ""))[:5000]
-      existing_event.source_name = a.get("source", {}).get("title", source_name)
-      existing_event.published_at = a.get("published", a.get("updated", ""))
-      continue
+                feed = feedparser.parse(r.text)
 
-     coords = detect_city(title)
-     if existing_event:
-      existing_event.title = title[:500]
-      existing_event.summary = clean_html(a.get("summary", ""))[:5000]
-      existing_event.source_name = a.get("source", {}).get("title", source_name)
-      existing_event.published_at = a.get("published", a.get("updated", ""))
-      continue
+                for a in feed.entries:
+                    url = a.get("link", "")
+                    title = clean_html(
+                        a.get("title", "")
+                    ).strip()
 
-     coords = detect_city(title)
-     latitude = str(coords[0]) if coords else ""
-     longitude = str(coords[1]) if coords else ""
+                    if not url or not title:
+                        continue
 
-     s.add(Event(
-      title=title[:500],
-      summary=clean_html(a.get("summary", ""))[:5000],
-      category="أخبار",
-      country=a.get("source", {}).get("country", ""),
-      location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
-      latitude=latitude,
-      longitude=longitude,
-      source_url=url,
-      source_name=a.get("source", {}).get("title", source_name),
-      published_at=a.get("published", a.get("updated", "")),
-      confidence="غير متحقق",
-      status="قيد المراجعة"
-     ))
+                    summary = clean_html(
+                        a.get("summary", "")
+                    )[:5000]
 
-   except Exception as e:
-    print("RSS ERROR:", source_name, repr(e))
-    errors.append(source_name)
+                    existing_event = s.scalar(
+                        select(Event).where(Event.source_url == url)
+                    )
 
- s.commit()
- log(s, "استيراد RSS", str(added))
+                    coords = detect_city(title + " " + summary)
 
- return {
-  "added": added,
-  "failed_sources": errors
- }
+                    if existing_event:
+                        existing_event.title = title[:500]
+                        existing_event.summary = summary
+                        existing_event.source_name = (
+                            a.get("source", {}).get("title", source_name)
+                        )
+                        existing_event.published_at = (
+                            a.get("published", a.get("updated", ""))
+                        )
+
+                        if coords:
+                            existing_event.latitude = str(coords[0])
+                            existing_event.longitude = str(coords[1])
+                            existing_event.location = (
+                                "موقع مستنتج من نص الخبر - يحتاج تأكيد"
+                            )
+
+                        continue
+
+                    latitude = str(coords[0]) if coords else ""
+                    longitude = str(coords[1]) if coords else ""
+
+                    s.add(Event(
+                        title=title[:500],
+                        summary=summary,
+                        category="أخبار",
+                        country=a.get("source", {}).get("country", ""),
+                        location=(
+                            "موقع مستنتج من نص الخبر - يحتاج تأكيد"
+                            if coords else ""
+                        ),
+                        latitude=latitude,
+                        longitude=longitude,
+                        source_url=url,
+                        source_name=(
+                            a.get("source", {}).get("title", source_name)
+                        ),
+                        published_at=(
+                            a.get("published", a.get("updated", ""))
+                        ),
+                        confidence="غير متحقق",
+                        status="قيد المراجعة"
+                    ))
+
+                    added += 1
+
+            except Exception as e:
+                print("RSS ERROR:", source_name, repr(e))
+                errors.append(source_name)
+
+    s.commit()
+    log(s, "استيراد RSS", str(added))
+
+    return {
+        "added": added,
+        "failed_sources": errors
+    }
+
+
+@app.post("/api/ingest/usgs")
+async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
+    start_time = datetime.fromtimestamp(
+        time.time() - 7 * 24 * 60 * 60,
+        timezone.utc
+    ).isoformat()
+
+    end_time = datetime.now(timezone.utc).isoformat()
+
+    params = {
+        "format": "geojson",
+        "starttime": start_time,
+        "endtime": end_time,
+        "minlatitude": 12,
+        "maxlatitude": 19.5,
+        "minlongitude": 42,
+        "maxlongitude": 54.5,
+        "minmagnitude": 2.5,
+        "orderby": "time",
+        "limit": 200
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.get(
+                "https://earthquake.usgs.gov/fdsnws/event/1/query",
+                params=params
+            )
+            r.raise_for_status()
+            data = r.json()
+
+    except Exception as e:
+        print("USGS ERROR:", repr(e))
+        raise HTTPException(
+            502,
+            "تعذر الاتصال بخدمة USGS"
+        )
+
+    added = 0
+
+    for feature in data.get("features", []):
+        event_id = feature.get("id", "")
+        props = feature.get("properties", {})
+        coords = feature.get("geometry", {}).get("coordinates", [])
+
+        if not event_id or len(coords) < 3:
+            continue
+
+        source_url = (
+            props.get("url")
+            or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
+        )
+
+        existing = s.scalar(
+            select(Event.id).where(Event.source_url == source_url)
+        )
+
+        if existing:
+            continue
+
+        longitude = str(coords[0])
+        latitude = str(coords[1])
+        depth = coords[2]
+        magnitude = props.get("mag")
+        place = props.get("place") or "موقع غير محدد"
+
+        event_time = props.get("time")
+        published = (
+            datetime.fromtimestamp(
+                event_time / 1000,
+                timezone.utc
+            ).isoformat()
+            if event_time else ""
+        )
+
+        title = props.get("title") or "حدث زلزالي"
+
+        summary = (
+            f"المصدر: USGS | "
+            f"القوة: {magnitude} | "
+            f"العمق: {depth} كم | "
+            f"الموقع: {place}"
+        )
+
+        s.add(Event(
+            title=title[:500],
+            summary=summary,
+            category="زلازل",
+            country="",
+            location=place[:250],
+            latitude=latitude,
+            longitude=longitude,
+            source_url=source_url,
+            source_name="USGS",
+            published_at=published,
+            confidence="مصدر علمي",
+            status="قيد المراجعة"
+        ))
+
+        added += 1
+
+    s.commit()
+    log(s, "استيراد زلازل USGS", str(added))
+
+    return {"added": added}
 
 @app.get("/health")
 def health():return {"status":"ok","service":"Yemen Radar"}
