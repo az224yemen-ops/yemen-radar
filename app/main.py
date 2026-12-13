@@ -12,7 +12,25 @@ from dotenv import load_dotenv
 import httpx
 import time
 import feedparser
+from html import unescape
+from html.parser import HTMLParser
 load_dotenv()
+class HTMLTextParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def get_text(self):
+        return " ".join(self.parts)
+
+
+def clean_html(value):
+    parser = HTMLTextParser()
+    parser.feed(unescape(value or ""))
+    return " ".join(parser.get_text().split())
 ADMIN_USER=os.getenv("ADMIN_USERNAME","admin")
 ADMIN_PASS=os.getenv("ADMIN_PASSWORD","CHANGE-ME")
 SECRET=os.getenv("SECRET_KEY","replace-this-secret")
@@ -252,7 +270,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
     for a in feed.entries:
      url = a.get("link", "")
-     title = a.get("title", "").strip()
+     title = clean_html(a.get("title", "")).strip()
 
      if not url or not title:
       continue
@@ -269,7 +287,7 @@ async def ingest_rss(s:Session=Depends(get_db),u=Depends(admin)):
 
      s.add(Event(
       title=title[:500],
-      summary=a.get("summary", "")[:5000],
+     summary=clean_html(a.get("summary", ""))[:5000],
 
       category="أخبار",
       country=a.get("source", {}).get("country", ""),
