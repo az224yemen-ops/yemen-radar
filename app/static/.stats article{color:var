@@ -135,3 +135,46 @@ main * {
 .panel {
   overflow: hidden;
 }
+/* تنظيم نماذج إدخال البيانات */
+.form {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  color: var(--txt);
+}
+
+.form input,
+.form select,
+.form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0b1926;
+  color: var(--txt);
+}
+
+.form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.form .cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 700px) {
+  .form .cols {
+    grid-template-columns: 1fr;
+  }
+}
