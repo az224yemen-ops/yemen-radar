@@ -17,8 +17,7 @@
   async function refresh(){
     if(busy)return;busy=true;status("جارٍ جلب بيانات المصدر…");
     try{
-      var url="https://opensky-network.org/api/states/all?"+new URLSearchParams(bounds);
-      var response=await fetch(url,{cache:"no-store"});
+      var response=await fetch("/api/live/aircraft",{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
       var data=await response.json(),states=data.states||[];
       layer.clearLayers();var count=0;
@@ -31,11 +30,11 @@
         L.marker([lat,lon],{icon:icon}).bindPopup(pop).addTo(layer);count++;
       });
       if(!enabled)map.removeLayer(layer);
-      status(count+" طائرة مستقبلة · تحديث "+new Date().toLocaleTimeString("ar")+" · مصدر خارجي");
-    }catch(err){status("تعذر الوصول إلى OpenSky. لن نعرض مواقع طائرات وهمية.");}
+      status(count+" طائرة مستقبلة · "+(data.cached?"بيانات مخزنة مؤقتاً":"تحديث من المصدر")+" · "+(data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"")+(data.status==="stale"?" · آخر بيانات متاحة":""));
+    }catch(err){status("تعذر الوصول إلى مصدر الطيران عبر الخادم. لن نعرض مواقع طائرات وهمية.");}
     finally{busy=false;}
   }
   document.addEventListener("change",function(e){if(e.target&&e.target.id==="yrAdsbToggle"){enabled=e.target.checked;enabled?layer.addTo(map):map.removeLayer(layer);}});
   document.addEventListener("click",function(e){if(e.target&&e.target.id==="yrAdsbRefresh")refresh();});
-  refresh();setInterval(refresh,120000);
+  refresh();setInterval(refresh,900000);
 })();
