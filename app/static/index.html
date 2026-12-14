@@ -94,7 +94,34 @@ tr:hover td{background:#12253a}
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="/static/yosin-icon.svg">
-</head>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"><link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"><script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<style>
+body{overflow:hidden}
+#navTabs{height:42px;display:flex;align-items:center;gap:7px;padding:0 12px;background:#080f19;border-bottom:1px solid var(--line);overflow-x:auto}
+.nav-tab{height:32px;flex:0 0 auto;padding:0 15px;border:1px solid #294157;border-radius:5px;background:#101d2b;color:#b9cde0;font-size:12px;cursor:pointer}
+.nav-tab[data-tab=map]{border-bottom:2px solid #e4bd32}.nav-tab[data-tab=feeds]{border-bottom:2px solid #35b8d3}.nav-tab[data-tab=markets]{border-bottom:2px solid #d4a74d}.nav-tab[data-tab=diplomacy]{border-bottom:2px solid #a98be7}.nav-tab[data-tab=flights]{border-bottom:2px solid #548ce0}
+.nav-tab.active{background:#182a3c;color:#fff;box-shadow:inset 0 -2px #e6c438}
+#filterBar{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0b1420;border-bottom:1px solid var(--line);font-size:11px}
+#filterBar select,#filterBar button{background:#101d2b;border:1px solid #2b4359;color:#cfe3f5;padding:4px 8px;border-radius:4px;font-size:11px}
+#main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row}
+#map{flex:1;min-width:0;position:relative}
+#sidebar{width:28%;min-width:280px;max-width:390px;padding:0;background:#090f18;border-inline-start:1px solid #26384a}
+#sidebar .sec{border:0;border-radius:0;margin:0}
+#sidebar .sec-h{height:39px;padding:0 12px;align-items:center;background:#0e1926}
+#sidebar .sec-b{padding:8px}
+#events{height:calc(100vh - 250px);min-height:180px;border:0;background:transparent}
+.ev{padding:10px 6px;line-height:1.6;border-bottom:1px solid #1b2a39}
+#eventTabs{display:flex;gap:16px;padding:9px 12px;border-bottom:1px solid #26384a;font-size:12px}
+#eventTabs button{background:none;border:0;color:#8da5b8;cursor:pointer}
+#eventTabs button.active{color:#f2d35b;border-bottom:2px solid #e8c83d;padding-bottom:6px}
+#assistant{position:absolute;z-index:650;bottom:12px;left:50%;transform:translateX(-50%);width:min(540px,68%);display:flex;align-items:center;gap:8px;padding:8px;background:#091521ed;border:1px solid #34495b;border-radius:8px;box-shadow:0 4px 18px #0008}
+#assistant input{flex:1;min-width:0;background:transparent;border:0;color:#d7e5ef;outline:0;font-size:12px}
+#assistant button{background:#e6c52e;border:0;border-radius:5px;padding:7px 13px;color:#171717;font-weight:800;cursor:pointer}
+#assistantPrompts{position:absolute;bottom:100%;left:0;right:0;display:flex;justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+#assistantPrompts button{background:#0a1724eF;color:#cbd9e5;border:1px solid #33485a;font-size:10px;font-weight:400}
+.cluster-bubble{background:#e8bf32;border:2px solid #fff3;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#151515;font-weight:800;box-shadow:0 0 12px #e8bf3288}
+@media(max-width:760px){#main{height:calc(100vh - 158px)}#sidebar{width:38%;min-width:150px}#assistant{width:62%;left:35%}#assistantPrompts{display:none}.nav-tab{padding:0 10px}}
+</style></head>
 <body>
 <div id="topbar">
   <div id="logo"><div class="dot"></div> YOSIN<span class="ar">Ar</span> <small style="font-size:10px;color:var(--dim);font-weight:400">GEOPOLITICAL INTELLIGENCE PLATFORM</small></div>
@@ -106,8 +133,12 @@ tr:hover td{background:#12253a}
   <div id="clock">00:00:00 UTC</div>
 </div>
 <div id="ticker" aria-label="شريط الأخبار"><div id="tickerIn"><span class="tk">🌍 مرصد الأحداث والأخبار — جارٍ تحميل آخر المستجدات</span></div></div>
+<nav id="navTabs" aria-label="أقسام المنصة">
+<button class="nav-tab active" data-tab="map">▣ خريطة</button><button class="nav-tab" data-tab="feeds">▤ خلاصات</button><button class="nav-tab" data-tab="markets">▥ الأسواق</button><button class="nav-tab" data-tab="diplomacy">◎ الدبلوماسية</button><button class="nav-tab" data-tab="flights">✈ رحلات</button>
+</nav>
+<div id="filterBar"><span>◷</span><select id="timeFilter"><option value="24">آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><select id="regionFilter"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><select id="categoryFilter"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="typeCount" style="margin-inline-start:auto;color:#9bb0c2">أنواع الأحداث 13 / 13</span></div>
 <div id="main">
-  <div id="map"></div>
+  <div id="map"><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
@@ -164,7 +195,7 @@ setInterval(refreshNewsTicker,60000);
 
 /* ===== جسر البيانات الحقيقية من خادم مرصد اليمن ===== */
 const CAT_STYLE={'أمن':['#ff3b3b','رصد أمن'],'زلازل':['#ff7043','زلازل'],'أخبار':['#00e5ff','رصد'],'سياسة':['#c17bff','سياسة'],'إنساني':['#2dff8a','إنساني'],'اقتصاد':['#ffd54f','اقتصاد'],'عام':['#4fc3f7','رصد']};
-const realLayer=L.layerGroup().addTo(map);
+const realLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,iconCreateFunction:function(cluster){return L.divIcon({html:'<div class=\"cluster-bubble\">'+cluster.getChildCount()+'</div>',className:'',iconSize:[34,34]});}}):L.layerGroup()).addTo(map);
 let realCount=0;
 async function loadReal(){
   try{
@@ -177,7 +208,7 @@ async function loadReal(){
       const lat=parseFloat(e.latitude),lng=parseFloat(e.longitude);
       const ok=Number.isFinite(lat)&&Number.isFinite(lng)&&e.latitude!==''&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
       if(ok){realCount++;
-        L.circleMarker([lat,lng],{radius:5,color:col,fillColor:col,fillOpacity:.75,weight:1})
+        L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<span style=\"display:grid;place-items:center;width:25px;height:25px;border:1px solid '+col+';border-radius:50%;background:#071321e8;color:'+col+';font-size:13px;box-shadow:0 0 9px '+col+'66\">'+(e.category==='اقتصاد'?'◆':e.category==='زلازل'?'✹':e.category==='سياسة'?'●':'✦')+'</span>',iconSize:[25,25],iconAnchor:[12,12]})})
         .bindPopup('<div class="popup-card"><h4 style="color:'+col+'">● '+tag+' — '+(e.location||e.country||'')+
           '</h4>'+String(e.title||'').slice(0,140)+'<br><small>'+(e.source_name||'')+' · '+(e.published_at||'').slice(0,16)+
           '</small><br><small style="color:#6d8aa5">الثقة: '+(e.confidence||'غير محدد')+' · الحالة: '+(e.status||'')+'</small></div>')
@@ -194,6 +225,34 @@ async function loadReal(){
   }catch(err){}
 }
 loadReal();setInterval(loadReal,30000);
+
+/* Reference-style controls: filter existing source records only; no synthetic map activity. */
+let eventKind='all',allRows=[];
+function filteredRows(){
+ const hours=document.getElementById('timeFilter').value,region=document.getElementById('regionFilter').value,cat=document.getElementById('categoryFilter').value,cut=Date.now()-Number(hours)*3600000;
+ return allRows.filter(e=>{
+  const d=new Date(e.published_at||e.created_at||'');
+  if(hours!=='all'&&(!Number.isFinite(d.getTime())||d.getTime()<cut))return false;
+  if(cat&&e.category!==cat)return false;
+  if(region){const s=[e.country,e.location,e.title,e.summary].join(' ').toLowerCase();const keys=region==='الخليج'?['السعود','اليمن','عمان','الإمارات','قطر','البحرين','الكويت']:region==='الشرق الأوسط'?['اليمن','إيران','العراق','سوريا','لبنان','الأردن','فلسطين','السعود']: [region.toLowerCase()];if(!keys.some(k=>s.includes(k)))return false;}
+  if(eventKind==='news'&&!['أخبار','سياسة','اقتصاد'].includes(e.category))return false;
+  if(eventKind==='official'&&!/رسمي|وزارة|حكومة|بيان/.test([e.source_name,e.category,e.title].join(' ')))return false;
+  if(eventKind==='signals'&&!['أمن','زلازل'].includes(e.category))return false;
+  return true;
+ });
+}
+function paintEventList(){
+ const rows=filteredRows().slice(0,50),box=document.getElementById('events');box.replaceChildren();
+ rows.forEach(e=>{const row=document.createElement('div');row.className='ev';const tm=String(e.published_at||'').slice(11,16)||'—';const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';const meta=document.createElement('small');meta.style.cssText='display:block;color:#7f98ad;margin-top:4px';meta.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.category||'غير مصنف');const time=document.createElement('span');time.style.cssText='float:left;color:#8195a7;font:11px monospace';time.textContent=tm;row.append(time,title,meta);if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener';a.textContent='فتح المصدر ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5;font-size:11px';row.append(a);}box.append(row);});
+ document.getElementById('eventTotal').textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث 13 / 13 · '+rows.length+' مادة';
+}
+async function loadFilterRows(){try{const r=await fetch('/api/events');if(r.ok){allRows=await r.json();paintEventList();}}catch(e){}}
+['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',paintEventList));
+document.querySelectorAll('#eventTabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#eventTabs button').forEach(x=>x.classList.toggle('active',x===b));eventKind=b.dataset.kind;paintEventList();}));
+document.querySelectorAll('#assistantPrompts button').forEach(b=>b.addEventListener('click',()=>{document.getElementById('mapQuestion').value=b.dataset.question;document.getElementById('askMap').click();}));
+document.getElementById('askMap').addEventListener('click',()=>{const q=document.getElementById('mapQuestion').value.trim();if(!q)return;const terms=q.toLowerCase().split(/\s+/).filter(w=>w.length>2&&!['ما','آخر','اخر','أفيد','به','عن','اليوم'].includes(w));const matches=allRows.filter(e=>terms.some(w=>[e.title,e.summary,e.country,e.location].join(' ').toLowerCase().includes(w))).slice(0,5);const box=document.getElementById('events');box.replaceChildren();matches.forEach(e=>{const row=document.createElement('div');row.className='ev';const b=document.createElement('b');b.textContent=e.title||'';const small=document.createElement('small');small.style.display='block';small.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'');row.append(b,small);box.append(row);});if(!matches.length){const p=document.createElement('div');p.className='ev';p.textContent='لا توجد مواد مطابقة في قاعدة المرصد حالياً؛ لا توجد إجابة موثقة متاحة لهذا السؤال.';box.append(p);}});
+document.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-tab').forEach(x=>x.classList.toggle('active',x===b));const tab=b.dataset.tab;if(tab==='map'){document.getElementById('main').style.display='flex';setTimeout(()=>map.invalidateSize(),100);}else if(tab==='feeds'){document.getElementById('main').style.display='flex';eventKind='all';paintEventList();}else if(tab==='flights'){document.getElementById('main').style.display='flex';const btn=document.getElementById('realAircraftBtn');if(btn&&!btn.classList.contains('active'))btn.click();setTimeout(()=>map.invalidateSize(),100);}else{document.getElementById('main').style.display='flex';const box=document.getElementById('events');box.textContent=tab==='markets'?'لا توجد حالياً بيانات أسواق موثقة مرتبطة بالمنصة.':'لا توجد حالياً بيانات دبلوماسية موثقة مرتبطة بالمنصة.';}}));
+loadFilterRows();setInterval(loadFilterRows,60000);
 </script>
   <script src="/static/live-intel.js"></script>
   <script>
