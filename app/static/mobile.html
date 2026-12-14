@@ -22,6 +22,12 @@ body{background:var(--bg);color:var(--text);overflow:hidden;height:100dvh}
 #logo span{color:var(--accent2)}
 #clock{margin-inline-start:auto;font-family:monospace;font-size:12px;color:var(--green);direction:ltr}
 #langBtn{background:var(--accent);border:none;color:#1a1000;font-weight:800;padding:6px 12px;border-radius:8px;font-size:12px}
+/* شريط الأخبار أعلى الخريطة */
+#ticker{position:absolute;top:44px;left:0;right:0;height:28px;z-index:690;display:flex;align-items:center;overflow:hidden;
+  background:linear-gradient(90deg,#081120f5,#0d1b2cf5);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#tickerIn{display:flex;white-space:nowrap;gap:28px;animation:newsScroll 42s linear infinite;font-size:11px;color:var(--accent2)}
+#tickerIn span{padding:0 12px}
+@keyframes newsScroll{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 /* الشريط السفلي */
 #bottomNav{position:absolute;bottom:0;left:0;right:0;z-index:700;display:flex;height:56px;
   background:#081120f0;border-top:1px solid var(--line);backdrop-filter:blur(8px)}
@@ -52,7 +58,7 @@ body{background:var(--bg);color:var(--text);overflow:hidden;height:100dvh}
 table{width:100%;border-collapse:collapse;font-size:11.5px}
 th{background:var(--panel2);color:var(--accent);padding:5px 3px;border:1px solid var(--line)}
 td{padding:5px 3px;border:1px solid #14263a;text-align:center}
-#threat{position:absolute;top:56px;left:10px;z-index:650;background:#081120dd;border:1px solid var(--line);
+#threat{position:absolute;top:80px;left:10px;z-index:650;background:#081120dd;border:1px solid var(--line);
   border-radius:10px;padding:8px 12px;min-width:130px;backdrop-filter:blur(6px)}
 #threat h5{color:var(--accent);font-size:11px;margin-bottom:5px}
 #threatBar{height:9px;background:#13253a;border-radius:5px;overflow:hidden}
@@ -84,6 +90,7 @@ td{padding:5px 3px;border:1px solid #14263a;text-align:center}
   <div id="clock">--:--:--</div>
   <button id="langBtn" onclick="toggleLang()">EN</button>
 </div>
+<div id="ticker"><div id="tickerIn"><span>🌍 مرصد الأحداث والأخبار — جارٍ تحميل آخر المستجدات</span></div></div>
 <div id="threat"><h5 data-i18n="threat">مؤشر التهديد</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt"></div></div>
 <button id="sos" onclick="sosMode()">⚠</button>
 <button id="locate" onclick="myLoc()">◎</button>
@@ -299,6 +306,11 @@ async function loadReal(){
   try{
     const r=await fetch('/api/events');if(!r.ok)return;
     const rows=await r.json();
+    const ticker=document.getElementById('tickerIn');
+    if(ticker){
+      const headlines=rows.slice(0,25).map(e=>String(e.title||'').replace(/[<>]/g,'').slice(0,150));
+      ticker.innerHTML=(headlines.length?headlines:['لا توجد أخبار متاحة حالياً']).map(title=>'<span>◆ '+title+'</span>').join('');
+    }
     realLayer.clearLayers();
     const box=document.getElementById('events');
     rows.slice(0,40).forEach(e=>{
