@@ -29,29 +29,51 @@ def clean_html(value):
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
 
-def is_yemen_relevant(text, source_name=""):
-    # Remove publisher branding often appended to Google News headlines,
-    # so a source named "Yemen Online" cannot make a Hormuz story look Yemeni.
+def event_priority(text, source_name=""):
+    # Priority order: Yemen, Gulf, wider Middle East/Iran, then the rest of the world.
     text = clean_html(text or "").casefold()
     source = clean_html(source_name or "").casefold().strip()
     if source:
         text = text.replace(source, " ")
-    direct_terms = (
+    yemen_terms = (
         "اليمن", "اليمنية", "اليمنيون", "اليمنيين", "يمني", "يمينية",
         "صنعاء", "عدن", "الحديدة", "تعز", "مأرب", "حضرموت", "شبوة",
         "أبين", "لحج", "الضالع", "صعدة", "الجوف", "المهرة", "سقطرى",
-        "الحكومة اليمنية", "مجلس القيادة",
-        "yemen", "yemeni", "sanaa", "sana'a", "aden", "hodeidah",
-        "hudaydah", "taiz", "marib", "hadramout", "shabwa", "saada"
+        "الحكومة اليمنية", "مجلس القيادة", "باب المندب", "خليج عدن",
+        "الساحل الغربي", "yemen", "yemeni", "sanaa", "sana'a", "aden",
+        "hodeidah", "hudaydah", "taiz", "marib", "hadramout", "shabwa",
+        "saada", "bab el-mandeb", "gulf of aden"
     )
-    if any(term in text for term in direct_terms):
-        return True
-    # Houthi / Red Sea references count only when tied to Yemen's nearby
-    # maritime theatres, not unrelated oil-market or Hormuz coverage.
+    if any(term in text for term in yemen_terms):
+        return 0
     houthi_terms = ("الحوثي", "الحوثيين", "أنصار الله", "houthi", "houthis")
-    yemen_theatre = ("باب المندب", "خليج عدن", "البحر الأحمر", "الساحل الغربي",
-                     "bab el-mandeb", "gulf of aden", "red sea")
-    return any(term in text for term in houthi_terms) and any(term in text for term in yemen_theatre)
+    red_sea_terms = ("البحر الأحمر", "red sea")
+    if any(term in text for term in houthi_terms) and any(term in text for term in red_sea_terms):
+        return 0
+    gulf_terms = (
+        "الخليج", "السعودية", "السعودي", "الإمارات", "الامارات", "الإماراتي",
+        "قطر", "القطري", "الكويت", "الكويتي", "البحرين", "البحريني",
+        "عمان", "العماني", "مسقط", "الرياض", "جدة", "أبوظبي", "دبي",
+        "saudi arabia", "saudi", "united arab emirates", "uae", "qatar",
+        "kuwait", "bahrain", "oman", "riyadh", "abu dhabi", "dubai", "muscat"
+    )
+    if any(term in text for term in gulf_terms):
+        return 1
+    middle_east_terms = (
+        "إيران", "ايران", "الإيراني", "الإيرانية", "طهران", "إسرائيل", "اسرائيل",
+        "فلسطين", "الفلسطيني", "غزة", "الضفة الغربية", "لبنان", "اللبناني",
+        "بيروت", "سوريا", "السوري", "دمشق", "العراق", "العراقي", "بغداد",
+        "الأردن", "الاردن", "الأردني", "مصر", "المصري", "القاهرة",
+        "iran", "iranian", "tehran", "israel", "palestine", "palestinian",
+        "gaza", "west bank", "lebanon", "beirut", "syria", "damascus",
+        "iraq", "baghdad", "jordan", "egypt", "cairo"
+    )
+    if any(term in text for term in middle_east_terms):
+        return 2
+    return 3
+
+def is_yemen_relevant(text, source_name=""):
+    return event_priority(text, source_name) == 0
 
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME").strip()
@@ -257,19 +279,19 @@ def dashboard(s: Session = Depends(get_db)):
             "sources": s.scalar(select(func.count(Source.id))) or 0,
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
-            "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-                       if is_yemen_relevant(x.title + " " + (x.summary or ""), x.source_name)][:10]}
+            "latest": [obj(x, EVENT_KEYS) for x in sorted(
+                s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all(),
+                key=lambda x: (event_priority(" ".join((x.title or "", x.summary or "", x.country or "", x.location or "")), -x.id))[:10]]}
 
 @app.get("/api/events")
-def events(q: str = "", yemen_only: bool = True, s: Session = Depends(get_db)):
+def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-    if yemen_only:
-        rows = [x for x in rows if is_yemen_relevant(
-            " ".join((x.title or "", x.summary or "", x.country or "", x.location or "")))]
     if q:
         needle = q.casefold()
         rows = [x for x in rows if needle in " ".join(
             (x.title or "", x.summary or "", x.country or "", x.location or "")).casefold()]
+    rows.sort(key=lambda x: (event_priority(" ".join(
+        (x.title or "", x.summary or "", x.country or "", x.location or "")), -x.id))
     return [obj(x, EVENT_KEYS) for x in rows]
 
 @app.get("/api/geojson")
@@ -415,7 +437,7 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     try:
         async with httpx.AsyncClient(timeout=25) as c:
             r = await c.get("https://api.gdeltproject.org/api/v2/doc/doc",
-                            params={"query": "Yemen OR Red Sea OR Gulf of Aden OR Houthi",
+                            params={"query": "Yemen OR Saudi Arabia OR UAE OR Qatar OR Kuwait OR Bahrain OR Oman OR Iran OR Iraq OR Syria OR Lebanon OR Israel OR Palestine OR Gaza OR Red Sea OR Gulf of Aden",
                                     "mode": "ArtList", "format": "json", "maxrecords": 50, "sort": "DateDesc"})
             r.raise_for_status(); data = r.json()
     except Exception as e:
@@ -441,6 +463,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     feeds = [
         ("Google News - Yemen Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86+OR+%D8%B5%D9%86%D8%B9%D8%A7%D8%A1+OR+%D8%B9%D8%AF%D9%86+OR+%D8%A7%D9%84%D8%AD%D9%88%D8%AB%D9%8A%D9%8A%D9%86+OR+%D8%A7%D9%84%D8%A8%D8%AD%D8%B1+%D8%A7%D9%84%D8%A3%D8%AD%D9%85%D8%B1&hl=ar&gl=YE&ceid=YE:ar"),
         ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Yemeni+OR+Houthi+OR+%22Gulf+of+Aden%22+OR+%22Bab+el-Mandeb%22&hl=en-US&gl=US&ceid=US:en"),
+        ("Google News - Gulf", "https://news.google.com/rss/search?q=Saudi+Arabia+OR+UAE+OR+Qatar+OR+Kuwait+OR+Bahrain+OR+Oman+OR+Gulf&hl=en-US&gl=US&ceid=US:en"),
+        ("Google News - Iran and Middle East", "https://news.google.com/rss/search?q=Iran+OR+Tehran+OR+Iraq+OR+Syria+OR+Lebanon+OR+Palestine+OR+Israel+OR+Gaza&hl=en-US&gl=US&ceid=US:en"),
     ]
     added = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
