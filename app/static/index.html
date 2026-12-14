@@ -57,11 +57,11 @@ th{background:var(--panel2);color:var(--accent);padding:5px 4px;border:1px solid
 td{padding:4px;border:1px solid #14263a;color:var(--text);text-align:center}
 tr:hover td{background:#12253a}
 /* ===== شريط الأخبار أعلى الخريطة ===== */
-#ticker{position:relative;left:auto;right:auto;top:auto;height:30px;width:100%;
+#ticker{position:relative;left:auto;right:auto;top:auto;height:30px;min-height:30px;flex-shrink:0;width:100%;
   background:linear-gradient(90deg,#081120,#0d1b2c);border-top:1px solid var(--line);
   border-bottom:1px solid var(--line);display:flex;align-items:center;overflow:hidden;z-index:500}
-#tickerIn{display:flex;white-space:nowrap;animation:scroll 110s linear infinite;font-size:12px}
-@keyframes scroll{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#tickerIn{display:flex;width:max-content;white-space:nowrap;animation:scroll 110s linear infinite;font-size:12px}
+@keyframes scroll{from{transform:translateX(100vw)}to{transform:translateX(-100%)}}
 .tk{margin:0 26px;color:var(--accent2)}
 .tk b{color:var(--accent)}
 /* ===== النوافذ المنبثقة ===== */
@@ -108,7 +108,7 @@ tr:hover td{background:#12253a}
   <div id="status">● مباشر</div>
   <div id="clock">00:00:00 UTC</div>
 </div>
-<div id="ticker"><div id="tickerIn"></div></div>
+<div id="ticker" aria-label="شريط الأخبار"><div id="tickerIn"><span class="tk">🌍 مرصد الأحداث والأخبار — جارٍ تحميل آخر المستجدات</span></div></div>
 <div id="main">
   <div id="map"></div>
   <div id="sidebar">
