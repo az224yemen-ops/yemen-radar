@@ -311,7 +311,12 @@ MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile"
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
-    f = "app/static/mobile.html" if any(k in ua for k in MOBILE_AGENTS) else "app/static/index.html"
+    # Explicit view selector also works when a mobile browser requests "Desktop site".
+    requested_view = (request.query_params.get("view") or "").lower()
+    force_mobile = requested_view == "mobile"
+    force_desktop = requested_view == "desktop"
+    use_mobile = force_mobile or (not force_desktop and any(k in ua for k in MOBILE_AGENTS))
+    f = "app/static/mobile.html" if use_mobile else "app/static/index.html"
     return Path(f).read_text(encoding="utf8")
 
 @app.get("/admin", response_class=HTMLResponse)
