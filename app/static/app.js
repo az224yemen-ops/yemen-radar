@@ -5,40 +5,23 @@ async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){i
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function validCoordinates(e){const lat=e?.latitude,lng=e?.longitude;if(lat===null||lat===undefined||lng===null||lng===undefined||String(lat).trim()===""||String(lng).trim()==="")return false;const a=Number(lat),b=Number(lng);return Number.isFinite(a)&&Number.isFinite(b)&&a>=-90&&a<=90&&b>=-180&&b<=180;}
-$("#loginForm").onsubmit=async e=>{
- e.preventDefault();
- const button=e.target.querySelector('button[type="submit"]');
- const error=$("#loginError");
- button.disabled=true;
- button.textContent="جارٍ التحقق...";
- error.textContent="";
- try{
-  const response=await fetch("/api/login",{method:"POST",body:new FormData(e.target),credentials:"same-origin",redirect:"follow"});
-  if(!response.ok){
-   let detail="تعذر تسجيل الدخول";
-   try{const data=await response.json();detail=data.detail||detail}catch{}
-   error.textContent=response.status===401?"اسم المستخدم أو كلمة المرور غير صحيحين":detail;
-   return;
-  }
-  const session=await fetch("/api/me",{credentials:"same-origin",cache:"no-store"});
-  if(!session.ok){
-   error.textContent="تم إرسال بيانات الدخول لكن لم تُنشأ جلسة الإدارة. تحقق من متغيرات ADMIN_USERNAME وADMIN_PASSWORD في Render.";
-   return;
-  }
-  location.href="/admin";
- }catch(err){
-  error.textContent="تعذر الاتصال بالخادم. حاول تحديث الصفحة.";
- }finally{
-  button.disabled=false;
-  button.textContent="دخول إلى لوحة الإدارة";
- }
-};
+// يعتمد تسجيل الدخول على إرسال النموذج مباشرة إلى الخادم؛
+ // يعيد الخادم توجيه المتصفح بعد ضبط Cookie الجلسة.
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){
- try{await api("/api/me");IS_ADMIN=true}catch{}
- $("#login").classList.add("hide");$("#app").classList.remove("hide");
- document.body.classList.toggle("guest",!IS_ADMIN);
- await dashboard();
+ try{
+  await api("/api/me");
+  IS_ADMIN=true;
+  $("#login").classList.add("hide");
+  $("#app").classList.remove("hide");
+  document.body.classList.remove("guest");
+  await dashboard();
+ }catch{
+  IS_ADMIN=false;
+  $("#app").classList.add("hide");
+  $("#login").classList.remove("hide");
+  document.body.classList.add("guest");
+ }
 }
 $$("aside button[data-view]").forEach(b=>{
   b.onclick=()=>{
