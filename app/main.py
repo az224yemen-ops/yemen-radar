@@ -451,3 +451,16 @@ async def auto_ingest_loop():
 async def on_startup():
     seed_if_empty()
     asyncio.create_task(auto_ingest_loop())
+
+
+# ===== PWA: service worker at root scope for both desktop and mobile =====
+from fastapi.responses import Response
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    worker = Path("app/static/sw.js").read_text(encoding="utf8")
+    return Response(
+        content=worker,
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"}
+    )
