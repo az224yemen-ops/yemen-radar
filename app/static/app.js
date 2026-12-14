@@ -112,45 +112,71 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","admin"];
+const ADMIN_VIEWS=["events","verify","sources","alerts","admin","analysis"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){$("#login").classList.remove("hide");$("#app").classList.add("hide");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ try{
+  if(v==="home")await dashboard();
+  if(v==="live-map")await initLiveMap();
+  if(v==="events")await loadEvents();
+  if(v==="verify")await loadVerifications();
+  if(v==="sources")await loadSources();
+  if(v==="alerts")await loadAlerts();
+  if(v==="analysis")await loadAnalysis();
+  if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")||"لا توجد عمليات مسجلة.";
+ }catch(e){toast(e.message||"تعذر تحميل القسم");}
+}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
-
+ const category=$("#eventCategory")?.value||"", status=$("#eventStatus")?.value||"";
+ rows=rows.filter(e=>(!category||e.category===category)&&(!status||e.status===status));
  $("#eventTable").innerHTML=`
- <div class="table">
- <table>
- <thead>
- <tr>
- <th>العنوان</th>
- <th>الدولة</th>
- <th>التصنيف</th>
- <th>الحالة</th>
- <th>إجراء</th>
- </tr>
- </thead>
- <tbody>
- ${rows.map(e=>`
- <tr>
- <td class="event-title-cell">
- <div class="event-title-text">${esc(e.title)}</div>
- </td>
- <td>${esc(e.country)}</td>
- <td>${esc(e.category)}</td>
- <td>${esc(e.status)}</td>
- <td class="event-actions">
- <button onclick="editEvent(${e.id})">تعديل</button>
- <button class="muted" onclick="removeEvent(${e.id})">حذف</button>
- </td>
- </tr>
- `).join("")}
- </tbody>
- </table>
- </div>`;
-}$("#search").oninput=()=>loadEvents();
+ <div class="table"><table><thead><tr>
+ <th>العنوان والمصدر</th><th>الدولة / الموقع</th><th>التصنيف</th><th>الثقة</th><th>الحالة</th><th>تاريخ النشر</th><th>إجراء</th>
+ </tr></thead><tbody>
+ ${rows.map(e=>`<tr>
+ <td><div class="event-title-text">${esc(e.title)}</div><small>${esc(e.source_name||"مصدر غير محدد")}</small></td>
+ <td>${esc(e.country||"—")}<br><small>${esc(e.location||"")}</small></td>
+ <td>${esc(e.category||"—")}</td><td>${esc(e.confidence||"غير محدد")}</td>
+ <td>${esc(e.status||"قيد المراجعة")}</td><td>${esc(e.published_at||"—")}</td>
+ <td class="event-actions"><button onclick="editEvent(${e.id})">تعديل</button><button class="muted" onclick="removeEvent(${e.id})">حذف</button></td>
+ </tr>`).join("")||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>'}
+ </tbody></table></div>`;
+}
+$("#search").oninput=()=>loadEvents();
+$("#eventCategory")?.addEventListener("change",loadEvents);
+$("#eventStatus")?.addEventListener("change",loadEvents);
+
+async function loadVerifications(){
+ const rows=await api("/api/verifications");
+ $("#verifyTotal").textContent=rows.length;
+ $("#verifyPending").textContent=rows.filter(x=>x.verdict==="غير محسوم").length;
+ $("#verifyTrue").textContent=rows.filter(x=>["صحيح","صحيح جزئياً"].includes(x.verdict)).length;
+ $("#verifyFalse").textContent=rows.filter(x=>["مضلل","زائف"].includes(x.verdict)).length;
+ const q=($("#verifySearch")?.value||"").trim().toLowerCase(), verdict=$("#verifyVerdict")?.value||"";
+ const filtered=rows.filter(x=>(!verdict||x.verdict===verdict)&&(!q||(x.claim+" "+x.evidence+" "+x.analyst).toLowerCase().includes(q)));
+ $("#verifyList").innerHTML=filtered.map(x=>`<article class="card"><div><b>${esc(x.claim)}</b><p>${esc(x.evidence||"لا توجد أدلة مدونة بعد.")}</p><small>المحلل: ${esc(x.analyst||"—")} · ${esc(x.created_at||"")}</small></div><span class="tag">${esc(x.verdict)}</span></article>`).join("")||"لا توجد سجلات تحقق مطابقة.";
+}
+$("#verifySearch")?.addEventListener("input",loadVerifications);
+$("#verifyVerdict")?.addEventListener("change",loadVerifications);
+
+function renderBars(target,entries){
+ const el=$(target);if(!el)return;
+ const max=Math.max(1,...entries.map(x=>x[1]));
+ el.innerHTML=entries.length?entries.map(([name,value])=>`<div style="display:grid;grid-template-columns:minmax(80px,1fr) 3fr auto;gap:9px;align-items:center;margin:9px 0;font-size:12px"><span>${esc(name)}</span><span style="height:9px;background:#203448;border-radius:8px;overflow:hidden"><i style="display:block;width:${Math.max(2,value/max*100)}%;height:100%;background:#62d2b2;border-radius:8px"></i></span><b>${value}</b></div>`).join(""):"لا توجد بيانات كافية.";
+}
+async function loadAnalysis(){
+ const [events,verifications]=await Promise.all([api("/api/events"),api("/api/verifications")]);
+ $("#analysisEvents").textContent=events.length;
+ $("#analysisPlaces").textContent=new Set(events.map(e=>e.country||e.location).filter(Boolean)).size;
+ $("#analysisMapped").textContent=events.filter(e=>Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude))&&e.latitude!==""&&e.longitude!=="").length;
+ $("#analysisOpenClaims").textContent=verifications.filter(x=>x.verdict==="غير محسوم").length;
+ const countBy=(arr,key)=>{const m={};arr.forEach(x=>{const k=x[key]||"غير مصنف";m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)};
+ renderBars("#categoryChart",countBy(events,"category"));
+ renderBars("#countryChart",countBy(events,"country"));
+ renderBars("#verdictChart",countBy(verifications,"verdict"));
+}
 $("#newEvent").onclick=()=>{$("#eventForm").reset();$("#eventForm").elements.id.value="";$("#eventForm").classList.remove("hide")};
 $("#cancel").onclick=()=>$("#eventForm").classList.add("hide");
 $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;await api(id?"/api/events/"+id:"/api/events",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});e.target.classList.add("hide");toast("تم حفظ الحدث");loadEvents();dashboard()};
