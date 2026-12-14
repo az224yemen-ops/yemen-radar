@@ -31,7 +31,7 @@ body{background:var(--bg);color:var(--text);overflow:hidden;height:100vh}
 /* ===== التخطيط ===== */
 #main{display:flex;height:calc(100vh - 82px)}
 #map{flex:1;filter:brightness(.92) contrast(1.08);z-index:1}
-.leaflet-container{background:#040810;font-family:inherit}
+.leaflet-container{background:#040810;font-family:inherit}\n.yr-dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)}
 /* ===== الشريط الجانبي ===== */
 #sidebar{width:310px;background:var(--panel);border-inline-start:1px solid var(--line);
   overflow-y:auto;padding:10px}
@@ -115,8 +115,8 @@ body{overflow:hidden}
 .s2-result{border-top:1px solid #263746;padding:6px 1px;font-size:9px;line-height:1.6;color:#c9d8e4}
 .s2-result a{color:#71d4ec;text-decoration:none;margin-inline-start:8px}
 .s2-result button{background:#203447;color:#dce8f2;border:1px solid #425a6e;border-radius:3px;padding:2px 5px;font-size:9px;cursor:pointer}
-#satellitePanel{position:absolute;z-index:625;right:12px;top:12px;width:245px;max-height:calc(100% - 90px);overflow:auto;background:#080d14e8;border:1px solid #34495b;border-radius:6px;padding:7px;direction:rtl;color:#cbd9e5;font-size:10px;box-shadow:0 4px 14px #0008;backdrop-filter:blur(5px)}
-#satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
+#satellitePanel{display:none;position:absolute;z-index:625;right:58px;top:12px;width:245px;max-height:calc(100% - 90px);overflow:auto;background:#080d14e8;border:1px solid #34495b;border-radius:6px;padding:7px;direction:rtl;color:#cbd9e5;font-size:10px;box-shadow:0 4px 14px #0008;backdrop-filter:blur(5px)}
+#satellitePanel.open{display:block}\n#satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
 #satellitePanel button{background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:4px 7px;font-size:10px;cursor:pointer}
 .sat-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
 .sat-controls label{display:flex;flex-direction:column;gap:3px;color:#9fb2c2;font-size:10px}
@@ -133,7 +133,7 @@ body{overflow:hidden}
 #earthClose{border:0;background:transparent;color:#b9c7d4;font-size:19px;cursor:pointer}
 .earth-choice{display:flex;align-items:center;gap:7px;padding:6px 3px;border-bottom:1px solid #202a34;cursor:pointer;color:#c5d2de}
 .earth-choice input{accent-color:#e5c84b}.earth-choice small{margin-inline-start:auto;color:#8195a8;font-size:9px}
-#earthInfo{font-size:9px;line-height:1.5;color:#91a3b3;margin-top:7px}
+#earthInfo{font-size:9px;line-height:1.5;color:#91a3b3;margin-top:7px}\n#satelliteToolsBtn{width:100%;margin-top:7px;background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:6px;font-size:10px;cursor:pointer}
 #eventLegend{position:absolute;z-index:620;left:12px;top:16px;width:188px;max-height:calc(100% - 105px);overflow:auto;background:#080d14eF;border:1px solid #303b46;border-radius:5px;padding:8px 9px;direction:ltr;box-shadow:0 5px 18px #0009}
 #eventLegend h4{font-size:11px;color:#aeb8c2;font-weight:600;margin:0 0 7px}
 .legend-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 3px;border:0;border-bottom:1px solid #202a34;background:transparent;color:#c8d0d8;text-align:left;font-size:11px;cursor:pointer}
@@ -180,7 +180,7 @@ body{overflow:hidden}
 </nav>
 <div id="filterBar"><span>◷</span><select id="timeFilter"><option value="24">آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><select id="regionFilter"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><select id="categoryFilter"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="typeCount" style="margin-inline-start:auto;color:#9bb0c2">أنواع الأحداث 13 / 13</span></div>
 <div id="main">
-  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div><div id="sentinelBox"><div class="s2-title">Copernicus Sentinel‑2 · دقة 10م</div><div class="s2-grid"><label>من تاريخ<input id="s2Start" type="date"></label><label>إلى تاريخ<input id="s2End" type="date"></label><label>أقصى غيوم %<input id="s2Cloud" type="number" min="0" max="100" value="30"></label><button id="s2Search">ابحث عن صور للمنطقة الظاهرة</button></div><div id="s2Status">ابحث عن مشاهد Sentinel‑2 التي تغطي حدود الخريطة الحالية.</div><div id="s2Results"></div></div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
+  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><button id="satelliteToolsBtn" type="button">صور NASA المؤرخة وSentinel‑2</button><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div><div id="sentinelBox"><div class="s2-title">Copernicus Sentinel‑2 · دقة 10م</div><div class="s2-grid"><label>من تاريخ<input id="s2Start" type="date"></label><label>إلى تاريخ<input id="s2End" type="date"></label><label>أقصى غيوم %<input id="s2Cloud" type="number" min="0" max="100" value="30"></label><button id="s2Search">ابحث عن صور للمنطقة الظاهرة</button></div><div id="s2Status">ابحث عن مشاهد Sentinel‑2 التي تغطي حدود الخريطة الحالية.</div><div id="s2Results"></div></div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">موجز الأحداث <small id="eventTotal">—</small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div class="sec-b"><div id="events"></div></div></div>
@@ -189,15 +189,15 @@ body{overflow:hidden}
 <script>
 
 const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
-L.control.zoom({position:'bottomleft'}).addTo(map);
+L.control.zoom({position:'bottomleft'}).addTo(map);\nwindow.addEventListener('resize',()=>map.invalidateSize());\nsetTimeout(()=>map.invalidateSize(),250);
 map.createPane('darkBase');
 map.getPane('darkBase').style.zIndex = 200;
 map.getPane('darkBase').style.filter = 'invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)';
 const earthBases={
- dark:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'darkBase',attribution:'© OpenStreetMap contributors',maxZoom:19}),
- satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'darkBase',attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}),
+ dark:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{className:'yr-dark-tiles',attribution:'© OpenStreetMap contributors',maxZoom:19}),
+ satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}),
  hybrid:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{pane:'darkBase',attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}),
- topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{pane:'darkBase',attribution:'Topographic map © Esri',maxZoom:19}),
+ topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Topographic map © Esri',maxZoom:19}),
  street:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'darkBase',attribution:'© OpenStreetMap contributors',maxZoom:19})
 };
 let activeEarthBase='dark';
@@ -207,14 +207,14 @@ map.createPane('geoLabels');
 map.getPane('geoLabels').style.zIndex=450;
 const earthLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95});
 document.getElementById('earthLayersBtn').addEventListener('click',()=>document.getElementById('earthExplorer').classList.toggle('open'));
-document.getElementById('earthClose').addEventListener('click',()=>document.getElementById('earthExplorer').classList.remove('open'));
+document.getElementById('earthClose').addEventListener('click',()=>document.getElementById('earthExplorer').classList.remove('open'));\ndocument.getElementById('satelliteToolsBtn').addEventListener('click',()=>document.getElementById('satellitePanel').classList.toggle('open'));
 document.querySelectorAll('input[name="earthBase"]').forEach(input=>input.addEventListener('change',()=>{
  const next=input.value;
  if(!earthBases[next]||next===activeEarthBase)return;
  map.removeLayer(earthBases[activeEarthBase]);
  earthBases[next].addTo(map);
  activeEarthBase=next;
- map.getPane('darkBase').style.filter=next==='dark'?'invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)':'none';
+ 
  if(next==='hybrid'){earthLabels.addTo(map);}else if(map.hasLayer(earthLabels)){map.removeLayer(earthLabels);}
  const info={dark:'خريطة داكنة · OpenStreetMap',satellite:'صور فضائية / جوية · Esri World Imagery؛ تاريخ الالتقاط يختلف حسب المنطقة.',hybrid:'صور فضائية مع أسماء الدول والحدود · Esri.',topo:'تضاريس وارتفاعات وطرق · Esri World Topographic Map',street:'شوارع وحدود وطرق · OpenStreetMap'};
  document.getElementById('earthInfo').textContent=info[next];
