@@ -29,8 +29,8 @@ def clean_html(value):
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
 
-ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME")
+ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin").strip()
+ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME").strip()
 SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
 DB = os.getenv("DATABASE_URL", "sqlite:///./data/yemen_radar.db")
 if DB.startswith("postgres://"):
@@ -210,6 +210,8 @@ def admin_page(): return Path("app/static/admin.html").read_text(encoding="utf8"
 
 @app.post("/api/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    username = username.strip()
+    password = password.strip()
     if not secrets.compare_digest(username, ADMIN_USER) or not secrets.compare_digest(password, ADMIN_PASS):
         raise HTTPException(401, "بيانات الدخول غير صحيحة")
     tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
