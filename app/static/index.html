@@ -113,8 +113,10 @@ body{overflow:hidden}
 #eventTabs{display:flex;align-items:center;gap:18px;padding:10px 12px 0;border-bottom:1px solid #26384a;font-size:12px;background:#0b1420}
 #eventTabs button{background:none;border:0;border-bottom:2px solid transparent;color:#8da5b8;cursor:pointer;padding:0 1px 9px;font-size:11px}
 #eventTabs button.active{color:#f2d35b;border-bottom-color:#e8c83d;padding-bottom:9px}
-#main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl} #map{direction:ltr}
-#map{flex:1;min-width:0;position:relative}
+#main{height:calc(100dvh - 166px);min-height:280px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl;min-height:0} #map{direction:ltr}
+#map{flex:1;min-width:0;min-height:280px;position:relative}
+.leaflet-container{background:#172331}
+#map .leaflet-tile{max-width:none!important}
 #sentinelBox{border-top:1px solid #2b3b4b;margin-top:8px;padding-top:7px}
 .s2-title{font-size:10px;color:#69c9df;font-weight:700;margin-bottom:6px}
 .s2-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
@@ -168,7 +170,7 @@ body{overflow:hidden}
 #eventTabs{display:flex;gap:16px;padding:9px 12px;border-bottom:1px solid #26384a;font-size:12px}
 #eventTabs button{background:none;border:0;color:#8da5b8;cursor:pointer}
 #eventTabs button.active{color:#f2d35b;border-bottom:2px solid #e8c83d;padding-bottom:6px}
-#assistant{position:absolute;z-index:650;bottom:12px;left:50%;transform:translateX(-50%);width:min(540px,68%);display:flex;align-items:center;gap:8px;padding:8px;background:#091521ed;border:1px solid #34495b;border-radius:8px;box-shadow:0 4px 18px #0008}
+#assistant{position:absolute;z-index:650;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(540px,68%);display:flex;align-items:center;gap:8px;padding:8px;background:#091521f2;border:1px solid #34495b;border-radius:8px;box-shadow:0 4px 18px #0008;max-width:calc(100% - 24px)}
 #assistant input{flex:1;min-width:0;background:transparent;border:0;color:#d7e5ef;outline:0;font-size:12px}
 #assistant button{background:#e6c52e;border:0;border-radius:5px;padding:7px 13px;color:#171717;font-weight:800;cursor:pointer}
 #assistantPrompts{position:absolute;bottom:100%;left:0;right:0;display:flex;justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
@@ -208,13 +210,26 @@ map.createPane('darkBase');
 map.getPane('darkBase').style.zIndex = 200;
 map.getPane('darkBase').style.filter = 'invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)';
 const earthBases={
- dark:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{className:'yr-dark-tiles',attribution:'© OpenStreetMap contributors',maxZoom:19}),
+ dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',attribution:'© CARTO · © OpenStreetMap contributors',maxZoom:19}),
  satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}),
  hybrid:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:19}),
  topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Topographic map © Esri',maxZoom:19}),
- street:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{className:'yr-dark-tiles',attribution:'© OpenStreetMap contributors',maxZoom:19})
+ street:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19})
 };
 let activeEarthBase='dark';
+let baseFallbackUsed=false;
+const topoFallback=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Street map © Esri · © OpenStreetMap contributors',maxZoom:19});
+function attachBaseFallback(layer){
+ layer.off('tileerror');
+ layer.on('tileerror',function(){
+  if(baseFallbackUsed||!map.hasLayer(layer)||layer!==earthBases.dark)return;
+  baseFallbackUsed=true;
+  map.removeLayer(layer);
+  topoFallback.addTo(map);
+  document.getElementById('earthInfo').textContent='تعذر تحميل الخريطة الداكنة من المصدر الأساسي؛ تم التحويل تلقائياً إلى خريطة الشوارع البديلة من Esri.';
+ });
+}
+attachBaseFallback(earthBases.dark);
 earthBases.dark.addTo(map);
 // Dedicated pane for hybrid labels; create it before constructing its tile layer.
 map.createPane('geoLabels');
@@ -226,7 +241,10 @@ document.getElementById('satelliteToolsBtn').addEventListener('click',()=>docume
 document.querySelectorAll('input[name="earthBase"]').forEach(input=>input.addEventListener('change',()=>{
  const next=input.value;
  if(!earthBases[next]||next===activeEarthBase)return;
- map.removeLayer(earthBases[activeEarthBase]);
+ if(map.hasLayer(earthBases[activeEarthBase]))map.removeLayer(earthBases[activeEarthBase]);
+ if(map.hasLayer(topoFallback))map.removeLayer(topoFallback);
+ baseFallbackUsed=false;
+ attachBaseFallback(earthBases[next]);
  earthBases[next].addTo(map);
  activeEarthBase=next;
  
