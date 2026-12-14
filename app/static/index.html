@@ -105,6 +105,16 @@ body{overflow:hidden}
 #filterBar select,#filterBar button{background:#101d2b;border:1px solid #2b4359;color:#cfe3f5;padding:4px 8px;border-radius:4px;font-size:11px}
 #main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl} #map{direction:ltr}
 #map{flex:1;min-width:0;position:relative}
+#sentinelBox{border-top:1px solid #2b3b4b;margin-top:8px;padding-top:7px}
+.s2-title{font-size:10px;color:#69c9df;font-weight:700;margin-bottom:6px}
+.s2-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.s2-grid label{display:flex;flex-direction:column;gap:2px;font-size:9px;color:#9fb2c2}
+.s2-grid input{min-width:0;width:100%;background:#101d2b;color:#dce8f2;border:1px solid #33485b;border-radius:3px;padding:3px;font-size:10px}
+#s2Search{grid-column:1/-1;background:#15374a;border:1px solid #28718b;color:#d9f6ff;border-radius:4px;padding:6px;font-size:10px;cursor:pointer}
+#s2Status{font-size:9px;line-height:1.5;color:#a7b7c6;margin-top:6px}
+.s2-result{border-top:1px solid #263746;padding:6px 1px;font-size:9px;line-height:1.6;color:#c9d8e4}
+.s2-result a{color:#71d4ec;text-decoration:none;margin-inline-start:8px}
+.s2-result button{background:#203447;color:#dce8f2;border:1px solid #425a6e;border-radius:3px;padding:2px 5px;font-size:9px;cursor:pointer}
 #satellitePanel{position:absolute;z-index:625;right:12px;top:12px;width:260px;background:#080d14ed;border:1px solid #34495b;border-radius:6px;padding:8px;direction:rtl;color:#cbd9e5;font-size:11px;box-shadow:0 4px 14px #0008}
 #satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
 #satellitePanel button{background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:4px 7px;font-size:10px;cursor:pointer}
@@ -170,7 +180,7 @@ body{overflow:hidden}
 </nav>
 <div id="filterBar"><span>◷</span><select id="timeFilter"><option value="24">آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><select id="regionFilter"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><select id="categoryFilter"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="typeCount" style="margin-inline-start:auto;color:#9bb0c2">أنواع الأحداث 13 / 13</span></div>
 <div id="main">
-  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
+  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div><div id="sentinelBox"><div class="s2-title">Copernicus Sentinel‑2 · دقة 10م</div><div class="s2-grid"><label>من تاريخ<input id="s2Start" type="date"></label><label>إلى تاريخ<input id="s2End" type="date"></label><label>أقصى غيوم %<input id="s2Cloud" type="number" min="0" max="100" value="30"></label><button id="s2Search">ابحث عن صور للمنطقة الظاهرة</button></div><div id="s2Status">ابحث عن مشاهد Sentinel‑2 التي تغطي حدود الخريطة الحالية.</div><div id="s2Results"></div></div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">موجز الأحداث <small id="eventTotal">—</small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div class="sec-b"><div id="events"></div></div></div>
@@ -226,6 +236,40 @@ function updateSat(){
 document.getElementById('satToggle').addEventListener('click',()=>{satVisible=!satVisible;document.getElementById('satToggle').textContent=satVisible?'إخفاء الطبقة':'إظهار الطبقة';updateSat();});
 ['satDate','satCompareDate','satCompare','satSource'].forEach(id=>document.getElementById(id).addEventListener('change',updateSat));
 satSwipe.addEventListener('input',setSatSwipe);
+
+/* Sentinel-2 L2A catalogue search for current map bounds. Catalogue only; imagery preview/rendering is a later step. */
+const s2Layer=L.featureGroup().addTo(map);
+const s2Start=document.getElementById('s2Start'),s2End=document.getElementById('s2End');
+const isoDay=d=>d.toISOString().slice(0,10);
+s2End.value=isoDay(new Date());s2Start.value=isoDay(new Date(Date.now()-30*86400000));
+s2End.max=isoDay(new Date());s2Start.max=isoDay(new Date());
+function safeText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+async function searchSentinel2(){
+ const status=document.getElementById('s2Status'),results=document.getElementById('s2Results'),b=map.getBounds();
+ const bbox=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',');
+ status.textContent='جارٍ البحث في فهرس Copernicus عن المشاهد التي تغطي حدود الخريطة…';results.replaceChildren();s2Layer.clearLayers();
+ const params=new URLSearchParams({bbox,start:s2Start.value,end:s2End.value,max_cloud:document.getElementById('s2Cloud').value});
+ try{
+  const response=await fetch('/api/satellite/sentinel2/search?'+params.toString());
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||'تعذر البحث');
+  status.textContent='المصدر: '+data.source+' · Sentinel‑2 L2A · '+data.count+' مشهد · دقة النطاقات المرئية 10م. هذه نتائج فهرس وليست تحليلاً للتغير.';
+  if(!data.items.length){status.textContent+=' لم يعثر الفهرس على مشاهد مطابقة؛ جرّب توسيع المدة أو رفع حد الغيوم.';return;}
+  data.items.forEach((item,index)=>{
+   const cloud=item.cloud_cover==null?'غير متاح':Number(item.cloud_cover).toFixed(1)+'%';
+   const date=(item.datetime||'').replace('T',' ').replace('Z',' UTC');
+   const div=document.createElement('div');div.className='s2-result';
+   div.innerHTML='<b>'+safeText(date)+'</b><br>الغيوم: '+safeText(cloud)+' · '+safeText(item.platform||'Sentinel‑2')+'<br><span>'+safeText(item.id)+'</span>';
+   if(item.item_url){const a=document.createElement('a');a.href=item.item_url;a.target='_blank';a.rel='noopener';a.textContent='سجل المشهد';div.appendChild(a);}
+   if(item.thumbnail||item.visual){const a=document.createElement('a');a.href=item.thumbnail||item.visual;a.target='_blank';a.rel='noopener';a.textContent='معاينة';div.appendChild(a);}
+   if(item.geometry&&item.geometry.type&&item.geometry.coordinates){
+    const layer=L.geoJSON({type:'Feature',geometry:item.geometry,properties:{}},{style:{color:'#54d7ed',weight:1.5,fillOpacity:.035}});
+    layer.addTo(s2Layer);const fit=document.createElement('button');fit.textContent='إظهار التغطية';fit.addEventListener('click',()=>{if(layer.getBounds().isValid())map.fitBounds(layer.getBounds(),{maxZoom:10});});div.appendChild(fit);
+   }
+   results.appendChild(div);
+  });
+ }catch(error){status.textContent='تعذر البحث: '+error.message+' · تحقق من اتصال الخادم ثم أعد المحاولة.';}
+}
+document.getElementById('s2Search').addEventListener('click',searchSentinel2);
 /* ==== الأحداث ==== */
 const ETAG={missile:['صاروخ','#ffb020'],air:['طيران','#00e5ff'],drone:['مسيّرة','#2dff8a'],alert:['إنذار','#ff3b3b'],info:['معلومات','#4fc3f7']};
 function addEvent(type,title,desc){
