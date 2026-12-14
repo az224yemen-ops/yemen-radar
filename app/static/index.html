@@ -99,7 +99,7 @@ tr:hover td{background:#12253a}
 <div id="topbar">
   <div id="logo"><div class="dot"></div> YOSIN<span class="ar">Ar</span> <small style="font-size:10px;color:var(--dim);font-weight:400">GEOPOLITICAL INTELLIGENCE PLATFORM</small></div>
   <button class="tb-btn active" onclick="setMode(this,'all')">عرض شامل</button>
-  <button class="tb-btn" onclick="setMode(this,'air')">الطيران</button>
+  <button class="tb-btn" onclick="setMode(this,'air')">الطيران التجريبي</button>
   <button class="tb-btn" onclick="setMode(this,'drone')">المسيّرات</button>
   <button class="tb-btn" onclick="setMode(this,'missile')">الصواريخ</button>
   <button class="tb-btn" onclick="setMode(this,'sat')">الأقمار</button>
@@ -377,6 +377,7 @@ async function loadReal(){
 }
 loadReal();setInterval(loadReal,30000);
 </script>
+  <script src="/static/live-intel.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
