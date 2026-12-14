@@ -5,8 +5,49 @@ async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){i
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function validCoordinates(e){const lat=e?.latitude,lng=e?.longitude;if(lat===null||lat===undefined||lng===null||lng===undefined||String(lat).trim()===""||String(lng).trim()==="")return false;const a=Number(lat),b=Number(lng);return Number.isFinite(a)&&Number.isFinite(b)&&a>=-90&&a<=90&&b>=-180&&b<=180;}
-// يعتمد تسجيل الدخول على إرسال النموذج مباشرة إلى الخادم؛
- // يعيد الخادم توجيه المتصفح بعد ضبط Cookie الجلسة.
+// إزالة أي بيانات دخول قديمة من شريط العنوان دون إعادة إرسالها.
+if (location.search && /(?:^|[?&])(username|password)=/i.test(location.search)) {
+  history.replaceState(null, "", location.pathname);
+}
+// إرسال بيانات الدخول حصراً في جسم POST، وعدم وضعها في عنوان URL.
+const loginForm = $("#loginForm");
+if (loginForm) {
+  loginForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = loginForm.querySelector('button[type="submit"]');
+    const errorBox = $("#loginError");
+    button.disabled = true;
+    errorBox.textContent = "";
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        body: new FormData(loginForm),
+        credentials: "same-origin",
+        redirect: "follow"
+      });
+      if (!response.ok) {
+        let detail = "تعذر تسجيل الدخول";
+        try { detail = (await response.json()).detail || detail; } catch {}
+        throw new Error(detail);
+      }
+      const session = await fetch("/api/me", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      if (!session.ok) throw new Error("تم قبول البيانات لكن لم تُحفظ جلسة الدخول. أعد المحاولة.");
+      IS_ADMIN = true;
+      $("#login").classList.add("hide");
+      $("#app").classList.remove("hide");
+      document.body.classList.remove("guest");
+      await dashboard();
+    } catch (error) {
+      errorBox.textContent = error.message || "تعذر تسجيل الدخول";
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){
  try{
