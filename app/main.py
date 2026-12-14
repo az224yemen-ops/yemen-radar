@@ -496,7 +496,7 @@ def detect_city(text):
     for city, coords in CITY_COORDS.items():
         term = city.casefold()
         # Whole-token matching prevents accidental hits inside unrelated words.
-        pattern = r"(?<![\\w])" + re.escape(term) + r"(?![\\w])"
+        pattern = r"(?<!\\w)" + re.escape(term) + r"(?!\\w)"
         if re.search(pattern, text, flags=re.IGNORECASE):
             return coords
     return None
