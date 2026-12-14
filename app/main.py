@@ -214,7 +214,7 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
         raise HTTPException(401, "بيانات الدخول غير صحيحة")
     tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
     r = RedirectResponse("/admin", 303)
-    r.set_cookie("yr_session", tok, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=43200)
+    r.set_cookie("yr_session", tok, httponly=True, secure=True, samesite="lax", path="/", max_age=43200)
     return r
 
 @app.post("/api/logout")
