@@ -2,16 +2,16 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg: #070e18;
-  --panel: #101b29;
-  --panel2: #142438;
-  --line: #263a50;
-  --txt: #e8f0f7;
-  --muted: #91a5b9;
-  --green: #55d6b0;
-  --gold: #e1bd72;
-  --red: #e35d68;
-  --blue: #5da9e9;
+  --bg: #05090f;
+  --panel: #0b1420;
+  --panel2: #0e1a29;
+  --line: #1e3a52;
+  --txt: #cfe3f5;
+  --muted: #6d8aa5;
+  --green: #00e5c3;
+  --gold: #ffb020;
+  --red: #ff3b3b;
+  --blue: #4fc3f7;
 }
 
 * {
@@ -676,3 +676,25 @@ header.topbar {
     padding: 9px;
   }
 }
+
+
+/* YOSIN Ar identity alignment — admin UI only */
+body { background: radial-gradient(ellipse at 50% -20%, #10243a 0%, transparent 58%), var(--bg); }
+.topbar { background: linear-gradient(180deg,#0d1b2c,#081120); border-bottom-color: var(--line); }
+.brand strong { color: #e7f5ff; letter-spacing: .2px; }
+.brand small { color: #6d8aa5; }
+.logo { color: #00e5ff; border-color: #00e5ff; background: #0b2230; box-shadow: 0 0 14px #00e5ff22; }
+.ticker { background: linear-gradient(90deg,#081120,#0d1b2c); color: #ffb020; }
+.ticker span, .sidebar-heading, .eyebrow { color: #00e5c3; }
+.sidebar { background: #08121e; border-left-color: #1e3a52; }
+.sidebar button { color: #cfe3f5; }
+.sidebar button.sel, .sidebar button:hover { background: #102b40; border-color: #17617a; color: #fff; box-shadow: inset -2px 0 #00e5ff; }
+.workspace { background: transparent; }
+.stats article, .card, .panel, .form, .map-panel { background: linear-gradient(145deg,#0e1a29,#091522); border-color: #1e3a52; box-shadow: 0 8px 24px #0002; }
+.stats strong { color: #00e5c3; }
+button { border-color: #00bda8; }
+button:hover { box-shadow: 0 0 14px #00e5c322; }
+input:focus, select:focus, textarea:focus { border-color: #00e5ff !important; }
+#login { background: radial-gradient(circle at 50% 35%,#10243a,#05090f 72%) !important; }
+.login-box { background: #0b1420 !important; border-color: #1e3a52 !important; box-shadow: 0 22px 70px #0009; }
+.login-box button { background: #00e5c3 !important; color: #04131b !important; }
