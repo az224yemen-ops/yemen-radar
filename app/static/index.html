@@ -105,6 +105,15 @@ body{overflow:hidden}
 #filterBar select,#filterBar button{background:#101d2b;border:1px solid #2b4359;color:#cfe3f5;padding:4px 8px;border-radius:4px;font-size:11px}
 #main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl} #map{direction:ltr}
 #map{flex:1;min-width:0;position:relative}
+#satellitePanel{position:absolute;z-index:625;right:12px;top:12px;width:260px;background:#080d14ed;border:1px solid #34495b;border-radius:6px;padding:8px;direction:rtl;color:#cbd9e5;font-size:11px;box-shadow:0 4px 14px #0008}
+#satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
+#satellitePanel button{background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:4px 7px;font-size:10px;cursor:pointer}
+.sat-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.sat-controls label{display:flex;flex-direction:column;gap:3px;color:#9fb2c2;font-size:10px}
+.sat-controls input[type=date]{width:100%;min-width:0;background:#101d2b;color:#dce8f2;border:1px solid #33485b;border-radius:3px;padding:3px;font-size:10px}
+.sat-controls .sat-check{flex-direction:row;align-items:center}
+.sat-controls input[type=range]{width:100%}
+#satMeta{font-size:9px;color:#91a3b3;margin-top:7px;line-height:1.5}
 #eventLegend{position:absolute;z-index:620;left:12px;top:16px;width:188px;max-height:calc(100% - 105px);overflow:auto;background:#080d14eF;border:1px solid #303b46;border-radius:5px;padding:8px 9px;direction:ltr;box-shadow:0 5px 18px #0009}
 #eventLegend h4{font-size:11px;color:#aeb8c2;font-weight:600;margin:0 0 7px}
 .legend-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 3px;border:0;border-bottom:1px solid #202a34;background:transparent;color:#c8d0d8;text-align:left;font-size:11px;cursor:pointer}
@@ -151,7 +160,7 @@ body{overflow:hidden}
 </nav>
 <div id="filterBar"><span>◷</span><select id="timeFilter"><option value="24">آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><select id="regionFilter"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><select id="categoryFilter"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="typeCount" style="margin-inline-start:auto;color:#9bb0c2">أنواع الأحداث 13 / 13</span></div>
 <div id="main">
-  <div id="map"><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
+  <div id="map"><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة التاريخين</label><label>شفافية المقارنة <input id="satOpacity" type="range" min="0" max="100" value="55"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">موجز الأحداث <small id="eventTotal">—</small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div class="sec-b"><div id="events"></div></div></div>
@@ -169,6 +178,26 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'darkBase
 map.createPane('geoLabels');
 map.getPane('geoLabels').style.zIndex = 450;
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
+
+/* Public NASA GIBS daily imagery. This is broad-area context, not building-scale imagery. */
+map.createPane('satellitePane');map.getPane('satellitePane').style.zIndex=300;
+const satToday=new Date().toISOString().slice(0,10);
+const satOld=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+const satDate=document.getElementById('satDate'),satCompareDate=document.getElementById('satCompareDate');
+satDate.value=satToday;satCompareDate.value=satOld;satDate.max=satToday;satCompareDate.max=satToday;
+let satVisible=false,satCurrent=null,satPrevious=null;
+function satTile(date){return L.tileLayer('https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/'+date+'/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg',{pane:'satellitePane',tileSize:256,minZoom:0,maxZoom:9,opacity:.88,attribution:'Imagery © NASA GIBS / VIIRS SNPP',crossOrigin:true});}
+function updateSat(){if(satCurrent)map.removeLayer(satCurrent);if(satPrevious)map.removeLayer(satPrevious);satCurrent=null;satPrevious=null;
+ if(!satVisible)return;
+ const d=satDate.value;if(!d)return;
+ satCurrent=satTile(d).addTo(map);
+ if(document.getElementById('satCompare').checked&&satCompareDate.value){satPrevious=satTile(satCompareDate.value);satPrevious.setOpacity(Number(document.getElementById('satOpacity').value)/100);satPrevious.addTo(map);}
+ document.getElementById('satMeta').textContent='المصدر: NASA GIBS · VIIRS SNPP · تاريخ الصورة: '+d+(satPrevious?' · مقارنة مع '+satCompareDate.value:'')+' · الدقة التقريبية 250م/بكسل؛ لا تكفي لتقييم تفاصيل المباني.';
+}
+document.getElementById('satToggle').addEventListener('click',()=>{satVisible=!satVisible;document.getElementById('satToggle').textContent=satVisible?'إخفاء الطبقة':'إظهار الطبقة';updateSat();});
+['satDate','satCompareDate','satCompare','satOpacity'].forEach(id=>document.getElementById(id).addEventListener('change',updateSat));
+document.getElementById('satOpacity').addEventListener('input',updateSat);
+
 
 /* ==== الأحداث ==== */
 const ETAG={missile:['صاروخ','#ffb020'],air:['طيران','#00e5ff'],drone:['مسيّرة','#2dff8a'],alert:['إنذار','#ff3b3b'],info:['معلومات','#4fc3f7']};
