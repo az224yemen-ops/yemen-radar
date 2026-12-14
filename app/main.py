@@ -98,28 +98,51 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
-# ===== طبقة الطيران الحي: وسيط خادمي مع تخزين مؤقت =====
+# ===== طبقة الطيران الحي: ADSB.lol المجاني مع تخزين مؤقت =====
 AIRCRAFT_CACHE = {"data": None, "at": 0}
-AIRCRAFT_CACHE_TTL = 900  # 15 دقيقة لتقليل استهلاك رصيد OpenSky
-AIRCRAFT_TOKEN = {"value": None, "expires_at": 0}
+AIRCRAFT_CACHE_TTL = 900  # تحديث كل 15 دقيقة؛ 3 طلبات لكل دورة
 
-async def _opensky_access_token(client):
-    client_id = os.getenv("OPENSKY_CLIENT_ID", "").strip()
-    client_secret = os.getenv("OPENSKY_CLIENT_SECRET", "").strip()
-    if not client_id or not client_secret:
+# ثلاث دوائر تغطية متداخلة حول اليمن؛ حد واجهة ADSB.lol هو 250 ميلاً بحرياً.
+AIRCRAFT_REGIONS = (
+    (15.37, 44.19, 250),  # صنعاء
+    (12.78, 45.02, 250),  # عدن
+    (14.54, 49.12, 250),  # المكلا
+)
+
+def _adsb_altitude_m(value):
+    # ADS-B Exchange-compatible API returns barometric altitude in feet or "ground".
+    if isinstance(value, (int, float)):
+        return round(value * 0.3048, 1)
+    return None
+
+def _adsb_aircraft_state(ac):
+    try:
+        lat, lon = float(ac.get("lat")), float(ac.get("lon"))
+    except (TypeError, ValueError):
         return None
-    if AIRCRAFT_TOKEN["value"] and time.time() < AIRCRAFT_TOKEN["expires_at"] - 60:
-        return AIRCRAFT_TOKEN["value"]
-    response = await client.post(
-        "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token",
-        data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret},
-        headers={"Content-Type": "application/x-www-form-urlencoded"}
-    )
-    response.raise_for_status()
-    token_data = response.json()
-    AIRCRAFT_TOKEN["value"] = token_data["access_token"]
-    AIRCRAFT_TOKEN["expires_at"] = time.time() + int(token_data.get("expires_in", 1800))
-    return AIRCRAFT_TOKEN["value"]
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    # Ignore old position reports; never manufacture or interpolate aircraft positions.
+    try:
+        seen = float(ac.get("seen_pos", ac.get("seen", 9999)))
+    except (TypeError, ValueError):
+        seen = 9999
+    if seen > 120:
+        return None
+    try:
+        speed_ms = float(ac.get("gs")) * 0.514444 if ac.get("gs") is not None else None
+    except (TypeError, ValueError):
+        speed_ms = None
+    try:
+        heading = float(ac.get("track")) if ac.get("track") is not None else None
+    except (TypeError, ValueError):
+        heading = None
+    # Keep the OpenSky-compatible array shape consumed by the existing map layer.
+    return [
+        str(ac.get("hex") or ""), str(ac.get("flight") or "").strip(),
+        str(ac.get("r") or ""), None, None, lon, lat,
+        _adsb_altitude_m(ac.get("alt_baro")), None, speed_ms, heading
+    ]
 
 @app.get("/api/live/aircraft")
 async def live_aircraft():
@@ -127,31 +150,48 @@ async def live_aircraft():
     cached = AIRCRAFT_CACHE["data"]
     if cached and now - AIRCRAFT_CACHE["at"] < AIRCRAFT_CACHE_TTL:
         return {**cached, "cached": True, "status": "ok"}
-    params = {"lamin": 8, "lomin": 38, "lamax": 22, "lomax": 58}
     try:
-        async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
-            token = await _opensky_access_token(client)
-            headers = {"Authorization": f"Bearer {token}"} if token else {}
-            response = await client.get(
-                "https://opensky-network.org/api/states/all",
-                params=params, headers=headers
-            )
-            response.raise_for_status()
-            payload = response.json()
-        if not isinstance(payload, dict) or not isinstance(payload.get("states"), list):
-            raise ValueError("Invalid OpenSky response")
+        async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
+            requests = [
+                client.get(f"https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}")
+                for lat, lon, radius in AIRCRAFT_REGIONS
+            ]
+            responses = await asyncio.gather(*requests, return_exceptions=True)
+        states_by_hex = {}
+        successful_regions = 0
+        for response in responses:
+            if isinstance(response, Exception):
+                print("ADSB.LOL REGION ERROR:", repr(response))
+                continue
+            try:
+                response.raise_for_status()
+                payload = response.json()
+                aircraft = payload.get("ac", [])
+                if not isinstance(aircraft, list):
+                    continue
+                successful_regions += 1
+                for ac in aircraft:
+                    state = _adsb_aircraft_state(ac)
+                    if state and state[0]:
+                        states_by_hex[state[0]] = state
+            except Exception as exc:
+                print("ADSB.LOL RESPONSE ERROR:", repr(exc))
+        if successful_regions == 0:
+            raise HTTPException(502, "تعذر الاتصال بمصدر ADSB.lol")
         result = {
-            "time": payload.get("time"),
-            "states": payload["states"],
-            "source": "OpenSky Network",
-            "source_url": "https://opensky-network.org/",
+            "time": int(time.time()),
+            "states": list(states_by_hex.values()),
+            "source": "ADSB.lol",
+            "source_url": "https://www.adsb.lol/docs/open-data/api",
+            "license": "ODbL 1.0",
+            "coverage_regions": successful_regions,
             "fetched_at": datetime.now(timezone.utc).isoformat()
         }
         AIRCRAFT_CACHE["data"] = result
         AIRCRAFT_CACHE["at"] = time.time()
         return {**result, "cached": False, "status": "ok"}
     except Exception as exc:
-        print("OPENSKY PROXY ERROR:", repr(exc))
+        print("ADSB.LOL PROXY ERROR:", repr(exc))
         if cached:
             return {**cached, "cached": True, "status": "stale"}
         raise HTTPException(503, "مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات غير مؤكدة")
