@@ -109,7 +109,7 @@ tr:hover td{background:#12253a}
 <div id="main">
   <div id="map"></div>
   <div id="sidebar">
-    <div class="sec"><div class="sec-h">الطبقات الجيومكانية <small>LAYERS</small></div><div class="sec-b" id="layersBox"></div></div>
+    <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
       <div class="sec-b"><div id="events"></div></div></div>
   </div>
@@ -127,131 +127,6 @@ map.createPane('geoLabels');
 map.getPane('geoLabels').style.zIndex = 450;
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
 
-/* ==== تعريفات الطبقات ==== */
-const LAYERS = [
- {id:'bases',   name:'قواعد عسكرية',        color:'#ff3b3b', on:true},
- {id:'conflict',name:'مناطق النزاع',         color:'#ff7043', on:true},
- {id:'ports',   name:'موانئ وممرات',         color:'#4fc3f7', on:true},
- {id:'energy',  name:'بنية الطاقة',          color:'#ffd54f', on:true},
-];
-const groups = {};
-LAYERS.forEach(l=>{
-  groups[l.id]=L.layerGroup();
-  if(l.on) groups[l.id].addTo(map);
-});
-
-/* صندوق الطبقات */
-const lb=document.getElementById('layersBox');
-LAYERS.forEach(l=>{
-  const d=document.createElement('div');d.className='layer';
-  d.innerHTML=`<input type="checkbox" ${l.on?'checked':''} id="ck_${l.id}">
-    <div class="swatch" style="background:${l.color};box-shadow:0 0 6px ${l.color}"></div>${l.name}
-    <span class="cnt" id="cnt_${l.id}">0</span>`;
-  d.querySelector('input').onchange=e=> e.target.checked?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
-  lb.appendChild(d);
-});
-
-const rnd=(a,b)=>a+Math.random()*(b-a);
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
-
-/* ==== القواعد والنزاعات ==== */
-const HOTSPOTS=[
- {n:'أوكرانيا',lat:49.5,lng:32.0},{n:'شرق المتوسط',lat:33.5,lng:34.5},
- {n:'البحر الأحمر',lat:14.5,lng:42.5},{n:'السودان',lat:15.5,lng:30.0},
- {n:'الساحل الأفريقي',lat:15.0,lng:1.0},{n:'شبه الجزيرة الكورية',lat:39.0,lng:127.0},
- {n:'تايوان / مضيق',lat:24.0,lng:120.5},{n:'أمريكا اللاتينية',lat:-10.0,lng:-63.0}];
-HOTSPOTS.forEach(h=>{
-  L.circle([h.lat,h.lng],{radius:120000,color:'#ff7043',weight:1,fillOpacity:.18})
-   .bindPopup(`<div class="popup-card"><h4>🔥 ${h.n}</h4>منطقة نزاع نشط<br>الإحداثيات: <span class="mono">${fmt(h.lat)}, ${fmt(h.lng)}</span></div>`)
-   .addTo(groups.conflict);
-});
-const BASES=[['قاعدة العديد',25.1,51.3],['قاعدة إنجرليك',37.0,35.4],['رامشتاين',49.4,7.6],
- ['العديد البحرية',26.0,50.6],['دييغو غارسيا',-7.3,72.4],['أوكيناوا',26.3,127.8],
- ['قاعدة حميميم',35.1,35.9],['بوغنفيل',-6.3,155.5]];
-BASES.forEach(b=>{
-  L.marker([b[1],b[2]],{icon:L.divIcon({className:'',html:'<div style="color:#ff3b3b;font-size:13px">⬤</div>',iconSize:[12,12]})})
-   .bindPopup(`<div class="popup-card"><h4>⬤ ${b[0]}</h4>قاعدة عسكرية<br><span class="mono">${fmt(b[1])}, ${fmt(b[2])}</span></div>`)
-   .addTo(groups.bases);
-});
-
-/* ==== الطيران ==== */
-const TYPES=['مقاتلة','نقل عسكري','استطلاع','طائرة إنذار','مدني'];
-const CALLS=['YOS-01','FALCON-2','GHOST-7','RAPTOR-4','VULTURE-9','HERC-3','SENTRY-1','NOMAD-5'];
-let flights=[];
-function makeFlight(){
-  const s=pick(HOTSPOTS);
-  return {call:pick(CALLS)+Math.floor(rnd(10,99)),type:pick(TYPES),
-    lat:s.lat+rnd(-6,6),lng:s.lng+rnd(-8,8),
-    hdg:rnd(0,360),spd:rnd(6,14),alt:Math.floor(rnd(20,55))*1000,mkr:null};
-}
-function drawFlight(f){
-  const ic=L.divIcon({className:'',html:`<div class="plane-i" style="transform:rotate(${f.hdg}deg)">▲</div>`,iconSize:[18,18]});
-  if(f.mkr){f.mkr.setLatLng([f.lat,f.lng]);f.mkr.setIcon(ic);}
-  else f.mkr=L.marker([f.lat,f.lng],{icon:ic})
-    .bindPopup(()=>`<div class="popup-card"><h4>✈ ${f.call}</h4>النوع: ${f.type}<br>
-      الارتفاع: <span class="mono">${f.alt} ft</span><br>السرعة: <span class="mono">${Math.round(f.spd*10)} kt</span><br>
-      الإحداثيات: <span class="mono">${fmt(f.lat)}, ${fmt(f.lng)}</span></div>`).addTo(groups.air);
-}
-function stepFlights(){
-  flights.forEach(f=>{
-    const r=f.hdg*Math.PI/180;
-    f.lat+=Math.cos(r)*f.spd*0.02; f.lng+=Math.sin(r)*f.spd*0.02/ Math.cos(f.lat*Math.PI/180||1);
-    f.hdg+=rnd(-6,6);
-    if(Math.abs(f.lat)>85||Math.abs(f.lng)>180){f.lat=rnd(-40,55);f.lng=rnd(-30,120);}
-    drawFlight(f);
-  });
-}
-
-/* ==== المسيّرات ==== */
-const DMISSION=['استطلاع','هجومي','مراقبة حدود','استهداف دقيق'];
-let drones=[];
-function makeDrone(){const s=pick(HOTSPOTS);
-  return {id:'UAV-'+Math.floor(rnd(100,999)),msn:pick(DMISSION),
-    lat:s.lat+rnd(-4,4),lng:s.lng+rnd(-6,6),bat:Math.floor(rnd(40,98)),mkr:null,orbit:rnd(0,6)};}
-function drawDrone(d,i){
-  const a=Date.now()/4000+d.orbit;
-  const lat=d.lat+Math.sin(a)*0.6, lng=d.lng+Math.cos(a)*0.8;
-  const ic=L.divIcon({className:'',html:'<div style="color:#2dff8a;font-size:13px;filter:drop-shadow(0 0 5px #2dff8a)">⬢</div>',iconSize:[14,14]});
-  if(d.mkr){d.mkr.setLatLng([lat,lng]);}
-  else d.mkr=L.marker([lat,lng],{icon:ic}).bindPopup(()=>`<div class="popup-card"><h4>⬢ ${d.id}</h4>
-    المهمة: ${d.msn}<br>البطارية: <span class="mono">${d.bat}%</span><br>
-    الإحداثيات: <span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`).addTo(groups.drone);
-  return [lat,lng];
-}
-
-/* ==== الصواريخ ==== */
-function launchMissile(){
-  const s=pick(HOTSPOTS);
-  const tgt=[s.lat+rnd(-10,10), s.lng+rnd(-12,12)];
-  const pts=[]; for(let t=0;t<=1;t+=0.1){const b=Math.sin(t*Math.PI)*6;
-    pts.push([s.lat+(tgt[0]-s.lat)*t+b*rnd(-.3,.3), s.lng+(tgt[1]-s.lng)*t+b*rnd(-.3,.3)]);}
-  L.polyline(pts,{color:'#ffb020',weight:2,dashArray:'6 6',opacity:.9}).addTo(groups.missile);
-  const flash=L.marker(pts[pts.length-1],{icon:L.divIcon({className:'',html:'<div class="missile-flash" style="color:#ff3b3b;font-size:18px">✸</div>',iconSize:[20,20]})})
-    .bindPopup(`<div class="popup-card"><h4>✸ مسار صاروخي افتراضي</h4>نقطة الانطلاق: <span class="mono">${fmt(s.lat)}, ${fmt(s.lng)}</span><br>
-    الهدف التقديري: <span class="mono">${fmt(tgt[0])}, ${fmt(tgt[1])}</span></div>`).addTo(groups.missile);
-  setTimeout(()=>groups.missile.removeLayer(flash),30000);
-  setTimeout(()=>{groups.missile.eachLayer(l=>{if(l instanceof L.Polyline)groups.missile.removeLayer(l)});},60000);
-  addEvent('missile','محاكاة مسار صاروخي','مسار افتراضي من '+s.n+' إلى إحداثيات تجريبية');
-  document.getElementById('cnt_missile').textContent=groups.missile.getLayers().length;
-}
-
-/* ==== الأقمار ==== */
-const SATS=['YOS-SAT-1','EYE-9','ORBIT-X','KESTREL-3','HALO-7','NOVA-12'];
-const sats=SATS.map(n=>({n,alt:Math.floor(rnd(400,850)),ph:rnd(0,6.28),inc:rnd(-60,60)}));
-function drawSats(){
-  const t=Date.now()/60000;
-  groups.sat.clearLayers();
-  sats.forEach(s=>{
-    const lat=s.inc*Math.sin(t*2+s.ph), lng=(t*40+s.ph*57)%360-180;
-    L.circleMarker([lat,lng],{radius:3,color:'#c17bff',fillOpacity:.9})
-     .bindPopup(`<div class="popup-card"><h4>🛰 ${s.n}</h4>الارتفاع: <span class="mono">${s.alt} km</span><br>
-     المدار: <span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`).addTo(groups.sat);
-    L.polyline([[lat,lng],[lat+8,lng+8]],{color:'#c17bff',weight:1,opacity:.4}).addTo(groups.sat);
-  });
-  document.getElementById('cnt_sat').textContent=sats.length;
-}
-
 /* ==== الأحداث ==== */
 const ETAG={missile:['صاروخ','#ffb020'],air:['طيران','#00e5ff'],drone:['مسيّرة','#2dff8a'],alert:['إنذار','#ff3b3b'],info:['معلومات','#4fc3f7']};
 function addEvent(type,title,desc){
@@ -261,24 +136,6 @@ function addEvent(type,title,desc){
   e.innerHTML=`<span class="t">${now}</span><span class="tag" style="background:${tc}22;color:${tc};border:1px solid ${tc}">${tn}</span><span>${title} — ${desc}</span>`;
   const box=document.getElementById('events');
   box.prepend(e); while(box.children.length>40)box.lastChild.remove();
-}
-
-/* ==== الجداول ==== */
-function refreshTables(){
-  const at=document.getElementById('airTable');
-  at.innerHTML='<tr><th>النداء</th><th>النوع</th><th>الارتفاع</th></tr>'+
-    flights.map(f=>`<tr><td>${f.call}</td><td>${f.type}</td><td>${f.alt}</td></tr>`).join('');
-  document.getElementById('airCnt').textContent=flights.length;
-  const dt=document.getElementById('droneTable');
-  dt.innerHTML='<tr><th>المعرف</th><th>المهمة</th><th>البطارية</th></tr>'+
-    drones.map(d=>`<tr><td>${d.id}</td><td>${d.msn}</td><td>${d.bat}%</td></tr>`).join('');
-  document.getElementById('droneCnt').textContent=drones.length;
-  const st=document.getElementById('satTable');
-  st.innerHTML='<tr><th>القمر</th><th>خط الطول</th><th>الارتفاع</th></tr>'+
-    sats.map(s=>{const lng=((Date.now()/60000*40+s.ph*57)%360-180).toFixed(1);
-      return `<tr><td>${s.n}</td><td>${lng}°E</td><td>${s.alt}</td></tr>`;}).join('');
-  document.getElementById('cnt_air').textContent=flights.length;
-  document.getElementById('cnt_drone').textContent=drones.length;
 }
 
 /* ==== شريط الأخبار: عناوين قاعدة المرصد فقط ==== */
@@ -305,31 +162,6 @@ async function refreshNewsTicker(){
 refreshNewsTicker();
 setInterval(refreshNewsTicker,60000);
 
-/* ==== الساعة والتهديد ==== */
-setInterval(()=>{document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25)+' UTC';},1000);
-function setThreat(v,label){document.getElementById('threatFill').style.width=v+'%';
-  document.getElementById('threatTxt').textContent='مستوى: '+label;}
-
-/* ==== أوضاع العرض ==== */
-function setMode(btn,mode){
-  document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  LAYERS.forEach(l=>{
-    const show=mode==='all' || l.id===mode;
-    const checkbox=document.getElementById('ck_'+l.id);
-    if(checkbox)checkbox.checked=show;
-    if(show)groups[l.id].addTo(map);else map.removeLayer(groups[l.id]);
-  });
-  addEvent('info','وضع العرض',btn.textContent);
-}
-
-/* ==== زر الإنذار ==== */
-
-/* ==== التهيئة والحلقة الرئيسية ==== */
-addEvent('info','تشغيل المنصة','تم تفعيل مصادر البيانات الفعلية المتاحة فقط');
-</script>
-
-<script>
 /* ===== جسر البيانات الحقيقية من خادم مرصد اليمن ===== */
 const CAT_STYLE={'أمن':['#ff3b3b','رصد أمن'],'زلازل':['#ff7043','زلازل'],'أخبار':['#00e5ff','رصد'],'سياسة':['#c17bff','سياسة'],'إنساني':['#2dff8a','إنساني'],'اقتصاد':['#ffd54f','اقتصاد'],'عام':['#4fc3f7','رصد']};
 const realLayer=L.layerGroup().addTo(map);
