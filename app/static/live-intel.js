@@ -1,12 +1,11 @@
-/* YOSIN Ar — OpenSky public ADS-B display. Source data only; no synthetic tracks. */
+/* YOSIN Ar — ADSB.lol live ADS-B display. Source data only; no synthetic tracks. */
 (function(){
   if(typeof L==="undefined"||typeof map==="undefined")return;
   var layer=L.layerGroup().addTo(map),enabled=true,busy=false;
-  var bounds={lamin:8,lomin:38,lamax:22,lomax:58};
   var panel=L.control({position:"bottomright"});
   panel.onAdd=function(){
     var el=L.DomUtil.create("div","yr-adsb-panel");
-    el.innerHTML='<div class="yr-adsb-card"><b>✈ الطيران المرصود — ADS-B</b><div id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</div><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://opensky-network.org/" target="_blank" rel="noopener">OpenSky Network</a></small></div>';
+    el.innerHTML='<div class="yr-adsb-card"><b>✈ الطيران المرصود — ADS-B</b><div id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</div><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">ADSB.lol</a> · بيانات مفتوحة ODbL 1.0</small></div>';
     L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el;
   };panel.addTo(map);
   var css=document.createElement("style");
@@ -15,7 +14,7 @@
   function status(s){var e=document.getElementById("yrAdsbStatus");if(e)e.textContent=s;}
   function safe(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
   async function refresh(){
-    if(busy)return;busy=true;status("جارٍ جلب بيانات المصدر…");
+    if(busy)return;busy=true;status("جارٍ جلب بيانات ADSB.lol…");
     try{
       var response=await fetch("/api/live/aircraft",{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
@@ -26,12 +25,13 @@
         var lat=Number(s[6]),lon=Number(s[5]);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
         var hdg=Number.isFinite(s[10])?s[10]:0;
         var icon=L.divIcon({className:"",html:'<span class="yr-adsb-plane" style="display:block;transform:rotate('+hdg+'deg)">▲</span>',iconSize:[20,20],iconAnchor:[10,10]});
-        var pop='<div class="popup-card"><b>✈ '+safe((s[1]||"").trim()||s[0])+'</b><br>بلد التسجيل: '+safe(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(s[7])+" م")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(s[9]*3.6)+" كم/س")+'<br><small>OpenSky ADS-B · ICAO24: '+safe(s[0])+'</small></div>';
+        var pop='<div class="popup-card"><b>✈ '+safe((s[1]||"").trim()||s[0])+'</b><br>التسجيل: '+safe(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(s[7])+" م")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(s[9]*3.6)+" كم/س")+'<br><small>ADSB.lol · ICAO24: '+safe(s[0])+'</small></div>';
         L.marker([lat,lon],{icon:icon}).bindPopup(pop).addTo(layer);count++;
       });
       if(!enabled)map.removeLayer(layer);
-      status(count+" طائرة مستقبلة · "+(data.cached?"بيانات مخزنة مؤقتاً":"تحديث من المصدر")+" · "+(data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"")+(data.status==="stale"?" · آخر بيانات متاحة":""));
-    }catch(err){status("تعذر الوصول إلى مصدر الطيران عبر الخادم. لن نعرض مواقع طائرات وهمية.");}
+      var stamp=data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"";
+      status(count+" طائرة مرصودة · "+(data.cached?"بيانات مخزنة مؤقتاً":"تحديث من المصدر")+" · "+stamp+(data.status==="stale"?" · آخر بيانات متاحة":""));
+    }catch(err){status("تعذر الوصول إلى مصدر ADSB.lol. لن نعرض مواقع طائرات وهمية.");}
     finally{busy=false;}
   }
   document.addEventListener("change",function(e){if(e.target&&e.target.id==="yrAdsbToggle"){enabled=e.target.checked;enabled?layer.addTo(map):map.removeLayer(layer);}});
