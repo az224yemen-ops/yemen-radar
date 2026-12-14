@@ -130,17 +130,18 @@ async function loadEvents(){
  const category=$("#eventCategory")?.value||"", status=$("#eventStatus")?.value||"";
  rows=rows.filter(e=>(!category||e.category===category)&&(!status||e.status===status));
  $("#eventTable").innerHTML=`
- <div class="table"><table><thead><tr>
+ <div class="table-meta">عدد النتائج: <strong>${rows.length}</strong></div>
+ <table><thead><tr>
  <th>العنوان والمصدر</th><th>الدولة / الموقع</th><th>التصنيف</th><th>الثقة</th><th>الحالة</th><th>تاريخ النشر</th><th>إجراء</th>
  </tr></thead><tbody>
- ${rows.map(e=>`<tr>
- <td><div class="event-title-text">${esc(e.title)}</div><small>${esc(e.source_name||"مصدر غير محدد")}</small></td>
+ ${rows.map(e=>{const sourceLink=e.source_url&&/^https?:\\/\\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"";return `<tr>
+ <td><div class="event-title-text">${esc(e.title)}</div><small>${esc(e.source_name||"مصدر غير محدد")}</small>${sourceLink?`<br><small>${sourceLink}</small>`:""}</td>
  <td>${esc(e.country||"—")}<br><small>${esc(e.location||"")}</small></td>
  <td>${esc(e.category||"—")}</td><td>${esc(e.confidence||"غير محدد")}</td>
  <td>${esc(e.status||"قيد المراجعة")}</td><td>${esc(e.published_at||"—")}</td>
  <td class="event-actions"><button onclick="editEvent(${e.id})">تعديل</button><button class="muted" onclick="removeEvent(${e.id})">حذف</button></td>
- </tr>`).join("")||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>'}
- </tbody></table></div>`;
+ </tr>`}).join("")||'<tr><td colspan="7">لا توجد نتائج مطابقة.</td></tr>'}
+ </tbody></table>`;
 }
 $("#search").oninput=()=>loadEvents();
 $("#eventCategory")?.addEventListener("change",loadEvents);
