@@ -29,6 +29,20 @@ def clean_html(value):
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
 
+def is_yemen_relevant(text):
+    text = (text or "").casefold()
+    keywords = (
+        "اليمن", "اليمنية", "اليمنيون", "اليمنيين", "يمني", "يمينية",
+        "صنعاء", "عدن", "الحديدة", "تعز", "مأرب", "حضرموت", "شبوة",
+        "أبين", "لحج", "الضالع", "صعدة", "الجوف", "المهرة", "سقطرى",
+        "الحوثي", "الحوثيين", "أنصار الله", "باب المندب", "خليج عدن",
+        "البحر الأحمر", "الساحل الغربي", "الحكومة اليمنية", "مجلس القيادة",
+        "yemen", "yemeni", "houthis", "houthi", "sanaa", "sana'a",
+        "aden", "hodeidah", "hudaydah", "taiz", "marib", "hadramout",
+        "shabwa", "saada", "bab el-mandeb", "gulf of aden"
+    )
+    return any(word in text for word in keywords)
+
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME").strip()
 SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
@@ -233,7 +247,8 @@ def dashboard(s: Session = Depends(get_db)):
             "sources": s.scalar(select(func.count(Source.id))) or 0,
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
-            "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+            "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+                       if is_yemen_relevant(x.title + " " + (x.summary or ""))][:10]}
 
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
@@ -407,9 +422,8 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
 @app.post("/api/ingest/rss")
 async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     feeds = [
-        ("Google News - Yemen Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"),
-        ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en"),
-        ("Google News - Middle East", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar"),
+        ("Google News - Yemen Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86+OR+%D8%B5%D9%86%D8%B9%D8%A7%D8%A1+OR+%D8%B9%D8%AF%D9%86+OR+%D8%A7%D9%84%D8%AD%D9%88%D8%AB%D9%8A%D9%8A%D9%86+OR+%D8%A7%D9%84%D8%A8%D8%AD%D8%B1+%D8%A7%D9%84%D8%A3%D8%AD%D9%85%D8%B1&hl=ar&gl=YE&ceid=YE:ar"),
+        ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Yemeni+OR+Houthi+OR+%22Gulf+of+Aden%22+OR+%22Bab+el-Mandeb%22&hl=en-US&gl=US&ceid=US:en"),
     ]
     added = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
@@ -421,6 +435,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
                     if not url or not title: continue
                     summary = clean_html(a.get("summary", ""))[:5000]
+                    if not is_yemen_relevant(title + " " + summary):
+                        continue
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
                     if existing_event:
