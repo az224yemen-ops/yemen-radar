@@ -2,6 +2,13 @@
 (function(){
   if(typeof L==="undefined"||typeof map==="undefined")return;
   var layer=L.layerGroup().addTo(map),enabled=true,busy=false;
+  window.toggleRealAircraft=function(btn){
+    enabled=!enabled;
+    if(enabled){layer.addTo(map);status("جارٍ تحديث بيانات الحركة الجوية الحقيقية…");refresh();}
+    else{map.removeLayer(layer);status("تم إخفاء طبقة الطيران الحقيقي");}
+    var toggle=document.getElementById("yrAdsbToggle");if(toggle)toggle.checked=enabled;
+    if(btn)btn.textContent=enabled?"إخفاء الحركة الجوية":"تتبع الحركة الجوية";
+  };
   var panel=L.control({position:"bottomright"});
   panel.onAdd=function(){
     var el=L.DomUtil.create("div","yr-adsb-panel");
