@@ -98,6 +98,65 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
+# ===== طبقة الطيران الحي: وسيط خادمي مع تخزين مؤقت =====
+AIRCRAFT_CACHE = {"data": None, "at": 0}
+AIRCRAFT_CACHE_TTL = 900  # 15 دقيقة لتقليل استهلاك رصيد OpenSky
+AIRCRAFT_TOKEN = {"value": None, "expires_at": 0}
+
+async def _opensky_access_token(client):
+    client_id = os.getenv("OPENSKY_CLIENT_ID", "").strip()
+    client_secret = os.getenv("OPENSKY_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        return None
+    if AIRCRAFT_TOKEN["value"] and time.time() < AIRCRAFT_TOKEN["expires_at"] - 60:
+        return AIRCRAFT_TOKEN["value"]
+    response = await client.post(
+        "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token",
+        data={"grant_type": "client_credentials", "client_id": client_id, "client_secret": client_secret},
+        headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
+    response.raise_for_status()
+    token_data = response.json()
+    AIRCRAFT_TOKEN["value"] = token_data["access_token"]
+    AIRCRAFT_TOKEN["expires_at"] = time.time() + int(token_data.get("expires_in", 1800))
+    return AIRCRAFT_TOKEN["value"]
+
+@app.get("/api/live/aircraft")
+async def live_aircraft():
+    now = time.time()
+    cached = AIRCRAFT_CACHE["data"]
+    if cached and now - AIRCRAFT_CACHE["at"] < AIRCRAFT_CACHE_TTL:
+        return {**cached, "cached": True, "status": "ok"}
+    params = {"lamin": 8, "lomin": 38, "lamax": 22, "lomax": 58}
+    try:
+        async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+            token = await _opensky_access_token(client)
+            headers = {"Authorization": f"Bearer {token}"} if token else {}
+            response = await client.get(
+                "https://opensky-network.org/api/states/all",
+                params=params, headers=headers
+            )
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("states"), list):
+            raise ValueError("Invalid OpenSky response")
+        result = {
+            "time": payload.get("time"),
+            "states": payload["states"],
+            "source": "OpenSky Network",
+            "source_url": "https://opensky-network.org/",
+            "fetched_at": datetime.now(timezone.utc).isoformat()
+        }
+        AIRCRAFT_CACHE["data"] = result
+        AIRCRAFT_CACHE["at"] = time.time()
+        return {**result, "cached": False, "status": "ok"}
+    except Exception as exc:
+        print("OPENSKY PROXY ERROR:", repr(exc))
+        if cached:
+            return {**cached, "cached": True, "status": "stale"}
+        raise HTTPException(503, "مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات غير مؤكدة")
+
+
 MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
 
 @app.get("/", response_class=HTMLResponse)
