@@ -133,6 +133,8 @@ tr:hover td{background:#12253a}
 const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar OSINT',maxZoom:12}).addTo(map);
+// Country borders and geographic labels over the dark basemap
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{ attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
 
 /* ==== تعريفات الطبقات ==== */
 const LAYERS = [
