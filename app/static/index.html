@@ -115,7 +115,7 @@ body{overflow:hidden}
 .s2-result{border-top:1px solid #263746;padding:6px 1px;font-size:9px;line-height:1.6;color:#c9d8e4}
 .s2-result a{color:#71d4ec;text-decoration:none;margin-inline-start:8px}
 .s2-result button{background:#203447;color:#dce8f2;border:1px solid #425a6e;border-radius:3px;padding:2px 5px;font-size:9px;cursor:pointer}
-#satellitePanel{position:absolute;z-index:625;right:12px;top:12px;width:260px;background:#080d14ed;border:1px solid #34495b;border-radius:6px;padding:8px;direction:rtl;color:#cbd9e5;font-size:11px;box-shadow:0 4px 14px #0008}
+#satellitePanel{position:absolute;z-index:625;right:12px;top:12px;width:245px;max-height:calc(100% - 90px);overflow:auto;background:#080d14e8;border:1px solid #34495b;border-radius:6px;padding:7px;direction:rtl;color:#cbd9e5;font-size:10px;box-shadow:0 4px 14px #0008;backdrop-filter:blur(5px)}
 #satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
 #satellitePanel button{background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:4px 7px;font-size:10px;cursor:pointer}
 .sat-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
@@ -200,18 +200,26 @@ const earthBases={
  topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{pane:'darkBase',attribution:'Topographic map © Esri',maxZoom:19}),
  street:L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'darkBase',attribution:'© OpenStreetMap contributors',maxZoom:19})
 };
-let activeEarthBase='dark';earthBases.dark.addTo(map);\nconst earthLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95});earthLabels.addTo(map);\ndocument.getElementById('earthLayersBtn').addEventListener('click',()=>document.getElementById('earthExplorer').classList.toggle('open'));document.getElementById('earthClose').addEventListener('click',()=>document.getElementById('earthExplorer').classList.remove('open'));
-document.querySelectorAll('input[name="earthBase"]').forEach(input=>input.addEventListener('change',()=>{
- const next=input.value;if(!earthBases[next]||next===activeEarthBase)return;
- map.removeLayer(earthBases[activeEarthBase]);earthBases[next].addTo(map);activeEarthBase=next;
- map.getPane('darkBase').style.filter=next==='dark'?'invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)':'none';
- const info={dark:'خريطة داكنة · OpenStreetMap',satellite:'صور أقمار / جوية مرئية · Esri World Imagery · تاريخ الالتقاط يختلف حسب المنطقة ولا يضمن أحدث يوم.',topo:'طبقة تضاريس وارتفاعات وطرق · Esri World Topographic Map',street:'شوارع وحدود وطرق · OpenStreetMap'};
- document.getElementById('earthInfo').textContent=info[next];setTimeout(()=>map.invalidateSize(),100);
-}));
-// Labels and borders are toggled only in hybrid basemap mode.
+let activeEarthBase='dark';
+earthBases.dark.addTo(map);
+// Dedicated pane for hybrid labels; create it before constructing its tile layer.
 map.createPane('geoLabels');
-map.getPane('geoLabels').style.zIndex = 450;
-
+map.getPane('geoLabels').style.zIndex=450;
+const earthLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95});
+document.getElementById('earthLayersBtn').addEventListener('click',()=>document.getElementById('earthExplorer').classList.toggle('open'));
+document.getElementById('earthClose').addEventListener('click',()=>document.getElementById('earthExplorer').classList.remove('open'));
+document.querySelectorAll('input[name="earthBase"]').forEach(input=>input.addEventListener('change',()=>{
+ const next=input.value;
+ if(!earthBases[next]||next===activeEarthBase)return;
+ map.removeLayer(earthBases[activeEarthBase]);
+ earthBases[next].addTo(map);
+ activeEarthBase=next;
+ map.getPane('darkBase').style.filter=next==='dark'?'invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)':'none';
+ if(next==='hybrid'){earthLabels.addTo(map);}else if(map.hasLayer(earthLabels)){map.removeLayer(earthLabels);}
+ const info={dark:'خريطة داكنة · OpenStreetMap',satellite:'صور فضائية / جوية · Esri World Imagery؛ تاريخ الالتقاط يختلف حسب المنطقة.',hybrid:'صور فضائية مع أسماء الدول والحدود · Esri.',topo:'تضاريس وارتفاعات وطرق · Esri World Topographic Map',street:'شوارع وحدود وطرق · OpenStreetMap'};
+ document.getElementById('earthInfo').textContent=info[next];
+ setTimeout(()=>map.invalidateSize(),120);
+}));
 /* NASA GIBS date-aware imagery with a true left/right swipe comparison. */
 map.createPane('satelliteCurrentPane');map.getPane('satelliteCurrentPane').style.zIndex=300;
 map.createPane('satellitePreviousPane');map.getPane('satellitePreviousPane').style.zIndex=301;
