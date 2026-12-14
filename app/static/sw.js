@@ -1,5 +1,6 @@
-const CACHE_NAME = "yosin-ar-static-v1";
-const CORE_ASSETS = ["/static/manifest.json", "/static/yosin-icon.svg"];
+const CACHE_NAME = "yosin-ar-static-v2";
+const CORE_ASSETS = ["/static/manifest.json", "/static/yosin-icon.svg",
+  "/static/live-intel.js"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));
