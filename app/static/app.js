@@ -52,7 +52,7 @@ $$("aside button[data-view]").forEach(b=>{
     }).setView([15.5, 45.5], 5);
 
     L.tileLayer(
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+  "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
   {
     attribution: "Tiles © Esri",
     maxZoom: 19
@@ -73,7 +73,7 @@ async function initLiveMap(){
   if(!liveMap){
     liveMap = L.map("liveMap").setView([15.5,45.5],5);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    L.tileLayer("https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{
       attribution:"© OpenStreetMap"
     }).addTo(liveMap);
 
