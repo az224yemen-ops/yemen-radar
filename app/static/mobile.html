@@ -147,6 +147,8 @@ const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
 const map=L.map('map',{zoomControl:false}).setView([24,45],3);
 L.control.zoom({position:'topright'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar',maxZoom:12}).addTo(map);
+// Country borders and geographic labels over the dark basemap
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{ attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
 const LAYERS=[
  {id:'bases',ar:'قواعد عسكرية',en:'Military Bases',color:'#ff3b3b'},
  {id:'conflict',ar:'مناطق النزاع',en:'Conflict Zones',color:'#ff7043'},
