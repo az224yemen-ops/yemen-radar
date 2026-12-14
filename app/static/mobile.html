@@ -71,6 +71,11 @@ td{padding:5px 3px;border:1px solid #14263a;text-align:center}
 @keyframes flash{50%{opacity:.2}}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:#1e3a52;border-radius:3px}
 </style>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#05090f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/static/yosin-icon.svg">
 </head>
 <body>
 <div id="map"></div>
@@ -312,5 +317,12 @@ async function loadReal(){
 }
 loadReal();setInterval(loadReal,30000);
 </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(error => console.warn("PWA service worker:", error));
+      });
+    }
+  </script>
 </body>
 </html>
