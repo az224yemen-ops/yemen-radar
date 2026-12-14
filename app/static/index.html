@@ -114,16 +114,16 @@ tr:hover td{background:#12253a}
   <div id="map"></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">الطبقات الجيومكانية <small>LAYERS</small></div><div class="sec-b" id="layersBox"></div></div>
-    <div class="sec"><div class="sec-h">الأقمار الصناعية <small id="satCnt">0</small></div>
+    <div class="sec"><div class="sec-h">الأقمار — محاكاة <small id="satCnt">0</small></div>
       <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="satTable">
-      <tr><th>القمر</th><th>خط الطول</th><th>الارتفاع</th></tr></table></div></div>
+      <tr><th>معرّف افتراضي</th><th>خط الطول</th><th>ارتفاع افتراضي</th></tr></table></div></div>
     <div class="sec"><div class="sec-h">طيران المحاكاة <small id="airCnt">0</small></div>
       <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="airTable">
-      <tr><th>النداء</th><th>النوع</th><th>الارتفاع</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">المسيّرات <small id="droneCnt">0</small></div>
+      <tr><th>نداء افتراضي</th><th>نوع تجريبي</th><th>ارتفاع افتراضي</th></tr></table></div></div>
+    <div class="sec"><div class="sec-h">المسيّرات — محاكاة <small id="droneCnt">0</small></div>
       <div class="sec-b" style="max-height:130px;overflow-y:auto"><table id="droneTable">
-      <tr><th>المعرف</th><th>المهمة</th><th>البطارية</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">مرصد الأحداث الأمنية <small>LIVE</small></div>
+      <tr><th>معرّف افتراضي</th><th>مهمة تجريبية</th><th>بطارية افتراضية</th></tr></table></div></div>
+    <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
       <div class="sec-b"><div id="events"></div></div></div>
   </div>
 </div>
@@ -344,7 +344,7 @@ function sosMode(){
   sos=!sos;
   const b=document.getElementById('sos');
   b.style.background=sos?'linear-gradient(180deg,#333,#111)':'';
-  b.textContent=sos?'إلغاء الإنذار':'⚠ إنذار أحمر';
+  b.textContent=sos?'إلغاء الإنذار التجريبي':'⚠ إنذار تجريبي';
   setThreat(sos?92:45, sos?'حرج':'معتدل');
   addEvent('alert',sos?'تم رفع مستوى الإنذار إلى الأحمر':'تم إلغاء الإنذار الأحمر','غرفة العمليات المركزية');
 }
@@ -363,8 +363,8 @@ setInterval(refreshTables,3000);
 setInterval(launchMissile,18000);
 setInterval(()=>{
   const f=pick(flights);
-  addEvent('air','تحديث مسار',`${f.call} عند ${fmt(f.lat)} ${fmt(f.lng)}`);
-  if(Math.random()<.3)addEvent('drone','تغيير مسار',pick(drones).id+' غيّرت ارتفاع التحليق');
+  addEvent('air','تحديث مسار افتراضي',`${f.call} عند ${fmt(f.lat)} ${fmt(f.lng)} — محاكاة`);
+  if(Math.random()<.3)addEvent('drone','تغيير مسار افتراضي',pick(drones).id+' — محاكاة فقط');
   setThreat(sos?90:Math.floor(rnd(30,65)), sos?'حرج':pick(['منخفض','معتدل','مرتفع']));
 },7000);
 </script>
