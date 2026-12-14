@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091522">
+  <title>إدارة مرصد اليمن | YR Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    .guest .admin-only{display:none!important}
+    .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
+    #login{position:fixed;inset:0;z-index:9999;background:#091522;display:flex;align-items:center;justify-content:center}
+    .login-box{background:#0e1528;border:1px solid #26345a;border-radius:12px;padding:28px;width:320px}
+    .login-box label{display:block;margin-bottom:10px;font-size:12px}
+    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #26345a;background:#0b1122;color:#dbe4f5}
+    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#f5b942;color:#0a0f1c;font-weight:800;cursor:pointer}
+  </style>
+</head>
+<body>
+
+<div id="login">
+  <form id="loginForm" class="login-box">
+    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">YR · مرصد اليمن</div>
+    <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">لوحة الإدارة — YEMEN RADAR ADMIN</div>
+    <label>اسم المستخدم
+      <input name="username" required autocomplete="username">
+    </label>
+    <label>كلمة المرور
+      <input name="password" type="password" required autocomplete="current-password">
+    </label>
+    <button type="submit">دخول إلى لوحة الإدارة</button>
+    <small id="loginError" style="color:#ff4d5e"></small>
+  </form>
+</div>
+
+<div id="app" class="hide">
+
+  <header class="topbar">
+    <div class="brand">
+      <b class="logo">YR</b>
+      <div>
+        <strong>مرصد اليمن — الإدارة</strong>
+        <small>YEMEN RADAR ADMIN PANEL</small>
+      </div>
+    </div>
+    <div class="top-status">
+      <span class="status-dot"></span>
+      <span>لوحة التحرير</span>
+      <a href="/" style="color:#3dd6e0;font-size:12px;margin:0 8px">← العودة للمنصة العامة</a>
+      <button id="logout" class="out">خروج</button>
+    </div>
+  </header>
+
+  <div class="ticker">
+    <span>YR MONITOR · ADMIN</span>
+    المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-heading">مساحة العمل</div>
+      <button data-view="home" class="sel">◫ نظرة عامة</button>
+      <button data-view="events">◈ قاعدة الأحداث</button>
+      <button data-view="verify">✓ مركز التحقق</button>
+      <button data-view="sources">▤ المصادر</button>
+      <button data-view="alerts">♢ التنبيهات</button>
+      <button data-view="analysis">⌁ مركز التحليل</button>
+      <button data-view="admin">⚙ الإدارة</button>
+      <div class="sidebar-note">
+        <small>منهجية المرصد</small>
+        <p>افصل الوقائع عن الادعاءات، ودوّن فجوات المعلومات، ولا تعتمد على مصدر منفرد.</p>
+      </div>
+      <div class="sidebar-footer">YR · OPEN SOURCE INTELLIGENCE</div>
+    </aside>
+
+    <main class="workspace">
+
+      <section id="home" class="view">
+        <div class="page-heading">
+          <div>
+            <small class="eyebrow">INTELLIGENCE OVERVIEW</small>
+            <h1>صورة المشهد</h1>
+            <p>لوحة الرصد الجغرافي ومتابعة التطورات</p>
+          </div>
+          <div class="actions">
+            <button id="ingestRss">استيراد RSS</button>
+            <button id="ingestUSGS">استيراد زلازل USGS</button>
+            <button id="ingest">استيراد GDELT</button>
+          </div>
+        </div>
+
+        <div class="stats">
+          <article><span>إجمالي الأحداث</span><strong id="nEvents">0</strong></article>
+          <article><span>المصادر المسجلة</span><strong id="nSources">0</strong></article>
+          <article><span>عمليات التحقق</span><strong id="nVerify">0</strong></article>
+          <article><span>التنبيهات المفتوحة</span><strong id="nAlerts">0</strong></article>
+        </div>
+
+        <div class="section-heading">
+          <div>
+            <small class="eyebrow">GEOSPATIAL INTELLIGENCE</small>
+            <h2>الخريطة الجغرافية</h2>
+          </div>
+          <span class="tag">الرصد الإقليمي</span>
+        </div>
+
+        <div class="map-panel"><div id="map"></div></div>
+
+        <div class="section-heading">
+          <div><small class="eyebrow">LATEST REPORTS</small><h2>أحدث الأحداث</h2></div>
+        </div>
+        <div id="latest" class="cards"></div>
+      </section>
+
+      <section id="events" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">EVENT DATABASE</small><h1>قاعدة الأحداث</h1><p>إدارة ومراجعة الأحداث المسجلة</p></div>
+          <button id="newEvent">＋ إضافة حدث</button>
+        </div>
+        <div class="toolbar">
+          <input id="search" placeholder="ابحث في الأحداث...">
+          <a href="/api/export.csv">تصدير CSV</a>
+        </div>
+        <div id="eventTable" class="table"></div>
+
+        <form id="eventForm" class="form hide">
+          <h3>بيانات الحدث</h3>
+          <input type="hidden" name="id">
+          <label>العنوان<input name="title" required></label>
+          <label>الملخص<textarea name="summary"></textarea></label>
+          <div class="cols">
+            <label>التصنيف
+              <select name="category">
+                <option>عام</option><option>أخبار</option><option>سياسة</option>
+                <option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option>
+              </select>
+            </label>
+            <label>الدولة<input name="country"></label>
+            <label>الموقع النصي<input name="location"></label>
+            <label>خط العرض<input name="latitude"></label>
+            <label>خط الطول<input name="longitude"></label>
+            <label>اسم المصدر<input name="source_name"></label>
+            <label>رابط المصدر<input name="source_url" type="url"></label>
+            <label>تاريخ النشر<input name="published_at"></label>
+            <label>الثقة
+              <select name="confidence">
+                <option>غير محدد</option><option>منخفضة</option><option>متوسطة</option>
+                <option>مرتفعة</option><option>غير متحقق</option>
+              </select>
+            </label>
+            <label>الحالة
+              <select name="status">
+                <option>قيد المراجعة</option><option>مؤكد جزئياً</option>
+                <option>مؤكد من مصادر متعددة</option><option>مرفوض</option><option>مؤرشف</option>
+              </select>
+            </label>
+          </div>
+          <div>
+            <button type="submit">حفظ الحدث</button>
+            <button type="button" id="cancel" class="muted">إلغاء</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="verify" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
+        </div>
+        <form id="verifyForm" class="form">
+          <label>الادعاء<textarea name="claim" required></textarea></label>
+          <label>الحكم
+            <select name="verdict">
+              <option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option>
+              <option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option>
+            </select>
+          </label>
+          <label>الأدلة والملاحظات<textarea name="evidence"></textarea></label>
+          <button type="submit">حفظ التحقق</button>
+        </form>
+        <div id="verifyList" class="cards"></div>
+      </section>
+
+      <section id="sources" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">SOURCE DIRECTORY</small><h1>إدارة المصادر</h1><p>دليل المصادر وتصنيف موثوقيتها</p></div>
+        </div>
+        <form id="sourceForm" class="form">
+          <label>اسم المصدر<input name="name" required></label>
+          <label>الرابط<input name="url" type="url"></label>
+          <div class="cols">
+            <label>النوع
+              <select name="source_type">
+                <option>إعلام</option><option>حكومي</option><option>منظمة دولية</option>
+                <option>بحثي</option><option>بيانات مفتوحة</option>
+              </select>
+            </label>
+            <label>الموثوقية
+              <select name="reliability">
+                <option>غير مصنف</option><option>مرتفع</option><option>متوسط</option><option>منخفض</option>
+              </select>
+            </label>
+          </div>
+          <label>ملاحظات<textarea name="notes"></textarea></label>
+          <button type="submit">إضافة المصدر</button>
+        </form>
+        <div id="sourceList" class="cards"></div>
+      </section>
+
+      <section id="alerts" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ALERT CENTER</small><h1>التنبيهات</h1><p>إدارة الإشعارات ومستويات الأهمية</p></div>
+        </div>
+        <form id="alertForm" class="form">
+          <label>العنوان<input name="title" required></label>
+          <label>التفاصيل<textarea name="details"></textarea></label>
+          <label>الأهمية
+            <select name="severity">
+              <option>منخفضة</option><option selected>متوسطة</option><option>مرتفعة</option>
+            </select>
+          </label>
+          <button type="submit">إنشاء تنبيه</button>
+        </form>
+        <div id="alertList" class="cards"></div>
+      </section>
+
+      <section id="analysis" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ANALYSIS ROOM</small><h1>مركز التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div>
+        </div>
+        <div class="panel">
+          <h3>إطار التحليل</h3>
+          <ol>
+            <li>الوقائع المؤكدة ومصادرها.</li>
+            <li>الادعاءات التي لم تُحسم.</li>
+            <li>التفسيرات والفرضيات البديلة.</li>
+            <li>فجوات المعلومات والقيود.</li>
+            <li>الاستنتاج ومستوى الثقة ومبرراته.</li>
+          </ol>
+        </div>
+        <div class="form">
+          <label>مذكرة التحليل
+            <textarea id="memo" rows="14" placeholder="اكتب مذكرة التحليل هنا..."></textarea>
+          </label>
+          <button id="copyMemo" type="button">نسخ المذكرة</button>
+        </div>
+        <p class="note">اربط كل استنتاج بمصدر قابل للفحص، ولا تعامل المعلومات الأولية باعتبارها حقائق مؤكدة.</p>
+      </section>
+
+      <section id="admin" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">SYSTEM ADMINISTRATION</small><h1>الإدارة وسجل النشاط</h1><p>توثيق عمليات النظام ومراجعة النشاط</p></div>
+        </div>
+        <div class="panel">
+          توثيق API: <a href="/docs" target="_blank" rel="noopener">/docs</a> |
+          فحص الخدمة: <a href="/health" target="_blank" rel="noopener">/health</a> |
+          المنصة العامة: <a href="/" target="_blank" rel="noopener">/</a>
+        </div>
+        <div id="auditList" class="cards"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+
+</body>
+</html>
