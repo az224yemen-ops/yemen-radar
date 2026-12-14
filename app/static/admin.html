@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#091522">
+  <meta name="theme-color" content="#05090f">
   <title>إدارة مرصد اليمن | YR Admin</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=yosin-identity-1">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     .guest .admin-only{display:none!important}
     .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
-    #login{position:fixed;inset:0;z-index:9999;background:#091522;display:flex;align-items:center;justify-content:center}
-    .login-box{background:#0e1528;border:1px solid #26345a;border-radius:12px;padding:28px;width:320px}
+    #login{position:fixed;inset:0;z-index:9999;background:#05090f;display:flex;align-items:center;justify-content:center}
+    .login-box{background:#0b1420;border:1px solid #1e3a52;border-radius:12px;padding:28px;width:320px}
     .login-box label{display:block;margin-bottom:10px;font-size:12px}
-    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #26345a;background:#0b1122;color:#dbe4f5}
-    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#f5b942;color:#0a0f1c;font-weight:800;cursor:pointer}
+    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #1e3a52;background:#08121e;color:#cfe3f5}
+    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#00e5c3;color:#04131b;font-weight:800;cursor:pointer}
   </style>
 </head>
 <body>
 
 <div id="login">
   <form id="loginForm" class="login-box" action="/api/login" method="post">
-    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">YR · مرصد اليمن</div>
+    <div style="font-size:22px;font-weight:800;color:#00e5ff;margin-bottom:6px">YR · مرصد اليمن</div>
     <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">لوحة الإدارة — YEMEN RADAR ADMIN</div>
     <label>اسم المستخدم
       <input name="username" required autocomplete="username">
@@ -286,7 +286,7 @@
 <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=yr-login-post-2"></script>
+<script src="/static/app.js?v=yosin-identity-1"></script>
 
 </body>
 </html>
