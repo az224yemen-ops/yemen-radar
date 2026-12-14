@@ -29,19 +29,29 @@ def clean_html(value):
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
 
-def is_yemen_relevant(text):
-    text = (text or "").casefold()
-    keywords = (
+def is_yemen_relevant(text, source_name=""):
+    # Remove publisher branding often appended to Google News headlines,
+    # so a source named "Yemen Online" cannot make a Hormuz story look Yemeni.
+    text = clean_html(text or "").casefold()
+    source = clean_html(source_name or "").casefold().strip()
+    if source:
+        text = text.replace(source, " ")
+    direct_terms = (
         "اليمن", "اليمنية", "اليمنيون", "اليمنيين", "يمني", "يمينية",
         "صنعاء", "عدن", "الحديدة", "تعز", "مأرب", "حضرموت", "شبوة",
         "أبين", "لحج", "الضالع", "صعدة", "الجوف", "المهرة", "سقطرى",
-        "الحوثي", "الحوثيين", "أنصار الله", "باب المندب", "خليج عدن",
-        "البحر الأحمر", "الساحل الغربي", "الحكومة اليمنية", "مجلس القيادة",
-        "yemen", "yemeni", "houthis", "houthi", "sanaa", "sana'a",
-        "aden", "hodeidah", "hudaydah", "taiz", "marib", "hadramout",
-        "shabwa", "saada", "bab el-mandeb", "gulf of aden"
+        "الحكومة اليمنية", "مجلس القيادة",
+        "yemen", "yemeni", "sanaa", "sana'a", "aden", "hodeidah",
+        "hudaydah", "taiz", "marib", "hadramout", "shabwa", "saada"
     )
-    return any(word in text for word in keywords)
+    if any(term in text for term in direct_terms):
+        return True
+    # Houthi / Red Sea references count only when tied to Yemen's nearby
+    # maritime theatres, not unrelated oil-market or Hormuz coverage.
+    houthi_terms = ("الحوثي", "الحوثيين", "أنصار الله", "houthi", "houthis")
+    yemen_theatre = ("باب المندب", "خليج عدن", "البحر الأحمر", "الساحل الغربي",
+                     "bab el-mandeb", "gulf of aden", "red sea")
+    return any(term in text for term in houthi_terms) and any(term in text for term in yemen_theatre)
 
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME").strip()
@@ -248,7 +258,7 @@ def dashboard(s: Session = Depends(get_db)):
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
             "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-                       if is_yemen_relevant(x.title + " " + (x.summary or ""))][:10]}
+                       if is_yemen_relevant(x.title + " " + (x.summary or ""), x.source_name)][:10]}
 
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
@@ -408,6 +418,7 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     for a in data.get("articles", []):
         url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
         if not url or not title: continue
+        if not is_yemen_relevant(title, a.get("domain", "")): continue
         if s.scalar(select(Event.id).where(Event.source_url == url)): continue
         coords = detect_city(title)
         s.add(Event(title=title[:500], summary="", category="أخبار", country=a.get("sourceCountry",""),
@@ -435,7 +446,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
                     if not url or not title: continue
                     summary = clean_html(a.get("summary", ""))[:5000]
-                    if not is_yemen_relevant(title + " " + summary):
+                    source_title = a.get("source", {}).get("title", source_name)
+                    if not is_yemen_relevant(title + " " + summary, source_title):
                         continue
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
@@ -451,7 +463,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
-                                source_url=url, source_name=a.get("source", {}).get("title", source_name),
+                                source_url=url, source_name=source_title,
                                 published_at=a.get("published", a.get("updated","")),
                                 confidence="غير متحقق", status="قيد المراجعة"))
                     added += 1
