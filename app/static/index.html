@@ -154,8 +154,7 @@ body{overflow:hidden}
   <div id="map"><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
-    <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
-      <div class="sec-b"><div id="events"></div></div></div>
+    <div class="sec"><div class="sec-h">موجز الأحداث <small id="eventTotal">—</small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div class="sec-b"><div id="events"></div></div></div>
   </div>
 </div>
 <script>
@@ -209,6 +208,9 @@ setInterval(refreshNewsTicker,60000);
 /* ===== جسر البيانات الحقيقية من خادم مرصد اليمن ===== */
 const CAT_STYLE={'أمن':['#ff3b3b','رصد أمن'],'زلازل':['#ff7043','زلازل'],'أخبار':['#00e5ff','رصد'],'سياسة':['#c17bff','سياسة'],'إنساني':['#2dff8a','إنساني'],'اقتصاد':['#ffd54f','اقتصاد'],'عام':['#4fc3f7','رصد']};
 const realLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,iconCreateFunction:function(cluster){return L.divIcon({html:'<div class=\"cluster-bubble\">'+cluster.getChildCount()+'</div>',className:'',iconSize:[34,34]});}}):L.layerGroup()).addTo(map);
+const legendDefs=[['أمن','#ff5252'],['زلازل','#ff8a50'],['أخبار','#38bde0'],['سياسة','#b78aff'],['إنساني','#52d69a'],['اقتصاد','#e8c84a'],['عام','#91a8bd']];
+const hiddenCats=new Set();const legend=document.getElementById('legendItems');
+legendDefs.forEach(([name,color])=>{const b=document.createElement('button');b.className='legend-row';b.dataset.cat=name;b.innerHTML='<span class="legend-dot" style="background:'+color+'"></span><span>'+name+'</span><span class="legend-count" id="legend_'+name+'">0</span>';b.addEventListener('click',()=>{if(hiddenCats.has(name))hiddenCats.delete(name);else hiddenCats.add(name);b.classList.toggle('off',hiddenCats.has(name));loadReal();});legend.appendChild(b);});
 let realCount=0;
 async function loadReal(){
   try{
@@ -257,7 +259,7 @@ function filteredRows(){
 function paintEventList(){
  const rows=filteredRows().slice(0,50),box=document.getElementById('events');box.replaceChildren();
  rows.forEach(e=>{const row=document.createElement('div');row.className='ev';const tm=String(e.published_at||'').slice(11,16)||'—';const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';const meta=document.createElement('small');meta.style.cssText='display:block;color:#7f98ad;margin-top:4px';meta.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.category||'غير مصنف');const time=document.createElement('span');time.style.cssText='float:left;color:#8195a7;font:11px monospace';time.textContent=tm;row.append(time,title,meta);if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener';a.textContent='فتح المصدر ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5;font-size:11px';row.append(a);}box.append(row);});
- const total=document.getElementById('eventTotal');if(total)total.textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث '+legendDefs.filter(x=>allRows.some(e=>(e.category||'عام')===x[0])).length+' / '+legendDefs.length+' · '+rows.length+' مادة';
+ const total=document.getElementById('eventTotal');if(total)total.textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث '+legendDefs.filter(([n])=>allRows.some(e=>(e.category||'عام')===n)).length+' / '+legendDefs.length+' · '+rows.length+' مادة';
  legendDefs.forEach(([name])=>{const el=document.getElementById('legend_'+name);if(el)el.textContent=allRows.filter(e=>(e.category||'عام')===name).length;});
 }
 async function loadFilterRows(){try{const r=await fetch('/api/events');if(r.ok){allRows=await r.json();paintEventList();}}catch(e){}}
