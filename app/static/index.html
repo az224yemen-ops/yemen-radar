@@ -103,7 +103,7 @@ body{overflow:hidden}
 .nav-tab.active{background:#182a3c;color:#fff;box-shadow:inset 0 -2px #e6c438}
 #filterBar{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0b1420;border-bottom:1px solid var(--line);font-size:11px}
 #filterBar select,#filterBar button{background:#101d2b;border:1px solid #2b4359;color:#cfe3f5;padding:4px 8px;border-radius:4px;font-size:11px}
-#main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row}
+#main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl} #map{direction:ltr}
 #map{flex:1;min-width:0;position:relative}
 #sidebar{width:28%;min-width:280px;max-width:390px;padding:0;background:#090f18;border-inline-start:1px solid #26384a}
 #sidebar .sec{border:0;border-radius:0;margin:0}
@@ -120,7 +120,7 @@ body{overflow:hidden}
 #assistantPrompts{position:absolute;bottom:100%;left:0;right:0;display:flex;justify-content:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
 #assistantPrompts button{background:#0a1724eF;color:#cbd9e5;border:1px solid #33485a;font-size:10px;font-weight:400}
 .cluster-bubble{background:#e8bf32;border:2px solid #fff3;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;color:#151515;font-weight:800;box-shadow:0 0 12px #e8bf3288}
-@media(max-width:760px){#main{height:calc(100vh - 158px)}#sidebar{width:38%;min-width:150px}#assistant{width:62%;left:35%}#assistantPrompts{display:none}.nav-tab{padding:0 10px}}
+@media(max-width:760px){#main{height:calc(100vh - 158px);direction:ltr}#sidebar{width:38%;min-width:150px}#assistant{width:62%;left:35%}#assistantPrompts{display:none}.nav-tab{padding:0 10px}}
 </style></head>
 <body>
 <div id="topbar">
