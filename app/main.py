@@ -1,4 +1,4 @@
-import os, io, csv, secrets, asyncio
+import os, io, csv, secrets, asyncio, socket, ssl
 from pathlib import Path
 from datetime import datetime, timezone
 from fastapi import FastAPI, Depends, HTTPException, Request, Form
@@ -245,6 +245,65 @@ async def live_aircraft():
         if cached:
             return {**cached, "cached": True, "status": "stale"}
         raise HTTPException(503, "مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات غير مؤكدة")
+
+
+@app.get("/api/admin/diagnostics/adsb")
+async def diagnose_adsb_connection(user: str = Depends(admin)):
+    """Admin-only DNS/TLS connectivity check; does not request or display aircraft data."""
+    started = time.monotonic()
+    writer = None
+    try:
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(
+                "api.adsb.lol",
+                443,
+                ssl=True,
+                server_hostname="api.adsb.lol"
+            ),
+            timeout=8
+        )
+        writer.close()
+        await writer.wait_closed()
+        return {
+            "status": "ok",
+            "stage": "dns_tcp_tls",
+            "host": "api.adsb.lol",
+            "latency_ms": round((time.monotonic() - started) * 1000),
+            "checked_at": datetime.now(timezone.utc).isoformat(),
+            "message": "تم حل اسم النطاق وإنشاء اتصال TLS بنجاح"
+        }
+    except socket.gaierror as exc:
+        error_type = "dns_error"
+        message = "فشل حل اسم النطاق (DNS)"
+        detail = str(exc)[:160]
+    except asyncio.TimeoutError:
+        error_type = "connection_timeout"
+        message = "انتهت مهلة الاتصال قبل اكتمال DNS/TCP/TLS"
+        detail = "timeout after 8 seconds"
+    except ssl.SSLError as exc:
+        error_type = "tls_error"
+        message = "تم الوصول إلى الخادم لكن تعذّر إكمال مصافحة TLS"
+        detail = str(exc)[:160]
+    except OSError as exc:
+        error_type = "network_error"
+        message = "تعذّر إنشاء اتصال الشبكة بالخادم"
+        detail = str(exc)[:160]
+    except Exception as exc:
+        error_type = "unexpected_error"
+        message = "حدث خطأ غير متوقع أثناء فحص الاتصال"
+        detail = type(exc).__name__
+    finally:
+        if writer is not None:
+            writer.close()
+    return {
+        "status": "error",
+        "stage": error_type,
+        "host": "api.adsb.lol",
+        "latency_ms": round((time.monotonic() - started) * 1000),
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "message": message,
+        "detail": detail
+    }
 
 
 MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
