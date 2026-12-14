@@ -181,8 +181,8 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/Worl
 
 /* Public NASA GIBS daily imagery. This is broad-area context, not building-scale imagery. */
 map.createPane('satellitePane');map.getPane('satellitePane').style.zIndex=300;
-const satToday=new Date().toISOString().slice(0,10);
-const satOld=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+const satToday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+const satOld=new Date(Date.now()-31*86400000).toISOString().slice(0,10);
 const satDate=document.getElementById('satDate'),satCompareDate=document.getElementById('satCompareDate');
 satDate.value=satToday;satCompareDate.value=satOld;satDate.max=satToday;satCompareDate.max=satToday;
 let satVisible=false,satCurrent=null,satPrevious=null;
@@ -192,7 +192,7 @@ function updateSat(){if(satCurrent)map.removeLayer(satCurrent);if(satPrevious)ma
  const d=satDate.value;if(!d)return;
  satCurrent=satTile(d).addTo(map);
  if(document.getElementById('satCompare').checked&&satCompareDate.value){satPrevious=satTile(satCompareDate.value);satPrevious.setOpacity(Number(document.getElementById('satOpacity').value)/100);satPrevious.addTo(map);}
- document.getElementById('satMeta').textContent='المصدر: NASA GIBS · VIIRS SNPP · تاريخ الصورة: '+d+(satPrevious?' · مقارنة مع '+satCompareDate.value:'')+' · الدقة التقريبية 250م/بكسل؛ لا تكفي لتقييم تفاصيل المباني.';
+ document.getElementById('satMeta').textContent='المصدر: NASA GIBS · VIIRS SNPP · تاريخ الصورة: '+d+(satPrevious?' · مقارنة مع '+satCompareDate.value:'')+' · الدقة الاسمية 250م/بكسل؛ للمباني والبنية الدقيقة نحتاج صور Sentinel-2 بدقة 10م أو صوراً تجارية مرخصة.';
 }
 document.getElementById('satToggle').addEventListener('click',()=>{satVisible=!satVisible;document.getElementById('satToggle').textContent=satVisible?'إخفاء الطبقة':'إظهار الطبقة';updateSat();});
 ['satDate','satCompareDate','satCompare','satOpacity'].forEach(id=>document.getElementById(id).addEventListener('change',updateSat));
