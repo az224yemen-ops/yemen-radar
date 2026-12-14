@@ -29,7 +29,7 @@ body{background:var(--bg);color:var(--text);overflow:hidden;height:100vh}
 #clock{margin-inline-start:auto;font-family:monospace;font-size:15px;color:var(--green);direction:ltr}
 #status{font-size:12px;color:var(--green);border:1px solid var(--line);padding:4px 10px;border-radius:20px}
 /* ===== التخطيط ===== */
-#main{display:flex;height:calc(100vh - 52px)}
+#main{display:flex;height:calc(100vh - 82px)}
 #map{flex:1;filter:brightness(.92) contrast(1.08);z-index:1}
 .leaflet-container{background:#040810;font-family:inherit}
 /* ===== الشريط الجانبي ===== */
@@ -56,10 +56,10 @@ table{width:100%;border-collapse:collapse;font-size:11.5px}
 th{background:var(--panel2);color:var(--accent);padding:5px 4px;border:1px solid var(--line)}
 td{padding:4px;border:1px solid #14263a;color:var(--text);text-align:center}
 tr:hover td{background:#12253a}
-/* ===== الشريط السفلي ===== */
-#ticker{position:absolute;bottom:0;left:0;right:310px;height:30px;
+/* ===== شريط الأخبار أعلى الخريطة ===== */
+#ticker{position:relative;left:auto;right:auto;top:auto;height:30px;width:100%;
   background:linear-gradient(90deg,#081120,#0d1b2c);border-top:1px solid var(--line);
-  display:flex;align-items:center;overflow:hidden;z-index:500}
+  border-bottom:1px solid var(--line);display:flex;align-items:center;overflow:hidden;z-index:500}
 #tickerIn{display:flex;white-space:nowrap;animation:scroll 40s linear infinite;font-size:12px}
 @keyframes scroll{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 .tk{margin:0 26px;color:var(--accent2)}
@@ -75,7 +75,7 @@ tr:hover td{background:#12253a}
   box-shadow:0 0 20px #ff3b3b88}
 #sos:hover{transform:scale(1.05)}
 /* ===== مؤشر التهديد ===== */
-#threat{position:absolute;top:64px;left:16px;z-index:600;background:#081120ee;
+#threat{position:absolute;top:94px;left:16px;z-index:600;background:#081120ee;
   border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:170px}
 #threat h5{color:var(--accent);font-size:12px;margin-bottom:6px}
 #threatBar{height:10px;background:#13253a;border-radius:5px;overflow:hidden}
@@ -108,6 +108,7 @@ tr:hover td{background:#12253a}
   <div id="status">● مباشر</div>
   <div id="clock">00:00:00 UTC</div>
 </div>
+<div id="ticker"><div id="tickerIn"></div></div>
 <div id="main">
   <div id="map"></div>
   <div id="sidebar">
@@ -125,7 +126,6 @@ tr:hover td{background:#12253a}
       <div class="sec-b"><div id="events"></div></div></div>
   </div>
 </div>
-<div id="ticker"><div id="tickerIn"></div></div>
 <div id="threat"><h5>مؤشر التهديد العام</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt">مستوى: معتدل</div></div>
 <button id="sos" onclick="sosMode()">⚠ إنذار أحمر</button>
 <script>
