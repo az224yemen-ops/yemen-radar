@@ -9,15 +9,15 @@
     var toggle=document.getElementById("yrAdsbToggle");if(toggle)toggle.checked=enabled;
     if(btn)btn.textContent=enabled?"إخفاء الحركة الجوية":"تتبع الحركة الجوية";
   };
-  var panel=L.control({position:"bottomright"});
-  panel.onAdd=function(){
-    var el=L.DomUtil.create("div","yr-adsb-panel");
-    el.innerHTML='<div class="yr-adsb-card"><b>✈ الطيران المرصود — ADS-B</b><div id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</div><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">ADSB.lol</a> · بيانات مفتوحة ODbL 1.0</small></div>';
-    L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el;
-  };panel.addTo(map);
+  var host=document.getElementById("layersBox");
+  var panel=document.createElement("section");
+  panel.className="yr-adsb-panel";
+  panel.innerHTML='<button class="yr-adsb-heading" id="yrAdsbExpand" type="button" aria-expanded="false"><span>✈ الطيران المرصود — ADS-B</span><span id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</span><span class="yr-adsb-chevron">⌄</span></button><div class="yr-adsb-details" id="yrAdsbDetails" hidden><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">ADSB.lol</a> · بيانات مفتوحة ODbL 1.0</small></div>';
+  if(host){host.textContent="مصادر الأحداث: قاعدة المرصد";host.appendChild(panel);}
   var css=document.createElement("style");
-  css.textContent=".yr-adsb-card{background:#071321ed;color:#cfe3f5;border:1px solid #24516b;border-radius:8px;padding:10px 12px;min-width:205px;font:12px/1.7 Segoe UI,Tahoma,sans-serif;direction:rtl;box-shadow:0 4px 16px #0008}.yr-adsb-card b{color:#00e5ff}.yr-adsb-card small{color:#86a3bb}.yr-adsb-card a{color:#00e5ff}.yr-adsb-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0}.yr-adsb-actions button{background:#12263c;border:1px solid #24516b;color:#cfe3f5;padding:3px 8px;border-radius:5px}.yr-adsb-plane{font-size:17px;color:#00e5ff;text-shadow:0 0 7px #00e5ff}";
+  css.textContent="#layersBox .yr-adsb-panel{margin-top:7px;border:1px solid #24516b;border-radius:6px;overflow:hidden;background:#071321;color:#cfe3f5;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-adsb-heading{width:100%;display:flex;align-items:center;gap:7px;padding:7px 8px;background:#0c1c2b;border:0;color:#00d9ef;text-align:right;cursor:pointer;font-size:11px}#layersBox #yrAdsbStatus{margin-inline-start:auto;color:#a8bdce;font-size:10px}#layersBox .yr-adsb-chevron{color:#7f9caf}#layersBox .yr-adsb-details{padding:7px 8px;background:#091522}#layersBox .yr-adsb-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}#layersBox .yr-adsb-actions label{display:flex;align-items:center;gap:5px}#layersBox .yr-adsb-actions button{background:#12263c;border:1px solid #24516b;color:#cfe3f5;padding:3px 8px;border-radius:5px}#layersBox .yr-adsb-panel small{color:#86a3bb}#layersBox .yr-adsb-panel a{color:#00e5ff}.yr-adsb-plane{font-size:17px;color:#00e5ff;text-shadow:0 0 7px #00e5ff}";
   document.head.appendChild(css);
+  document.addEventListener("click",function(e){if(e.target&&e.target.closest("#yrAdsbExpand")){var d=document.getElementById("yrAdsbDetails"),b=document.getElementById("yrAdsbExpand"),open=d.hidden;d.hidden=!open;b.setAttribute("aria-expanded",String(open));var ch=b.querySelector(".yr-adsb-chevron");if(ch)ch.textContent=open?"⌃":"⌄";}});
   function status(s){var e=document.getElementById("yrAdsbStatus");if(e)e.textContent=s;}
   function safe(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
   async function refresh(){
