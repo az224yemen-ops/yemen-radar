@@ -666,6 +666,7 @@ async def search_sentinel2(bbox: str = "", start: str = "", end: str = "", max_c
                 "datetime": props.get("datetime", ""),
                 "cloud_cover": props.get("eo:cloud_cover"),
                 "platform": props.get("platform", ""),
+                "geometry": feature.get("geometry"),
                 "thumbnail": asset_url("thumbnail", "rendered_preview", "preview"),
                 "visual": asset_url("visual", "rendered_preview"),
                 "item_url": next((link.get("href", "") for link in feature.get("links", [])
