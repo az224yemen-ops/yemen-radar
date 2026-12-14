@@ -446,7 +446,6 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     for a in data.get("articles", []):
         url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
         if not url or not title: continue
-        if not is_yemen_relevant(title, a.get("domain", "")): continue
         if s.scalar(select(Event.id).where(Event.source_url == url)): continue
         coords = detect_city(title)
         s.add(Event(title=title[:500], summary="", category="أخبار", country=a.get("sourceCountry",""),
@@ -465,6 +464,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Yemeni+OR+Houthi+OR+%22Gulf+of+Aden%22+OR+%22Bab+el-Mandeb%22&hl=en-US&gl=US&ceid=US:en"),
         ("Google News - Gulf", "https://news.google.com/rss/search?q=Saudi+Arabia+OR+UAE+OR+Qatar+OR+Kuwait+OR+Bahrain+OR+Oman+OR+Gulf&hl=en-US&gl=US&ceid=US:en"),
         ("Google News - Iran and Middle East", "https://news.google.com/rss/search?q=Iran+OR+Tehran+OR+Iraq+OR+Syria+OR+Lebanon+OR+Palestine+OR+Israel+OR+Gaza&hl=en-US&gl=US&ceid=US:en"),
+        ("Google News - World", "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"),
     ]
     added = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
@@ -477,8 +477,6 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     if not url or not title: continue
                     summary = clean_html(a.get("summary", ""))[:5000]
                     source_title = a.get("source", {}).get("title", source_name)
-                    if not is_yemen_relevant(title + " " + summary, source_title):
-                        continue
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
                     if existing_event:
