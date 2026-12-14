@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let map=null, pins=[];
+let map=null, pins=[], liveMap=null, liveMarkers=null;
 let IS_ADMIN=false;
 async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){if(!opts.method||opts.method==="GET"){throw Error("انتهت الجلسة")}$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
@@ -64,7 +64,7 @@ $$("aside button[data-view]").forEach(b=>{
   }, 300);
   }
 }
-let liveMap = null;
+
 
 async function initLiveMap(){
   const container = document.getElementById("liveMap");
