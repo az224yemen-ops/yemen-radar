@@ -99,12 +99,8 @@ tr:hover td{background:#12253a}
 <div id="topbar">
   <div id="logo"><div class="dot"></div> YOSIN<span class="ar">Ar</span> <small style="font-size:10px;color:var(--dim);font-weight:400">GEOPOLITICAL INTELLIGENCE PLATFORM</small></div>
   <button class="tb-btn active" onclick="setMode(this,'all')">عرض شامل</button>
-  <button class="tb-btn" onclick="setMode(this,'air')">محاكاة الطيران</button>
-  <button class="tb-btn" id="realAircraftBtn" onclick="toggleRealAircraft(this)">تتبع الحركة الجوية</button>
-  <button class="tb-btn" onclick="setMode(this,'drone')">محاكاة المسيّرات</button>
-  <button class="tb-btn" onclick="setMode(this,'missile')">محاكاة الصواريخ</button>
-  <button class="tb-btn" onclick="setMode(this,'sat')">محاكاة الأقمار</button>
-  <button class="tb-btn" onclick="loadReal()">تحديث أحداث المرصد</button>
+  <button class="tb-btn" id="realAircraftBtn" onclick="toggleRealAircraft(this)">الطيران المدني المرصود</button>
+  <button class="tb-btn" onclick="loadReal()">تحديث الأحداث</button>
 
   <div id="status">● خريطة متعددة المصادر</div>
   <div id="clock">00:00:00 UTC</div>
@@ -114,21 +110,10 @@ tr:hover td{background:#12253a}
   <div id="map"></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">الطبقات الجيومكانية <small>LAYERS</small></div><div class="sec-b" id="layersBox"></div></div>
-    <div class="sec"><div class="sec-h">الأقمار — محاكاة <small id="satCnt">0</small></div>
-      <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="satTable">
-      <tr><th>معرّف افتراضي</th><th>خط الطول</th><th>ارتفاع افتراضي</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">طيران المحاكاة <small id="airCnt">0</small></div>
-      <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="airTable">
-      <tr><th>نداء افتراضي</th><th>نوع تجريبي</th><th>ارتفاع افتراضي</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">المسيّرات — محاكاة <small id="droneCnt">0</small></div>
-      <div class="sec-b" style="max-height:130px;overflow-y:auto"><table id="droneTable">
-      <tr><th>معرّف افتراضي</th><th>مهمة تجريبية</th><th>بطارية افتراضية</th></tr></table></div></div>
     <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
       <div class="sec-b"><div id="events"></div></div></div>
   </div>
 </div>
-<div id="threat"><h5>مؤشر التهديد العام</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt">مستوى: معتدل</div></div>
-<button id="sos" onclick="sosMode()">⚠ إنذار تجريبي</button>
 <script>
 
 const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
@@ -146,10 +131,6 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/Worl
 const LAYERS = [
  {id:'bases',   name:'قواعد عسكرية',        color:'#ff3b3b', on:true},
  {id:'conflict',name:'مناطق النزاع',         color:'#ff7043', on:true},
- {id:'air',     name:'محاكاة حركة الطيران', color:'#00e5ff', on:false},
- {id:'drone',   name:'محاكاة المسيّرات',    color:'#2dff8a', on:false},
- {id:'missile', name:'محاكاة مسارات الصواريخ',color:'#ffb020', on:false},
- {id:'sat',     name:'محاكاة مسارات الأقمار',color:'#c17bff', on:false},
  {id:'ports',   name:'موانئ وممرات',         color:'#4fc3f7', on:true},
  {id:'energy',  name:'بنية الطاقة',          color:'#ffd54f', on:true},
 ];
@@ -334,43 +315,18 @@ function setMode(btn,mode){
   document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   LAYERS.forEach(l=>{
-    const simulated=['air','drone','missile','sat'];
-    const show= mode==='all' ? !simulated.includes(l.id) : (l.id===mode || ['bases','conflict'].includes(l.id));
-    document.getElementById('ck_'+l.id).checked=show;
-    show?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
+    const show=mode==='all' || l.id===mode;
+    const checkbox=document.getElementById('ck_'+l.id);
+    if(checkbox)checkbox.checked=show;
+    if(show)groups[l.id].addTo(map);else map.removeLayer(groups[l.id]);
   });
   addEvent('info','وضع العرض',btn.textContent);
 }
 
 /* ==== زر الإنذار ==== */
-let sos=false;
-function sosMode(){
-  sos=!sos;
-  const b=document.getElementById('sos');
-  b.style.background=sos?'linear-gradient(180deg,#333,#111)':'';
-  b.textContent=sos?'إلغاء الإنذار التجريبي':'⚠ إنذار تجريبي';
-  setThreat(sos?92:45, sos?'حرج':'معتدل');
-  addEvent('alert',sos?'تم رفع مستوى الإنذار إلى الأحمر':'تم إلغاء الإنذار الأحمر','غرفة العمليات المركزية');
-}
 
 /* ==== التهيئة والحلقة الرئيسية ==== */
-for(let i=0;i<14;i++)flights.push(makeFlight());
-for(let i=0;i<8;i++)drones.push(makeDrone());
-drawSats(); refreshTables(); setThreat(45,'معتدل');
-addEvent('info','تشغيل المنصة','تم تفعيل مرصد YOSIN Ar بنجاح');
-addEvent('air','محاكاة حركة جوية','طائرات افتراضية لأغراض اختبار واجهة الخريطة');
-addEvent('drone','محاكاة مسيّرة','مسار افتراضي لا يمثل عملية أو رصدًا حقيقيًا');
-
-setInterval(()=>{stepFlights(); drones.forEach(drawDrone);},900);
-setInterval(drawSats,5000);
-setInterval(refreshTables,3000);
-setInterval(launchMissile,18000);
-setInterval(()=>{
-  const f=pick(flights);
-  addEvent('air','تحديث مسار افتراضي',`${f.call} عند ${fmt(f.lat)} ${fmt(f.lng)} — محاكاة`);
-  if(Math.random()<.3)addEvent('drone','تغيير مسار افتراضي',pick(drones).id+' — محاكاة فقط');
-  setThreat(sos?90:Math.floor(rnd(30,65)), sos?'حرج':pick(['منخفض','معتدل','مرتفع']));
-},7000);
+addEvent('info','تشغيل المنصة','تم تفعيل مصادر البيانات الفعلية المتاحة فقط');
 </script>
 
 <script>
