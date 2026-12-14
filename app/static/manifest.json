@@ -1,0 +1,21 @@
+{
+  "name": "YOSIN Ar — منصة الاستخبارات الجيوسياسية العالمية",
+  "short_name": "YOSIN Ar",
+  "description": "منصة YOSIN Ar للرصد والتحليل الجيوسياسي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05090f",
+  "theme_color": "#05090f",
+  "icons": [
+    {
+      "src": "/static/yosin-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
