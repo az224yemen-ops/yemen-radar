@@ -261,9 +261,15 @@ def dashboard(s: Session = Depends(get_db)):
                        if is_yemen_relevant(x.title + " " + (x.summary or ""), x.source_name)][:10]}
 
 @app.get("/api/events")
-def events(q: str = "", s: Session = Depends(get_db)):
+def events(q: str = "", yemen_only: bool = True, s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-    if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
+    if yemen_only:
+        rows = [x for x in rows if is_yemen_relevant(
+            " ".join((x.title or "", x.summary or "", x.country or "", x.location or "")))]
+    if q:
+        needle = q.casefold()
+        rows = [x for x in rows if needle in " ".join(
+            (x.title or "", x.summary or "", x.country or "", x.location or "")).casefold()]
     return [obj(x, EVENT_KEYS) for x in rows]
 
 @app.get("/api/geojson")
