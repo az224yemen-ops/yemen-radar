@@ -153,9 +153,13 @@ const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
 /* ===== الخريطة ===== */
 const map=L.map('map',{zoomControl:false}).setView([24,45],3);
 L.control.zoom({position:'topright'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar',maxZoom:12}).addTo(map);
-// Country borders and geographic labels over the dark basemap
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{ attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
+map.createPane('darkBase');
+map.getPane('darkBase').style.zIndex=200;
+map.getPane('darkBase').style.filter='invert(1) hue-rotate(180deg) brightness(.78) saturate(.65)';
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{pane:'darkBase',attribution:'© OpenStreetMap contributors',maxZoom:19}).addTo(map);
+map.createPane('geoLabels');
+map.getPane('geoLabels').style.zIndex=450;
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{pane:'geoLabels',attribution:'Boundaries and labels © Esri, HERE, Garmin, OpenStreetMap contributors',maxZoom:19,opacity:0.95}).addTo(map);
 const LAYERS=[
  {id:'bases',ar:'قواعد عسكرية',en:'Military Bases',color:'#ff3b3b'},
  {id:'conflict',ar:'مناطق النزاع',en:'Conflict Zones',color:'#ff7043'},
