@@ -41,6 +41,37 @@
 .cluster-bubble{background:#e8bf32;border:2px solid #fff3;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;color:#151515;font-weight:800}
 .leaflet-container{background:#05090f}
 @media(max-width:600px){#side{width:39%;min-width:120px}#legend{width:105px}#assistant{width:67%;left:39%}#prompts{display:none}#filters select{max-width:38%}}
+
+/* Phone-first layout: map is the main canvas; feed opens as a drawer. */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+#top{height:48px;min-height:48px;padding:0 10px;gap:7px}
+#brand{font-size:17px}
+#ticker{height:27px;min-height:27px}
+#tabs{height:43px;min-height:43px;justify-content:flex-start;scrollbar-width:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:0 0 auto;padding:0 15px;white-space:nowrap;font-size:13px}
+#filters{height:40px;min-height:40px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#filters select{flex:0 0 auto;max-width:none;width:auto;min-width:100px;font-size:11px;padding:6px}
+#count{flex:0 0 auto;font-size:10px}
+#main{height:calc(100dvh - 158px);min-height:240px;width:100%;display:block;position:relative;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;min-width:0}
+#side{display:none;position:absolute;z-index:720;inset:auto 8px 8px 8px;width:auto;min-width:0;max-width:none;height:min(46dvh,390px);background:#09121ef5;border:1px solid #35516a;border-radius:12px;box-shadow:0 8px 30px #000b;overflow:auto}
+#side.open{display:block}
+#sideHead{position:sticky;top:0;z-index:2;background:#101e2d;padding:12px;font-size:14px}
+#eventTabs button{font-size:12px;padding:10px 7px}
+#events .ev{padding:11px 9px}
+#events .ev b{font-size:12px}
+#events .ev small{font-size:10px}
+#sideToggle{display:block;position:absolute;z-index:760;right:10px;top:10px;background:#0a1725ed;border:1px solid #4a687f;color:#e2edf5;border-radius:8px;padding:9px 12px;font-size:12px;box-shadow:0 3px 12px #0008}
+#legend{left:8px;top:10px;width:128px;max-height:42%;padding:7px}
+#legend h4{font-size:11px}
+.leg{font-size:11px;padding:6px 2px}
+#assistant{bottom:10px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 28px));padding:8px}
+#assistant input{font-size:13px;min-height:34px}
+#assistant button{font-size:16px;padding:7px 13px}
+#prompts{display:none}
+.leaflet-control-zoom{margin-bottom:12px!important}
+@media(min-width:700px){#side{width:min(390px,45vw);left:auto;right:10px;inset:auto 10px 10px auto;height:min(58dvh,520px)}}
 </style></head>
 <body>
 <header id="top"><div id="brand">YOSIN <span>Ar</span></div><span style="font-size:9px;color:#8195a8">GEOINT</span><div id="clock">--:--:--</div></header>
@@ -48,7 +79,7 @@
 <nav id="tabs"><button class="active" data-tab="map">▣ خريطة</button><button data-tab="feeds">▤ خلاصات</button><button data-tab="markets">▥ الأسواق</button><button data-tab="diplomacy">◎ الدبلوماسية</button><button data-tab="flights">✈ رحلات</button></nav>
 <div id="filters"><select id="time"><option value="24">آخر 24 ساعة</option><option value="6">آخر 6 ساعات</option><option value="all">كل الفترات</option></select><select id="region"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option></select><select id="category"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="count">أنواع الأحداث —</span></div>
 <main id="main"><div id="map"><div id="legend"><h4>أنواع الأحداث</h4><div id="legendRows"></div></div><div id="assistant"><div id="prompts"><button data-q="ما آخر ما أُفيد به عن إيران اليوم؟">آخر أخبار إيران؟</button><button data-q="ما آخر ما أُفيد به عن اليمن اليوم؟">آخر أخبار اليمن؟</button></div><input id="question" placeholder="اسأل عن حدث أو دولة..."><button id="ask">➜</button></div></div>
-<aside id="side"><div id="sideHead">موجز الأحداث <small id="total" style="float:left;color:#8195a8"></small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div id="source">البيانات من قاعدة المرصد ومصادرها المدرجة في كل مادة.</div><div id="events"></div></aside></main>
+<button id="sideToggle" type="button" aria-expanded="false">☷ موجز الأحداث</button><aside id="side"><div id="sideHead">موجز الأحداث <small id="total" style="float:left;color:#8195a8"></small></div><div id="eventTabs"><button class="active" data-kind="all">الأحداث</button><button data-kind="news">أخبار</button><button data-kind="signals">إشارات</button><button data-kind="official">رسمي</button></div><div id="source">البيانات من قاعدة المرصد ومصادرها المدرجة في كل مادة.</div><div id="events"></div></aside></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 const map=L.map('map',{zoomControl:false}).setView([24,45],3);L.control.zoom({position:'bottomleft'}).addTo(map);
@@ -68,9 +99,10 @@ async function load(){try{const r=await fetch('/api/events',{cache:'no-store'});
 document.querySelectorAll('#eventTabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#eventTabs button').forEach(x=>x.classList.toggle('active',x===b));kind=b.dataset.kind;renderFeed();renderMap();});
 document.querySelectorAll('#prompts button').forEach(b=>b.onclick=()=>{document.getElementById('question').value=b.dataset.q;document.getElementById('ask').click();});
 document.getElementById('ask').onclick=()=>{const q=document.getElementById('question').value.trim(),terms=q.toLowerCase().split(/\s+/).filter(x=>x.length>2&&!['ما','آخر','اخر','أفيد','به','عن','اليوم'].includes(x));const found=all.filter(e=>terms.some(t=>[e.title,e.summary,e.country,e.location].join(' ').toLowerCase().includes(t))).slice(0,8);const box=document.getElementById('events');box.replaceChildren();found.forEach(e=>{const d=document.createElement('div');d.className='ev';const b=document.createElement('b');b.textContent=e.title||'';const s=document.createElement('small');s.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'');d.append(b,s);box.append(d);});if(!found.length){const d=document.createElement('div');d.className='ev';d.textContent='لا توجد مادة مطابقة في قاعدة المرصد حالياً؛ لا تتوفر إجابة موثقة.';box.append(d);}};
+document.getElementById('sideToggle').onclick=()=>{const side=document.getElementById('side'),open=side.classList.toggle('open');document.getElementById('sideToggle').setAttribute('aria-expanded',String(open));document.getElementById('sideToggle').textContent=open?'× إغلاق موجز الأحداث':'☷ موجز الأحداث';setTimeout(()=>map.invalidateSize(),100);};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.tab==='flights'){if(window.toggleRealAircraft)window.toggleRealAircraft();}else if(b.dataset.tab==='markets'||b.dataset.tab==='diplomacy'){document.getElementById('source').textContent=b.dataset.tab==='markets'?'لا توجد حالياً وصلة بيانات أسواق موثقة.':'لا توجد حالياً وصلة بيانات دبلوماسية موثقة.';}else{document.getElementById('source').textContent='البيانات من قاعدة المرصد ومصادرها المدرجة في كل مادة.';}setTimeout(()=>map.invalidateSize(),80);});
 setInterval(()=>document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25),1000);
-load();setInterval(load,60000);
+load();setInterval(load,60000);window.addEventListener('resize',()=>map.invalidateSize());setTimeout(()=>map.invalidateSize(),250);
 </script><script src="/static/live-intel.js"></script>
 <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
 </body></html>
