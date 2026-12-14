@@ -119,7 +119,9 @@
           <button id="newEvent">＋ إضافة حدث</button>
         </div>
         <div class="toolbar">
-          <input id="search" placeholder="ابحث في الأحداث...">
+          <input id="search" placeholder="ابحث في العنوان أو الدولة أو المصدر...">
+          <select id="eventCategory"><option value="">كل التصنيفات</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select>
+          <select id="eventStatus"><option value="">كل الحالات</option><option>قيد المراجعة</option><option>مؤكد جزئياً</option><option>مؤكد من مصادر متعددة</option><option>مرفوض</option><option>مؤرشف</option></select>
           <a href="/api/export.csv">تصدير CSV</a>
         </div>
         <div id="eventTable" class="table"></div>
@@ -167,6 +169,13 @@
         <div class="page-heading">
           <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
         </div>
+        <div class="stats">
+          <article><span>إجمالي الادعاءات</span><strong id="verifyTotal">0</strong></article>
+          <article><span>غير محسوم</span><strong id="verifyPending">0</strong></article>
+          <article><span>صحيح / جزئي</span><strong id="verifyTrue">0</strong></article>
+          <article><span>مضلل / زائف</span><strong id="verifyFalse">0</strong></article>
+        </div>
+        <div class="toolbar"><input id="verifySearch" placeholder="ابحث في الادعاءات والأدلة..."><select id="verifyVerdict"><option value="">كل الأحكام</option><option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option><option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option></select></div>
         <form id="verifyForm" class="form">
           <label>الادعاء<textarea name="claim" required></textarea></label>
           <label>الحكم
@@ -228,13 +237,24 @@
         <div class="page-heading">
           <div><small class="eyebrow">ANALYSIS ROOM</small><h1>مركز التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div>
         </div>
+        <div class="stats">
+          <article><span>الأحداث المسجلة</span><strong id="analysisEvents">0</strong></article>
+          <article><span>دول / مواقع مذكورة</span><strong id="analysisPlaces">0</strong></article>
+          <article><span>أحداث بإحداثيات</span><strong id="analysisMapped">0</strong></article>
+          <article><span>ادعاءات غير محسومة</span><strong id="analysisOpenClaims">0</strong></article>
+        </div>
+        <div class="cards">
+          <article class="panel"><h3>توزيع الأحداث حسب التصنيف</h3><div id="categoryChart"></div></article>
+          <article class="panel"><h3>أكثر الدول وروداً</h3><div id="countryChart"></div></article>
+          <article class="panel"><h3>حالة التحقق</h3><div id="verdictChart"></div></article>
+        </div>
         <div class="panel">
-          <h3>إطار التحليل</h3>
+          <h3>إطار التحليل المنهجي</h3>
           <ol>
-            <li>الوقائع المؤكدة ومصادرها.</li>
-            <li>الادعاءات التي لم تُحسم.</li>
-            <li>التفسيرات والفرضيات البديلة.</li>
-            <li>فجوات المعلومات والقيود.</li>
+            <li>الوقائع المؤكدة ومصادرها وتواريخها.</li>
+            <li>الادعاءات التي لم تُحسم والأدلة الناقصة.</li>
+            <li>التفسيرات والفرضيات البديلة ومؤشرات كل فرضية.</li>
+            <li>فجوات المعلومات والتحيزات والقيود.</li>
             <li>الاستنتاج ومستوى الثقة ومبرراته.</li>
           </ol>
         </div>
