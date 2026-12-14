@@ -146,15 +146,18 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/Worl
 const LAYERS = [
  {id:'bases',   name:'قواعد عسكرية',        color:'#ff3b3b', on:true},
  {id:'conflict',name:'مناطق النزاع',         color:'#ff7043', on:true},
- {id:'air',     name:'محاكاة حركة الطيران', color:'#00e5ff', on:true},
- {id:'drone',   name:'محاكاة المسيّرات',    color:'#2dff8a', on:true},
- {id:'missile', name:'محاكاة مسارات الصواريخ',color:'#ffb020', on:true},
- {id:'sat',     name:'محاكاة مسارات الأقمار',color:'#c17bff', on:true},
+ {id:'air',     name:'محاكاة حركة الطيران', color:'#00e5ff', on:false},
+ {id:'drone',   name:'محاكاة المسيّرات',    color:'#2dff8a', on:false},
+ {id:'missile', name:'محاكاة مسارات الصواريخ',color:'#ffb020', on:false},
+ {id:'sat',     name:'محاكاة مسارات الأقمار',color:'#c17bff', on:false},
  {id:'ports',   name:'موانئ وممرات',         color:'#4fc3f7', on:true},
  {id:'energy',  name:'بنية الطاقة',          color:'#ffd54f', on:true},
 ];
 const groups = {};
-LAYERS.forEach(l=>{ groups[l.id]=L.layerGroup().addTo(map); });
+LAYERS.forEach(l=>{
+  groups[l.id]=L.layerGroup();
+  if(l.on) groups[l.id].addTo(map);
+});
 
 /* صندوق الطبقات */
 const lb=document.getElementById('layersBox');
@@ -331,7 +334,8 @@ function setMode(btn,mode){
   document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   LAYERS.forEach(l=>{
-    const show= mode==='all' || l.id===mode || ['bases','conflict'].includes(l.id);
+    const simulated=['air','drone','missile','sat'];
+    const show= mode==='all' ? !simulated.includes(l.id) : (l.id===mode || ['bases','conflict'].includes(l.id));
     document.getElementById('ck_'+l.id).checked=show;
     show?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
   });
