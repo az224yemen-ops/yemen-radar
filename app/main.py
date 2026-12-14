@@ -1,4 +1,4 @@
-import os, io, csv, secrets, asyncio, socket, ssl
+import os, io, csv, secrets, asyncio, socket, ssl, re
 from pathlib import Path
 from datetime import datetime, timezone
 from fastapi import FastAPI, Depends, HTTPException, Request, Form
@@ -354,7 +354,25 @@ def events(q: str = "", s: Session = Depends(get_db)):
         rows = [x for x in rows if needle in " ".join(
             (x.title or "", x.summary or "", x.country or "", x.location or "")).casefold()]
     rows.sort(key=event_sort_key)
-    return [obj(x, EVENT_KEYS) for x in rows]
+    output = []
+    for x in rows:
+        item = obj(x, EVENT_KEYS)
+        content = " ".join((x.title or "", x.summary or "", x.country or "", x.location or ""))
+        if (x.category or "") in ("أخبار", "عام", ""):
+            item["category"] = classify_event(content)
+        # Re-evaluate only coordinates previously inferred from text; preserve sourced coordinates.
+        if "مستنتج" in (x.location or "") or "تقريبي" in (x.location or ""):
+            coords = detect_city(" ".join((x.title or "", x.summary or "")))
+            if coords:
+                item["latitude"], item["longitude"] = str(coords[0]), str(coords[1])
+                item["location"] = "موقع مدينة تقريبي مستنتج من نص الخبر - يحتاج تأكيد"
+                item["confidence"] = "منخفضة - موقع تقريبي"
+            else:
+                item["latitude"], item["longitude"] = "", ""
+                item["location"] = "لم يحدد موقع دقيق في النص"
+                item["confidence"] = "غير محدد - بلا إحداثيات"
+        output.append(item)
+    return output
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
@@ -452,18 +470,16 @@ def export(s: Session = Depends(get_db), u=Depends(admin)):
 
 # ===== الاستيراد من المصادر المفتوحة =====
 GDELT_LAST_REQUEST = 0
+# City-centre coordinates are approximate context only, never exact incident locations.
 CITY_COORDS = {
+ "Sana'a": (15.3694, 44.1910), "Sanaa": (15.3694, 44.1910), "صنعاء": (15.3694, 44.1910),
  "Aden": (12.7855, 45.0187), "عدن": (12.7855, 45.0187),
- "Sanaa": (15.3694, 44.1910), "Sana'a": (15.3694, 44.1910), "صنعاء": (15.3694, 44.1910),
  "Taiz": (13.5795, 44.0209), "تعز": (13.5795, 44.0209),
  "Hodeidah": (14.7979, 42.9545), "Hodeida": (14.7979, 42.9545), "الحديدة": (14.7979, 42.9545),
  "Marib": (15.4625, 45.3258), "مأرب": (15.4625, 45.3258),
  "Mukalla": (14.5425, 49.1242), "المكلا": (14.5425, 49.1242),
  "Riyadh": (24.7136, 46.6753), "الرياض": (24.7136, 46.6753),
  "Jeddah": (21.4858, 39.1925), "جدة": (21.4858, 39.1925),
- "Houthi": (15.35, 43.5), "الحوثي": (15.35, 43.5),
- "Red Sea": (18.0, 40.0), "البحر الأحمر": (18.0, 40.0),
- "Gulf of Aden": (12.0, 47.5), "عدن Gulf": (12.0, 47.5),
  "Dubai": (25.2048, 55.2708), "دبي": (25.2048, 55.2708),
  "Abu Dhabi": (24.4539, 54.3773), "أبوظبي": (24.4539, 54.3773),
  "Doha": (25.2854, 51.5310), "الدوحة": (25.2854, 51.5310),
@@ -472,22 +488,33 @@ CITY_COORDS = {
  "Jerusalem": (31.7683, 35.2137), "القدس": (31.7683, 35.2137),
  "Baghdad": (33.3152, 44.3661), "بغداد": (33.3152, 44.3661),
  "Cairo": (30.0444, 31.2357), "القاهرة": (30.0444, 31.2357),
- "Sudan": (15.5007, 32.5599), "السودان": (15.5007, 32.5599),
  "Khartoum": (15.5007, 32.5599), "الخرطوم": (15.5007, 32.5599),
- "Ukraine": (49.0, 32.0), "أوكرانيا": (49.0, 32.0),
  "Kyiv": (50.4501, 30.5234), "كييف": (50.4501, 30.5234),
- "Taiwan": (23.6978, 120.9605), "تايوان": (23.6978, 120.9605),
- "Korea": (36.5, 127.5), "كوريا": (36.5, 127.5),
- "Sahel": (15.0, 1.0), "الساحل": (15.0, 1.0),
- "Libya": (26.3351, 17.2283), "ليبيا": (26.3351, 17.2283),
- "Mediterranean": (34.5, 18.0), "المتوسط": (34.5, 18.0),
 }
 def detect_city(text):
-    text = (text or "").lower()
+    text = clean_html(text or "").casefold()
     for city, coords in CITY_COORDS.items():
-        if city.lower() in text:
+        term = city.casefold()
+        # Whole-token matching prevents accidental hits inside unrelated words.
+        pattern = r"(?<![\\w])" + re.escape(term) + r"(?![\\w])"
+        if re.search(pattern, text, flags=re.IGNORECASE):
             return coords
     return None
+
+def classify_event(text):
+    """Conservative keyword classification for display; ambiguous material stays News."""
+    t = clean_html(text or "").casefold()
+    groups = [
+        ("زلازل", ("زلزال", "هزة أرضية", "earthquake", "seismic", "magnitude")),
+        ("إنساني", ("مساعدات", "نازح", "نزوح", "إغاثة", "مجاعة", "مستشفى", "مدنيين", "humanitarian", "aid convoy", "displaced", "famine", "hospital")),
+        ("اقتصاد", ("نفط", "أسعار", "اقتصاد", "تجارة", "ميناء", "شحن", "عملة", "تضخم", "oil price", "economy", "trade", "shipping", "inflation", "stock market")),
+        ("سياسة", ("رئيس", "وزير", "حكومة", "برلمان", "انتخابات", "مفاوضات", "دبلوماسي", "اتفاق", "ceasefire talks", "president", "minister", "government", "parliament", "election", "diplomacy", "negotiation")),
+        ("أمن", ("هجوم", "غارة", "قصف", "اشتباك", "انفجار", "صاروخ", "مسيرة", "مسيّرة", "اعتراض", "قتلى", "جرحى", "attack", "airstrike", "strike", "clash", "explosion", "missile", "drone", "intercepted", "killed", "wounded")),
+    ]
+    for category, terms in groups:
+        if any(term in t for term in terms):
+            return category
+    return "أخبار"
 
 @app.post("/api/ingest/gdelt")
 async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
@@ -510,11 +537,13 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         if not url or not title: continue
         if s.scalar(select(Event.id).where(Event.source_url == url)): continue
         coords = detect_city(title)
-        s.add(Event(title=title[:500], summary="", category="أخبار", country=a.get("sourceCountry",""),
-                    location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
+        category = classify_event(title)
+        s.add(Event(title=title[:500], summary="", category=category, country=a.get("sourceCountry",""),
+                    location="موقع مدينة تقريبي مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), confidence="غير متحقق", status="قيد المراجعة"))
+                    published_at=a.get("seendate",""),
+                    confidence="منخفضة - موقع تقريبي" if coords else "غير متحقق", status="قيد المراجعة"))
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
@@ -541,21 +570,28 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     source_title = a.get("source", {}).get("title", source_name)
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
+                    category = classify_event(title + " " + summary)
                     if existing_event:
                         existing_event.title = title[:500]; existing_event.summary = summary
                         existing_event.source_name = a.get("source", {}).get("title", source_name)
                         existing_event.published_at = a.get("published", a.get("updated", ""))
+                        existing_event.category = category
                         if coords:
                             existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
-                            existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
+                            existing_event.location = "موقع مدينة تقريبي مستنتج من نص الخبر - يحتاج تأكيد"
+                            existing_event.confidence = "منخفضة - موقع تقريبي"
+                        elif "مستنتج" in (existing_event.location or "") or "تقريبي" in (existing_event.location or ""):
+                            existing_event.latitude = ""; existing_event.longitude = ""
+                            existing_event.location = "لم يحدد موقع دقيق في النص"
+                            existing_event.confidence = "غير محدد - بلا إحداثيات"
                         continue
-                    s.add(Event(title=title[:500], summary=summary, category="أخبار",
+                    s.add(Event(title=title[:500], summary=summary, category=category,
                                 country=a.get("source", {}).get("country",""),
-                                location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
+                                location="موقع مدينة تقريبي مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=source_title,
                                 published_at=a.get("published", a.get("updated","")),
-                                confidence="غير متحقق", status="قيد المراجعة"))
+                                confidence="منخفضة - موقع تقريبي" if coords else "غير متحقق", status="قيد المراجعة"))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
