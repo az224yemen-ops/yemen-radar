@@ -89,6 +89,11 @@ tr:hover td{background:#12253a}
 ::-webkit-scrollbar{width:6px}
 ::-webkit-scrollbar-thumb{background:#1e3a52;border-radius:3px}
 </style>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#05090f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/static/yosin-icon.svg">
 </head>
 <body>
 <div id="topbar">
@@ -372,5 +377,12 @@ async function loadReal(){
 }
 loadReal();setInterval(loadReal,30000);
 </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(error => console.warn("PWA service worker:", error));
+      });
+    }
+  </script>
 </body>
 </html>
