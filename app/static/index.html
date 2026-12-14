@@ -343,71 +343,41 @@ async function refreshNewsTicker(){
 refreshNewsTicker();
 setInterval(refreshNewsTicker,60000);
 
-/* ===== جسر البيانات الحقيقية من خادم مرصد اليمن ===== */
-const CAT_STYLE={'أمن':['#ff3b3b','رصد أمن'],'زلازل':['#ff7043','زلازل'],'أخبار':['#00e5ff','رصد'],'سياسة':['#c17bff','سياسة'],'إنساني':['#2dff8a','إنساني'],'اقتصاد':['#ffd54f','اقتصاد'],'عام':['#4fc3f7','رصد']};
-const realLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,iconCreateFunction:function(cluster){return L.divIcon({html:'<div class=\"cluster-bubble\">'+cluster.getChildCount()+'</div>',className:'',iconSize:[34,34]});}}):L.layerGroup()).addTo(map);
-const legendDefs=[['أمن','#ff5252'],['زلازل','#ff8a50'],['أخبار','#38bde0'],['سياسة','#b78aff'],['إنساني','#52d69a'],['اقتصاد','#e8c84a'],['عام','#91a8bd']];
-const hiddenCats=new Set();const legend=document.getElementById('legendItems');
-legendDefs.forEach(([name,color])=>{const b=document.createElement('button');b.className='legend-row';b.dataset.cat=name;b.innerHTML='<span class="legend-dot" style="background:'+color+'"></span><span>'+name+'</span><span class="legend-count" id="legend_'+name+'">0</span>';b.addEventListener('click',()=>{if(hiddenCats.has(name))hiddenCats.delete(name);else hiddenCats.add(name);b.classList.toggle('off',hiddenCats.has(name));loadReal();});legend.appendChild(b);});
-let realCount=0;
-async function loadReal(){
-  try{
-    const r=await fetch('/api/events');if(!r.ok)return;
-    const rows=await r.json();
-    realLayer.clearLayers();realCount=0;const catCounts={};
-    const box=document.getElementById('events');
-    rows.slice(0,60).forEach(e=>{
-      const [col,tag]=CAT_STYLE[e.category]||['#00e5ff','رصد'];
-      const lat=parseFloat(e.latitude),lng=parseFloat(e.longitude);
-      const ok=Number.isFinite(lat)&&Number.isFinite(lng)&&e.latitude!==''&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-      if(ok&&!hiddenCats.has(e.category||'عام')){realCount++;catCounts[e.category||'عام']=(catCounts[e.category||'عام']||0)+1;
-        L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<span style=\"display:grid;place-items:center;width:25px;height:25px;border:1px solid '+col+';border-radius:50%;background:#071321e8;color:'+col+';font-size:13px;box-shadow:0 0 9px '+col+'66\">'+(e.category==='اقتصاد'?'◆':e.category==='زلازل'?'✹':e.category==='سياسة'?'●':'✦')+'</span>',iconSize:[25,25],iconAnchor:[12,12]})})
-        .bindPopup('<div class="popup-card"><h4 style="color:'+col+'">● '+tag+' — '+(e.location||e.country||'')+
-          '</h4>'+String(e.title||'').slice(0,140)+'<br><small>'+(e.source_name||'')+' · '+(e.published_at||'').slice(0,16)+
-          '</small><br><small style="color:#6d8aa5">الثقة: '+(e.confidence||'غير محدد')+' · الحالة: '+(e.status||'')+'</small></div>')
-        .addTo(realLayer);}
-      const ev=document.createElement('div');ev.className='ev';
-      const tm=(e.published_at||'').slice(11,19)||new Date().toUTCString().slice(17,25);
-      ev.innerHTML='<span class="t">'+tm+'</span><span class="tag" style="background:'+col+'22;color:'+col+';border:1px solid '+col+'">'+tag+
-        '</span><span>'+String(e.title||'').slice(0,80)+'</span>';
-      box.prepend(ev);
-    });
-    while(box.children.length>40)box.lastChild.remove();
-    const st=document.getElementById('status');
-    st.textContent='● بيانات المرصد — '+rows.length+' حدث مسجل ('+realCount+' على الخريطة)';
-  }catch(err){}
-}
-loadReal();setInterval(loadReal,30000);
 
-/* Reference-style controls: filter existing source records only; no synthetic map activity. */
-let eventKind='all',allRows=[];
+/* ===== Live event map: categorized source-backed records only ===== */
+const CAT_STYLE={'أمن':['#ff5252','أمني','⚑'],'زلازل':['#ff8a50','زلزال','✹'],'أخبار':['#38bde0','خبر','▤'],'سياسة':['#b78aff','سياسي','◎'],'إنساني':['#52d69a','إنساني','✚'],'اقتصاد':['#e8c84a','اقتصادي','◆'],'عام':['#91a8bd','عام','•']};
+const realLayer=(L.markerClusterGroup?L.markerClusterGroup({showCoverageOnHover:false,spiderfyOnMaxZoom:true,chunkedLoading:true,iconCreateFunction:function(cluster){return L.divIcon({html:'<div class="cluster-bubble">'+cluster.getChildCount()+'</div>',className:'',iconSize:[36,36]});}}):L.layerGroup()).addTo(map);
+const legendDefs=Object.entries(CAT_STYLE).map(([name,v])=>[name,v[0]]);
+const hiddenCats=new Set(),legend=document.getElementById('legendItems');
+legendDefs.forEach(([name,color])=>{const b=document.createElement('button');b.type='button';b.className='legend-row';b.dataset.cat=name;const dot=document.createElement('span');dot.className='legend-dot';dot.style.background=color;const label=document.createElement('span');label.textContent=name;const count=document.createElement('span');count.className='legend-count';count.id='legend_'+name;count.textContent='0';b.append(dot,label,count);b.addEventListener('click',()=>{if(hiddenCats.has(name))hiddenCats.delete(name);else hiddenCats.add(name);b.classList.toggle('off',hiddenCats.has(name));renderEventMap();});legend.appendChild(b);});
+let allRows=[],eventMarkers=new Map();
+function safeText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function validEventCoords(e){const lat=Number(e.latitude),lng=Number(e.longitude);return e.latitude!==''&&e.longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;}
 function filteredRows(){
  const hours=document.getElementById('timeFilter').value,region=document.getElementById('regionFilter').value,cat=document.getElementById('categoryFilter').value,cut=Date.now()-Number(hours)*3600000;
- return allRows.filter(e=>{
-  const d=new Date(e.published_at||e.created_at||'');
-  if(hours!=='all'&&(!Number.isFinite(d.getTime())||d.getTime()<cut))return false;
-  if(cat&&e.category!==cat)return false;
-  if(region){const s=[e.country,e.location,e.title,e.summary].join(' ').toLowerCase();const keys=region==='الخليج'?['السعود','اليمن','عمان','الإمارات','قطر','البحرين','الكويت']:region==='الشرق الأوسط'?['اليمن','إيران','العراق','سوريا','لبنان','الأردن','فلسطين','السعود']: [region.toLowerCase()];if(!keys.some(k=>s.includes(k)))return false;}
-  if(eventKind==='news'&&!['أخبار','سياسة','اقتصاد'].includes(e.category))return false;
-  if(eventKind==='official'&&!/رسمي|وزارة|حكومة|بيان/.test([e.source_name,e.category,e.title].join(' ')))return false;
-  if(eventKind==='signals'&&!['أمن','زلازل'].includes(e.category))return false;
-  return true;
- });
+ return allRows.filter(e=>{const d=new Date(e.published_at||e.created_at||'');if(hours!=='all'&&(!Number.isFinite(d.getTime())||d.getTime()<cut))return false;if(cat&&e.category!==cat)return false;if(region){const s=[e.country,e.location,e.title,e.summary].join(' ').toLowerCase();const keys=region==='الخليج'?['السعود','اليمن','عمان','الإمارات','قطر','البحرين','الكويت']:region==='الشرق الأوسط'?['اليمن','إيران','العراق','سوريا','لبنان','الأردن','فلسطين','السعود']:[region.toLowerCase()];if(!keys.some(k=>s.includes(k)))return false;}if(eventKind==='news'&&!['أخبار','سياسة','اقتصاد'].includes(e.category))return false;if(eventKind==='official'&&!/رسمي|وزارة|حكومة|بيان/.test([e.source_name,e.category,e.title].join(' ')))return false;if(eventKind==='signals'&&!['أمن','زلازل'].includes(e.category))return false;return true;});
 }
-function paintEventList(){
- const rows=filteredRows().slice(0,50),box=document.getElementById('events');box.replaceChildren();
- rows.forEach(e=>{const row=document.createElement('div');row.className='ev';const tm=String(e.published_at||'').slice(11,16)||'—';const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';const meta=document.createElement('small');meta.style.cssText='display:block;color:#7f98ad;margin-top:4px';meta.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.category||'غير مصنف');const time=document.createElement('span');time.style.cssText='float:left;color:#8195a7;font:11px monospace';time.textContent=tm;row.append(time,title,meta);if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener';a.textContent='فتح المصدر ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5;font-size:11px';row.append(a);}box.append(row);});
- const total=document.getElementById('eventTotal');if(total)total.textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث · '+legendDefs.length+' / '+legendDefs.length;
- legendDefs.forEach(([name])=>{const el=document.getElementById('legend_'+name);if(el)el.textContent=allRows.filter(e=>(e.category||'عام')===name).length;});
+function eventPopup(e,color,tag){
+ const coords=Number(e.latitude).toFixed(5)+', '+Number(e.longitude).toFixed(5),approx=/مستنتج|تقريبي|يحتاج تأكيد/i.test(String(e.location||'')),link=e.source_url&&/^https?:\/\//i.test(e.source_url)?'<a href="'+safeText(e.source_url)+'" target="_blank" rel="noopener noreferrer" style="color:#42c7df">فتح المصدر الأصلي ↗</a>':'<span style="color:#8297a9">لا يوجد رابط مصدر مسجل</span>';
+ return '<div class="popup-card" style="min-width:235px;max-width:310px;line-height:1.65"><h4 style="color:'+color+'">'+safeText(tag)+' · '+safeText(e.category||'عام')+'</h4><b style="color:#e5edf5">'+safeText(e.title||'حدث دون عنوان')+'</b>'+(e.summary?'<p style="margin-top:6px;color:#b9c9d7">'+safeText(e.summary).slice(0,850)+'</p>':'')+'<hr style="border:0;border-top:1px solid #31485b;margin:7px 0"><div><b>الموقع:</b> '+safeText(e.location||e.country||'غير محدد')+'</div><div><b>الإحداثيات المسجلة:</b> <span class="mono">'+coords+'</span></div><div style="color:'+(approx?'#f4c45b':'#91a8bd')+'">'+(approx?'ملاحظة: موقع تقريبي مستنتج من نص الخبر ويحتاج تحققاً.':'الإحداثيات كما وردت في سجل المرصد؛ راجع المصدر لتأكيد دقتها.')+'</div><div><b>المصدر:</b> '+safeText(e.source_name||'مصدر غير محدد')+'</div><div><b>تاريخ النشر:</b> '+safeText(e.published_at||'غير متوفر')+'</div><div><b>الثقة:</b> '+safeText(e.confidence||'غير محدد')+' · <b>الحالة:</b> '+safeText(e.status||'قيد المراجعة')+'</div><div style="margin-top:7px">'+link+'</div></div>';
 }
-async function loadFilterRows(){try{const r=await fetch('/api/events');if(r.ok){allRows=await r.json();paintEventList();}}catch(e){}}
-['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',paintEventList));
-document.querySelectorAll('#eventTabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#eventTabs button').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));});eventKind=b.dataset.kind;paintEventList();}));
- document.getElementById('typeCount').addEventListener('click',()=>{const legend=document.getElementById('eventLegend'),closed=legend.classList.toggle('collapsed');document.getElementById('typeCount').setAttribute('aria-expanded',String(!closed));});
+function markerIcon(color,glyph){const html='<span style="display:grid;place-items:center;width:29px;height:29px;border:2px solid '+color+';border-radius:50%;background:#071321ed;color:'+color+';font-size:15px;font-weight:800;box-shadow:0 0 10px '+color+'88,0 0 2px #fff">'+glyph+'</span>';return L.divIcon({className:'yr-event-marker',html,iconSize:[29,29],iconAnchor:[14,14],popupAnchor:[0,-13]});}
+function renderEventMap(){
+ const rows=filteredRows(),mapped=rows.filter(e=>validEventCoords(e)&&!hiddenCats.has(e.category||'عام'));realLayer.clearLayers();eventMarkers.clear();const counts={};rows.forEach(e=>{const k=e.category||'عام';counts[k]=(counts[k]||0)+1;});legendDefs.forEach(([name])=>{const el=document.getElementById('legend_'+name);if(el)el.textContent=counts[name]||0;});
+ mapped.forEach(e=>{const [color,tag,glyph]=CAT_STYLE[e.category]||CAT_STYLE['عام'];const marker=L.marker([Number(e.latitude),Number(e.longitude)],{icon:markerIcon(color,glyph),title:e.title||'حدث'});marker.bindPopup(eventPopup(e,color,tag),{maxWidth:330,autoPan:true});marker.addTo(realLayer);eventMarkers.set(String(e.id),marker);});
+ const box=document.getElementById('events');box.replaceChildren();rows.slice(0,60).forEach(e=>{const [color,tag]=CAT_STYLE[e.category]||CAT_STYLE['عام'];const row=document.createElement('button');row.type='button';row.className='ev';row.style.cssText='display:block;width:100%;text-align:right;background:transparent;color:inherit;border:0;border-bottom:1px solid #1b2a39;cursor:pointer';const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';const meta=document.createElement('small');meta.textContent=tag+' · '+(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'تاريخ غير متوفر');const location=document.createElement('small');location.textContent=(e.location||e.country||'موقع غير محدد')+(validEventCoords(e)?' · '+Number(e.latitude).toFixed(3)+', '+Number(e.longitude).toFixed(3):' · بلا إحداثيات');row.append(title,meta,location);if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='فتح المصدر ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5;font-size:11px';a.addEventListener('click',ev=>ev.stopPropagation());row.append(a);}row.addEventListener('click',()=>{const marker=eventMarkers.get(String(e.id));if(marker){map.flyTo(marker.getLatLng(),Math.max(map.getZoom(),7),{duration:.65});setTimeout(()=>marker.openPopup(),700);}else{document.getElementById('status').textContent='هذا السجل لا يحتوي على إحداثيات صالحة لعرضه على الخريطة.';}});box.append(row);});
+ const total=document.getElementById('eventTotal');if(total)total.textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث · '+legendDefs.length+' / '+legendDefs.length;document.getElementById('status').textContent='● '+rows.length+' حدثاً حسب المرشحات · '+mapped.length+' بإحداثيات على الخريطة';
+}
+let eventKind='all';
+async function loadReal(){try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);allRows=await r.json();renderEventMap();}catch(err){document.getElementById('status').textContent='تعذر تحديث الأحداث من خادم المرصد؛ نحتفظ بآخر بيانات محملة.';}}
+function paintEventList(){renderEventMap();}
+document.getElementById('typeCount').addEventListener('click',()=>{const legend=document.getElementById('eventLegend'),closed=legend.classList.toggle('collapsed');document.getElementById('typeCount').setAttribute('aria-expanded',String(!closed));});
+['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',renderEventMap));
+document.querySelectorAll('#eventTabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#eventTabs button').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));});eventKind=b.dataset.kind;renderEventMap();}));
 document.querySelectorAll('#assistantPrompts button').forEach(b=>b.addEventListener('click',()=>{document.getElementById('mapQuestion').value=b.dataset.question;document.getElementById('askMap').click();}));
-document.getElementById('askMap').addEventListener('click',()=>{const q=document.getElementById('mapQuestion').value.trim();if(!q)return;const terms=q.toLowerCase().split(/\s+/).filter(w=>w.length>2&&!['ما','آخر','اخر','أفيد','به','عن','اليوم'].includes(w));const matches=allRows.filter(e=>terms.some(w=>[e.title,e.summary,e.country,e.location].join(' ').toLowerCase().includes(w))).slice(0,5);const box=document.getElementById('events');box.replaceChildren();matches.forEach(e=>{const row=document.createElement('div');row.className='ev';const b=document.createElement('b');b.textContent=e.title||'';const small=document.createElement('small');small.style.display='block';small.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'');row.append(b,small);box.append(row);});if(!matches.length){const p=document.createElement('div');p.className='ev';p.textContent='لا توجد مواد مطابقة في قاعدة المرصد حالياً؛ لا توجد إجابة موثقة متاحة لهذا السؤال.';box.append(p);}});
-document.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-tab').forEach(x=>x.classList.toggle('active',x===b));const tab=b.dataset.tab;if(tab==='map'){document.getElementById('main').style.display='flex';setTimeout(()=>map.invalidateSize(),100);}else if(tab==='feeds'){document.getElementById('main').style.display='flex';eventKind='all';paintEventList();}else if(tab==='flights'){document.getElementById('main').style.display='flex';const btn=document.getElementById('realAircraftBtn');if(btn&&!btn.classList.contains('active'))btn.click();setTimeout(()=>map.invalidateSize(),100);}else{document.getElementById('main').style.display='flex';const box=document.getElementById('events');box.textContent=tab==='markets'?'لا توجد حالياً بيانات أسواق موثقة مرتبطة بالمنصة.':'لا توجد حالياً بيانات دبلوماسية موثقة مرتبطة بالمنصة.';}}));
-loadFilterRows();setInterval(loadFilterRows,60000);
+document.getElementById('askMap').addEventListener('click',()=>{const q=document.getElementById('mapQuestion').value.trim();if(!q)return;const terms=q.toLowerCase().split(/\s+/).filter(w=>w.length>2&&!['ما','آخر','اخر','أفيد','به','عن','اليوم'].includes(w));const matches=allRows.filter(e=>terms.some(w=>[e.title,e.summary,e.country,e.location].join(' ').toLowerCase().includes(w))).slice(0,5);const box=document.getElementById('events');box.replaceChildren();matches.forEach(e=>{const row=document.createElement('button');row.type='button';row.className='ev';row.style.cssText='display:block;width:100%;text-align:right;background:transparent;color:inherit;border:0;border-bottom:1px solid #1b2a39;cursor:pointer';const b=document.createElement('b');b.textContent=e.title||'';const small=document.createElement('small');small.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'');row.append(b,small);row.addEventListener('click',()=>{const marker=eventMarkers.get(String(e.id));if(marker){map.flyTo(marker.getLatLng(),Math.max(map.getZoom(),7));marker.openPopup();}});box.append(row);});if(!matches.length){const p=document.createElement('div');p.className='ev';p.textContent='لا توجد مواد مطابقة في قاعدة المرصد حالياً؛ لا توجد إجابة موثقة متاحة لهذا السؤال.';box.append(p);}});
+document.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-tab').forEach(x=>x.classList.toggle('active',x===b));const tab=b.dataset.tab;if(tab==='map'){document.getElementById('main').style.display='flex';setTimeout(()=>map.invalidateSize(),100);}else if(tab==='feeds'){document.getElementById('main').style.display='flex';eventKind='all';renderEventMap();}else if(tab==='flights'){document.getElementById('main').style.display='flex';const btn=document.getElementById('realAircraftBtn');if(btn&&!btn.classList.contains('active'))btn.click();setTimeout(()=>map.invalidateSize(),100);}else{document.getElementById('main').style.display='flex';document.getElementById('events').textContent=tab==='markets'?'لا توجد حالياً بيانات أسواق موثقة مرتبطة بالمنصة.':'لا توجد حالياً بيانات دبلوماسية موثقة مرتبطة بالمنصة.';}}));
+loadReal();setInterval(loadReal,60000);
 </script>
   <script src="/static/live-intel.js"></script>
   <script>
