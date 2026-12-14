@@ -14,511 +14,389 @@ import feedparser
 from html import unescape
 from html.parser import HTMLParser
 load_dotenv()
+
 class HTMLTextParser(HTMLParser):
     def __init__(self):
         super().__init__()
         self.parts = []
-
     def handle_data(self, data):
         self.parts.append(data)
-
     def get_text(self):
         return " ".join(self.parts)
-
 
 def clean_html(value):
     parser = HTMLTextParser()
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
-ADMIN_USER=os.getenv("ADMIN_USERNAME","admin")
-ADMIN_PASS=os.getenv("ADMIN_PASSWORD","CHANGE-ME")
-SECRET=os.getenv("SECRET_KEY","replace-this-secret")
-DB=os.getenv("DATABASE_URL","sqlite:///./data/yemen_radar.db")
-if DB.startswith("postgres://"): DB=DB.replace("postgres://","postgresql://",1)
-if DB.startswith("sqlite"): Path("data").mkdir(exist_ok=True)
-engine=create_engine(DB,connect_args={"check_same_thread":False} if DB.startswith("sqlite") else {})
-SessionLocal=sessionmaker(bind=engine,autoflush=False,autocommit=False)
-Base=declarative_base()
-signer=URLSafeSerializer(SECRET,salt="yr-session")
 
-class GeoRecord(Base):
- __tablename__ = "geo_records"
- id = Column(Integer, primary_key=True)
- layer = Column(String(40), nullable=False, index=True)
- title = Column(String(500), nullable=False)
- description = Column(Text, default="")
- latitude = Column(String(40), default="")
- longitude = Column(String(40), default="")
- location = Column(String(250), default="")
- source_name = Column(String(250), default="")
- source_url = Column(Text, default="")
- external_id = Column(String(250), unique=True, index=True)
- published_at = Column(String(80), default="")
- confidence = Column(String(40), default="غير محدد")
- status = Column(String(60), default="قيد المراجعة")
- created_at = Column(DateTime, default=datetime.utcnow)
+ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
+ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME")
+SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
+DB = os.getenv("DATABASE_URL", "sqlite:///./data/yemen_radar.db")
+if DB.startswith("postgres://"):
+    DB = DB.replace("postgres://", "postgresql://", 1)
+if DB.startswith("sqlite"):
+    Path("data").mkdir(exist_ok=True)
+engine = create_engine(DB, connect_args={"check_same_thread": False} if DB.startswith("sqlite") else {})
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+Base = declarative_base()
+signer = URLSafeSerializer(SECRET, salt="yr-session")
 
 class Event(Base):
- __tablename__="events"
- id=Column(Integer,primary_key=True)
- title=Column(String(500),nullable=False); summary=Column(Text,default="")
- category=Column(String(80),default="عام"); country=Column(String(120),default="")
- location=Column(String(250),default=""); latitude=Column(String(40),default=""); longitude=Column(String(40),default="")
- source_url=Column(Text,default=""); source_name=Column(String(250),default="")
- published_at=Column(String(80),default=""); confidence=Column(String(40),default="غير محدد")
- status=Column(String(60),default="قيد المراجعة"); created_at=Column(DateTime,default=datetime.utcnow)
+    __tablename__ = "events"
+    id = Column(Integer, primary_key=True)
+    title = Column(String(500), nullable=False); summary = Column(Text, default="")
+    category = Column(String(80), default="عام"); country = Column(String(120), default="")
+    location = Column(String(250), default=""); latitude = Column(String(40), default=""); longitude = Column(String(40), default="")
+    source_url = Column(Text, default=""); source_name = Column(String(250), default="")
+    published_at = Column(String(80), default=""); confidence = Column(String(40), default="غير محدد")
+    status = Column(String(60), default="قيد المراجعة"); created_at = Column(DateTime, default=datetime.utcnow)
+
 class Source(Base):
- __tablename__="sources"
- id=Column(Integer,primary_key=True); name=Column(String(250),nullable=False); url=Column(Text,default="")
- source_type=Column(String(80),default="إعلام"); reliability=Column(String(40),default="غير مصنف")
- notes=Column(Text,default=""); created_at=Column(DateTime,default=datetime.utcnow)
+    __tablename__ = "sources"
+    id = Column(Integer, primary_key=True); name = Column(String(250), nullable=False); url = Column(Text, default="")
+    source_type = Column(String(80), default="إعلام"); reliability = Column(String(40), default="غير مصنف")
+    notes = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
+
 class Verification(Base):
- __tablename__="verifications"
- id=Column(Integer,primary_key=True); claim=Column(Text,nullable=False); verdict=Column(String(80),default="غير محسوم")
- evidence=Column(Text,default=""); analyst=Column(String(120),default="admin"); created_at=Column(DateTime,default=datetime.utcnow)
+    __tablename__ = "verifications"
+    id = Column(Integer, primary_key=True); claim = Column(Text, nullable=False); verdict = Column(String(80), default="غير محسوم")
+    evidence = Column(Text, default=""); analyst = Column(String(120), default="admin"); created_at = Column(DateTime, default=datetime.utcnow)
+
 class Alert(Base):
- __tablename__="alerts"
- id=Column(Integer,primary_key=True); title=Column(String(300),nullable=False); details=Column(Text,default="")
- severity=Column(String(40),default="متوسطة"); acknowledged=Column(Boolean,default=False); created_at=Column(DateTime,default=datetime.utcnow)
+    __tablename__ = "alerts"
+    id = Column(Integer, primary_key=True); title = Column(String(300), nullable=False); details = Column(Text, default="")
+    severity = Column(String(40), default="متوسطة"); acknowledged = Column(Boolean, default=False); created_at = Column(DateTime, default=datetime.utcnow)
+
 class Audit(Base):
- __tablename__="audit"
- id=Column(Integer,primary_key=True); action=Column(String(120)); details=Column(Text,default=""); created_at=Column(DateTime,default=datetime.utcnow)
+    __tablename__ = "audit"
+    id = Column(Integer, primary_key=True); action = Column(String(120)); details = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(engine)
+
 def get_db():
- s=SessionLocal()
- try: yield s
- finally: s.close()
-def admin(req:Request):
- token=req.cookies.get("yr_session")
- if not token: raise HTTPException(401,"يلزم تسجيل الدخول")
- try:
-  d=signer.loads(token)
-  if d.get("exp",0)<datetime.now(timezone.utc).timestamp(): raise ValueError()
-  return d["user"]
- except Exception: raise HTTPException(401,"انتهت الجلسة")
-def log(s,action,details=""):
- s.add(Audit(action=action,details=details));s.commit()
-def obj(x,keys): return {k:getattr(x,k) for k in keys}
-EVENT_KEYS=["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","confidence","status"]
-app=FastAPI(title="Yemen Radar API",version="1.1")
-app.mount("/static",StaticFiles(directory="app/static"),name="static")
-@app.get("/",response_class=HTMLResponse)
-def home(): return Path("app/static/index.html").read_text(encoding="utf8")
+    s = SessionLocal()
+    try: yield s
+    finally: s.close()
+
+def admin(req: Request):
+    token = req.cookies.get("yr_session")
+    if not token: raise HTTPException(401, "يلزم تسجيل الدخول")
+    try:
+        d = signer.loads(token)
+        if d.get("exp", 0) < datetime.now(timezone.utc).timestamp(): raise ValueError()
+        return d["user"]
+    except Exception: raise HTTPException(401, "انتهت الجلسة")
+
+def log(s, action, details=""):
+    s.add(Audit(action=action, details=details)); s.commit()
+
+def obj(x, keys): return {k: getattr(x, k) for k in keys}
+
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","confidence","status"]
+
+app = FastAPI(title="Yemen Radar API", version="2.0")
+app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    ua = (request.headers.get("user-agent") or "").lower()
+    f = "app/static/mobile.html" if any(k in ua for k in MOBILE_AGENTS) else "app/static/index.html"
+    return Path(f).read_text(encoding="utf8")
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(): return Path("app/static/admin.html").read_text(encoding="utf8")
+
 @app.post("/api/login")
-def login(request:Request,username:str=Form(...),password:str=Form(...)):
- if not secrets.compare_digest(username,ADMIN_USER) or not secrets.compare_digest(password,ADMIN_PASS): raise HTTPException(401,"بيانات الدخول غير صحيحة")
- tok=signer.dumps({"user":username,"exp":datetime.now(timezone.utc).timestamp()+43200})
- r=RedirectResponse("/",303);r.set_cookie("yr_session",tok,httponly=True,secure=request.url.scheme=="https",samesite="lax",max_age=43200);return r
+def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if not secrets.compare_digest(username, ADMIN_USER) or not secrets.compare_digest(password, ADMIN_PASS):
+        raise HTTPException(401, "بيانات الدخول غير صحيحة")
+    tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
+    r = RedirectResponse("/admin", 303)
+    r.set_cookie("yr_session", tok, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=43200)
+    return r
+
 @app.post("/api/logout")
 def logout():
- r=RedirectResponse("/",303);r.delete_cookie("yr_session");return r
+    r = RedirectResponse("/admin", 303); r.delete_cookie("yr_session"); return r
+
 @app.get("/api/me")
-def me(u=Depends(admin)): return {"user":u}
+def me(u=Depends(admin)): return {"user": u}
 
-# ===== القراءة متاحة للجميع (منصة عامة) =====
+# ===== قراءة عامة (تغذي واجهة YOSIN Ar) =====
 @app.get("/api/dashboard")
-def dashboard(s:Session=Depends(get_db)):
- return {"events":s.scalar(select(func.count(Event.id))) or 0,"sources":s.scalar(select(func.count(Source.id))) or 0,"verifications":s.scalar(select(func.count(Verification.id))) or 0,"alerts":s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged==False)) or 0,"latest":[obj(x,EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+def dashboard(s: Session = Depends(get_db)):
+    return {"events": s.scalar(select(func.count(Event.id))) or 0,
+            "sources": s.scalar(select(func.count(Source.id))) or 0,
+            "verifications": s.scalar(select(func.count(Verification.id))) or 0,
+            "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
+            "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+
 @app.get("/api/events")
-def events(q:str="",s:Session=Depends(get_db)):
- rows=s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
- if q: rows=[x for x in rows if q.lower() in (x.title+" "+x.summary+" "+x.country+" "+x.location).lower()]
- return [obj(x,EVENT_KEYS) for x in rows]
+def events(q: str = "", s: Session = Depends(get_db)):
+    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
+    return [obj(x, EVENT_KEYS) for x in rows]
+
+@app.get("/api/geojson")
+def geojson(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    feats = []
+    for x in rows:
+        try:
+            lat = float(x.latitude); lng = float(x.longitude)
+        except (TypeError, ValueError):
+            continue
+        if -90 <= lat <= 90 and -180 <= lng <= 180:
+            feats.append({"type": "Feature",
+                          "geometry": {"type": "Point", "coordinates": [lng, lat]},
+                          "properties": {"title": x.title, "category": x.category, "location": x.location,
+                                         "confidence": x.confidence, "status": x.status,
+                                         "source_name": x.source_name, "published_at": x.published_at}})
+    return {"type": "FeatureCollection", "features": feats}
+
 @app.get("/api/sources")
-def sources(s:Session=Depends(get_db)):
- return [obj(x,["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
+def sources(s: Session = Depends(get_db)):
+    return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
+
 @app.get("/api/verifications")
-def verifications(s:Session=Depends(get_db)):
- return [obj(x,["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
+def verifications(s: Session = Depends(get_db)):
+    return [obj(x, ["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
+
 @app.get("/api/alerts")
-def alerts(s:Session=Depends(get_db)):
- return [obj(x,["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
+def alerts(s: Session = Depends(get_db)):
+    return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
-# ===== الكتابة تتطلب صلاحية المشرف =====
+# ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
-def add_event(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
- if len(str(d.get("title","")).strip())<3: raise HTTPException(400,"العنوان مطلوب")
- x=Event(**{k:d.get(k,"") for k in EVENT_KEYS if k!="id"});s.add(x);s.commit();s.refresh(x);log(s,"إضافة حدث",x.title);return obj(x,EVENT_KEYS)
+def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    if len(str(d.get("title","")).strip()) < 3: raise HTTPException(400, "العنوان مطلوب")
+    x = Event(**{k: d.get(k,"") for k in EVENT_KEYS if k != "id"}); s.add(x); s.commit(); s.refresh(x)
+    log(s, "إضافة حدث", x.title); return obj(x, EVENT_KEYS)
+
 @app.put("/api/events/{i}")
-def edit_event(i:int,d:dict,s:Session=Depends(get_db),u=Depends(admin)):
- x=s.get(Event,i)
- if not x: raise HTTPException(404,"غير موجود")
- for k in EVENT_KEYS:
-  if k!="id" and k in d:setattr(x,k,d[k])
- s.commit();log(s,"تعديل حدث",str(i));return obj(x,EVENT_KEYS)
+def edit_event(i: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, i)
+    if not x: raise HTTPException(404, "غير موجود")
+    for k in EVENT_KEYS:
+        if k != "id" and k in d: setattr(x, k, d[k])
+    s.commit(); log(s, "تعديل حدث", str(i)); return obj(x, EVENT_KEYS)
+
 @app.delete("/api/events/{i}")
-def del_event(i:int,s:Session=Depends(get_db),u=Depends(admin)):
- x=s.get(Event,i)
- if not x: raise HTTPException(404,"غير موجود")
- s.delete(x);s.commit();log(s,"حذف حدث",str(i));return {"ok":True}
+def del_event(i: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, i)
+    if not x: raise HTTPException(404, "غير موجود")
+    s.delete(x); s.commit(); log(s, "حذف حدث", str(i)); return {"ok": True}
+
 @app.post("/api/sources")
-def add_source(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
- if not d.get("name"):raise HTTPException(400,"اسم المصدر مطلوب")
- x=Source(name=d["name"],url=d.get("url",""),source_type=d.get("source_type","إعلام"),reliability=d.get("reliability","غير مصنف"),notes=d.get("notes",""));s.add(x);s.commit();s.refresh(x);log(s,"إضافة مصدر",x.name);return obj(x,["id","name","url","source_type","reliability","notes"])
+def add_source(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    if not d.get("name"): raise HTTPException(400, "اسم المصدر مطلوب")
+    x = Source(name=d["name"], url=d.get("url",""), source_type=d.get("source_type","إعلام"), reliability=d.get("reliability","غير مصنف"), notes=d.get("notes",""))
+    s.add(x); s.commit(); s.refresh(x); log(s, "إضافة مصدر", x.name)
+    return obj(x, ["id","name","url","source_type","reliability","notes"])
+
 @app.delete("/api/sources/{i}")
-def del_source(i:int,s:Session=Depends(get_db),u=Depends(admin)):
- x=s.get(Source,i)
- if not x:raise HTTPException(404,"غير موجود")
- s.delete(x);s.commit();log(s,"حذف مصدر",str(i));return {"ok":True}
+def del_source(i: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Source, i)
+    if not x: raise HTTPException(404, "غير موجود")
+    s.delete(x); s.commit(); log(s, "حذف مصدر", str(i)); return {"ok": True}
+
 @app.post("/api/verifications")
-def add_verification(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
- if not d.get("claim"):raise HTTPException(400,"الادعاء مطلوب")
- x=Verification(claim=d["claim"],verdict=d.get("verdict","غير محسوم"),evidence=d.get("evidence",""),analyst=u);s.add(x);s.commit();s.refresh(x);log(s,"تسجيل تحقق",x.verdict);return obj(x,["id","claim","verdict","evidence","analyst","created_at"])
+def add_verification(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    if not d.get("claim"): raise HTTPException(400, "الادعاء مطلوب")
+    x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u)
+    s.add(x); s.commit(); s.refresh(x); log(s, "تسجيل تحقق", x.verdict)
+    return obj(x, ["id","claim","verdict","evidence","analyst","created_at"])
+
 @app.post("/api/alerts")
-def add_alert(d:dict,s:Session=Depends(get_db),u=Depends(admin)):
- if not d.get("title"):raise HTTPException(400,"العنوان مطلوب")
- x=Alert(title=d["title"],details=d.get("details",""),severity=d.get("severity","متوسطة"));s.add(x);s.commit();s.refresh(x);log(s,"إنشاء تنبيه",x.title);return obj(x,["id","title","details","severity","acknowledged","created_at"])
+def add_alert(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    if not d.get("title"): raise HTTPException(400, "العنوان مطلوب")
+    x = Alert(title=d["title"], details=d.get("details",""), severity=d.get("severity","متوسطة"))
+    s.add(x); s.commit(); s.refresh(x); log(s, "إنشاء تنبيه", x.title)
+    return obj(x, ["id","title","details","severity","acknowledged","created_at"])
+
 @app.post("/api/alerts/{i}/ack")
-def ack(i:int,s:Session=Depends(get_db),u=Depends(admin)):
- x=s.get(Alert,i)
- if not x:raise HTTPException(404,"غير موجود")
- x.acknowledged=True;s.commit();log(s,"إغلاق تنبيه",str(i));return {"ok":True}
+def ack(i: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Alert, i)
+    if not x: raise HTTPException(404, "غير موجود")
+    x.acknowledged = True; s.commit(); log(s, "إغلاق تنبيه", str(i)); return {"ok": True}
+
 @app.get("/api/audit")
-def audit(s:Session=Depends(get_db),u=Depends(admin)):
- return [obj(x,["id","action","details","created_at"]) for x in s.scalars(select(Audit).order_by(Audit.id.desc()).limit(100)).all()]
+def audit(s: Session = Depends(get_db), u=Depends(admin)):
+    return [obj(x, ["id","action","details","created_at"]) for x in s.scalars(select(Audit).order_by(Audit.id.desc()).limit(100)).all()]
+
 @app.get("/api/export.csv")
-def export(s:Session=Depends(get_db),u=Depends(admin)):
- out=io.StringIO();w=csv.writer(out);w.writerow(EVENT_KEYS)
- for x in s.scalars(select(Event)).all():w.writerow([getattr(x,k) for k in EVENT_KEYS])
- return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=yemen-radar.csv"})
+def export(s: Session = Depends(get_db), u=Depends(admin)):
+    out = io.StringIO(); w = csv.writer(out); w.writerow(EVENT_KEYS)
+    for x in s.scalars(select(Event)).all(): w.writerow([getattr(x, k) for k in EVENT_KEYS])
+    return StreamingResponse(iter([out.getvalue().encode("utf-8-sig")]), media_type="text/csv",
+                             headers={"Content-Disposition": "attachment; filename=yemen-radar.csv"})
+
+# ===== الاستيراد من المصادر المفتوحة =====
 GDELT_LAST_REQUEST = 0
-
 CITY_COORDS = {
- "Aden": (12.7855, 45.0187),
- "عدن": (12.7855, 45.0187),
-
- "Sanaa": (15.3694, 44.1910),
- "Sana'a": (15.3694, 44.1910),
- "صنعاء": (15.3694, 44.1910),
-
- "Taiz": (13.5795, 44.0209),
- "تعز": (13.5795, 44.0209),
-
- "Hodeidah": (14.7979, 42.9545),
- "Hodeida": (14.7979, 42.9545),
- "الحديدة": (14.7979, 42.9545),
-
- "Marib": (15.4625, 45.3258),
- "مأرب": (15.4625, 45.3258),
-
- "Mukalla": (14.5425, 49.1242),
- "المكلا": (14.5425, 49.1242),
-
- "Riyadh": (24.7136, 46.6753),
- "الرياض": (24.7136, 46.6753),
-
- "Jeddah": (21.4858, 39.1925),
- "جدة": (21.4858, 39.1925),
+ "Aden": (12.7855, 45.0187), "عدن": (12.7855, 45.0187),
+ "Sanaa": (15.3694, 44.1910), "Sana'a": (15.3694, 44.1910), "صنعاء": (15.3694, 44.1910),
+ "Taiz": (13.5795, 44.0209), "تعز": (13.5795, 44.0209),
+ "Hodeidah": (14.7979, 42.9545), "Hodeida": (14.7979, 42.9545), "الحديدة": (14.7979, 42.9545),
+ "Marib": (15.4625, 45.3258), "مأرب": (15.4625, 45.3258),
+ "Mukalla": (14.5425, 49.1242), "المكلا": (14.5425, 49.1242),
+ "Riyadh": (24.7136, 46.6753), "الرياض": (24.7136, 46.6753),
+ "Jeddah": (21.4858, 39.1925), "جدة": (21.4858, 39.1925),
+ "Houthi": (15.35, 43.5), "الحوثي": (15.35, 43.5),
+ "Red Sea": (18.0, 40.0), "البحر الأحمر": (18.0, 40.0),
+ "Gulf of Aden": (12.0, 47.5), "عدن Gulf": (12.0, 47.5),
+ "Dubai": (25.2048, 55.2708), "دبي": (25.2048, 55.2708),
+ "Abu Dhabi": (24.4539, 54.3773), "أبوظبي": (24.4539, 54.3773),
+ "Doha": (25.2854, 51.5310), "الدوحة": (25.2854, 51.5310),
+ "Tehran": (35.6892, 51.3890), "طهران": (35.6892, 51.3890),
+ "Tel Aviv": (32.0853, 34.7818), "تل أبيب": (32.0853, 34.7818),
+ "Jerusalem": (31.7683, 35.2137), "القدس": (31.7683, 35.2137),
+ "Baghdad": (33.3152, 44.3661), "بغداد": (33.3152, 44.3661),
+ "Cairo": (30.0444, 31.2357), "القاهرة": (30.0444, 31.2357),
+ "Sudan": (15.5007, 32.5599), "السودان": (15.5007, 32.5599),
+ "Khartoum": (15.5007, 32.5599), "الخرطوم": (15.5007, 32.5599),
+ "Ukraine": (49.0, 32.0), "أوكرانيا": (49.0, 32.0),
+ "Kyiv": (50.4501, 30.5234), "كييف": (50.4501, 30.5234),
+ "Taiwan": (23.6978, 120.9605), "تايوان": (23.6978, 120.9605),
+ "Korea": (36.5, 127.5), "كوريا": (36.5, 127.5),
+ "Sahel": (15.0, 1.0), "الساحل": (15.0, 1.0),
+ "Libya": (26.3351, 17.2283), "ليبيا": (26.3351, 17.2283),
+ "Mediterranean": (34.5, 18.0), "المتوسط": (34.5, 18.0),
 }
-
 def detect_city(text):
- text = (text or "").lower()
- for city, coords in CITY_COORDS.items():
-  if city.lower() in text:
-   return coords
- return None
-
+    text = (text or "").lower()
+    for city, coords in CITY_COORDS.items():
+        if city.lower() in text:
+            return coords
+    return None
 
 @app.post("/api/ingest/gdelt")
 async def ingest(s: Session = Depends(get_db), u=Depends(admin)):
     global GDELT_LAST_REQUEST
-
     now = time.time()
-
     if now - GDELT_LAST_REQUEST < 60:
-        raise HTTPException(
-            429,
-            "يرجى الانتظار دقيقة قبل إعادة المحاولة"
-        )
-
+        raise HTTPException(429, "يرجى الانتظار دقيقة قبل إعادة المحاولة")
     GDELT_LAST_REQUEST = now
-
     try:
         async with httpx.AsyncClient(timeout=25) as c:
-            r = await c.get(
-                "https://api.gdeltproject.org/api/v2/doc/doc",
-                params={
-                    "query": "Yemen OR Red Sea OR Gulf of Aden",
-                    "mode": "ArtList",
-                    "format": "json",
-                    "maxrecords": 50,
-                    "sort": "DateDesc"
-                }
-            )
-            r.raise_for_status()
-            data = r.json()
-
+            r = await c.get("https://api.gdeltproject.org/api/v2/doc/doc",
+                            params={"query": "Yemen OR Red Sea OR Gulf of Aden OR Houthi",
+                                    "mode": "ArtList", "format": "json", "maxrecords": 50, "sort": "DateDesc"})
+            r.raise_for_status(); data = r.json()
     except Exception as e:
-        print("GDELT ERROR:", repr(e))
-        raise HTTPException(
-            502,
-            "تعذر الاتصال بخدمة GDELT"
-        )
-
+        print("GDELT ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة GDELT")
     n = 0
-
     for a in data.get("articles", []):
-        url = a.get("url", "")
-        title = clean_html(a.get("title", "")).strip()
-
-        if not url or not title:
-            continue
-
-        existing = s.scalar(
-            select(Event.id).where(Event.source_url == url)
-        )
-
-        if existing:
-            continue
-
+        url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
+        if not url or not title: continue
+        if s.scalar(select(Event.id).where(Event.source_url == url)): continue
         coords = detect_city(title)
-        latitude = str(coords[0]) if coords else ""
-        longitude = str(coords[1]) if coords else ""
-
-        s.add(Event(
-            title=title[:500],
-            summary="",
-            category="أخبار",
-            country=a.get("sourceCountry", ""),
-            location=(
-                "موقع مستنتج من عنوان الخبر - يحتاج تأكيد"
-                if coords else ""
-            ),
-            latitude=latitude,
-            longitude=longitude,
-            source_url=url,
-            source_name=a.get("domain", "GDELT"),
-            published_at=a.get("seendate", ""),
-            confidence="غير متحقق",
-            status="قيد المراجعة"
-        ))
-
+        s.add(Event(title=title[:500], summary="", category="أخبار", country=a.get("sourceCountry",""),
+                    location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
+                    latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
+                    source_url=url, source_name=a.get("domain","GDELT"),
+                    published_at=a.get("seendate",""), confidence="غير متحقق", status="قيد المراجعة"))
         n += 1
-
-    s.commit()
-    log(s, "استيراد GDELT", str(n))
-
+    s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
-
 
 @app.post("/api/ingest/rss")
 async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     feeds = [
-        (
-            "Google News - Yemen Arabic",
-            "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"
-        ),
-        (
-            "Google News - Yemen English",
-            "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en"
-        )
+        ("Google News - Yemen Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"),
+        ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en"),
+        ("Google News - Middle East", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar"),
     ]
-
-    added = 0
-    errors = []
-
-    async with httpx.AsyncClient(
-        timeout=20,
-        follow_redirects=True
-    ) as c:
-
+    added = 0; errors = []
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         for source_name, feed_url in feeds:
             try:
-                r = await c.get(feed_url)
-                r.raise_for_status()
-
+                r = await c.get(feed_url); r.raise_for_status()
                 feed = feedparser.parse(r.text)
-
                 for a in feed.entries:
-                    url = a.get("link", "")
-                    title = clean_html(
-                        a.get("title", "")
-                    ).strip()
-
-                    if not url or not title:
-                        continue
-
-                    summary = clean_html(
-                        a.get("summary", "")
-                    )[:5000]
-
-                    existing_event = s.scalar(
-                        select(Event).where(Event.source_url == url)
-                    )
-
+                    url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
+                    if not url or not title: continue
+                    summary = clean_html(a.get("summary", ""))[:5000]
+                    existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
-
                     if existing_event:
-                        existing_event.title = title[:500]
-                        existing_event.summary = summary
-                        existing_event.source_name = (
-                            a.get("source", {}).get("title", source_name)
-                        )
-                        existing_event.published_at = (
-                            a.get("published", a.get("updated", ""))
-                        )
-
+                        existing_event.title = title[:500]; existing_event.summary = summary
+                        existing_event.source_name = a.get("source", {}).get("title", source_name)
+                        existing_event.published_at = a.get("published", a.get("updated", ""))
                         if coords:
-                            existing_event.latitude = str(coords[0])
-                            existing_event.longitude = str(coords[1])
-                            existing_event.location = (
-                                "موقع مستنتج من نص الخبر - يحتاج تأكيد"
-                            )
-
+                            existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
+                            existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
                         continue
-
-                    latitude = str(coords[0]) if coords else ""
-                    longitude = str(coords[1]) if coords else ""
-
-                    s.add(Event(
-                        title=title[:500],
-                        summary=summary,
-                        category="أخبار",
-                        country=a.get("source", {}).get("country", ""),
-                        location=(
-                            "موقع مستنتج من نص الخبر - يحتاج تأكيد"
-                            if coords else ""
-                        ),
-                        latitude=latitude,
-                        longitude=longitude,
-                        source_url=url,
-                        source_name=(
-                            a.get("source", {}).get("title", source_name)
-                        ),
-                        published_at=(
-                            a.get("published", a.get("updated", ""))
-                        ),
-                        confidence="غير متحقق",
-                        status="قيد المراجعة"
-                    ))
-
+                    s.add(Event(title=title[:500], summary=summary, category="أخبار",
+                                country=a.get("source", {}).get("country",""),
+                                location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
+                                latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
+                                source_url=url, source_name=a.get("source", {}).get("title", source_name),
+                                published_at=a.get("published", a.get("updated","")),
+                                confidence="غير متحقق", status="قيد المراجعة"))
                     added += 1
-
             except Exception as e:
-                print("RSS ERROR:", source_name, repr(e))
-                errors.append(source_name)
-
-    s.commit()
-    log(s, "استيراد RSS", str(added))
-
-    return {
-        "added": added,
-        "failed_sources": errors
-    }
-
+                print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
+    s.commit(); log(s, "استيراد RSS", str(added))
+    return {"added": added, "failed_sources": errors}
 
 @app.post("/api/ingest/usgs")
 async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
-    start_time = datetime.fromtimestamp(
-        time.time() - 7 * 24 * 60 * 60,
-        timezone.utc
-    ).isoformat()
-
+    start_time = datetime.fromtimestamp(time.time() - 7*24*60*60, timezone.utc).isoformat()
     end_time = datetime.now(timezone.utc).isoformat()
-
-    params = {
-        "format": "geojson",
-        "starttime": start_time,
-        "endtime": end_time,
-        "minlatitude": 12,
-        "maxlatitude": 19.5,
-        "minlongitude": 42,
-        "maxlongitude": 54.5,
-        "minmagnitude": 2.5,
-        "orderby": "time",
-        "limit": 200
-    }
-
+    params = {"format": "geojson", "starttime": start_time, "endtime": end_time,
+              "minlatitude": 12, "maxlatitude": 32, "minlongitude": 34, "maxlongitude": 60,
+              "minmagnitude": 2.5, "orderby": "time", "limit": 200}
     try:
         async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.get(
-                "https://earthquake.usgs.gov/fdsnws/event/1/query",
-                params=params
-            )
-            r.raise_for_status()
-            data = r.json()
-
+            r = await c.get("https://earthquake.usgs.gov/fdsnws/event/1/query", params=params)
+            r.raise_for_status(); data = r.json()
     except Exception as e:
-        print("USGS ERROR:", repr(e))
-        raise HTTPException(
-            502,
-            "تعذر الاتصال بخدمة USGS"
-        )
-
+        print("USGS ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة USGS")
     added = 0
-
     for feature in data.get("features", []):
-        event_id = feature.get("id", "")
-        props = feature.get("properties", {})
+        event_id = feature.get("id",""); props = feature.get("properties", {})
         coords = feature.get("geometry", {}).get("coordinates", [])
-
-        if not event_id or len(coords) < 3:
-            continue
-
-        source_url = (
-            props.get("url")
-            or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
-        )
-
-        existing = s.scalar(
-            select(Event.id).where(Event.source_url == source_url)
-        )
-
-        if existing:
-            continue
-
-        longitude = str(coords[0])
-        latitude = str(coords[1])
-        depth = coords[2]
-        magnitude = props.get("mag")
-        place = props.get("place") or "موقع غير محدد"
-
+        if not event_id or len(coords) < 3: continue
+        source_url = props.get("url") or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
+        if s.scalar(select(Event.id).where(Event.source_url == source_url)): continue
         event_time = props.get("time")
-        published = (
-            datetime.fromtimestamp(
-                event_time / 1000,
-                timezone.utc
-            ).isoformat()
-            if event_time else ""
-        )
-
+        published = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
         title = props.get("title") or "حدث زلزالي"
-
-        summary = (
-            f"المصدر: USGS | "
-            f"القوة: {magnitude} | "
-            f"العمق: {depth} كم | "
-            f"الموقع: {place}"
-        )
-
-        s.add(Event(
-            title=title[:500],
-            summary=summary,
-            category="زلازل",
-            country="",
-            location=place[:250],
-            latitude=latitude,
-            longitude=longitude,
-            source_url=source_url,
-            source_name="USGS",
-            published_at=published,
-            confidence="مصدر علمي",
-            status="قيد المراجعة"
-        ))
-
+        summary = f"المصدر: USGS | القوة: {props.get('mag')} | العمق: {coords[2]} كم | الموقع: {props.get('place') or 'غير محدد'}"
+        s.add(Event(title=title[:500], summary=summary, category="زلازل", country="",
+                    location=(props.get("place") or "موقع غير محدد")[:250],
+                    latitude=str(coords[1]), longitude=str(coords[0]), source_url=source_url,
+                    source_name="USGS", published_at=published, confidence="مصدر علمي", status="قيد المراجعة"))
         added += 1
-
-    s.commit()
-    log(s, "استيراد زلازل USGS", str(added))
-
+    s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
 
-@app.get("/health")
-def health():return {"status":"ok","service":"Yemen Radar"}
+@app.get("/api/cron/ingest")
+async def cron_ingest(key: str = ""):
+    """نقطة استيراد آمنة لوظائف Render Cron — أبقِ CRON_KEY في متغيرات البيئة."""
+    ck = os.getenv("CRON_KEY", "")
+    if ck and key != ck: raise HTTPException(403, "مفتاح غير صالح")
+    results = {}
+    for fn, name in ((ingest_rss, "RSS"), (ingest_usgs, "USGS"), (ingest_gdelt, "GDELT")):
+        db = SessionLocal()
+        try:
+            results[name] = await fn(s=db, u="cron")
+        except Exception as e:
+            results[name] = {"error": str(e)[:200]}
+        finally:
+            db.close()
+    return results
 
-# ============ بيانات أولية + استيراد تلقائي دوري ============
+@app.get("/health")
+def health(): return {"status": "ok", "service": "Yemen Radar", "version": "2.0"}
+
+# ===== البذر الأولي + الاستيراد التلقائي =====
 SEED_EVENTS = [
-    ("اشتباكات في جبهات محافظة مأرب", "أخبار", "اليمن", "مأرب", 15.4625, 45.3258),
+    ("اشتباكات في جبهات محافظة مأرب", "أمن", "اليمن", "مأرب", 15.4625, 45.3258),
     ("هجوم بمسيّرة مفخخة في محافظة الحديدة", "أمن", "اليمن", "الحديدة", 14.7979, 42.9545),
     ("انفجار عبوة ناسفة في مدينة تعز", "أمن", "اليمن", "تعز", 13.5795, 44.0209),
     ("غارة جوية تستهدف موقعاً عسكرياً في صنعاء", "أمن", "اليمن", "صنعاء", 15.3694, 44.1910),
@@ -526,37 +404,30 @@ SEED_EVENTS = [
     ("هزة أرضية بقوة 4.2 قبالة أرخبيل سقطرى", "زلازل", "اليمن", "سقطرى", 12.5100, 53.9000),
     ("لقاءات سياسية لبحث الوضع الإنساني في عدن", "سياسة", "اليمن", "عدن", 12.7855, 45.0187),
     ("مناشدة إنسانية لسكان محافظة صعدة", "إنساني", "اليمن", "صعدة", 16.9400, 43.7600),
+    ("تطورات الملف النووي في طهران", "سياسة", "إيران", "طهران", 35.6892, 51.3890),
+    ("توترات في مضيق تايوان", "أمن", "تايوان", "مضيق تايوان", 23.6978, 120.9605),
+    ("قتال مستمر في الساحل الأفريقي", "أمن", "الساحل", "الساحل الأفريقي", 15.0, 1.0),
+    ("تصعيد عسكري في شرق أوكرانيا", "أمن", "أوكرانيا", "شرق أوكرانيا", 49.0, 32.0),
+    ("نشاط بحري مكثف في شرق المتوسط", "أمن", "شرق المتوسط", "شرق المتوسط", 34.5, 34.5),
 ]
 
 def seed_if_empty():
     s = SessionLocal()
     try:
-        if s.scalar(select(func.count(Event.id))):
-            return
+        if s.scalar(select(func.count(Event.id))): return
         for title, cat, country, loc, lat, lng in SEED_EVENTS:
-            s.add(Event(
-                title=title, summary="سجل أولي من قاعدة بيانات المرصد.",
-                category=cat, country=country, location=loc,
-                latitude=str(lat), longitude=str(lng),
-                source_name="مرصد اليمن", source_url="",
-                published_at=datetime.now(timezone.utc).isoformat(),
-                confidence="متوسطة", status="قيد المراجعة"
-            ))
-        s.add(Source(name="GDELT Project", url="https://www.gdeltproject.org",
-                     source_type="بيانات مفتوحة", reliability="مرتفع",
-                     notes="قاعدة أخبار عالمية مفتوحة."))
-        s.add(Source(name="USGS Earthquakes", url="https://earthquake.usgs.gov",
-                     source_type="حكومي", reliability="مرتفع",
-                     notes="هيئة المساحة الجيولوجية الأمريكية — بيانات الزلازل."))
-        s.add(Verification(claim="انتشار مقطع يزعم سقوط قذيفة في الحديدة",
-                           verdict="غير محسوم",
-                           evidence="يحتاج تقاطعاً مع مصدر ميداني أو صور قمر صناعي.",
-                           analyst="system"))
-        s.add(Alert(title="تفعيل منصة مرصد اليمن",
-                    details="اكتمل تشغيل المنصة وبدء التغذية التلقائية بالمصادر المفتوحة.",
-                    severity="منخفضة"))
-        s.commit()
-        log(s, "تهيئة أولية للبيانات", "seed")
+            s.add(Event(title=title, summary="سجل أولي من قاعدة بيانات المرصد.", category=cat,
+                        country=country, location=loc, latitude=str(lat), longitude=str(lng),
+                        source_name="مرصد اليمن", source_url="",
+                        published_at=datetime.now(timezone.utc).isoformat(),
+                        confidence="متوسطة", status="قيد المراجعة"))
+        s.add(Source(name="GDELT Project", url="https://www.gdeltproject.org", source_type="بيانات مفتوحة", reliability="مرتفع", notes="قاعدة أخبار عالمية مفتوحة."))
+        s.add(Source(name="USGS Earthquakes", url="https://earthquake.usgs.gov", source_type="حكومي", reliability="مرتفع", notes="بيانات الزلازل الرسمية."))
+        s.add(Source(name="Google News RSS", url="https://news.google.com", source_type="إعلام", reliability="متوسط", notes="تجميع أخبار آلية."))
+        s.add(Verification(claim="انتشار مقطع يزعم سقوط قذيفة في الحديدة", verdict="غير محسوم",
+                           evidence="يحتاج تقاطعاً مع مصدر ميداني أو صور قمر صناعي.", analyst="system"))
+        s.add(Alert(title="تفعيل منصة مرصد اليمن", details="اكتمل تشغيل المنصة وبدء التغذية التلقائية بالمصادر المفتوحة.", severity="منخفضة"))
+        s.commit(); log(s, "تهيئة أولية للبيانات", "seed")
         print("SEED: تم إدخال البيانات الأولية")
     except Exception as e:
         print("SEED ERROR:", repr(e))
@@ -564,7 +435,6 @@ def seed_if_empty():
         s.close()
 
 async def auto_ingest_loop():
-    """استيراد تلقائي من GDELT/RSS/USGS كل 20 دقيقة."""
     await asyncio.sleep(15)
     while True:
         for fn, name in ((ingest_rss, "RSS"), (ingest_usgs, "USGS"), (ingest_gdelt, "GDELT")):
