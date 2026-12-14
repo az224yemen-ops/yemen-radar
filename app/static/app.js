@@ -4,6 +4,7 @@ let IS_ADMIN=false;
 async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){if(!opts.method||opts.method==="GET"){throw Error("انتهت الجلسة")}$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function validCoordinates(e){const lat=e?.latitude,lng=e?.longitude;if(lat===null||lat===undefined||lng===null||lng===undefined||String(lat).trim()===""||String(lng).trim()==="")return false;const a=Number(lat),b=Number(lng);return Number.isFinite(a)&&Number.isFinite(b)&&a>=-90&&a<=90&&b>=-180&&b<=180;}
 $("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/login",{method:"POST",body:new FormData(e.target),redirect:"manual"});if(r.status===401){$("#loginError").textContent="بيانات الدخول غير صحيحة";return}location.reload()};
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){
@@ -75,12 +76,9 @@ async function initLiveMap(){
   let count = 0;
 
   rows.forEach(e=>{
+    if(!validCoordinates(e)) return;
     const lat = Number(e.latitude);
     const lng = Number(e.longitude);
-
-    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
-    if(!e.latitude || !e.longitude) return;
 
     L.marker([lat,lng])
       .bindPopup(`<strong>${esc(e.title)}</strong><br>${esc(e.country || "")}<br>${esc(e.location || "")}`)
@@ -93,7 +91,7 @@ async function initLiveMap(){
     `<p>عدد الأحداث ذات الإحداثيات الصالحة: <strong>${count}</strong></p>`;
 }
 
-async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
+async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{if(validCoordinates(e)){let a=Number(e.latitude),b=Number(e.longitude);pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))}})}
 
 
 function eventCard(e){
@@ -155,7 +153,7 @@ async function loadVerifications(){
  $("#verifyTrue").textContent=rows.filter(x=>["صحيح","صحيح جزئياً"].includes(x.verdict)).length;
  $("#verifyFalse").textContent=rows.filter(x=>["مضلل","زائف"].includes(x.verdict)).length;
  const q=($("#verifySearch")?.value||"").trim().toLowerCase(), verdict=$("#verifyVerdict")?.value||"";
- const filtered=rows.filter(x=>(!verdict||x.verdict===verdict)&&(!q||(x.claim+" "+x.evidence+" "+x.analyst).toLowerCase().includes(q)));
+ const filtered=rows.filter(x=>(!verdict||x.verdict===verdict)&&(!q||[x.claim,x.evidence,x.analyst].map(v=>String(v||"")).join(" ").toLowerCase().includes(q)));
  $("#verifyList").innerHTML=filtered.map(x=>`<article class="card"><div><b>${esc(x.claim)}</b><p>${esc(x.evidence||"لا توجد أدلة مدونة بعد.")}</p><small>المحلل: ${esc(x.analyst||"—")} · ${esc(x.created_at||"")}</small></div><span class="tag">${esc(x.verdict)}</span></article>`).join("")||"لا توجد سجلات تحقق مطابقة.";
 }
 $("#verifySearch")?.addEventListener("input",loadVerifications);
@@ -170,7 +168,7 @@ async function loadAnalysis(){
  const [events,verifications]=await Promise.all([api("/api/events"),api("/api/verifications")]);
  $("#analysisEvents").textContent=events.length;
  $("#analysisPlaces").textContent=new Set(events.map(e=>e.country||e.location).filter(Boolean)).size;
- $("#analysisMapped").textContent=events.filter(e=>Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude))&&e.latitude!==""&&e.longitude!=="").length;
+ $("#analysisMapped").textContent=events.filter(validCoordinates).length;
  $("#analysisOpenClaims").textContent=verifications.filter(x=>x.verdict==="غير محسوم").length;
  const countBy=(arr,key)=>{const m={};arr.forEach(x=>{const k=x[key]||"غير مصنف";m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,8)};
  renderBars("#categoryChart",countBy(events,"category"));
