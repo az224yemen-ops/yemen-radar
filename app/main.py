@@ -75,6 +75,10 @@ def event_priority(text, source_name=""):
 def is_yemen_relevant(text, source_name=""):
     return event_priority(text, source_name) == 0
 
+def event_sort_key(event):
+    text = " ".join((event.title or "", event.summary or "", event.country or "", event.location or ""))
+    return (event_priority(text, event.source_name or ""), -event.id)
+
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin").strip()
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME").strip()
 SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
@@ -281,7 +285,7 @@ def dashboard(s: Session = Depends(get_db)):
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
             "latest": [obj(x, EVENT_KEYS) for x in sorted(
                 s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all(),
-                key=lambda x: (event_priority(" ".join((x.title or "", x.summary or "", x.country or "", x.location or "")), -x.id))[:10]]}
+                key=event_sort_key)[:10]]}
 
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
@@ -290,8 +294,7 @@ def events(q: str = "", s: Session = Depends(get_db)):
         needle = q.casefold()
         rows = [x for x in rows if needle in " ".join(
             (x.title or "", x.summary or "", x.country or "", x.location or "")).casefold()]
-    rows.sort(key=lambda x: (event_priority(" ".join(
-        (x.title or "", x.summary or "", x.country or "", x.location or "")), -x.id))
+    rows.sort(key=event_sort_key)
     return [obj(x, EVENT_KEYS) for x in rows]
 
 @app.get("/api/geojson")
