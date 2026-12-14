@@ -101,12 +101,12 @@ tr:hover td{background:#12253a}
   <button class="tb-btn active" onclick="setMode(this,'all')">عرض شامل</button>
   <button class="tb-btn" onclick="setMode(this,'air')">محاكاة الطيران</button>
   <button class="tb-btn" id="realAircraftBtn" onclick="toggleRealAircraft(this)">تتبع الحركة الجوية</button>
-  <button class="tb-btn" onclick="setMode(this,'drone')">المسيّرات</button>
-  <button class="tb-btn" onclick="setMode(this,'missile')">الصواريخ</button>
-  <button class="tb-btn" onclick="setMode(this,'sat')">الأقمار</button>
-  <button class="tb-btn" onclick="loadReal();addEvent('info','تحديث','تم سحب البيانات الحقيقية من خادم المرصد')">تحديث المصادر</button>
-  <button class="tb-btn" onclick="alert('تم تنشيط وضع التتبع العميق')">تتبع عميق</button>
-  <div id="status">● مباشر</div>
+  <button class="tb-btn" onclick="setMode(this,'drone')">محاكاة المسيّرات</button>
+  <button class="tb-btn" onclick="setMode(this,'missile')">محاكاة الصواريخ</button>
+  <button class="tb-btn" onclick="setMode(this,'sat')">محاكاة الأقمار</button>
+  <button class="tb-btn" onclick="loadReal()">تحديث أحداث المرصد</button>
+
+  <div id="status">● خريطة متعددة المصادر</div>
   <div id="clock">00:00:00 UTC</div>
 </div>
 <div id="ticker" aria-label="شريط الأخبار"><div id="tickerIn"><span class="tk">🌍 مرصد الأحداث والأخبار — جارٍ تحميل آخر المستجدات</span></div></div>
@@ -117,7 +117,7 @@ tr:hover td{background:#12253a}
     <div class="sec"><div class="sec-h">الأقمار الصناعية <small id="satCnt">0</small></div>
       <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="satTable">
       <tr><th>القمر</th><th>خط الطول</th><th>الارتفاع</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">تتبع الطيران المباشر <small id="airCnt">0</small></div>
+    <div class="sec"><div class="sec-h">طيران المحاكاة <small id="airCnt">0</small></div>
       <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="airTable">
       <tr><th>النداء</th><th>النوع</th><th>الارتفاع</th></tr></table></div></div>
     <div class="sec"><div class="sec-h">المسيّرات <small id="droneCnt">0</small></div>
@@ -128,7 +128,7 @@ tr:hover td{background:#12253a}
   </div>
 </div>
 <div id="threat"><h5>مؤشر التهديد العام</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt">مستوى: معتدل</div></div>
-<button id="sos" onclick="sosMode()">⚠ إنذار أحمر</button>
+<button id="sos" onclick="sosMode()">⚠ إنذار تجريبي</button>
 <script>
 
 const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
@@ -146,10 +146,10 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/Worl
 const LAYERS = [
  {id:'bases',   name:'قواعد عسكرية',        color:'#ff3b3b', on:true},
  {id:'conflict',name:'مناطق النزاع',         color:'#ff7043', on:true},
- {id:'air',     name:'حركة الطيران',         color:'#00e5ff', on:true},
- {id:'drone',   name:'المسيّرات',            color:'#2dff8a', on:true},
- {id:'missile', name:'مسارات الصواريخ',      color:'#ffb020', on:true},
- {id:'sat',     name:'مسارات الأقمار',       color:'#c17bff', on:true},
+ {id:'air',     name:'محاكاة حركة الطيران', color:'#00e5ff', on:true},
+ {id:'drone',   name:'محاكاة المسيّرات',    color:'#2dff8a', on:true},
+ {id:'missile', name:'محاكاة مسارات الصواريخ',color:'#ffb020', on:true},
+ {id:'sat',     name:'محاكاة مسارات الأقمار',color:'#c17bff', on:true},
  {id:'ports',   name:'موانئ وممرات',         color:'#4fc3f7', on:true},
  {id:'energy',  name:'بنية الطاقة',          color:'#ffd54f', on:true},
 ];
@@ -244,11 +244,11 @@ function launchMissile(){
     pts.push([s.lat+(tgt[0]-s.lat)*t+b*rnd(-.3,.3), s.lng+(tgt[1]-s.lng)*t+b*rnd(-.3,.3)]);}
   L.polyline(pts,{color:'#ffb020',weight:2,dashArray:'6 6',opacity:.9}).addTo(groups.missile);
   const flash=L.marker(pts[pts.length-1],{icon:L.divIcon({className:'',html:'<div class="missile-flash" style="color:#ff3b3b;font-size:18px">✸</div>',iconSize:[20,20]})})
-    .bindPopup(`<div class="popup-card"><h4>✸ إطلاق صاروخ مكتشف</h4>نقطة الانطلاق: <span class="mono">${fmt(s.lat)}, ${fmt(s.lng)}</span><br>
+    .bindPopup(`<div class="popup-card"><h4>✸ مسار صاروخي افتراضي</h4>نقطة الانطلاق: <span class="mono">${fmt(s.lat)}, ${fmt(s.lng)}</span><br>
     الهدف التقديري: <span class="mono">${fmt(tgt[0])}, ${fmt(tgt[1])}</span></div>`).addTo(groups.missile);
   setTimeout(()=>groups.missile.removeLayer(flash),30000);
   setTimeout(()=>{groups.missile.eachLayer(l=>{if(l instanceof L.Polyline)groups.missile.removeLayer(l)});},60000);
-  addEvent('missile','إطلاق صاروخ','من '+s.n+' نحو إحداثيات '+fmt(tgt[0])+' '+fmt(tgt[1]));
+  addEvent('missile','محاكاة مسار صاروخي','مسار افتراضي من '+s.n+' إلى إحداثيات تجريبية');
   document.getElementById('cnt_missile').textContent=groups.missile.getLayers().length;
 }
 
@@ -354,8 +354,8 @@ for(let i=0;i<14;i++)flights.push(makeFlight());
 for(let i=0;i<8;i++)drones.push(makeDrone());
 drawSats(); refreshTables(); setThreat(45,'معتدل');
 addEvent('info','تشغيل المنصة','تم تفعيل مرصد YOSIN Ar بنجاح');
-addEvent('air','رصد نشاط جوي','تشكيل مقاتلات قرب الحدود الشمالية');
-addEvent('drone','إقلاع مسيّرة','مهمة استطلاع ليلية معتمدة');
+addEvent('air','محاكاة حركة جوية','طائرات افتراضية لأغراض اختبار واجهة الخريطة');
+addEvent('drone','محاكاة مسيّرة','مسار افتراضي لا يمثل عملية أو رصدًا حقيقيًا');
 
 setInterval(()=>{stepFlights(); drones.forEach(drawDrone);},900);
 setInterval(drawSats,5000);
@@ -398,7 +398,7 @@ async function loadReal(){
     });
     while(box.children.length>40)box.lastChild.remove();
     const st=document.getElementById('status');
-    st.textContent='● مباشر — '+rows.length+' حدث حقيقي ('+realCount+' على الخريطة)';
+    st.textContent='● بيانات المرصد — '+rows.length+' حدث مسجل ('+realCount+' على الخريطة)';
   }catch(err){}
 }
 loadReal();setInterval(loadReal,30000);
