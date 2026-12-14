@@ -52,8 +52,7 @@ $$("aside button[data-view]").forEach(b=>{
     }).setView([15.5, 45.5], 5);
 
     L.tileLayer(
-  "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  {
+  "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
     attribution: "Tiles © Esri",
     maxZoom: 19
   }
