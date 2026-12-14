@@ -104,12 +104,12 @@ body{overflow:hidden}
 #filterBar{height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#0b1420;border-bottom:1px solid var(--line);font-size:11px}
 #filterBar select,#filterBar button{background:#101d2b;border:1px solid #2b4359;color:#cfe3f5;padding:4px 8px;border-radius:4px;font-size:11px}
 #main{height:calc(100vh - 158px);min-height:300px;display:flex;flex-direction:row;direction:ltr} #sidebar{direction:rtl} #map{direction:ltr}
-#map{flex:1;min-width:0;position:relative}
+#map{flex:1;min-width:0;position:relative}\n#eventLegend{position:absolute;z-index:620;left:12px;top:16px;width:188px;max-height:calc(100% - 105px);overflow:auto;background:#080d14eF;border:1px solid #303b46;border-radius:5px;padding:8px 9px;direction:ltr;box-shadow:0 5px 18px #0009}\n#eventLegend h4{font-size:11px;color:#aeb8c2;font-weight:600;margin:0 0 7px}\n.legend-row{display:flex;align-items:center;gap:8px;width:100%;padding:5px 3px;border:0;border-bottom:1px solid #202a34;background:transparent;color:#c8d0d8;text-align:left;font-size:11px;cursor:pointer}\n.legend-row:hover,.legend-row.off{opacity:.42}\n.legend-dot{width:11px;height:11px;border-radius:50%;flex:0 0 11px;box-shadow:0 0 7px currentColor}\n.legend-count{margin-left:auto;color:#8e9aa6;font:10px monospace}
 #sidebar{width:28%;min-width:280px;max-width:390px;padding:0;background:#090f18;border-inline-start:1px solid #26384a}
 #sidebar .sec{border:0;border-radius:0;margin:0}
 #sidebar .sec-h{height:39px;padding:0 12px;align-items:center;background:#0e1926}
 #sidebar .sec-b{padding:8px}
-#events{height:calc(100vh - 250px);min-height:180px;border:0;background:transparent}
+#events{height:calc(100vh - 250px);min-height:180px;border:0;background:transparent}\n#eventTabs{display:flex;gap:15px;padding:9px 12px;border-bottom:1px solid #26384a;font-size:12px}\n#eventTabs button{background:none;border:0;color:#8da5b8;cursor:pointer}\n#eventTabs button.active{color:#f2d35b;border-bottom:2px solid #e8c83d;padding-bottom:6px}\n.ev{display:block;position:relative;padding:11px 8px 12px 24px;border-bottom:1px solid #202b35;line-height:1.55}\n.ev:before{content:'◆';position:absolute;left:7px;top:13px;color:#71899a;font-size:10px}\n.ev b{display:block;color:#e1e7ed;font-size:12px;font-weight:600}\n.ev small{display:block;color:#8999a8;font-size:10px;margin-top:4px}
 .ev{padding:10px 6px;line-height:1.6;border-bottom:1px solid #1b2a39}
 #eventTabs{display:flex;gap:16px;padding:9px 12px;border-bottom:1px solid #26384a;font-size:12px}
 #eventTabs button{background:none;border:0;color:#8da5b8;cursor:pointer}
@@ -138,7 +138,7 @@ body{overflow:hidden}
 </nav>
 <div id="filterBar"><span>◷</span><select id="timeFilter"><option value="24">آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><select id="regionFilter"><option value="">المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><select id="categoryFilter"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select><span id="typeCount" style="margin-inline-start:auto;color:#9bb0c2">أنواع الأحداث 13 / 13</span></div>
 <div id="main">
-  <div id="map"><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
+  <div id="map"><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
     <div class="sec"><div class="sec-h">سجل أحداث قاعدة المرصد <small>محدّث من الخادم</small></div>
@@ -201,13 +201,13 @@ async function loadReal(){
   try{
     const r=await fetch('/api/events');if(!r.ok)return;
     const rows=await r.json();
-    realLayer.clearLayers();realCount=0;
+    realLayer.clearLayers();realCount=0;const catCounts={};
     const box=document.getElementById('events');
     rows.slice(0,60).forEach(e=>{
       const [col,tag]=CAT_STYLE[e.category]||['#00e5ff','رصد'];
       const lat=parseFloat(e.latitude),lng=parseFloat(e.longitude);
       const ok=Number.isFinite(lat)&&Number.isFinite(lng)&&e.latitude!==''&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-      if(ok){realCount++;
+      if(ok&&!hiddenCats.has(e.category||'عام')){realCount++;catCounts[e.category||'عام']=(catCounts[e.category||'عام']||0)+1;
         L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<span style=\"display:grid;place-items:center;width:25px;height:25px;border:1px solid '+col+';border-radius:50%;background:#071321e8;color:'+col+';font-size:13px;box-shadow:0 0 9px '+col+'66\">'+(e.category==='اقتصاد'?'◆':e.category==='زلازل'?'✹':e.category==='سياسة'?'●':'✦')+'</span>',iconSize:[25,25],iconAnchor:[12,12]})})
         .bindPopup('<div class="popup-card"><h4 style="color:'+col+'">● '+tag+' — '+(e.location||e.country||'')+
           '</h4>'+String(e.title||'').slice(0,140)+'<br><small>'+(e.source_name||'')+' · '+(e.published_at||'').slice(0,16)+
@@ -244,7 +244,7 @@ function filteredRows(){
 function paintEventList(){
  const rows=filteredRows().slice(0,50),box=document.getElementById('events');box.replaceChildren();
  rows.forEach(e=>{const row=document.createElement('div');row.className='ev';const tm=String(e.published_at||'').slice(11,16)||'—';const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';const meta=document.createElement('small');meta.style.cssText='display:block;color:#7f98ad;margin-top:4px';meta.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.category||'غير مصنف');const time=document.createElement('span');time.style.cssText='float:left;color:#8195a7;font:11px monospace';time.textContent=tm;row.append(time,title,meta);if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener';a.textContent='فتح المصدر ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5;font-size:11px';row.append(a);}box.append(row);});
- document.getElementById('eventTotal').textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث 13 / 13 · '+rows.length+' مادة';
+ const total=document.getElementById('eventTotal');if(total)total.textContent=rows.length+' مادة';document.getElementById('typeCount').textContent='أنواع الأحداث '+legendDefs.filter(x=>allRows.some(e=>(e.category||'عام')===x[0])).length+' / '+legendDefs.length+' · '+rows.length+' مادة';\n legendDefs.forEach(([name])=>{const el=document.getElementById('legend_'+name);if(el)el.textContent=allRows.filter(e=>(e.category||'عام')===name).length;});
 }
 async function loadFilterRows(){try{const r=await fetch('/api/events');if(r.ok){allRows=await r.json();paintEventList();}}catch(e){}}
 ['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',paintEventList));
