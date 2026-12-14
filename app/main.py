@@ -610,6 +610,77 @@ async def cron_ingest(key: str = ""):
             db.close()
     return results
 
+
+# ===== Sentinel-2 public catalogue discovery (Copernicus CDSE STAC) =====
+S2_SEARCH_LAST = 0
+
+@app.get("/api/satellite/sentinel2/search")
+async def search_sentinel2(bbox: str = "", start: str = "", end: str = "", max_cloud: str = "30"):
+    """Search public Sentinel-2 L2A catalogue metadata for the map's current extent."""
+    global S2_SEARCH_LAST
+    now = time.time()
+    if now - S2_SEARCH_LAST < 8:
+        raise HTTPException(429, "انتظر قليلاً قبل البحث التالي")
+    try:
+        coords = [float(v.strip()) for v in bbox.split(",")]
+        cloud = float(max_cloud)
+        if len(coords) != 4 or not (-180 <= coords[0] < coords[2] <= 180 and -90 <= coords[1] < coords[3] <= 90):
+            raise ValueError("bbox")
+        if not (0 <= cloud <= 100):
+            raise ValueError("cloud")
+        from datetime import date
+        start_date = date.fromisoformat(start)
+        end_date = date.fromisoformat(end)
+        if start_date > end_date or (end_date - start_date).days > 365:
+            raise ValueError("date range")
+    except Exception:
+        raise HTTPException(400, "تحقق من حدود الخريطة والتاريخ ونسبة الغيوم")
+    S2_SEARCH_LAST = now
+    payload = {
+        "collections": ["sentinel-2-l2a"],
+        "bbox": coords,
+        "datetime": f"{start_date.isoformat()}T00:00:00Z/{end_date.isoformat()}T23:59:59Z",
+        "limit": 20,
+        "sortby": [{"field": "properties.datetime", "direction": "desc"}],
+        "query": {"eo:cloud_cover": {"lte": cloud}}
+    }
+    try:
+        async with httpx.AsyncClient(timeout=35, follow_redirects=True) as client:
+            response = await client.post("https://stac.dataspace.copernicus.eu/v1/search", json=payload,
+                                         headers={"Accept": "application/geo+json"})
+            response.raise_for_status()
+            data = response.json()
+        items = []
+        for feature in data.get("features", []):
+            props = feature.get("properties") or {}
+            assets = feature.get("assets") or {}
+            def asset_url(*keys):
+                for key in keys:
+                    value = assets.get(key) or {}
+                    href = value.get("href")
+                    if href and href.startswith("https://"):
+                        return href
+                return ""
+            items.append({
+                "id": feature.get("id", ""),
+                "datetime": props.get("datetime", ""),
+                "cloud_cover": props.get("eo:cloud_cover"),
+                "platform": props.get("platform", ""),
+                "thumbnail": asset_url("thumbnail", "rendered_preview", "preview"),
+                "visual": asset_url("visual", "rendered_preview"),
+                "item_url": next((link.get("href", "") for link in feature.get("links", [])
+                                  if link.get("rel") == "self"), "")
+            })
+        return {"source": "Copernicus Data Space Ecosystem STAC", "collection": "Sentinel-2 Level-2A",
+                "resolution_m": 10, "bbox": coords, "count": len(items), "items": items,
+                "note": "نتائج فهرس الصور؛ توفر الصورة وجودتها يتأثران بالغيوم. المعاينة والمعالجة الكاملة تحتاجان خدمة عرض مناسبة."}
+    except httpx.HTTPStatusError as e:
+        print("SENTINEL-2 STAC HTTP ERROR:", e.response.status_code, e.response.text[:500])
+        raise HTTPException(502, "تعذر جلب فهرس Sentinel-2 من كوبرنيكوس حالياً")
+    except Exception as e:
+        print("SENTINEL-2 STAC ERROR:", repr(e))
+        raise HTTPException(502, "تعذر الاتصال بفهرس صور Sentinel-2")
+    
 @app.get("/health")
 def health(): return {"status": "ok", "service": "Yemen Radar", "version": "2.0"}
 
