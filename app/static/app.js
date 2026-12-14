@@ -185,7 +185,7 @@ async function loadEvents(){
  <table><thead><tr>
  <th>العنوان والمصدر</th><th>الدولة / الموقع</th><th>التصنيف</th><th>الثقة</th><th>الحالة</th><th>تاريخ النشر</th><th>إجراء</th>
  </tr></thead><tbody>
- ${rows.map(e=>{const sourceLink=e.source_url&&/^https?:\\/\\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"";return `<tr>
+ ${rows.map(e=>{const sourceLink=e.source_url&&/^https?:\/\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"";return `<tr>
  <td><div class="event-title-text">${esc(e.title)}</div><small>${esc(e.source_name||"مصدر غير محدد")}</small>${sourceLink?`<br><small>${sourceLink}</small>`:""}</td>
  <td>${esc(e.country||"—")}<br><small>${esc(e.location||"")}</small></td>
  <td>${esc(e.category||"—")}</td><td>${esc(e.confidence||"غير محدد")}</td>
