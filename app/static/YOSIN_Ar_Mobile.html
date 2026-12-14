@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" id="htmlRoot">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>YOSIN Ar Mobile</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#05090f;--panel:#0b1420;--panel2:#0e1a29;--line:#1e3a52;--accent:#ffb020;
+--accent2:#00e5ff;--red:#ff3b3b;--green:#2dff8a;--text:#cfe3f5;--dim:#6d8aa5}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Tahoma,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);overflow:hidden;height:100dvh}
+#map{position:absolute;inset:0;filter:brightness(.92) contrast(1.08)}
+.leaflet-container{background:#040810;font-family:inherit}
+/* الشريط العلوي */
+#topbar{position:absolute;top:0;left:0;right:0;z-index:700;display:flex;align-items:center;gap:8px;
+  padding:8px 10px;background:linear-gradient(180deg,#0d1b2cee,#081120dd);backdrop-filter:blur(6px)}
+#logo{display:flex;align-items:center;gap:6px;font-weight:800;font-size:16px;color:var(--accent)}
+#logo .dot{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+#logo span{color:var(--accent2)}
+#clock{margin-inline-start:auto;font-family:monospace;font-size:12px;color:var(--green);direction:ltr}
+#langBtn{background:var(--accent);border:none;color:#1a1000;font-weight:800;padding:6px 12px;border-radius:8px;font-size:12px}
+/* الشريط السفلي */
+#bottomNav{position:absolute;bottom:0;left:0;right:0;z-index:700;display:flex;height:56px;
+  background:#081120f0;border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+#bottomNav button{flex:1;background:none;border:none;color:var(--dim);font-size:10px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+#bottomNav button.on{color:var(--accent2)}
+#bottomNav .ico{font-size:19px}
+/* اللوحة المنزلقة */
+#sheet{position:absolute;left:0;right:0;bottom:56px;z-index:650;max-height:62vh;
+  background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;
+  transform:translateY(105%);transition:transform .3s;display:flex;flex-direction:column}
+#sheet.open{transform:translateY(0)}
+#sheetHandle{width:44px;height:5px;background:#2a4a66;border-radius:3px;margin:8px auto 4px}
+#sheetBody{overflow-y:auto;padding:6px 12px 14px}
+.sec{margin-bottom:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sec-h{background:var(--panel2);padding:8px 10px;font-weight:700;font-size:12.5px;color:var(--accent);
+  display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.sec-h small{color:var(--dim);font-weight:400}
+.sec-b{padding:7px 8px}
+.layer{display:flex;align-items:center;gap:8px;padding:6px 4px;font-size:12.5px;cursor:pointer}
+.layer input{accent-color:var(--accent2);width:17px;height:17px}
+.layer .cnt{margin-inline-start:auto;color:var(--dim);font-family:monospace;font-size:11px}
+.swatch{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+#events{max-height:180px;overflow-y:auto;font-size:11.5px}
+.ev{padding:6px 4px;border-bottom:1px dashed #16283c;display:flex;gap:6px;flex-wrap:wrap}
+.ev .t{color:var(--dim);font-family:monospace;direction:ltr}
+.ev .tag{padding:0 6px;border-radius:4px;font-size:10px;font-weight:700;height:fit-content}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{background:var(--panel2);color:var(--accent);padding:5px 3px;border:1px solid var(--line)}
+td{padding:5px 3px;border:1px solid #14263a;text-align:center}
+#threat{position:absolute;top:56px;left:10px;z-index:650;background:#081120dd;border:1px solid var(--line);
+  border-radius:10px;padding:8px 12px;min-width:130px;backdrop-filter:blur(6px)}
+#threat h5{color:var(--accent);font-size:11px;margin-bottom:5px}
+#threatBar{height:9px;background:#13253a;border-radius:5px;overflow:hidden}
+#threatFill{height:100%;background:linear-gradient(90deg,var(--green),var(--accent),var(--red));width:45%;transition:width .8s}
+#threatTxt{font-size:10.5px;color:var(--dim);margin-top:4px}
+#sos{position:absolute;bottom:70px;left:12px;z-index:650;background:linear-gradient(180deg,#ff5a5a,#a31111);
+  border:1px solid #ff8080;color:#fff;width:52px;height:52px;border-radius:50%;font-size:21px;cursor:pointer;
+  box-shadow:0 0 18px #ff3b3b88;display:flex;align-items:center;justify-content:center}
+#locate{position:absolute;bottom:70px;right:12px;z-index:650;background:#081120dd;border:1px solid var(--line);
+  color:var(--accent2);width:46px;height:46px;border-radius:50%;font-size:19px;cursor:pointer;backdrop-filter:blur(6px)}
+.popup-card{font-size:12px;line-height:1.8;min-width:180px}
+.popup-card h4{color:var(--accent);margin-bottom:4px;font-size:13px}
+.popup-card .mono{font-family:monospace;color:var(--green);direction:ltr;display:inline-block}
+.plane-i{font-size:15px;filter:drop-shadow(0 0 4px #00e5ff)}
+.missile-flash{animation:flash .5s infinite}
+@keyframes flash{50%{opacity:.2}}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:#1e3a52;border-radius:3px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="topbar">
+  <div id="logo"><div class="dot"></div>YOSIN<span>Ar</span> <span style="font-size:9px;color:var(--dim);font-weight:400" data-i18n="mob">MOBILE</span></div>
+  <div id="clock">--:--:--</div>
+  <button id="langBtn" onclick="toggleLang()">EN</button>
+</div>
+<div id="threat"><h5 data-i18n="threat">مؤشر التهديد</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt"></div></div>
+<button id="sos" onclick="sosMode()">⚠</button>
+<button id="locate" onclick="myLoc()">◎</button>
+<div id="sheet">
+  <div id="sheetHandle" onclick="toggleSheet()"></div>
+  <div id="sheetBody">
+    <div class="sec"><div class="sec-h"><span data-i18n="layers">الطبقات</span><small>LAYERS</small></div><div class="sec-b" id="layersBox"></div></div>
+    <div class="sec"><div class="sec-h"><span data-i18n="airt">الطيران المباشر</span><small id="airCnt">0</small></div>
+      <div class="sec-b" style="max-height:130px;overflow-y:auto"><table id="airTable"></table></div></div>
+    <div class="sec"><div class="sec-h"><span data-i18n="dronet">المسيّرات</span><small id="droneCnt">0</small></div>
+      <div class="sec-b" style="max-height:110px;overflow-y:auto"><table id="droneTable"></table></div></div>
+    <div class="sec"><div class="sec-h"><span data-i18n="evh">مرصد الأحداث</span><small>LIVE</small></div>
+      <div class="sec-b"><div id="events"></div></div></div>
+  </div>
+</div>
+<div id="bottomNav">
+  <button class="on" data-bm="all" onclick="setMode(this,'all')"><span class="ico">🌍</span><span data-i18n="m_all">شامل</span></button>
+  <button data-bm="air" onclick="setMode(this,'air')"><span class="ico">✈</span><span data-i18n="m_air">طيران</span></button>
+  <button data-bm="drone" onclick="setMode(this,'drone')"><span class="ico">⬢</span><span data-i18n="m_drone">مسيّرات</span></button>
+  <button data-bm="missile" onclick="setMode(this,'missile')"><span class="ico">🚀</span><span data-i18n="m_missile">صواريخ</span></button>
+  <button data-bm="sat" onclick="setMode(this,'sat')"><span class="ico">🛰</span><span data-i18n="m_sat">أقمار</span></button>
+  <button onclick="toggleSheet()"><span class="ico">☰</span><span data-i18n="menu">المزيد</span></button>
+</div>
+<script>
+
+/* ===== الترجمة ===== */
+const I18N={
+ ar:{mob:'MOBILE',threat:'مؤشر التهديد',layers:'الطبقات الجيومكانية',airt:'الطيران المباشر',
+ dronet:'المسيّرات',evh:'مرصد الأحداث',menu:'المزيد',m_all:'شامل',m_air:'طيران',m_drone:'مسيّرات',
+ m_missile:'صواريخ',m_sat:'أقمار',lvl_low:'منخفض',lvl_med:'معتدل',lvl_high:'مرتفع',lvl_crit:'حرج',
+ call:'النداء',type:'النوع',alt:'الارتفاع',id:'المعرف',mission:'المهمة',batt:'البطارية',coords:'الإحداثيات',
+ conflict:'منطقة نزاع نشط',base:'قاعدة عسكرية',missile_pop:'إطلاق صاروخ',launch:'الانطلاق',est_tgt:'الهدف',
+ ev_missile:['صاروخ','#ffb020'],ev_air:['طيران','#00e5ff'],ev_drone:['مسيّرة','#2dff8a'],
+ ev_alert:['إنذار','#ff3b3b'],ev_info:['معلومات','#4fc3f7'],
+ st_missile:'إطلاق صاروخ',st_air:'مسار جوي',st_drone:'تغيير مسار',st_info:'وضع العرض',
+ boot:'تم تفعيل YOSIN Ar Mobile',from:'من',toward:'نحو',
+ types:['مقاتلة','نقل','استطلاع','إنذار','مدني'],missions:['استطلاع','هجومي','مراقبة','استهداف']},
+ en:{mob:'MOBILE',threat:'Threat Index',layers:'GEOINT Layers',airt:'Live Aircraft',dronet:'UAV Fleet',
+ evh:'Events Feed',menu:'More',m_all:'Full',m_air:'Air',m_drone:'Drones',m_missile:'Missiles',m_sat:'Sats',
+ lvl_low:'Low',lvl_med:'Moderate',lvl_high:'Elevated',lvl_crit:'Critical',
+ call:'Callsign',type:'Type',alt:'Alt',id:'ID',mission:'Mission',batt:'Batt',coords:'Coordinates',
+ conflict:'Active conflict zone',base:'Military base',missile_pop:'Missile launch',launch:'Launch',est_tgt:'Target',
+ ev_missile:['MISSILE','#ffb020'],ev_air:['AIR','#00e5ff'],ev_drone:['UAV','#2dff8a'],
+ ev_alert:['ALERT','#ff3b3b'],ev_info:['INFO','#4fc3f7'],
+ st_missile:'Missile launch',st_air:'Air track',st_drone:'Course change',st_info:'View mode',
+ boot:'YOSIN Ar Mobile activated',from:'from',toward:'toward',
+ types:['Fighter','Transport','Recon','AWACS','Civil'],missions:['Recon','Strike','Watch','Targeting']}};
+let LANG='ar';const t=k=>I18N[LANG][k];
+function toggleLang(){
+  LANG=LANG==='ar'?'en':'ar';
+  document.documentElement.lang=LANG;
+  document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
+  document.getElementById('langBtn').textContent=LANG==='ar'?'EN':'عربي';
+  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+  refreshTables();refreshThreatTxt();map.closePopup();
+}
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
+
+/* ===== الخريطة ===== */
+const map=L.map('map',{zoomControl:false}).setView([24,45],3);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar',maxZoom:12}).addTo(map);
+const LAYERS=[
+ {id:'bases',ar:'قواعد عسكرية',en:'Military Bases',color:'#ff3b3b'},
+ {id:'conflict',ar:'مناطق النزاع',en:'Conflict Zones',color:'#ff7043'},
+ {id:'air',ar:'حركة الطيران',en:'Air Traffic',color:'#00e5ff'},
+ {id:'drone',ar:'المسيّرات',en:'Drones',color:'#2dff8a'},
+ {id:'missile',ar:'مسارات الصواريخ',en:'Missile Tracks',color:'#ffb020'},
+ {id:'sat',ar:'مسارات الأقمار',en:'Satellite Orbits',color:'#c17bff'}];
+const groups={};LAYERS.forEach(l=>groups[l.id]=L.layerGroup().addTo(map));
+LAYERS.forEach(l=>{
+  const d=document.createElement('div');d.className='layer';
+  d.innerHTML=`<input type="checkbox" checked id="ck_${l.id}">
+   <div class="swatch" style="background:${l.color};box-shadow:0 0 6px ${l.color}"></div>
+   <span data-lyr="${l.id}">${l[LANG]}</span><span class="cnt" id="cnt_${l.id}">0</span>`;
+  d.querySelector('input').onchange=e=>e.target.checked?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
+  layersBox.appendChild(d);
+});
+const HOTSPOTS=[
+ {ar:'أوكرانيا',en:'Ukraine',lat:49.5,lng:32},{ar:'شرق المتوسط',en:'East Med',lat:33.5,lng:34.5},
+ {ar:'البحر الأحمر',en:'Red Sea',lat:14.5,lng:42.5},{ar:'السودان',en:'Sudan',lat:15.5,lng:30},
+ {ar:'الساحل',en:'Sahel',lat:15,lng:1},{ar:'كوريا',en:'Korea',lat:39,lng:127},
+ {ar:'تايوان',en:'Taiwan',lat:24,lng:120.5},{ar:'أمريكا اللاتينية',en:'LatAm',lat:-10,lng:-63}];
+HOTSPOTS.forEach(h=>{
+  L.circle([h.lat,h.lng],{radius:120000,color:'#ff7043',weight:1,fillOpacity:.18})
+   .bindPopup(()=>`<div class="popup-card"><h4>🔥 ${h[LANG]}</h4>${t('conflict')}<br>${t('coords')}: <span class="mono">${fmt(h.lat)}, ${fmt(h.lng)}</span></div>`)
+   .addTo(groups.conflict);
+  document.getElementById('cnt_conflict').textContent=HOTSPOTS.length;
+});
+[['Al Udeid',25.1,51.3],['Incirlik',37,35.4],['Ramstein',49.4,7.6],['Diego Garcia',-7.3,72.4],
+ ['Okinawa',26.3,127.8],['Hmeimim',35.1,35.9]].forEach(b=>{
+  L.marker([b[1],b[2]],{icon:L.divIcon({className:'',html:'<div style="color:#ff3b3b;font-size:13px">⬤</div>',iconSize:[12,12]})})
+   .bindPopup(()=>`<div class="popup-card"><h4>⬤ ${b[0]}</h4>${t('base')}<br><span class="mono">${fmt(b[1])}, ${fmt(b[2])}</span></div>`)
+   .addTo(groups.bases);
+  document.getElementById('cnt_bases').textContent=6;
+});
+/* ===== الكيانات ===== */
+const CALLS=['YOS-01','FALCON-2','GHOST-7','RAPTOR-4','VULTURE-9','HERC-3','SENTRY-1'];
+let flights=[];
+function makeFlight(){const s=pick(HOTSPOTS);
+  return {call:pick(CALLS)+Math.floor(rnd(10,99)),typeIdx:Math.floor(rnd(0,5)),
+   lat:s.lat+rnd(-6,6),lng:s.lng+rnd(-8,8),hdg:rnd(0,360),spd:rnd(6,14),
+   alt:Math.floor(rnd(20,55))*1000,mkr:null};}
+function stepFlights(){flights.forEach(f=>{
+  const r=f.hdg*Math.PI/180;
+  f.lat+=Math.cos(r)*f.spd*.02;f.lng+=Math.sin(r)*f.spd*.02/Math.cos(f.lat*Math.PI/180||1);
+  f.hdg+=rnd(-6,6);
+  if(Math.abs(f.lat)>85||Math.abs(f.lng)>180){f.lat=rnd(-40,55);f.lng=rnd(-30,120);}
+  const ic=L.divIcon({className:'',html:`<div class="plane-i" style="transform:rotate(${f.hdg}deg)">▲</div>`,iconSize:[18,18]});
+  if(f.mkr){f.mkr.setLatLng([f.lat,f.lng]);f.mkr.setIcon(ic);}
+  else f.mkr=L.marker([f.lat,f.lng],{icon:ic})
+   .bindPopup(()=>`<div class="popup-card"><h4>✈ ${f.call}</h4>${t('types')[f.typeIdx]} · ${f.alt}ft<br>
+    ${t('coords')}: <span class="mono">${fmt(f.lat)}, ${fmt(f.lng)}</span></div>`).addTo(groups.air);
+ });document.getElementById('cnt_air').textContent=flights.length;}
+let drones=[];
+function makeDrone(){const s=pick(HOTSPOTS);
+  return {id:'UAV-'+Math.floor(rnd(100,999)),msnIdx:Math.floor(rnd(0,4)),
+   lat:s.lat+rnd(-4,4),lng:s.lng+rnd(-6,6),bat:Math.floor(rnd(40,98)),mkr:null,orbit:rnd(0,6)};}
+function drawDrone(d){
+  const a=Date.now()/4000+d.orbit,lat=d.lat+Math.sin(a)*.6,lng=d.lng+Math.cos(a)*.8;
+  if(d.mkr){d.mkr.setLatLng([lat,lng]);return;}
+  d.mkr=L.marker([lat,lng],{icon:L.divIcon({className:'',html:'<div style="color:#2dff8a;font-size:13px;filter:drop-shadow(0 0 5px #2dff8a)">⬢</div>',iconSize:[14,14]})})
+   .bindPopup(()=>`<div class="popup-card"><h4>⬢ ${d.id}</h4>${t('missions')[d.msnIdx]} · ${d.bat}%<br>
+    ${t('coords')}: <span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`).addTo(groups.drone);
+  document.getElementById('cnt_drone').textContent=drones.length;}
+function launchMissile(){
+  const s=pick(HOTSPOTS),tgt=[s.lat+rnd(-10,10),s.lng+rnd(-12,12)],pts=[];
+  for(let k=0;k<=1;k+=.1){const b=Math.sin(k*Math.PI)*6;
+   pts.push([s.lat+(tgt[0]-s.lat)*k+b*rnd(-.3,.3),s.lng+(tgt[1]-s.lng)*k+b*rnd(-.3,.3)]);}
+  L.polyline(pts,{color:'#ffb020',weight:2,dashArray:'6 6'}).addTo(groups.missile);
+  const fl=L.marker(pts[pts.length-1],{icon:L.divIcon({className:'',html:'<div class="missile-flash" style="color:#ff3b3b;font-size:18px">✸</div>',iconSize:[20,20]})})
+   .bindPopup(()=>`<div class="popup-card"><h4>✸ ${t('missile_pop')}</h4>${t('launch')}: <span class="mono">${fmt(s.lat)}, ${fmt(s.lng)}</span><br>${t('est_tgt')}: <span class="mono">${fmt(tgt[0])}, ${fmt(tgt[1])}</span></div>`)
+   .addTo(groups.missile);
+  setTimeout(()=>groups.missile.removeLayer(fl),30000);
+  setTimeout(()=>groups.missile.eachLayer(l=>{if(l instanceof L.Polyline)groups.missile.removeLayer(l)}),60000);
+  document.getElementById('cnt_missile').textContent=groups.missile.getLayers().length;
+  addEvent('missile',t('st_missile'),`${t('from')} ${s[LANG]} ${t('toward')} ${fmt(tgt[0])} ${fmt(tgt[1])}`);
+}
+const SATS=['YOS-SAT-1','EYE-9','ORBIT-X','KESTREL-3','HALO-7'];
+const sats=SATS.map(n=>({n,alt:Math.floor(rnd(400,850)),ph:rnd(0,6.28),inc:rnd(-60,60)}));
+function drawSats(){
+  const tm=Date.now()/60000;groups.sat.clearLayers();
+  sats.forEach(s=>{
+   const lat=s.inc*Math.sin(tm*2+s.ph),lng=(tm*40+s.ph*57)%360-180;
+   L.circleMarker([lat,lng],{radius:3,color:'#c17bff',fillOpacity:.9})
+    .bindPopup(()=>`<div class="popup-card"><h4>🛰 ${s.n}</h4>${s.alt} km<br><span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`)
+    .addTo(groups.sat);
+   L.polyline([[lat,lng],[lat+8,lng+8]],{color:'#c17bff',weight:1,opacity:.4}).addTo(groups.sat);});
+  document.getElementById('cnt_sat').textContent=sats.length;}
+function addEvent(type,title,desc){
+  const e=document.createElement('div');e.className='ev';
+  const [tn,tc]=t('ev_'+type);
+  e.innerHTML=`<span class="t">${new Date().toUTCString().slice(17,25)}</span><span class="tag" style="background:${tc}22;color:${tc};border:1px solid ${tc}">${tn}</span><span>${title} — ${desc}</span>`;
+  const box=document.getElementById('events');box.prepend(e);
+  while(box.children.length>30)box.lastChild.remove();}
+function refreshTables(){
+  document.getElementById('airTable').innerHTML=
+   `<tr><th>${t('call')}</th><th>${t('type')}</th><th>${t('alt')}</th></tr>`+
+   flights.map(f=>`<tr><td>${f.call}</td><td>${t('types')[f.typeIdx]}</td><td>${f.alt}</td></tr>`).join('');
+  document.getElementById('droneTable').innerHTML=
+   `<tr><th>${t('id')}</th><th>${t('mission')}</th><th>${t('batt')}</th></tr>`+
+   drones.map(d=>`<tr><td>${d.id}</td><td>${t('missions')[d.msnIdx]}</td><td>${d.bat}%</td></tr>`).join('');}
+let threatLbl='lvl_med';
+function refreshThreatTxt(){document.getElementById('threatTxt').textContent=t(threatLbl)}
+function setThreat(v,key){threatLbl='lvl_'+key;
+  document.getElementById('threatFill').style.width=v+'%';refreshThreatTxt();}
+function setMode(btn,mode){
+  document.querySelectorAll('#bottomNav [data-bm]').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  LAYERS.forEach(l=>{
+   const show=mode==='all'||l.id===mode||['bases','conflict'].includes(l.id);
+   document.getElementById('ck_'+l.id).checked=show;
+   show?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);});
+  addEvent('info',t('st_info'),btn.textContent.trim());}
+function toggleSheet(){document.getElementById('sheet').classList.toggle('open')}
+let sos=false;
+function sosMode(){
+  sos=!sos;const b=document.getElementById('sos');
+  b.style.background=sos?'linear-gradient(180deg,#333,#111)':'';
+  b.textContent=sos?'✓':'⚠';
+  setThreat(sos?92:'med',sos?'crit':'med');
+  addEvent('alert',sos?'RED ALERT':'ALERT OFF','OPS');
+  if(sos)setThreat(92,'crit');else setThreat(45,'med');}
+function myLoc(){
+  if(!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(p=>{
+   map.setView([p.coords.latitude,p.coords.longitude],6);
+   L.circleMarker([p.coords.latitude,p.coords.longitude],{radius:6,color:'#00e5ff',fillOpacity:.9})
+    .addTo(map).bindPopup(`<div class="popup-card">${t('coords')}: <span class="mono">${fmt(p.coords.latitude)}, ${fmt(p.coords.longitude)}</span></div>`).openPopup();});}
+/* ===== التشغيل ===== */
+document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+refreshThreatTxt();setThreat(45,'med');
+for(let i=0;i<12;i++)flights.push(makeFlight());
+for(let i=0;i<7;i++)drones.push(makeDrone());
+drawSats();refreshTables();addEvent('info','YOSIN Ar',t('boot'));
+setInterval(()=>{stepFlights();drones.forEach(drawDrone)},900);
+setInterval(drawSats,5000);setInterval(refreshTables,3000);
+setInterval(launchMissile,20000);
+setInterval(()=>{const f=pick(flights);
+  addEvent('air',t('st_air'),`${f.call} @ ${fmt(f.lat)} ${fmt(f.lng)}`);
+  if(!sos)setThreat(Math.floor(rnd(30,65)),pick(['low','med','high']))},8000);
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25)},1000);
+</script>
+</body>
+</html>
