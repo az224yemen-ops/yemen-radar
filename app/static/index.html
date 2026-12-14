@@ -291,11 +291,29 @@ function refreshTables(){
   document.getElementById('cnt_drone').textContent=drones.length;
 }
 
-/* ==== الشريط الإخباري ==== */
-const TICKS=['🌍 يوسين آر: تكثيف المراقبة فوق شرق المتوسط','✈ اكتشاف تشكيل طيران عند <b>33.4°N 35.1°E</b>',
- '⬢ مسيّرة استطلاع فوق البحر الأحمر','🛰 القمر YOS-SAT-1 يعبر خط الطول 55°E','🔥 تصعيد ميداني في الساحل الأفريقي',
- '⚠ تحذير ملاحي في مضيق تايوان','🎯 تحليل جديد: حركة غير اعتيادية قرب <b>25.1°N 51.3°E</b>'];
-document.getElementById('tickerIn').innerHTML=TICKS.map(t=>`<span class="tk">${t}</span>`).join('');
+/* ==== شريط الأخبار: عناوين قاعدة المرصد فقط ==== */
+async function refreshNewsTicker(){
+  const target=document.getElementById('tickerIn');
+  if(!target)return;
+  try{
+    const response=await fetch('/api/events');
+    if(!response.ok)throw new Error('news unavailable');
+    const rows=await response.json();
+    const headlines=rows.slice(0,25).map(item=>String(item.title||'').trim()).filter(Boolean);
+    target.replaceChildren();
+    const items=headlines.length?headlines:['لا توجد أخبار مستوردة حالياً — المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها'];
+    items.forEach(headline=>{
+      const span=document.createElement('span');
+      span.className='tk';
+      span.textContent='◆ '+headline;
+      target.appendChild(span);
+    });
+  }catch(error){
+    target.textContent='تعذر تحديث شريط الأخبار من خادم المرصد';
+  }
+}
+refreshNewsTicker();
+setInterval(refreshNewsTicker,60000);
 
 /* ==== الساعة والتهديد ==== */
 setInterval(()=>{document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25)+' UTC';},1000);
