@@ -222,7 +222,53 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
         raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
 
 
-# ===== Unified source health and normalized live feeds =====
+
+# ===== Provider adapters: normalized AIS contract =====
+AIS_CACHE = {"expires": 0, "payload": None}
+AIS_PROVIDERS = {"digitraffic": {"name":"Digitraffic / Fintraffic","url":"https://meri.digitraffic.fi/api/ais/v1/locations","coverage":"فنلندا والمياه الفنلندية المجاورة","license":"CC BY 4.0","attribution":"Source: Fintraffic / digitraffic.fi, license CC 4.0 BY","adapter":"digitraffic_geojson_v1"}}
+
+def normalize_digitraffic_feature(feature):
+    props=feature.get("properties") or {}; geometry=feature.get("geometry") or {}; coords=geometry.get("coordinates") or []
+    if geometry.get("type")!="Point" or len(coords)<2: return None
+    try:
+        lon,lat=float(coords[0]),float(coords[1])
+        if not (-180<=lon<=180 and -90<=lat<=90): return None
+    except (TypeError,ValueError): return None
+    ms=props.get("timestampExternal")
+    observed=datetime.fromtimestamp(ms/1000,tz=timezone.utc).isoformat() if isinstance(ms,(int,float)) and ms>0 else None
+    return {"mmsi":str(props.get("mmsi") or ""),"latitude":lat,"longitude":lon,"speed_knots":props.get("sog"),"course_degrees":props.get("cog"),"heading_degrees":props.get("heading"),"navigation_status":props.get("navStat"),"observed_at":observed}
+
+AIS_ADAPTERS={"digitraffic_geojson_v1":normalize_digitraffic_feature}
+
+@app.get("/api/live/ais")
+async def live_ais(provider: str="digitraffic"):
+    provider=provider.strip().lower(); config=AIS_PROVIDERS.get(provider)
+    if not config: raise HTTPException(404,"مزود AIS غير مسجل")
+    now=time.time()
+    if provider=="digitraffic" and AIS_CACHE["payload"] is not None and AIS_CACHE["expires"]>now:
+        cached=dict(AIS_CACHE["payload"]); cached["cached"]=True; return cached
+    try:
+        headers={"Accept":"application/geo+json, application/json","Accept-Encoding":"gzip","Digitraffic-User":"YOSIN-Ar Yemen Radar/1.0 (open data monitor)","User-Agent":"YOSIN-Ar Yemen Radar/1.0"}
+        async with httpx.AsyncClient(timeout=25,follow_redirects=True) as client:
+            response=await client.get(config["url"],headers=headers); response.raise_for_status(); data=response.json()
+        adapter=AIS_ADAPTERS[config["adapter"]]; vessels=[]
+        for feature in data.get("features",[]):
+            vessel=adapter(feature)
+            if vessel: vessels.append(vessel)
+        fetched=datetime.now(timezone.utc).isoformat()
+        times=[v["observed_at"] for v in vessels if v.get("observed_at")]
+        payload={"provider":provider,"source":config["name"],"source_url":config["url"],"coverage":config["coverage"],"license":config["license"],"attribution":config["attribution"],"status":"online","confidence":"provider-reported","observed_at":max(times) if times else None,"fetched_at":fetched,"count":len(vessels),"vessels":vessels,"cached":False}
+        AIS_CACHE.update({"expires":now+15,"payload":payload})
+        record_source_health("Digitraffic",config["url"],"online","provider-reported",payload["observed_at"],fetched,len(vessels))
+        return payload
+    except Exception as exc:
+        print("AIS DIGITRAFFIC ERROR:",repr(exc))
+        record_source_health("Digitraffic",config["url"],"offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc))
+        if AIS_CACHE["payload"] is not None:
+            stale=dict(AIS_CACHE["payload"]); stale["cached"]=True; stale["status"]="stale"; return stale
+        raise HTTPException(502,"تعذر الوصول إلى Digitraffic؛ لم تُعرض مواقع سفن تقديرية")
+
+\n# ===== Unified source health and normalized live feeds =====
 SOURCE_HEALTH = {}
 def record_source_health(source, source_url, status, confidence, observed_at=None, fetched_at=None, count=None, detail=None):
     SOURCE_HEALTH[source] = {"source":source,"source_url":source_url,"observed_at":observed_at,"fetched_at":fetched_at or datetime.now(timezone.utc).isoformat(),"status":status,"confidence":confidence,"count":count,"detail":detail}
@@ -231,7 +277,7 @@ def record_source_health(source, source_url, status, confidence, observed_at=Non
 def source_health():
     now = datetime.now(timezone.utc)
     result = []
-    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
+    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
         row = dict(SOURCE_HEALTH.get(name) or {"source":name,"source_url":url,"observed_at":None,"fetched_at":None,"status":"unconfigured" if name=="AIS provider" and not url else "unknown","confidence":"none","count":None,"detail":"لم يُسجل اتصال بعد"})
         fetched = row.get("fetched_at")
         if fetched:
