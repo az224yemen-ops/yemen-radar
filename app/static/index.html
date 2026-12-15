@@ -450,5 +450,17 @@ loadReal();setInterval(loadReal,60000);
       });
     }
   </script>
+<script>
+/* Honest source-status widget: displays server cache metadata, not a live reachability claim. */
+(function(){
+ const host=document.getElementById('layersBox');if(!host||document.getElementById('yrSourceStatus'))return;
+ const box=document.createElement('div');box.id='yrSourceStatus';box.innerHTML='<div class="yr-source-head"><b>حالة مصادر البيانات</b><button type="button" id="yrSourceRefresh">تحديث الحالة</button></div><div id="yrSourceRows">جارٍ قراءة حالة الخادم…</div><small>الحالة تعكس ذاكرة الخادم وآخر جلب مسجل، ولا تعني ضمان اتصال مباشر بالمصدر.</small>';
+ host.appendChild(box);
+ const css=document.createElement('style');css.textContent='#yrSourceStatus{margin-top:8px;padding:8px;border:1px solid #34495b;border-radius:5px;background:#0b1722;color:#cfdae4;font-size:10px;line-height:1.6}#yrSourceStatus .yr-source-head{display:flex;justify-content:space-between;align-items:center;color:#8dd9c3}#yrSourceStatus button{background:#172a3b;border:1px solid #3b5368;color:#d6e5f1;border-radius:4px;padding:3px 6px;font-size:9px}#yrSourceStatus .yr-source-row{display:flex;justify-content:space-between;gap:5px;border-top:1px solid #263746;padding:4px 0}#yrSourceStatus .yr-source-state{white-space:nowrap;color:#a9c7bb}#yrSourceStatus small{display:block;color:#8fa2b2;margin-top:5px}';document.head.appendChild(css);
+ function age(v){if(v==null)return '';if(v<60)return 'قبل '+v+' ث';if(v<3600)return 'قبل '+Math.floor(v/60)+' د';return 'قبل '+Math.floor(v/3600)+' س';}
+ async function load(){const rows=document.getElementById('yrSourceRows');rows.textContent='جارٍ تحديث الحالة…';try{const r=await fetch('/api/live/source-status',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();rows.replaceChildren();(d.sources||[]).forEach(s=>{const row=document.createElement('div');row.className='yr-source-row';const name=document.createElement('span');name.textContent=s.name;const state=document.createElement('span');state.className='yr-source-state';state.textContent=s.label+(s.age_seconds!=null?' · '+age(s.age_seconds):'');row.append(name,state);rows.appendChild(row);});}catch(e){rows.textContent='تعذر قراءة حالة الخادم: '+e.message;}}
+ document.getElementById('yrSourceRefresh').addEventListener('click',load);load();setInterval(load,60000);
+})();
+</script>
 </body>
 </html>
