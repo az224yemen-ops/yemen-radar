@@ -312,6 +312,37 @@ async def live_earthquakes():
             return {**cached, "cached": True, "stale": True}
         raise HTTPException(503, "بيانات الزلازل من USGS غير متاحة حالياً")
 
+
+# ===== Read-only source status: reports cache age, never fabricates an uptime check =====
+@app.get("/api/live/source-status")
+def live_source_status():
+    now = time.time()
+    def cached_source(name, cache, ttl, count_key=None, count_label="سجلات"):
+        data = cache.get("data")
+        at = cache.get("at") or 0
+        if not data or not at:
+            state, label, age, count = "unknown", "لم يُجلب بعد", None, None
+        else:
+            age = max(0, int(now - at))
+            stale = age >= ttl
+            state = "stale" if stale else "cached"
+            label = "نسخة مخزنة قديمة" if stale else "بيانات مخزنة حديثاً"
+            count = data.get(count_key) if count_key else None
+        return {"name": name, "state": state, "label": label, "age_seconds": age,
+                "count": count, "count_label": count_label}
+    sources = [
+        cached_source("ADSB.lol · الطيران المدني", AIRCRAFT_CACHE, AIRCRAFT_CACHE_TTL),
+        cached_source("NASA EONET · الكوارث الطبيعية", EONET_CACHE, EONET_CACHE_TTL, "count", "أحداث"),
+        cached_source("USGS · الزلازل", USGS_LIVE_CACHE, USGS_LIVE_CACHE_TTL, "count", "زلازل"),
+        {"name": "Copernicus Sentinel-2 · فهرس الصور", "state": "on_demand",
+         "label": "يُفحص عند طلب البحث", "age_seconds": None, "count": None},
+        {"name": "NASA GIBS · الصور المؤرخة", "state": "on_demand",
+         "label": "طبقة صور تُحمّل عند تشغيلها", "age_seconds": None, "count": None}
+    ]
+    return {"checked_at": datetime.now(timezone.utc).isoformat(),
+            "mode": "cache_observation", "sources": sources,
+            "notice": "هذه حالة ذاكرة الخادم فقط؛ لا تنفذ فحص اتصال مباشر بالمصادر الخارجية."}
+
 # ===== NASA EONET: كوارث طبيعية منشورة علناً =====
 EONET_CACHE = {"data": None, "at": 0}
 EONET_CACHE_TTL = 900
