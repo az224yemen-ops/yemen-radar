@@ -39,6 +39,7 @@
       <button data-view="home" class="sel">◫ نظرة المشهد</button>
       <button data-view="events">◈ قاعدة الأحداث</button>
       <button data-view="verify">✓ مركز التحقق</button>
+      <button data-view="monitorSources">▣ مصادر البث والكاميرات</button>
       <button data-view="sources">▤ دليل المصادر</button>
       <button data-view="alerts">♢ التنبيهات</button>
       <button data-view="analysis">⌁ غرفة التحليل</button>
@@ -102,6 +103,20 @@
           <label>ملاحظات<textarea name="notes"></textarea></label><button type="submit">إضافة المصدر</button>
         </form>
         <div id="sourceList" class="cards"></div>
+      </section>
+      <section id="monitorSources" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">PUBLIC MONITOR SOURCES</small><h1>مصادر البث والكاميرات</h1><p>إدارة روابط الأخبار والكاميرات والبث والمعاينات التي تظهر في المنصة العامة</p></div></div>
+        <form id="monitorSourceForm" class="form">
+          <label>اسم المصدر<input name="name" required maxlength="250" placeholder="مثال: كاميرا ميناء عامة"></label>
+          <div class="cols">
+            <label>نوع المصدر<select name="kind"><option value="news">موجز أخبار / رابط RSS أو خبر</option><option value="camera">كاميرا عامة</option><option value="stream">بث مباشر</option><option value="preview">معاينة مباشرة</option><option value="data">مصدر بيانات</option></select></label>
+            <label>رابط المصدر<input name="url" type="url" required placeholder="https://"></label>
+          </div>
+          <label>وصف وملاحظات<textarea name="description" placeholder="الجهة المالكة، نطاق التغطية، ملاحظات التحقق..."></textarea></label>
+          <button type="submit">إضافة المصدر إلى سجل المراقبة</button>
+        </form>
+        <div class="section-heading"><h2>سجل المصادر المنشورة</h2></div>
+        <div id="monitorSourceList" class="cards"></div>
       </section>
       <section id="alerts" class="view hide">
         <div class="page-heading"><div><small class="eyebrow">ALERT CENTER</small><h1>مركز التنبيهات</h1><p>إنشاء التنبيهات ومتابعة حالة الاطلاع</p></div></div>
