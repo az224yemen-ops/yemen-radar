@@ -657,9 +657,9 @@ loadReal();setInterval(loadReal,60000);
   }catch(err){if(st)st.textContent="تعذر جلب USGS: "+err.message;}finally{earthquakeBusy=false;}
  }
  function runAction(action,button){
-  if(action==="flight"){const t=document.getElementById("realAircraftBtn");if(t)t.click();else alert("زر تشغيل ADS-B غير متاح حالياً في الواجهة.");button.classList.toggle("active");}
-  else if(action==="sat"){const t=document.getElementById("satToggle");if(t)t.click();button.classList.toggle("active");}
-  else if(action==="sentinel"){document.getElementById("satelliteToolsBtn")?.click();document.getElementById("s2Search")?.scrollIntoView({block:"nearest"});}
+  if(action==="flight"){const t=document.getElementById("yrAdsbToggle");if(t){t.checked=!t.checked;t.dispatchEvent(new Event("change",{bubbles:true}));button.classList.toggle("active",t.checked);const s=document.getElementById("yrAdsbStatus");if(s)button.querySelector(".yr-opt-state").textContent=s.textContent;}else{button.classList.remove("active");const state=button.querySelector(".yr-opt-state");if(state)state.textContent="طبقة ADS-B لم تُحمّل بعد";}}
+  else if(action==="sat"){const t=document.getElementById("satToggle");if(t){t.click();button.classList.toggle("active",t.textContent.includes("إخفاء"));}else{const state=button.querySelector(".yr-opt-state");if(state)state.textContent="لوحة صور الأقمار غير متاحة";}}
+  else if(action==="sentinel"){const panel=document.getElementById("satellitePanel"),openBtn=document.getElementById("satelliteToolsBtn"),search=document.getElementById("s2Search");if(panel&&!panel.classList.contains("open"))openBtn?.click();setTimeout(()=>{search?.scrollIntoView({behavior:"smooth",block:"nearest"});search?.focus();},120);}
   else if(action==="eonet"){const t=document.getElementById("yrEonetToggle");if(t){t.checked=!t.checked;t.dispatchEvent(new Event("change",{bubbles:true}));button.classList.toggle("active",t.checked);}}
   else if(action==="quakes"){earthquakesOn=!earthquakesOn;if(earthquakesOn){earthquakeLayer.addTo(map);loadQuakes();button.classList.add("active");}else{map.removeLayer(earthquakeLayer);button.classList.remove("active");}}
   else if(action.startsWith("news-")){const cat=({"news-all":"","news-security":"أمن","news-politics":"سياسة","news-economy":"اقتصاد","news-human":"إنساني"})[action];const el=document.getElementById("categoryFilter");if(el){el.value=cat;el.dispatchEvent(new Event("change",{bubbles:true}));}closeMenu();}
