@@ -127,6 +127,7 @@ body{overflow:hidden}
 .s2-result{border-top:1px solid #263746;padding:6px 1px;font-size:9px;line-height:1.6;color:#c9d8e4}
 .s2-result a{color:#71d4ec;text-decoration:none;margin-inline-start:8px}
 .s2-result button{background:#203447;color:#dce8f2;border:1px solid #425a6e;border-radius:3px;padding:2px 5px;font-size:9px;cursor:pointer}
+.s2-preview{display:block;width:100%;max-height:145px;object-fit:contain;background:#07111a;border:1px solid #34495b;border-radius:4px;margin:6px 0}
 #satellitePanel{display:none;position:absolute;z-index:625;right:58px;top:12px;width:245px;max-height:calc(100% - 90px);overflow:auto;background:#080d14e8;border:1px solid #34495b;border-radius:6px;padding:7px;direction:rtl;color:#cbd9e5;font-size:10px;box-shadow:0 4px 14px #0008;backdrop-filter:blur(5px)}
 #satellitePanel.open{display:block}
 #satellitePanel .sat-head{display:flex;align-items:center;justify-content:space-between;color:#e5c84b;font-weight:700}
@@ -337,7 +338,14 @@ async function searchSentinel2(){
    const div=document.createElement('div');div.className='s2-result';
    div.innerHTML='<b>'+safeText(date)+'</b><br>الغيوم: '+safeText(cloud)+' · '+safeText(item.platform||'Sentinel‑2')+'<br><span>'+safeText(item.id)+'</span>';
    if(item.item_url){const a=document.createElement('a');a.href=item.item_url;a.target='_blank';a.rel='noopener';a.textContent='سجل المشهد';div.appendChild(a);}
-   if(item.thumbnail||item.visual){const a=document.createElement('a');a.href=item.thumbnail||item.visual;a.target='_blank';a.rel='noopener';a.textContent='معاينة';div.appendChild(a);}
+   const previewUrl=(item.thumbnail||item.visual||'');
+   if(/^https:\/\//i.test(previewUrl)){
+    const preview=document.createElement('img');preview.className='s2-preview';preview.alt='معاينة مشهد Sentinel-2 '+(item.id||'');preview.loading='lazy';preview.referrerPolicy='no-referrer';preview.src=previewUrl;
+    preview.addEventListener('error',()=>{preview.replaceWith(Object.assign(document.createElement('small'),{textContent:'معاينة الصورة غير متاحة من مزود البيانات لهذا المشهد.'}));},{once:true});
+    const previewLink=document.createElement('a');previewLink.href=previewUrl;previewLink.target='_blank';previewLink.rel='noopener noreferrer';previewLink.textContent='فتح المعاينة بالحجم الأصلي ↗';div.append(preview,previewLink);
+   }else{
+    const unavailable=document.createElement('small');unavailable.textContent='لا يوفر الفهرس معاينة مباشرة لهذا المشهد؛ سجل المشهد وحدود التغطية متاحان.';div.appendChild(unavailable);
+   }
    if(item.geometry&&item.geometry.type&&item.geometry.coordinates){
     const layer=L.geoJSON({type:'Feature',geometry:item.geometry,properties:{}},{style:{color:'#54d7ed',weight:1.5,fillOpacity:.035}});
     layer.addTo(s2Layer);const fit=document.createElement('button');fit.textContent='إظهار التغطية';fit.addEventListener('click',()=>{if(layer.getBounds().isValid())map.fitBounds(layer.getBounds(),{maxZoom:10});});div.appendChild(fit);
