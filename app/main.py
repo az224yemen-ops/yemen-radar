@@ -265,6 +265,48 @@ async def live_earth_events():
             return stale
         raise HTTPException(502, "تعذر الاتصال بمصدر NASA EONET")
 
+FX_CACHE = {"expires": 0, "payload": None}
+CYBER_CACHE = {"expires": 0, "payload": None}
+
+@app.get("/api/live/fx")
+async def live_fx():
+    now = time.time()
+    if FX_CACHE["payload"] is not None and FX_CACHE["expires"] > now:
+        return FX_CACHE["payload"]
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get("https://api.frankfurter.dev/v2/rates", params={"base": "USD", "quotes": "EUR,GBP,JPY,SAR,EGP,YER"})
+            response.raise_for_status()
+            rows = response.json()
+        payload = {"base": "USD", "rates": rows, "date": max((x.get("date", "") for x in rows), default=""), "source": "Frankfurter", "source_url": "https://frankfurter.dev/", "updated_at": datetime.now(timezone.utc).isoformat()}
+        FX_CACHE.update({"expires": now + 3600, "payload": payload})
+        return payload
+    except Exception as exc:
+        print("FX SOURCE ERROR:", repr(exc))
+        if FX_CACHE["payload"] is not None:
+            stale = dict(FX_CACHE["payload"]); stale["stale"] = True; return stale
+        raise HTTPException(502, "تعذر الاتصال بمصدر أسعار الصرف المرجعية")
+
+@app.get("/api/live/cyber")
+async def live_cyber():
+    now = time.time()
+    if CYBER_CACHE["payload"] is not None and CYBER_CACHE["expires"] > now:
+        return CYBER_CACHE["payload"]
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            response = await client.get("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        items = sorted(data.get("vulnerabilities", []), key=lambda x: x.get("dateAdded", ""), reverse=True)[:8]
+        payload = {"count": data.get("count", len(data.get("vulnerabilities", []))), "version": data.get("catalogVersion", ""), "dateReleased": data.get("dateReleased", ""), "items": items, "source": "CISA KEV", "source_url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "updated_at": datetime.now(timezone.utc).isoformat()}
+        CYBER_CACHE.update({"expires": now + 3600, "payload": payload})
+        return payload
+    except Exception as exc:
+        print("CYBER SOURCE ERROR:", repr(exc))
+        if CYBER_CACHE["payload"] is not None:
+            stale = dict(CYBER_CACHE["payload"]); stale["stale"] = True; return stale
+        raise HTTPException(502, "تعذر الاتصال بفهرس CISA KEV")
+
 @app.get("/api/monitor-sources")
 def public_monitor_sources(s: Session = Depends(get_db)):
     rows = s.scalars(select(MonitorSource).where(MonitorSource.active == True).order_by(MonitorSource.id.desc())).all()
