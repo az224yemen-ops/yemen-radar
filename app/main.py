@@ -114,10 +114,18 @@ MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile"
 def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
     f = "app/static/mobile.html" if any(k in ua for k in MOBILE_AGENTS) else "app/static/index.html"
-    return Path(f).read_text(encoding="utf8")
+    # Always revalidate the HTML shell so map provider fixes are not hidden by stale browser/CDN cache.
+    return HTMLResponse(
+        content=Path(f).read_text(encoding="utf8"),
+        headers={"Cache-Control":"no-store, no-cache, must-revalidate, max-age=0","Pragma":"no-cache","Expires":"0"}
+    )
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin_page(): return Path("app/static/admin.html").read_text(encoding="utf8")
+def admin_page():
+    return HTMLResponse(
+        content=Path("app/static/admin.html").read_text(encoding="utf8"),
+        headers={"Cache-Control":"no-store, no-cache, must-revalidate, max-age=0","Pragma":"no-cache","Expires":"0"}
+    )
 
 @app.post("/api/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
