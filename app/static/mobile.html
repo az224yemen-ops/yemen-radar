@@ -209,6 +209,56 @@ load();setInterval(load,60000);window.addEventListener('resize',()=>map.invalida
  refresh();setInterval(refresh,300000);
 })();
 </script>
+<script>
+/* Sentinel-2 public catalogue browser for mobile: previews only when supplied by Copernicus. */
+(function(){
+ if(typeof L==="undefined"||typeof map==="undefined")return;
+ var host=document.getElementById("layersBox");if(!host)return;
+ var panel=document.createElement("section");panel.className="yr-s2-mobile";
+ panel.innerHTML='<div class="yr-s2-head"><b>🛰 Sentinel-2 · صور فضائية</b><span id="yrS2Status">فهرس المشاهد</span></div><div class="yr-s2-controls"><label>من تاريخ<input id="yrS2Start" type="date"></label><label>إلى تاريخ<input id="yrS2End" type="date"></label><label>أقصى غيوم %<input id="yrS2Cloud" type="number" min="0" max="100" value="30"></label><button id="yrS2Search" type="button">ابحث ضمن الخريطة الحالية</button></div><div id="yrS2Results"></div><small>المصدر: Copernicus Data Space · Sentinel-2 L2A · دقة النطاقات المرئية حتى 10م. الفهرس لا يضمن توفر معاينة لكل مشهد.</small>';
+ host.appendChild(panel);
+ var css=document.createElement("style");css.textContent="#layersBox .yr-s2-mobile{margin-top:7px;padding:8px;border:1px solid #31536a;border-radius:6px;background:#091725;color:#d5e5ef;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-s2-head{display:flex;justify-content:space-between;gap:5px;color:#7edcf1}#layersBox #yrS2Status{font-size:9px;color:#9eb4c4}#layersBox .yr-s2-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}#layersBox .yr-s2-controls label{display:flex;flex-direction:column;gap:3px;color:#9eb4c4;font-size:10px}#layersBox .yr-s2-controls input{width:100%;min-width:0;background:#102235;color:#dce8f2;border:1px solid #35516a;border-radius:4px;padding:5px;font-size:10px}#layersBox #yrS2Search{grid-column:1/-1;background:#15374a;border:1px solid #28718b;color:#d9f6ff;border-radius:5px;padding:7px;font-size:11px}#layersBox .yr-s2-item{border-top:1px solid #263b4d;padding:8px 0;color:#cbd9e5;font-size:10px}#layersBox .yr-s2-item img{display:block;width:100%;max-height:150px;object-fit:contain;background:#06101a;margin:6px 0;border-radius:4px}#layersBox .yr-s2-item a{color:#76d9ef;margin-inline-start:6px}#layersBox .yr-s2-item button{background:#1b3043;border:1px solid #3a586e;color:#dce8f2;border-radius:4px;padding:4px 7px;margin-top:5px}#layersBox .yr-s2-mobile small{color:#91a7b8}";
+ document.head.appendChild(css);
+ var end=document.getElementById("yrS2End"),start=document.getElementById("yrS2Start");
+ function day(d){return d.toISOString().slice(0,10);}
+ end.value=day(new Date());start.value=day(new Date(Date.now()-30*86400000));end.max=day(new Date());start.max=day(new Date());
+ var coverage=L.featureGroup().addTo(map);
+ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(x){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x];});}
+ async function search(){
+  var status=document.getElementById("yrS2Status"),results=document.getElementById("yrS2Results"),b=map.getBounds();
+  if(!start.value||!end.value){status.textContent="أدخل نطاق التاريخ أولاً.";return;}
+  if(start.value>end.value){status.textContent="تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.";return;}
+  var bbox=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(",");
+  var params=new URLSearchParams({bbox:bbox,start:start.value,end:end.value,max_cloud:document.getElementById("yrS2Cloud").value});
+  status.textContent="جارٍ البحث في فهرس كوبرنيكوس…";results.replaceChildren();coverage.clearLayers();
+  try{
+   var response=await fetch("/api/satellite/sentinel2/search?"+params.toString(),{cache:"no-store"}),data=await response.json();
+   if(!response.ok)throw new Error(data.detail||"تعذر البحث");
+   status.textContent=data.count+" مشهد · Sentinel-2 L2A · نتائج فهرس";
+   if(!data.items||!data.items.length){status.textContent+=" · لا توجد مشاهد مطابقة لهذه المنطقة والتواريخ.";return;}
+   data.items.forEach(function(item){
+    var div=document.createElement("div");div.className="yr-s2-item";
+    var date=String(item.datetime||"").replace("T"," ").replace("Z"," UTC");
+    var cloud=item.cloud_cover==null?"غير متاح":Number(item.cloud_cover).toFixed(1)+"%";
+    div.innerHTML="<b>"+esc(date)+"</b><br>الغيوم: "+esc(cloud)+" · "+esc(item.platform||"Sentinel-2")+"<br><small>"+esc(item.id)+"</small>";
+    var preview=item.thumbnail||item.visual||"";
+    if(/^https:\/\//i.test(preview)){
+     var img=document.createElement("img");img.alt="معاينة مشهد Sentinel-2";img.loading="lazy";img.referrerPolicy="no-referrer";img.src=preview;
+     img.addEventListener("error",function(){img.replaceWith(Object.assign(document.createElement("small"),{textContent:"تعذر تحميل المعاينة من المصدر لهذا المشهد."}));},{once:true});div.appendChild(img);
+     var link=document.createElement("a");link.href=preview;link.target="_blank";link.rel="noopener noreferrer";link.textContent="فتح المعاينة ↗";div.appendChild(link);
+    }else{var note=document.createElement("small");note.textContent="لا يوفر المصدر معاينة مباشرة لهذا المشهد.";div.appendChild(note);}
+    if(item.item_url){var a=document.createElement("a");a.href=item.item_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="سجل المشهد ↗";div.appendChild(a);}
+    if(item.geometry&&item.geometry.type&&item.geometry.coordinates){
+     var feature=L.geoJSON({type:"Feature",geometry:item.geometry,properties:{}},{style:{color:"#55d9ed",weight:1.5,fillOpacity:.025}});feature.addTo(coverage);
+     var fit=document.createElement("button");fit.type="button";fit.textContent="إظهار حدود التغطية";fit.addEventListener("click",function(){var bounds=feature.getBounds();if(bounds.isValid())map.fitBounds(bounds,{maxZoom:10});});div.appendChild(fit);
+    }
+    results.appendChild(div);
+   });
+  }catch(err){status.textContent="تعذر البحث: "+err.message;}
+ }
+ document.getElementById("yrS2Search").addEventListener("click",search);
+})();
+</script>
 <script src="/static/live-intel.js"></script>
 <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
 </body></html>
