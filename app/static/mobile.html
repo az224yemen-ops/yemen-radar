@@ -141,7 +141,9 @@ const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
 /* ===== الخريطة ===== */
 const map=L.map('map',{zoomControl:false}).setView([24,45],3);
 L.control.zoom({position:'topright'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar',maxZoom:12}).addTo(map);
+const mobileBase=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19, crossOrigin:true}).addTo(map);
+let mobileTileErrors=0;
+mobileBase.on('tileerror',()=>{mobileTileErrors++;if(mobileTileErrors>=4&&!window.__mobileEsriFallback){window.__mobileEsriFallback=true;map.removeLayer(mobileBase);L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Street Map',maxZoom:19}).addTo(map);}});
 const LAYERS=[
  {id:'bases',ar:'قواعد عسكرية',en:'Military Bases',color:'#ff3b3b'},
  {id:'conflict',ar:'مناطق النزاع',en:'Conflict Zones',color:'#ff7043'},
