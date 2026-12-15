@@ -1,4 +1,4 @@
-const CACHE_NAME = "yosin-ar-static-v4";
+const CACHE_NAME = "yosin-ar-static-v5";
 const CORE_ASSETS = ["/static/manifest.json", "/static/yosin-icon.svg",
   "/static/live-intel.js"];
 
