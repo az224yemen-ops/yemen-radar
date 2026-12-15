@@ -454,7 +454,11 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     feeds = [
         ("Google News - Yemen Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar"),
         ("Google News - Yemen English", "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en"),
-        ("Google News - Middle East", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar"),
+        ("Google News - Middle East Arabic", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar"),
+        ("BBC News World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+        ("Al Jazeera English", "https://www.aljazeera.com/xml/rss/all.xml"),
+        ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
+        ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
     added = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
@@ -580,6 +584,41 @@ def seed_if_empty():
     finally:
         s.close()
 
+def seed_monitor_sources():
+    """Add a curated, idempotent directory of public news and open-data sources."""
+    defaults = [
+        ("Google News - Yemen Arabic", "news", "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar", "خلاصة بحث إخبارية عن اليمن باللغة العربية؛ مجمّع وليست جهة صحفية مستقلة."),
+        ("BBC News - World", "news", "https://feeds.bbci.co.uk/news/world/rss.xml", "خلاصة RSS للأخبار الدولية من BBC؛ افتح رابط المصدر للتحقق من المادة الأصلية."),
+        ("Al Jazeera English", "news", "https://www.aljazeera.com/xml/rss/all.xml", "خلاصة RSS للأخبار الدولية من الجزيرة الإنجليزية."),
+        ("Deutsche Welle - English", "news", "https://rss.dw.com/xml/rss-en-all", "خلاصة RSS من دويتشه فيله باللغة الإنجليزية."),
+        ("The Guardian - World", "news", "https://www.theguardian.com/world/rss", "خلاصة RSS لقسم العالم في صحيفة The Guardian."),
+        ("Google News - Yemen and Red Sea", "news", "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en", "خلاصة بحث مجمّعة عن اليمن والبحر الأحمر؛ يلزم الرجوع إلى الناشر الأصلي."),
+        ("USGS Earthquake Data", "data", "https://earthquake.usgs.gov/fdsnws/event/1/", "واجهة USGS الرسمية لبيانات الزلازل؛ تُستخدم بياناتها في طبقة الزلازل."),
+        ("NASA EONET", "data", "https://eonet.gsfc.nasa.gov/docs/v3", "توثيق واجهة NASA للأحداث البيئية."),
+        ("ADSB.lol Open Data", "data", "https://www.adsb.lol/docs/open-data/api", "توثيق واجهة بيانات الطيران المفتوحة ADS-B؛ التغطية والتوافر متغيران."),
+        ("NOAA RSS Feeds", "data", "https://www.noaa.gov/rss-feeds", "دليل خلاصات RSS الرسمية للطقس والمحيطات والمناخ."),
+    ]
+    db = SessionLocal()
+    try:
+        existing = set(db.scalars(select(MonitorSource.url)).all())
+        added = 0
+        for name, kind, url, description in defaults:
+            if url in existing:
+                continue
+            db.add(MonitorSource(name=name, kind=kind, url=url, description=description, active=True))
+            existing.add(url)
+            added += 1
+        if added:
+            db.commit()
+            log(db, "إضافة دليل مصادر الرصد الأولي", str(added))
+        print(f"MONITOR SOURCES: {added} source(s) added")
+    except Exception as e:
+        db.rollback()
+        print("MONITOR SOURCES SEED ERROR:", repr(e))
+    finally:
+        db.close()
+
+
 async def auto_ingest_loop():
     await asyncio.sleep(15)
     while True:
@@ -596,4 +635,5 @@ async def auto_ingest_loop():
 @app.on_event("startup")
 async def on_startup():
     seed_if_empty()
+    seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
