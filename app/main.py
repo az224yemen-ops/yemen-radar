@@ -265,6 +265,44 @@ async def live_earth_events():
             return stale
         raise HTTPException(502, "تعذر الاتصال بمصدر NASA EONET")
 
+BROADCAST_CACHE = {"expires": 0, "payload": None}
+BROADCAST_CHANNELS = {
+    "Bloomberg": ("bloomberg",), "Sky News": ("sky news",),
+    "Euronews": ("euronews",), "DW": ("dw news", "deutsche welle"),
+    "CNN": ("cnn headlines", "cnn international", "cnn"),
+    "France 24": ("france 24",), "Al Arabiya": ("al arabiya",),
+    "Al Jazeera": ("al jazeera english", "al jazeera"),
+    "LiveNOW from FOX": ("livenow from fox", "livenow fox")
+}
+
+@app.get("/api/live/broadcasts")
+async def live_broadcasts():
+    now = time.time()
+    if BROADCAST_CACHE["payload"] is not None and BROADCAST_CACHE["expires"] > now:
+        return BROADCAST_CACHE["payload"]
+    try:
+        async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+            response = await client.get("https://live-news-api.tk.gg/api/channels", headers={"Accept": "application/json", "User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        found = {}
+        for item in data if isinstance(data, list) else []:
+            title = str(item.get("channelTitle", "")).strip()
+            normalized = title.casefold()
+            match = next((name for name, aliases in BROADCAST_CHANNELS.items() if any(alias in normalized for alias in aliases)), None)
+            video_id = str(item.get("videoId", "")).strip()
+            if match and video_id and all(c.isalnum() or c in "_-" for c in video_id):
+                found[match] = {"name": match, "video_id": video_id, "title": str(item.get("title", "")), "channel_title": title, "viewers": (item.get("liveData") or {}).get("concurrentViewers"), "live": True}
+        channels = [found.get(name, {"name": name, "video_id": "", "title": "", "channel_title": "", "viewers": None, "live": False}) for name in BROADCAST_CHANNELS]
+        payload = {"channels": channels, "live_count": len(found), "source": "Live News API; official YouTube embeds", "source_url": "https://live-news-api.tk.gg/api/channels", "updated_at": datetime.now(timezone.utc).isoformat()}
+        BROADCAST_CACHE.update({"expires": now + 300, "payload": payload})
+        return payload
+    except Exception as exc:
+        print("BROADCAST SOURCE ERROR:", repr(exc))
+        if BROADCAST_CACHE["payload"] is not None:
+            stale = dict(BROADCAST_CACHE["payload"]); stale["stale"] = True; return stale
+        raise HTTPException(502, "تعذر جلب حالة البث المباشر")
+
 FX_CACHE = {"expires": 0, "payload": None}
 CYBER_CACHE = {"expires": 0, "payload": None}
 
