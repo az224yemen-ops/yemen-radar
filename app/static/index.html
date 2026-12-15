@@ -127,9 +127,9 @@ tr:hover td{background:#12253a}
       <section class="monitorCard"><h3>طبقات الاستكشاف</h3><div id="layersBox">
         <label class="layerRow"><input type="checkbox" id="layerEvents" checked><span class="swatch" style="background:#41c9e8"></span>أحداث المرصد <small id="eventCount">0</small></label>
         <label class="layerRow"><input type="checkbox" id="layerAircraft" checked><span class="swatch" style="background:#36e0bd"></span>الطيران المدني ADS-B <small id="airCount">—</small></label>
-        <label class="layerRow"><input type="checkbox" id="layerNatural"><span class="swatch" style="background:#f6a84a"></span>الكوارث الطبيعية NASA <small>مصدر حي</small></label>
-        <label class="layerRow"><input type="checkbox" id="layerAirports"><span class="swatch" style="background:#b7a1ff"></span>المطارات والبنية العامة <small>OSM</small></label>
-        <label class="layerRow"><input type="checkbox" id="layerPorts"><span class="swatch" style="background:#5db8ff"></span>الموانئ والممرات <small>OSM</small></label>
+        <label class="layerRow"><input type="checkbox" id="layerNatural"><span class="swatch" style="background:#f6a84a"></span>الكوارث الطبيعية NASA <small id="naturalCount">مصدر حي</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#b7a1ff"></span>المطارات والبنية العامة <small>بانتظار ربط OSM</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#5db8ff"></span>الموانئ والممرات <small>بانتظار ربط OSM</small></label>
         <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>الملاحة البحرية AIS <small>مصدر غير موصول</small></label>
         <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>كابلات الإنترنت البحرية <small>بانتظار مصدر موثق</small></label>
         <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>الكاميرات العامة <small>بانتظار روابط موثقة</small></label>
@@ -196,7 +196,7 @@ async function loadEvents(){
 function toggleLayer(id,layer,checked){if(checked)layer.addTo(map);else map.removeLayer(layer);}
 document.getElementById('layerEvents').addEventListener('change',e=>toggleLayer('events',eventLayer,e.target.checked));
 document.getElementById('layerAircraft').addEventListener('change',e=>toggleLayer('aircraft',aircraftLayer,e.target.checked));
-document.getElementById('layerNatural').addEventListener('change',e=>toggleLayer('natural',naturalLayer,e.target.checked));
+window.addEventListener('load',()=>{const outer=document.getElementById('layerNatural');const inner=document.getElementById('yrEonetToggle');const count=document.getElementById('naturalCount');if(outer&&inner){outer.addEventListener('change',()=>{inner.checked=outer.checked;inner.dispatchEvent(new Event('change'));});inner.addEventListener('change',()=>{outer.checked=inner.checked;});}if(count){const status=document.getElementById('yrEonetStatus');if(status)new MutationObserver(()=>{count.textContent=status.textContent;}).observe(status,{childList:true,subtree:true,characterData:true});}});
 function updateClock(){document.getElementById('clock').textContent=new Date().toISOString().slice(11,19)+' UTC';}
 updateClock();setInterval(updateClock,1000);loadEvents();setInterval(loadEvents,30000);
 document.querySelectorAll('#tabs button').forEach(btn=>btn.addEventListener('click',()=>{
