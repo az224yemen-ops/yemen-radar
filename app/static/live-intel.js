@@ -12,7 +12,7 @@
   var host=document.getElementById("layersBox");
   var panel=document.createElement("section");
   panel.className="yr-adsb-panel";
-  panel.innerHTML='<button class="yr-adsb-heading" id="yrAdsbExpand" type="button" aria-expanded="false"><span>✈ الطيران المرصود — ADS-B</span><span id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</span><span class="yr-adsb-chevron">⌄</span></button><div class="yr-adsb-details" id="yrAdsbDetails" hidden><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">ADSB.lol</a> · بيانات مفتوحة ODbL 1.0</small></div>';
+  panel.innerHTML='<button class="yr-adsb-heading" id="yrAdsbExpand" type="button" aria-expanded="false"><span>✈ الطيران المدني — ADS-B</span><span id="yrAdsbStatus">جارٍ الاتصال بالمصدر…</span><span class="yr-adsb-chevron">⌄</span></button><div class="yr-adsb-details" id="yrAdsbDetails" hidden><div class="yr-adsb-actions"><label><input id="yrAdsbToggle" type="checkbox" checked> إظهار الطبقة</label><button id="yrAdsbRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://www.adsb.lol/docs/open-data/api" target="_blank" rel="noopener">ADSB.lol</a> · تغطية الاستعلام الحالية حول اليمن · ODbL 1.0</small></div>';
   if(host){host.textContent="مصادر الأحداث: قاعدة المرصد";host.appendChild(panel);}
   var css=document.createElement("style");
   css.textContent="#layersBox .yr-adsb-panel{margin-top:7px;border:1px solid #24516b;border-radius:6px;overflow:hidden;background:#071321;color:#cfe3f5;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-adsb-heading{width:100%;display:flex;align-items:center;gap:7px;padding:7px 8px;background:#0c1c2b;border:0;color:#00d9ef;text-align:right;cursor:pointer;font-size:11px}#layersBox #yrAdsbStatus{margin-inline-start:auto;color:#a8bdce;font-size:10px}#layersBox .yr-adsb-chevron{color:#7f9caf}#layersBox .yr-adsb-details{padding:7px 8px;background:#091522}#layersBox .yr-adsb-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}#layersBox .yr-adsb-actions label{display:flex;align-items:center;gap:5px}#layersBox .yr-adsb-actions button{background:#12263c;border:1px solid #24516b;color:#cfe3f5;padding:3px 8px;border-radius:5px}#layersBox .yr-adsb-panel small{color:#86a3bb}#layersBox .yr-adsb-panel a{color:#00e5ff}.yr-adsb-plane{font-size:17px;color:#00e5ff;text-shadow:0 0 7px #00e5ff}";
@@ -43,7 +43,7 @@
   }
   document.addEventListener("change",function(e){if(e.target&&e.target.id==="yrAdsbToggle"){enabled=e.target.checked;enabled?layer.addTo(map):map.removeLayer(layer);}});
   document.addEventListener("click",function(e){if(e.target&&e.target.id==="yrAdsbRefresh")refresh();});
-  refresh();setInterval(refresh,900000);
+  refresh();setInterval(refresh,60000);
 })();
 
 /* NASA EONET natural hazards: source-backed public events only. */
@@ -97,4 +97,18 @@
   document.getElementById("yrEonetCategory").addEventListener("change",drawEvents);
   document.getElementById("yrEonetPeriod").addEventListener("change",drawEvents);
   refresh();setInterval(refresh,900000);
+})();
+
+
+/* Global marine layer control. No vessel positions are drawn until a licensed,
+   policy-compliant AIS feed is configured; never synthesize ship locations. */
+(function(){
+  var host=document.getElementById("layersBox");if(!host||document.getElementById("yrMarinePanel"))return;
+  var panel=document.createElement("section");panel.id="yrMarinePanel";
+  panel.innerHTML='<div class="yr-marine-head"><b>🚢 الملاحة البحرية العالمية — AIS</b><span id="yrMarineStatus">غير موصول</span></div><div class="yr-marine-actions"><label><input id="yrMarineToggle" type="checkbox"> إظهار طبقة السفن</label><button id="yrMarineRefresh" type="button">فحص الحالة</button></div><div class="yr-marine-meta"><span>نوع البيانات: مواقع AIS للسفن التجارية</span><span>التغطية: عالمية حسب استقبال المصدر</span><span>التحديث: يتطلب وصلة AIS مباشرة مرخّصة</span></div><small>لا توجد حالياً وصلة AIS في الخادم. لن نعرض نقاطاً أو مسارات مصطنعة. التتبع الفردي الفوري للسفن غير متاح هنا؛ يمكن لاحقاً عرض بيانات ملاحة عامة مجمّعة أو متأخرة بعد ربط مصدر مرخّص.</small>';
+  host.appendChild(panel);
+  var css=document.createElement("style");css.textContent="#layersBox #yrMarinePanel{margin-top:7px;padding:8px;border:1px solid #31566a;border-radius:6px;background:#091725;color:#d5e5ef;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-marine-head{display:flex;justify-content:space-between;gap:6px;align-items:center;color:#8bd8e8}#layersBox #yrMarineStatus{font-size:9px;color:#e0bd78}#layersBox .yr-marine-actions{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#layersBox .yr-marine-actions label{display:flex;gap:5px;align-items:center}#layersBox .yr-marine-actions button{background:#122b3b;border:1px solid #31566a;color:#d5e5ef;border-radius:4px;padding:3px 8px}#layersBox .yr-marine-meta{display:grid;gap:3px;color:#9eb5c4;font-size:10px;margin:5px 0}#layersBox #yrMarinePanel small{display:block;color:#9eb5c4;line-height:1.7}";document.head.appendChild(css);
+  var toggle=document.getElementById("yrMarineToggle"),status=document.getElementById("yrMarineStatus");
+  toggle.addEventListener("change",function(){status.textContent=toggle.checked?"لا توجد وصلة AIS لعرض بيانات فعلية":"الطبقة مخفية";});
+  document.getElementById("yrMarineRefresh").addEventListener("click",function(){status.textContent="لم يُضبط مصدر AIS مرخّص بعد";});
 })();
