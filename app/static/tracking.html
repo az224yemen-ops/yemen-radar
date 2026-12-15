@@ -147,7 +147,8 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
    ws.onmessage=event=>{
     let frame;try{frame=JSON.parse(event.data);}catch(_){return;}
     if(frame.error||frame.Error){$("status").textContent="رفض مصدر AIS الطلب: "+String(frame.error||frame.Error);return;}
-    if(frame.MessageType&&frame.MessageType!=="PositionReport")return;\n    const meta=frame.MetaData||frame.metadata||{},pos=(frame.Message&&frame.Message.PositionReport)||frame.PositionReport||{};
+    if(frame.MessageType&&frame.MessageType!=="PositionReport")return;
+    const meta=frame.MetaData||frame.metadata||{},pos=(frame.Message&&frame.Message.PositionReport)||frame.PositionReport||{};
     const lat=Number(meta.latitude??pos.Latitude??pos.lat),lon=Number(meta.longitude??pos.Longitude??pos.lon);
     const mmsi=String(meta.MMSI??meta.mmsi??pos.UserID??"");
     if(!mmsi||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
