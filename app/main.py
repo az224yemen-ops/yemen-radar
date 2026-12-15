@@ -150,7 +150,7 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 # ===== طبقة الطيران الحي: ADSB.lol المجاني مع تخزين مؤقت =====
 AIRCRAFT_CACHE = {"data": None, "at": 0}
-AIRCRAFT_CACHE_TTL = 900  # تحديث كل 15 دقيقة؛ 3 طلبات لكل دورة
+AIRCRAFT_CACHE_TTL = 60  # تحديث كل دقيقة لتقليل التأخير دون إغراق المصدر
 
 # ثلاث دوائر تغطية متداخلة حول اليمن؛ حد واجهة ADSB.lol هو 250 ميلاً بحرياً.
 AIRCRAFT_REGIONS = (
