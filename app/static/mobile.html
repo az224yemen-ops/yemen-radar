@@ -134,12 +134,33 @@ function buildEventPopup(e,lat,lng){
  if(e.source_url&&(String(e.source_url).startsWith('https://')||String(e.source_url).startsWith('http://'))){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='فتح المصدر الأصلي ↗';a.style='display:inline-block;margin-top:9px;color:#087b9a;font-weight:700';box.append(a);}
  return box;
 }
+function renderFeed(){
+ const box=document.getElementById('events');if(!box)return;
+ box.replaceChildren();
+ const items=filtered().slice(0,120);
+ items.forEach(e=>{
+  const card=document.createElement('article');card.className='ev';card.tabIndex=0;
+  const title=document.createElement('b');title.textContent=e.title||'حدث دون عنوان';
+  const meta=document.createElement('small');meta.textContent=[e.source_name||'مصدر غير محدد',e.published_at||e.created_at||'تاريخ غير محدد',e.location||e.country||'موقع غير محدد'].filter(Boolean).join(' · ');
+  card.append(title,meta);
+  if(e.summary){const summary=document.createElement('p');summary.textContent=e.summary;summary.style='margin:6px 0 0;color:#b6c5d2;font-size:11px;line-height:1.55';card.append(summary);}
+  const coords=validEventCoords(e);
+  if(coords){const loc=document.createElement('small');loc.textContent='الإحداثيات: '+coords[0].toFixed(5)+', '+coords[1].toFixed(5);card.append(loc);}
+  const open=()=>focusEventOnMap(e.id);
+  card.addEventListener('click',open);card.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open();}});
+  box.append(card);
+ });
+ const count=document.getElementById('count');
+ if(count)count.textContent='الأحداث: '+items.length+' · ذات إحداثيات: '+items.filter(validEventCoords).length;
+ if(!items.length){const empty=document.createElement('div');empty.className='ev';empty.textContent='لا توجد أحداث تطابق المرشحات الحالية. جرّب اختيار «كل الفترات» أو منطقة أخرى.';box.append(empty);}
+}
 function renderMap(){
  markers.clearLayers();eventMarkers.clear();defs.forEach(([n])=>counts[n]=0);
- filtered().forEach(e=>{
+ const visibleEvents=filtered();
+ visibleEvents.forEach(e=>{
   const pos=validEventCoords(e),cat=defs.some(x=>x[0]===e.category)?e.category:'عام';
-  if(hidden.has(cat)||!pos)return;
   counts[cat]=(counts[cat]||0)+1;
+  if(hidden.has(cat)||!pos)return;
   const color=(defs.find(x=>x[0]===cat)||defs[6])[1],glyph=eventGlyphs[cat]||'◆';
   const icon=L.divIcon({className:'yr-event-marker-wrap',html:'<span class="yr-event-marker" style="--event-color:'+color+'">'+glyph+'</span>',iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-13]});
   const marker=L.marker(pos,{icon,title:e.title||'حدث'});
