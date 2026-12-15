@@ -338,6 +338,63 @@ def normalize_windy_camera(item):
         "source": "Windy Webcams"
     }
 
+
+OPEN_EYE_CAMERA_CACHE = {}
+
+@app.get("/api/live/cameras")
+async def live_public_cameras(west: float = -180, south: float = -85, east: float = 180, north: float = 85, zoom: int = 4):
+    if not (-180 <= west <= 180 and -180 <= east <= 180 and -85 <= south <= 85 and -85 <= north <= 85 and south < north):
+        raise HTTPException(400, "نطاق الخريطة غير صالح")
+    zoom = max(1, min(18, zoom))
+    key = (round(west, 2), round(south, 2), round(east, 2), round(north, 2), zoom)
+    now = time.time()
+    cached = OPEN_EYE_CAMERA_CACHE.get(key)
+    if cached and cached["expires"] > now:
+        payload = dict(cached["payload"]); payload["cached"] = True; return payload
+    try:
+        async with httpx.AsyncClient(timeout=22, follow_redirects=True) as client:
+            response = await client.get("https://api.openeye.cam/v1/catalog/map",
+                params={"bbox": f"{west},{south},{east},{north}", "zoom": zoom, "cluster": "auto", "limit": 500},
+                headers={"Accept": "application/json", "User-Agent": "YOSIN-Ar-Public-Camera-Map/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        items = []
+        for row in data.get("items", []):
+            try:
+                lat, lon = float(row.get("lat")), float(row.get("lon"))
+                if -90 <= lat <= 90 and -180 <= lon <= 180:
+                    items.append({"id": str(row.get("id") or ""), "title": str(row.get("title") or row.get("handle") or "كاميرا عامة"), "lat": lat, "lon": lon, "category": str(row.get("category") or "public"), "count": 1, "kind": "camera", "source": "OpenEye"})
+            except (TypeError, ValueError): continue
+        for row in data.get("clusters", []):
+            try:
+                lat, lon = float(row.get("lat")), float(row.get("lon"))
+                if -90 <= lat <= 90 and -180 <= lon <= 180:
+                    items.append({"id": str(row.get("id") or ""), "title": "مجموعة كاميرات", "lat": lat, "lon": lon, "category": "cluster", "count": int(row.get("count") or 0), "kind": "cluster", "source": "OpenEye"})
+            except (TypeError, ValueError): continue
+        payload = {"available": True, "items": items, "total": data.get("total", len(items)), "free": data.get("free"), "mode": data.get("mode", "items"), "source": "OpenEye public camera catalogue", "source_url": "https://openeye.cam/docs", "updated_at": datetime.now(timezone.utc).isoformat(), "cached": False}
+        OPEN_EYE_CAMERA_CACHE[key] = {"expires": now + 180, "payload": payload}
+        return payload
+    except Exception as exc:
+        print("PUBLIC CAMERA MAP ERROR:", repr(exc))
+        if cached:
+            stale = dict(cached["payload"]); stale["stale"] = True; return stale
+        raise HTTPException(502, "تعذر الاتصال بفهرس الكاميرات العامة")
+
+@app.get("/api/live/cameras/{camera_id}")
+async def live_public_camera_detail(camera_id: str):
+    if not camera_id or len(camera_id) > 180 or not all(c.isalnum() or c in "_-" for c in camera_id):
+        raise HTTPException(400, "معرّف كاميرا غير صالح")
+    try:
+        async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+            response = await client.get(f"https://api.openeye.cam/v1/catalog/{camera_id}", headers={"Accept": "application/json", "User-Agent": "YOSIN-Ar-Public-Camera-Map/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        item = data.get("item") or data.get("camera") or data
+        return {"id": camera_id, "title": item.get("title") or item.get("name") or item.get("handle") or "كاميرا عامة", "category": item.get("category"), "source": item.get("source") or item.get("provider") or "OpenEye public camera catalogue", "source_url": item.get("source_url") or item.get("url"), "updated_at": datetime.now(timezone.utc).isoformat(), "preview_url": f"https://api.openeye.cam/v1/streams/{camera_id}/preview.webp"}
+    except Exception as exc:
+        print("PUBLIC CAMERA DETAIL ERROR:", repr(exc))
+        raise HTTPException(502, "تعذر جلب تفاصيل الكاميرا من المصدر")
+
 @app.get("/api/live/webcams")
 async def live_webcams(limit: int = 50, offset: int = 0):
     if not (1 <= limit <= 50) or not (0 <= offset <= 1000):
