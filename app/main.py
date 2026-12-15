@@ -209,6 +209,52 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
         print("AIRCRAFT SOURCE ERROR:", repr(exc))
         raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
 
+
+# ===== NASA EONET public natural-events feed =====
+EONET_CACHE = {"expires": 0, "payload": None}
+
+@app.get("/api/live/earth-events")
+async def live_earth_events():
+    now = time.time()
+    if EONET_CACHE["payload"] is not None and EONET_CACHE["expires"] > now:
+        cached = dict(EONET_CACHE["payload"])
+        cached["cached"] = True
+        return cached
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            response = await client.get("https://eonet.gsfc.nasa.gov/api/v3/events", params={"status": "open", "limit": 200}, headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        events = []
+        for item in data.get("events", []):
+            geometries = item.get("geometry") or []
+            if not geometries:
+                continue
+            geometry = geometries[-1]
+            coords = geometry.get("coordinates") or []
+            if geometry.get("type") != "Point" or len(coords) < 2:
+                continue
+            try:
+                lon, lat = float(coords[0]), float(coords[1])
+                if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            cats = item.get("categories") or []
+            sources = item.get("sources") or []
+            events.append({"title": item.get("title", "Natural event"), "category": (cats[0].get("title") if cats else "Natural event"), "date": geometry.get("date"), "latitude": lat, "longitude": lon, "source_url": sources[0].get("url") if sources else None, "url": item.get("link")})
+        payload = {"events": events, "source": "NASA EONET", "source_url": "https://eonet.gsfc.nasa.gov/", "fetched_at": datetime.now(timezone.utc).isoformat(), "cached": False, "stale": False}
+        EONET_CACHE.update({"expires": now + 900, "payload": payload})
+        return payload
+    except Exception as exc:
+        print("NASA EONET ERROR:", repr(exc))
+        if EONET_CACHE["payload"] is not None:
+            stale = dict(EONET_CACHE["payload"])
+            stale["cached"] = True
+            stale["stale"] = True
+            return stale
+        raise HTTPException(502, "تعذر الاتصال بمصدر NASA EONET")
+
 @app.get("/api/sources")
 def sources(s: Session = Depends(get_db)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
