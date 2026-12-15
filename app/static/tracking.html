@@ -66,8 +66,8 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
   </section>
   <section class="panel wide" id="vesselEmpty">
    <h2>🚢 الملاحة البحرية العالمية · AIS</h2>
-   <div class="notice">مصدر AIS غير موصول بالخادم حالياً. لا توجد مواقع سفن فعلية يمكن رسمها الآن؛ لن نعرض نقاطاً أو مسارات تجريبية على أنها تتبع مباشر.</div>
-   <p class="muted">تفعيل هذه الطبقة يتطلب ربط مزود AIS مرخّص وتوفير بياناته للخادم. بعد الربط ستظهر السفن على هذه الخريطة نفسها مع اسم المصدر ووقت آخر تحديث وحدود التغطية.</p>
+   <div class="notice">يستخدم هذا العرض بث OpenSeaFeed المجتمعي المجاني دون مفتاح. تُعرض فقط رسائل AIS التي تصل فعلياً، وقد تختلف التغطية حسب المحطات المستقبلة.</div>
+   <p class="muted">يُطلب نطاق الخريطة الحالي ضمن حد الخطة المجانية. عند غياب استقبال في منطقة ما ستبقى الخريطة بلا نقاط؛ وهذا لا يعني خلو البحر من السفن.</p>
   </section>
  </aside>
 </main>
@@ -78,33 +78,31 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
  let mode=params.get("layer")==="marine"?"marine":"flight";
  const map=L.map("map",{worldCopyJump:true}).setView([19.5,47],4);
  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(map);
- const aircraftLayer=L.layerGroup().addTo(map);
- let busy=false,lastFetch=0;
- const $=id=>document.getElementById(id);
+ const aircraftLayer=L.layerGroup().addTo(map), vesselLayer=L.layerGroup();
+ let busy=false, marineSocket=null, marineReconnect=null, moveTimer=null;
+ const vessels=new Map(), $=id=>document.getElementById(id);
  function setMode(next){
   mode=next;params.set("layer",mode);history.replaceState(null,"","?"+params.toString());
   $("flightBtn").classList.toggle("active",mode==="flight");
   $("marineBtn").classList.toggle("active",mode==="marine");
   $("flightInfo").style.display=mode==="flight"?"block":"none";
   $("vesselEmpty").style.display=mode==="marine"?"block":"none";
-  $("layerTitle").textContent=mode==="flight"?"✈ الطيران المدني المرصود":"🚢 الملاحة البحرية العالمية";
-  $("count").textContent=mode==="flight"?"—":"غير متاح";
-  $("countLabel").textContent=mode==="flight"?"طائرات ضمن نطاق الخريطة الحالي":"لا توجد بيانات AIS موصولة";
-  $("sourceName").textContent=mode==="flight"?"ADSB.lol":"لا يوجد مصدر AIS";
-  $("dataType").textContent=mode==="flight"?"مواقع ADS-B مدنية":"مواقع السفن عبر AIS";
-  $("coverage").textContent=mode==="flight"?"250 ميل بحري حول مركز الخريطة":"غير متاحة قبل ربط المصدر";
-  $("status").textContent=mode==="flight"?"بانتظار تحديث ADS-B…":"طبقة العرض جاهزة؛ مصدر بيانات السفن غير موصول.";
-  if(mode==="flight")refreshAircraft();
-  else {aircraftLayer.clearLayers();$("updatedAt").textContent="—";}
+  $("layerTitle").textContent=mode==="flight"?"✈ الطيران المدني المرصود":"🚢 الملاحة البحرية المرصودة";
+  $("count").textContent="—";
+  $("countLabel").textContent=mode==="flight"?"طائرات ضمن نطاق الخريطة الحالي":"سفن وصلت رسائل AIS منها ضمن نطاق الخريطة";
+  $("sourceName").textContent=mode==="flight"?"ADSB.lol":"OpenSeaFeed";
+  $("dataType").textContent=mode==="flight"?"مواقع ADS-B مدنية":"رسائل AIS لمواقع السفن";
+  $("coverage").textContent=mode==="flight"?"حتى 250 ميلاً بحرياً حول مركز الخريطة":"نطاق الخريطة الحالي؛ حد الخطة المجانية 30000 درجة²";
+  $("status").textContent=mode==="flight"?"بانتظار تحديث ADS-B…":"جارٍ فتح بث AIS المجتمعي المجاني…";
+  if(mode==="flight"){stopMarine();vesselLayer.clearLayers();vessels.clear();refreshAircraft();}
+  else {aircraftLayer.clearLayers();connectMarine();}
  }
  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
  async function refreshAircraft(){
   if(mode!=="flight"||busy)return;busy=true;$("status").textContent="جارٍ جلب مواقع ADS-B من المصدر…";
-  const center=map.getCenter();
-  const url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
+  const center=map.getCenter(),url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
   try{
-   const response=await fetch(url,{cache:"no-store"});
-   if(!response.ok)throw new Error("HTTP "+response.status);
+   const response=await fetch(url,{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);
    const data=await response.json(),states=Array.isArray(data.states)?data.states:[];
    aircraftLayer.clearLayers();let shown=0;
    states.forEach(s=>{
@@ -115,24 +113,73 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
     const popup='<b>✈ '+esc((s[1]||"").trim()||s[0])+'</b><br>التسجيل: '+esc(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(Number(s[7]))+" متر")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(Number(s[9])*3.6)+" كم/س")+'<br>المصدر: ADSB.lol · ICAO24: '+esc(s[0]);
     L.marker([lat,lon],{icon}).bindPopup(popup).addTo(aircraftLayer);shown++;
    });
-   $("count").textContent=String(shown);
-   const stamp=data.fetched_at?new Date(data.fetched_at):new Date();
+   $("count").textContent=String(shown);const stamp=data.fetched_at?new Date(data.fetched_at):new Date();
    $("updatedAt").textContent=stamp.toLocaleString("ar");
    $("status").textContent=(data.cached?"بيانات مخزنة مؤقتاً":"تم الجلب من المصدر")+(data.status==="stale"?" · آخر نسخة متاحة":"")+(shown===0?" · لم تصل مواقع طائرات صالحة ضمن هذا النطاق":"");
-   lastFetch=Date.now();
-  }catch(err){
-   $("status").textContent="تعذر جلب ADS-B: "+err.message+" · لا يتم عرض مواقع تقديرية.";
-   $("count").textContent="0";
-  }finally{busy=false;}
+  }catch(err){$("status").textContent="تعذر جلب ADS-B: "+err.message+" · لا يتم عرض مواقع تقديرية.";$("count").textContent="0";}
+  finally{busy=false;}
+ }
+ function marineBounds(){
+  const b=map.getBounds(),center=map.getCenter();
+  let south=Math.max(-85,Math.min(85,b.getSouth())),north=Math.max(-85,Math.min(85,b.getNorth()));
+  let west=Math.max(-180,Math.min(180,b.getWest())),east=Math.max(-180,Math.min(180,b.getEast()));
+  if(east<=west){west=Math.max(-180,center.lng-75);east=Math.min(180,center.lng+75);}
+  let h=Math.max(1,north-south),w=Math.max(1,east-west),area=h*w;
+  if(area>29000){const scale=Math.sqrt(29000/area);h*=scale;w*=scale;south=Math.max(-85,center.lat-h/2);north=Math.min(85,center.lat+h/2);west=Math.max(-180,center.lng-w/2);east=Math.min(180,center.lng+w/2);}
+  return {south,north,west,east};
+ }
+ function stopMarine(){
+  if(marineReconnect){clearTimeout(marineReconnect);marineReconnect=null;}
+  if(marineSocket){marineSocket.onclose=null;marineSocket.close();marineSocket=null;}
+ }
+ function connectMarine(){
+  if(mode!=="marine")return;stopMarine();vesselLayer.clearLayers();vessels.clear();
+  const box=marineBounds(),area=(box.north-box.south)*(box.east-box.west);
+  $("coverage").textContent=box.west.toFixed(1)+","+box.south.toFixed(1)+" إلى "+box.east.toFixed(1)+","+box.north.toFixed(1)+" · "+Math.round(area)+" درجة²";
+  $("status").textContent="جارٍ الاتصال ببث OpenSeaFeed…";$("count").textContent="0";
+  try{
+   const ws=new WebSocket("wss://stream.openseafeed.com/v1/stream");marineSocket=ws;
+   ws.onopen=()=>{
+    if(mode!=="marine"||marineSocket!==ws){ws.close();return;}
+    ws.send(JSON.stringify({BoundingBoxes:[[[box.south,box.west],[box.north,box.east]]],FilterMessageTypes:["PositionReport"],InitialState:true}));
+    $("status").textContent="اتصال قائم · استقبال رسائل AIS المجتمعية";
+   };
+   ws.onmessage=event=>{
+    let frame;try{frame=JSON.parse(event.data);}catch(_){return;}
+    if(frame.error||frame.Error){$("status").textContent="رفض مصدر AIS الطلب: "+String(frame.error||frame.Error);return;}
+    const meta=frame.MetaData||frame.metadata||{},pos=(frame.Message&&frame.Message.PositionReport)||frame.PositionReport||{};
+    const lat=Number(meta.latitude??pos.Latitude??pos.lat),lon=Number(meta.longitude??pos.Longitude??pos.lon);
+    const mmsi=String(meta.MMSI??meta.mmsi??pos.UserID??"");
+    if(!mmsi||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+    const stamp=meta.time_utc||frame.time_utc||frame.timestamp||"",age=stamp?Math.max(0,(Date.now()-Date.parse(stamp))/1000):Infinity;
+    if(age>1800)return;
+    const name=String(meta.ShipName||meta.ship_name||"اسم غير متاح").trim(),sog=pos.Sog??pos.sog,cog=pos.Cog??pos.cog,heading=pos.TrueHeading??pos.heading;
+    const label=name!=="اسم غير متاح"?name:mmsi;
+    const popup='<b>🚢 '+esc(label)+'</b><br>MMSI: '+esc(mmsi)+'<br>السرعة: '+(sog==null?"غير متاحة":esc(sog)+" عقدة")+'<br>الاتجاه: '+(cog==null?"غير متاح":esc(cog)+"°")+'<br>آخر رسالة AIS: '+esc(stamp||"غير متاح")+'<br>عمر الرسالة: '+(Number.isFinite(age)?Math.round(age)+" ثانية":"غير معروف")+'<br><small>المصدر: OpenSeaFeed · بيانات استقبال AIS مجتمعية وليست للملاحة</small>';
+    const old=vessels.get(mmsi);if(old)vesselLayer.removeLayer(old);
+    const marker=L.circleMarker([lat,lon],{radius:6,color:"#48d6e8",weight:2,fillColor:"#087c9b",fillOpacity:.9}).bindPopup(popup).addTo(vesselLayer);
+    vessels.set(mmsi,marker);$("count").textContent=String(vessels.size);$("updatedAt").textContent=new Date().toLocaleTimeString("ar");
+    $("status").textContent="بث AIS متصل · "+vessels.size+" سفينة وصلت عنها رسائل حديثة";
+   };
+   ws.onerror=()=>{$("status").textContent="تعذر الاتصال ببث OpenSeaFeed من المتصفح؛ لا توجد مواقع سفن معروضة."};
+   ws.onclose=()=>{
+    if(mode!=="marine")return;
+    $("status").textContent="انقطع بث AIS؛ ستتم إعادة المحاولة تلقائياً.";
+    marineReconnect=setTimeout(connectMarine,8000);
+   };
+  }catch(err){$("status").textContent="تعذر تشغيل بث AIS: "+err.message;}
  }
  $("flightBtn").addEventListener("click",()=>setMode("flight"));
  $("marineBtn").addEventListener("click",()=>setMode("marine"));
- $("refreshBtn").addEventListener("click",()=>mode==="flight"?refreshAircraft():$("status").textContent="لا يمكن تحديث السفن قبل توصيل مصدر AIS مرخّص.");
- map.on("moveend",()=>{if(mode==="flight")refreshAircraft();});
- setInterval(()=>{if(mode==="flight")refreshAircraft();},60000);
- setTimeout(()=>map.invalidateSize(),250);
- setMode(mode);
+ $("refreshBtn").addEventListener("click",()=>mode==="flight"?refreshAircraft():connectMarine());
+ map.on("moveend",()=>{
+  if(moveTimer)clearTimeout(moveTimer);
+  moveTimer=setTimeout(()=>{if(mode==="flight")refreshAircraft();else connectMarine();},1800);
+ });
+ setInterval(()=>{if(mode==="flight")refreshAircraft();},300000);
+ setTimeout(()=>map.invalidateSize(),250);setMode(mode);
 })();
 </script>
+
 </body>
 </html>
