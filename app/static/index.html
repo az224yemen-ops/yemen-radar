@@ -238,7 +238,7 @@ body{overflow:hidden}
 </div>
 <script>
 
-const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
+const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([19.5,47],4);
 L.control.zoom({position:'bottomleft'}).addTo(map);
 window.addEventListener('resize',()=>map.invalidateSize());
 setTimeout(()=>map.invalidateSize(),250);
