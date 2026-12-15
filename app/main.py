@@ -390,7 +390,16 @@ async def live_public_camera_detail(camera_id: str):
             response.raise_for_status()
             data = response.json()
         item = data.get("item") or data.get("camera") or data
-        return {"id": camera_id, "title": item.get("title") or item.get("name") or item.get("handle") or "كاميرا عامة", "category": item.get("category"), "source": item.get("source") or item.get("provider") or "OpenEye public camera catalogue", "source_url": item.get("source_url") or item.get("url"), "updated_at": datetime.now(timezone.utc).isoformat(), "preview_url": f"https://api.openeye.cam/v1/streams/{camera_id}/preview.webp"}
+        view = item.get("view") or {}
+        redistribution = item.get("redistribution") or {}
+        attribution = redistribution.get("attribution") or {}
+        return {"id": camera_id, "title": item.get("title") or item.get("name") or item.get("handle") or "كاميرا عامة",
+            "category": item.get("category"), "live": item.get("live"), "last_frame_age_s": item.get("last_frame_age_s"),
+            "frame_ts": item.get("frame_ts"), "view": view, "preview_url": item.get("preview_url"),
+            "redistribution": redistribution, "attribution": attribution,
+            "source": attribution.get("name") or item.get("source") or "OpenEye camera directory",
+            "source_url": attribution.get("url") or item.get("source_url") or item.get("url"),
+            "updated_at": datetime.now(timezone.utc).isoformat()}
     except Exception as exc:
         print("PUBLIC CAMERA DETAIL ERROR:", repr(exc))
         raise HTTPException(502, "تعذر جلب تفاصيل الكاميرا من المصدر")
