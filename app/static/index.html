@@ -233,7 +233,44 @@ body{overflow:hidden}
 }
 @media(min-width:761px){#sidebar{display:block!important}}
 
-</style></head>
+</style><style id="yr-layer-workspace-style">
+#yrCommandDeck{height:64px;min-height:64px;gap:10px;padding:5px 10px}
+.yr-deck-title{width:135px;flex:0 0 135px;font-size:12px}
+.yr-deck-tools{height:50px;gap:5px;overflow-x:auto;scrollbar-width:thin}
+.yr-tool{flex:1 0 94px;grid-template-columns:23px 1fr;column-gap:4px;padding:4px 6px}
+.yr-tool>span{font-size:17px}.yr-tool b{font-size:10px}.yr-tool small{font-size:8px}
+.yr-tool.selected{background:#193b50;border-color:#48c6df;box-shadow:inset 0 0 0 1px #48c6df66}
+#main{height:calc(100dvh - 232px);min-height:250px;position:relative}
+#yrLayerRail{position:absolute;z-index:880;left:12px;top:64px;display:flex;flex-direction:column;gap:5px;width:48px;padding:6px;background:#071321ed;border:1px solid #29465d;border-radius:9px;box-shadow:0 8px 24px #0008;backdrop-filter:blur(8px)}
+.yr-rail-btn{width:34px;height:36px;border:1px solid #29465d;border-radius:6px;background:#102235;color:#cfe3f5;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer;font-size:17px}
+.yr-rail-btn small{position:absolute;left:42px;white-space:nowrap;background:#071321;color:#d7e7f2;border:1px solid #29465d;border-radius:4px;padding:3px 6px;font-size:10px;opacity:0;pointer-events:none;transition:opacity .15s}
+.yr-rail-btn:hover small{opacity:1}
+.yr-rail-btn.active{background:#164052;border-color:#3fc7df;color:#fff;box-shadow:inset 3px 0 #40c9df}
+#yrLayerMenu{position:absolute;z-index:890;left:68px;top:64px;width:238px;max-height:min(70vh,560px);overflow:auto;display:none;padding:9px;background:#091725f5;border:1px solid #35546b;border-radius:9px;box-shadow:0 12px 34px #000b;backdrop-filter:blur(10px);direction:rtl}
+#yrLayerMenu.open{display:block}
+#yrLayerMenu .yr-menu-head{display:flex;justify-content:space-between;align-items:center;color:#e4cb69;font-weight:800;font-size:12px;padding:2px 2px 8px;border-bottom:1px solid #294257;margin-bottom:6px}
+#yrLayerMenu .yr-menu-close{background:transparent;border:0;color:#9fb4c5;font-size:18px;cursor:pointer}
+.yr-menu-option{width:100%;display:flex;align-items:center;gap:7px;text-align:right;padding:8px 7px;margin:3px 0;background:#102235;border:1px solid #263f54;border-radius:6px;color:#d5e4ef;font-size:11px;cursor:pointer}
+.yr-menu-option:hover{border-color:#4abbd2;background:#153149}
+.yr-menu-option.active{border-color:#35c4d9;background:#164052;color:#fff}
+.yr-menu-option:disabled{opacity:.48;cursor:not-allowed;border-style:dashed}
+.yr-menu-option .yr-opt-state{margin-inline-start:auto;color:#82a0b5;font-size:9px}
+.yr-menu-note{padding:7px 8px;margin-top:7px;background:#151d25;border-right:2px solid #d2ac50;color:#b5c4ce;font-size:10px;line-height:1.7}
+#yrEarthquakeStatus{font-size:10px;color:#93adbf;padding:4px 2px}
+@media(max-width:760px){
+ #yrCommandDeck{height:78px;min-height:78px;padding:4px 6px}
+ .yr-deck-title{width:auto;flex:0 0 auto;display:flex;flex-direction:row;gap:8px;align-items:center;margin-bottom:4px;font-size:10px}
+ .yr-deck-title small{font-size:7px}
+ .yr-deck-tools{height:45px;gap:4px}
+ .yr-tool{flex:0 0 82px;grid-template-columns:18px 1fr}
+ .yr-tool>span{font-size:15px}.yr-tool b{font-size:9px}.yr-tool small{font-size:7px}
+ #main{height:calc(100dvh - 252px);min-height:220px}
+ #yrLayerRail{left:6px;top:50px;width:40px;padding:4px;gap:4px}
+ .yr-rail-btn{width:30px;height:32px;font-size:15px}
+ #yrLayerMenu{left:50px;top:50px;width:min(230px,calc(100vw - 65px));max-height:55vh}
+}
+</style>
+</head>
 <body>
 <div id="topbar">
   <div id="logo"><div class="dot"></div> YOSIN<span class="ar">Ar</span> <small style="font-size:10px;color:var(--dim);font-weight:400">GEOPOLITICAL INTELLIGENCE PLATFORM</small></div>
@@ -245,7 +282,21 @@ body{overflow:hidden}
   <div id="clock">00:00:00 UTC</div>
 </div>
 <div id="ticker" aria-label="شريط الأخبار"><div id="tickerIn"><span class="tk">🌍 مرصد الأحداث والأخبار — جارٍ تحميل آخر المستجدات</span></div></div>
-<div id="yrCommandDeck" aria-label="مركز أدوات الرصد"><div class="yr-deck-title"><span>مركز الرصد العالمي</span><small>GLOBAL LIVE INTELLIGENCE · مصادر مستقلة</small></div><div class="yr-deck-tools"><button type="button" class="yr-tool flight" data-tool="flight"><span>✈</span><b>الطيران المدني</b><small id="yrDeckFlight">ADS-B · نطاق الخريطة</small></button><button type="button" class="yr-tool marine" data-tool="marine"><span>🚢</span><b>الملاحة البحرية</b><small id="yrDeckMarine">AIS · المصدر غير موصول</small></button><button type="button" class="yr-tool space" data-tool="space"><span>🛰</span><b>صور الأقمار</b><small>NASA GIBS · صور مؤرخة</small></button><button type="button" class="yr-tool hazards" data-tool="hazards"><span>🌋</span><b>الكوارث الطبيعية</b><small>NASA EONET · أحداث عامة</small></button><div class="yr-deck-note"><i></i><span>المواقع الحية لا تظهر إلا عند توفر بيانات مصدر فعلية</span></div></div></div>
+<div id="yrCommandDeck" aria-label="شريط أدوات الرصد الثالث">
+ <div class="yr-deck-title"><span>مركز الرصد والتحكم</span><small>LIVE LAYERS · TOOLS</small></div>
+ <div class="yr-deck-tools">
+  <button type="button" class="yr-tool flight" data-tool="flight"><span>✈</span><b>الطيران</b><small>ADS-B المدني</small></button>
+  <button type="button" class="yr-tool marine" data-tool="marine"><span>🚢</span><b>الملاحة</b><small>AIS · حالة المصدر</small></button>
+  <button type="button" class="yr-tool space" data-tool="space"><span>🛰</span><b>الفضاء</b><small>صور وأقمار</small></button>
+  <button type="button" class="yr-tool hazards" data-tool="hazards"><span>🌋</span><b>الكوارث</b><small>NASA · USGS</small></button>
+  <button type="button" class="yr-tool" data-tool="news"><span>▤</span><b>الأخبار</b><small>الأحداث الموثقة</small></button>
+  <button type="button" class="yr-tool" data-tool="alerts"><span>⚑</span><b>التنبيهات</b><small>إشارات الرصد</small></button>
+  <button type="button" class="yr-tool" data-tool="weather"><span>☁</span><b>الطقس</b><small>المصدر غير موصول</small></button>
+  <button type="button" class="yr-tool" data-tool="infra"><span>⌖</span><b>البنية</b><small>بيانات قيد الربط</small></button>
+  <button type="button" class="yr-tool" data-tool="search"><span>⌕</span><b>البحث</b><small>بحث جغرافي</small></button>
+  <button type="button" class="yr-tool" data-tool="maptools"><span>▱</span><b>الخريطة</b><small>العرض والطبقات</small></button>
+ </div>
+</div>
 
 <nav id="navTabs" aria-label="أقسام المنصة">
 <button class="nav-tab active" data-tab="map">▣ خريطة</button><button class="nav-tab" data-tab="feeds">▤ خلاصات</button><button class="nav-tab" data-tab="markets">▥ الأسواق</button><button class="nav-tab" data-tab="diplomacy">◎ الدبلوماسية</button><button class="nav-tab" data-tab="flights">✈ رحلات</button>
@@ -511,5 +562,129 @@ loadReal();setInterval(loadReal,60000);
 })();
 </script>
 
+<script id="yr-layer-workspace">
+(function(){
+ const groups=[
+  {id:"flight",icon:"✈",name:"الطيران",opts:[
+   {id:"civil",label:"الطيران المدني · ADS-B",state:"متاح",action:"flight"},
+   {id:"private",label:"الطيران الخاص",state:"غير مصنف مستقلاً",disabled:true},
+   {id:"military",label:"الطيران العسكري",state:"غير متاح",disabled:true}
+  ],note:"يعرض المصدر المفتوح الطائرات التي تبث ADS-B ضمن نطاق الاستعلام؛ لا يضمن تصنيفاً كاملاً حسب الملكية أو النوع."},
+  {id:"marine",icon:"🚢",name:"الملاحة البحرية",opts:[
+   {id:"ais",label:"رسائل AIS للسفن",state:"مصدر غير موصول",disabled:true},
+   {id:"ports",label:"الموانئ والممرات البحرية",state:"قيد الربط",disabled:true},
+   {id:"coverage",label:"تغطية مستقبلات AIS",state:"غير متاحة",disabled:true}
+  ],note:"لن تظهر سفن على الخريطة حتى تتصل المنصة بمصدر AIS قابل للاستخدام وتتحقق من الرسائل."},
+  {id:"space",icon:"🛰",name:"الفضاء والأقمار",opts:[
+   {id:"nasa",label:"صور NASA اليومية",state:"متاح",action:"sat"},
+   {id:"sentinel",label:"فهرس Sentinel‑2",state:"متاح",action:"sentinel"},
+   {id:"orbits",label:"مدارات الأقمار TLE",state:"قيد التطوير",disabled:true}
+  ],note:"صور NASA وSentinel‑2 صور مؤرخة وليست بث فيديو حي أو تصويراً آنياً."},
+  {id:"hazards",icon:"🌋",name:"الكوارث الطبيعية",opts:[
+   {id:"eonet",label:"حرائق وعواصف وأحداث · NASA",state:"متاح",action:"eonet"},
+   {id:"quakes",label:"الزلازل · USGS",state:"متاح",action:"quakes"}
+  ],note:"تُعرض المواقع المنشورة من المصدر مع تاريخ الرصد؛ لا تمثل تنبؤاً."},
+  {id:"news",icon:"▤",name:"الأخبار والأحداث",opts:[
+   {id:"allnews",label:"كل الأحداث",state:"متاح",action:"news-all"},
+   {id:"security",label:"الأمن",state:"متاح",action:"news-security"},
+   {id:"politics",label:"السياسة",state:"متاح",action:"news-politics"},
+   {id:"economy",label:"الاقتصاد",state:"متاح",action:"news-economy"},
+   {id:"human",label:"الإنساني",state:"متاح",action:"news-human"}
+  ],note:"مصدرها سجلات المرصد المستوردة؛ حالة التحقق تبقى ظاهرة في تفاصيل الحدث."},
+  {id:"alerts",icon:"⚑",name:"التنبيهات والإشارات",opts:[
+   {id:"signals",label:"إشارات الرصد",state:"متاح",action:"alerts-signals"},
+   {id:"official",label:"مصادر رسمية",state:"متاح",action:"alerts-official"},
+   {id:"verify",label:"مراجعة الادعاءات",state:"متاح",action:"alerts-verify"}
+  ],note:"التنبيه لا يعني أن الادعاء مؤكد؛ راجع المصدر والحالة قبل الاستنتاج."},
+  {id:"weather",icon:"☁",name:"الطقس والمناخ",opts:[
+   {id:"radar",label:"رادار الأمطار",state:"لا يوجد مصدر متصل",disabled:true},
+   {id:"storms",label:"العواصف المدارية",state:"لا يوجد مصدر متصل",disabled:true},
+   {id:"wind",label:"الرياح والسحب",state:"لا يوجد مصدر متصل",disabled:true}
+  ],note:"خيارات الطقس ظاهرة ضمن خطة التطوير، لكنها لا تعرض طبقات حتى توصيل مصدر بيانات فعلي."},
+  {id:"infra",icon:"⌖",name:"البنية التحتية",opts:[
+   {id:"airports",label:"المطارات",state:"قيد الربط",disabled:true},
+   {id:"seaports",label:"الموانئ",state:"قيد الربط",disabled:true},
+   {id:"cables",label:"الكابلات البحرية",state:"قيد الربط",disabled:true}
+  ],note:"لن نضع مواقع بنية تحتية غير موثقة أو نقاطاً تجريبية."},
+  {id:"search",icon:"⌕",name:"البحث الجغرافي",opts:[
+   {id:"ask",label:"اسأل المرصد عن منطقة أو حدث",state:"متاح",action:"search"},
+   {id:"coords",label:"إدخال إحداثيات",state:"متاح",action:"coords"}
+  ],note:"البحث الحالي يستخدم واجهة الاستفسار الموجودة؛ البحث بالإحداثيات يحرّك الخريطة إلى الموقع المدخل."},
+  {id:"maptools",icon:"▱",name:"أدوات الخريطة",opts:[
+   {id:"base",label:"تغيير خريطة الأساس",state:"متاح",action:"base"},
+   {id:"global",label:"العودة إلى العرض العالمي",state:"متاح",action:"global"},
+   {id:"fullscreen",label:"ملء الشاشة",state:"متاح",action:"fullscreen"},
+   {id:"sources",label:"حالة مصادر البيانات",state:"متاح",action:"sources"}
+  ],note:"تعمل هذه الأدوات فوق الخريطة الحالية دون مغادرة صفحة المرصد."}
+ ];
+ const mapEl=document.getElementById("map");if(!mapEl||document.getElementById("yrLayerRail"))return;
+ const rail=document.createElement("nav");rail.id="yrLayerRail";rail.setAttribute("aria-label","طبقات الرصد");
+ const menu=document.createElement("section");menu.id="yrLayerMenu";menu.setAttribute("aria-live","polite");
+ mapEl.append(rail,menu);
+ let selected="";let earthquakeLayer=L.layerGroup();let earthquakesOn=false,earthquakeBusy=false;
+ groups.forEach(g=>{
+  const b=document.createElement("button");b.type="button";b.className="yr-rail-btn";b.dataset.group=g.id;b.setAttribute("aria-label",g.name);b.title=g.name;
+  b.innerHTML=g.icon+'<small>'+g.name+'</small>';rail.appendChild(b);
+ });
+ function openGroup(id){
+  const g=groups.find(x=>x.id===id);if(!g)return;
+  selected=id;rail.querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.group===id));
+  menu.classList.add("open");menu.replaceChildren();
+  const head=document.createElement("div");head.className="yr-menu-head";
+  const title=document.createElement("span");title.textContent=g.icon+" "+g.name;
+  const close=document.createElement("button");close.className="yr-menu-close";close.type="button";close.textContent="×";close.setAttribute("aria-label","إغلاق القائمة");close.onclick=closeMenu;
+  head.append(title,close);menu.appendChild(head);
+  g.opts.forEach(o=>{
+   const b=document.createElement("button");b.type="button";b.className="yr-menu-option";b.disabled=!!o.disabled;
+   const label=document.createElement("span");label.textContent=o.label;
+   const state=document.createElement("span");state.className="yr-opt-state";state.textContent=o.state;
+   b.append(label,state);
+   if(o.action)b.addEventListener("click",()=>runAction(o.action,b));
+   menu.appendChild(b);
+  });
+  if(g.id==="hazards"){const st=document.createElement("div");st.id="yrEarthquakeStatus";st.textContent="USGS: لم يتم طلب بيانات الزلازل بعد.";menu.appendChild(st);}
+  const note=document.createElement("div");note.className="yr-menu-note";note.textContent=g.note;menu.appendChild(note);
+ }
+ function closeMenu(){menu.classList.remove("open");rail.querySelectorAll("button").forEach(b=>b.classList.remove("active"));selected="";}
+ rail.addEventListener("click",e=>{const b=e.target.closest("button[data-group]");if(!b)return;if(selected===b.dataset.group&&menu.classList.contains("open"))closeMenu();else openGroup(b.dataset.group);});
+ menu.addEventListener("click",e=>{if(e.target===menu)e.stopPropagation();});
+ document.addEventListener("click",e=>{const quick=e.target.closest("[data-tool]");if(quick){e.preventDefault();e.stopImmediatePropagation();const id=quick.dataset.tool;openGroup(id);document.querySelectorAll(".yr-tool").forEach(b=>b.classList.toggle("selected",b===quick));return;}if(!e.target.closest("#yrLayerRail")&&!e.target.closest("#yrLayerMenu"))closeMenu();},true);
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
+ function clickIf(selector){const el=document.querySelector(selector);if(el)el.click();return !!el;}
+ async function loadQuakes(){
+  if(earthquakeBusy)return;earthquakeBusy=true;
+  const st=document.getElementById("yrEarthquakeStatus");if(st)st.textContent="USGS: جارٍ جلب آخر 7 أيام…";
+  try{
+   const r=await fetch("/api/live/earthquakes",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+   const d=await r.json();earthquakeLayer.clearLayers();let count=0;
+   (d.events||[]).forEach(q=>{const lat=Number(q.latitude),lon=Number(q.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+    const marker=L.circleMarker([lat,lon],{radius:Math.max(4,Math.min(10,Number(q.magnitude)*1.5)),color:"#ff9a5c",weight:1.5,fillColor:"#e65a32",fillOpacity:.8});
+    marker.bindPopup('<b>'+safe(q.title||"حدث زلزالي")+'</b><br>القوة: '+safe(q.magnitude)+'<br>العمق: '+safe(q.depth_km)+' كم<br>الوقت: '+safe(q.time)+'<br><a href="'+safe(q.url)+'" target="_blank" rel="noopener">USGS ↗</a>');earthquakeLayer.addLayer(marker);count++;
+   });
+   if(earthquakesOn)earthquakeLayer.addTo(map);
+   if(st)st.textContent="USGS · "+count+" زلزالاً منشوراً خلال 7 أيام · "+(d.cached?"نسخة مخزنة":"جلب "+new Date(d.fetched_at).toLocaleTimeString("ar"));
+  }catch(err){if(st)st.textContent="تعذر جلب USGS: "+err.message;}
+  finally{earthquakeBusy=false;}
+ }
+ function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+ function runAction(action,button){
+  if(action==="flight"){clickIf("#realAircraftBtn");button.classList.toggle("active");}
+  else if(action==="sat"){clickIf("#satToggle");button.classList.toggle("active");}
+  else if(action==="sentinel"){clickIf("#satelliteToolsBtn");document.getElementById("s2Search")?.scrollIntoView({block:"nearest"});}
+  else if(action==="eonet"){const t=document.getElementById("yrEonetToggle");if(t){t.checked=!t.checked;t.dispatchEvent(new Event("change",{bubbles:true}));button.classList.toggle("active",t.checked);}}
+  else if(action==="quakes"){earthquakesOn=!earthquakesOn;if(earthquakesOn){earthquakeLayer.addTo(map);loadQuakes();button.classList.add("active");}else{map.removeLayer(earthquakeLayer);button.classList.remove("active");}}
+  else if(action.startsWith("news-")){const cat=({ "news-all":"","news-security":"أمن","news-politics":"سياسة","news-economy":"اقتصاد","news-human":"إنساني"})[action];const el=document.getElementById("categoryFilter");if(el){el.value=cat;el.dispatchEvent(new Event("change",{bubbles:true}));}closeMenu();}
+  else if(action==="alerts-signals"){if(typeof eventKind!=="undefined")eventKind="signals";if(typeof renderEventMap==="function")renderEventMap();closeMenu();}
+  else if(action==="alerts-official"){if(typeof eventKind!=="undefined")eventKind="official";if(typeof renderEventMap==="function")renderEventMap();closeMenu();}
+  else if(action==="alerts-verify"){document.querySelector('[data-tab="feeds"]')?.click();closeMenu();}
+  else if(action==="search"){const q=document.getElementById("mapQuestion");q?.focus();closeMenu();}
+  else if(action==="coords"){const value=prompt("أدخل خط العرض ثم خط الطول مفصولين بفاصلة، مثال: 15.37,45.02");if(value){const p=value.split(",").map(Number);if(p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)map.setView(p,8);else alert("الإحداثيات غير صالحة.");}}
+  else if(action==="base"){clickIf("#earthLayersBtn");}
+  else if(action==="global"){map.setView([19.5,47],4);closeMenu();}
+  else if(action==="fullscreen"){if(!document.fullscreenElement)document.getElementById("main").requestFullscreen?.();else document.exitFullscreen?.();}
+  else if(action==="sources"){document.getElementById("yrSourceStatus")?.scrollIntoView({behavior:"smooth",block:"nearest"});closeMenu();}
+ }
+})();
+</script>
 </body>
 </html>
