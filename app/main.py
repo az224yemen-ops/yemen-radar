@@ -311,22 +311,30 @@ def normalize_windy_camera(item):
     loc = item.get("location") or {}
     player = item.get("player") or {}
     urls = item.get("urls") or {}
+    images = item.get("images") or {}
+    current_image = images.get("current") or {}
     try:
         lat = float(loc.get("latitude")); lon = float(loc.get("longitude"))
         if not (-90 <= lat <= 90 and -180 <= lon <= 180): return None
     except (TypeError, ValueError):
         return None
+    live_url = player.get("live") if isinstance(player.get("live"), str) else ""
+    day_url = player.get("day") if isinstance(player.get("day"), str) else ""
+    live_available = bool(live_url)
     return {
         "id": str(item.get("webcamId") or item.get("id") or ""),
         "title": str(item.get("title") or "كاميرا عامة"),
         "lat": lat, "lon": lon,
+        "city": str(loc.get("city") or ""),
         "country": str(loc.get("country") or ""),
         "region": str(loc.get("region") or ""),
         "categories": item.get("categories") or [],
         "status": str(item.get("status") or "unknown"),
         "last_updated": item.get("lastUpdatedOn"),
-        "player_url": player.get("live") or player.get("day") or player.get("lifetime") or player.get("month") or "",
-        "detail_url": urls.get("detail") or urls.get("website") or "",
+        "live_available": live_available,
+        "player_url": live_url or day_url or "",
+        "image_url": current_image.get("icon") or current_image.get("preview") or "",
+        "detail_url": urls.get("detail") or "",
         "source": "Windy Webcams"
     }
 
