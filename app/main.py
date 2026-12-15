@@ -68,6 +68,16 @@ class Alert(Base):
     id = Column(Integer, primary_key=True); title = Column(String(300), nullable=False); details = Column(Text, default="")
     severity = Column(String(40), default="متوسطة"); acknowledged = Column(Boolean, default=False); created_at = Column(DateTime, default=datetime.utcnow)
 
+class MonitorSource(Base):
+    __tablename__ = "monitor_sources"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(250), nullable=False)
+    kind = Column(String(40), nullable=False, default="news")
+    url = Column(Text, nullable=False)
+    description = Column(Text, default="")
+    active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class Audit(Base):
     __tablename__ = "audit"
     id = Column(Integer, primary_key=True); action = Column(String(120)); details = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
@@ -254,6 +264,44 @@ async def live_earth_events():
             stale["stale"] = True
             return stale
         raise HTTPException(502, "تعذر الاتصال بمصدر NASA EONET")
+
+@app.get("/api/monitor-sources")
+def public_monitor_sources(s: Session = Depends(get_db)):
+    rows = s.scalars(select(MonitorSource).where(MonitorSource.active == True).order_by(MonitorSource.id.desc())).all()
+    return [obj(x, ["id","name","kind","url","description","active","created_at"]) for x in rows]
+
+@app.get("/api/admin/monitor-sources")
+def admin_monitor_sources(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(MonitorSource).order_by(MonitorSource.id.desc())).all()
+    return [obj(x, ["id","name","kind","url","description","active","created_at"]) for x in rows]
+
+@app.post("/api/admin/monitor-sources")
+def add_monitor_source(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    name = str(d.get("name", "")).strip()
+    url = str(d.get("url", "")).strip()
+    kind = str(d.get("kind", "news")).strip()
+    if len(name) < 2 or not url.startswith(("https://", "http://")):
+        raise HTTPException(400, "اسم المصدر ورابط HTTP/HTTPS صالح مطلوبان")
+    if kind not in ("news", "camera", "stream", "preview", "data"):
+        raise HTTPException(400, "نوع المصدر غير صالح")
+    x = MonitorSource(name=name, kind=kind, url=url, description=str(d.get("description", "")).strip(), active=True)
+    s.add(x); s.commit(); s.refresh(x); log(s, "إضافة مصدر مراقبة", name)
+    return obj(x, ["id","name","kind","url","description","active","created_at"])
+
+@app.patch("/api/admin/monitor-sources/{source_id}")
+def toggle_monitor_source(source_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(MonitorSource, source_id)
+    if not x: raise HTTPException(404, "المصدر غير موجود")
+    x.active = bool(d.get("active", x.active))
+    s.commit(); log(s, "تحديث حالة مصدر مراقبة", x.name)
+    return obj(x, ["id","name","kind","url","description","active","created_at"])
+
+@app.delete("/api/admin/monitor-sources/{source_id}")
+def delete_monitor_source(source_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(MonitorSource, source_id)
+    if not x: raise HTTPException(404, "المصدر غير موجود")
+    s.delete(x); s.commit(); log(s, "حذف مصدر مراقبة", x.name)
+    return {"ok": True}
 
 @app.get("/api/sources")
 def sources(s: Session = Depends(get_db)):
