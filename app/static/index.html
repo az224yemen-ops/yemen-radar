@@ -179,13 +179,12 @@ body{overflow:hidden}
 #mobileSideToggle{display:none}
 @media(max-width:760px){
  html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
- #topbar{height:46px;min-height:46px;padding:0 8px;gap:6px;overflow:hidden}
- #logo{font-size:16px;white-space:nowrap;letter-spacing:0}
+ #topbar{height:46px;min-height:46px;padding:0 8px;gap:5px;overflow:hidden;justify-content:space-between;flex-wrap:nowrap}
+ #logo{font-size:15px;white-space:nowrap;letter-spacing:0;flex:0 0 auto}
  #logo small{display:none}
- #topbar .tb-btn{padding:5px 7px;font-size:10px;white-space:nowrap}
+ #topbar .tb-btn{padding:5px 6px;font-size:9px;white-space:nowrap;flex:0 1 auto;min-width:0}
  #topbar .tb-btn:first-of-type{display:none}
- #status{max-width:35vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px;padding:3px 6px}
- #clock{font-size:11px}
+ #status,#clock{display:none}
  #ticker{height:25px;min-height:25px}
  #navTabs{height:42px;min-height:42px;padding:4px 6px;gap:4px}
  .nav-tab{height:32px;padding:0 10px;font-size:11px}
@@ -201,8 +200,10 @@ body{overflow:hidden}
  #assistant{bottom:10px;left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 28px);max-width:560px;padding:8px;z-index:800}
  #assistant input{font-size:13px;min-height:34px}
  #assistantPrompts{display:none}
- #eventLegend{left:9px;top:10px;width:145px;max-height:43%;overflow:auto}
+ #eventLegend{left:9px;top:10px;width:min(165px,48vw);max-height:38%;overflow:auto;z-index:700}
  #eventLegend h4{font-size:11px}
+ #eventLegend:not(.collapsed){box-shadow:0 8px 24px #000b}
+ #typeCount{font-size:9px;max-width:112px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .legend-row{padding:6px 5px;font-size:11px}
  #earthTools{right:10px;top:64px;z-index:820}
  #earthExplorer{width:min(230px,calc(100vw - 75px));max-height:60dvh;overflow:auto}
@@ -408,6 +409,7 @@ let eventKind='all';
 async function loadReal(){try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);allRows=await r.json();renderEventMap();}catch(err){document.getElementById('status').textContent='تعذر تحديث الأحداث من خادم المرصد؛ نحتفظ بآخر بيانات محملة.';}}
 function paintEventList(){renderEventMap();}
 const mobileFeedToggle=document.getElementById('mobileSideToggle');
+if(window.matchMedia('(max-width:760px)').matches){const legend=document.getElementById('eventLegend');legend.classList.add('collapsed');document.getElementById('typeCount').setAttribute('aria-expanded','false');}
 if(mobileFeedToggle){mobileFeedToggle.addEventListener('click',()=>{const panel=document.getElementById('sidebar'),open=panel.classList.toggle('mobile-open');mobileFeedToggle.setAttribute('aria-expanded',String(open));mobileFeedToggle.textContent=open?'× إغلاق الموجز':'☷ موجز الأحداث';setTimeout(()=>map.invalidateSize(),120);});}
 document.getElementById('typeCount').addEventListener('click',()=>{const legend=document.getElementById('eventLegend'),closed=legend.classList.toggle('collapsed');document.getElementById('typeCount').setAttribute('aria-expanded',String(!closed));});
 ['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',renderEventMap));
