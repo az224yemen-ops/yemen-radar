@@ -151,13 +151,10 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 # ===== طبقة الطيران الحي: ADSB.lol المجاني مع تخزين مؤقت =====
 AIRCRAFT_CACHE = {"data": None, "at": 0}
 AIRCRAFT_CACHE_TTL = 60  # تحديث كل دقيقة لتقليل التأخير دون إغراق المصدر
+AIRCRAFT_VIEW_CACHE = {}
 
-# ثلاث دوائر تغطية متداخلة حول اليمن؛ حد واجهة ADSB.lol هو 250 ميلاً بحرياً.
-AIRCRAFT_REGIONS = (
-    (15.37, 44.19, 250),  # صنعاء
-    (12.78, 45.02, 250),  # عدن
-    (14.54, 49.12, 250),  # المكلا
-)
+# تغطية حسب مركز نافذة الخريطة؛ ADSB.lol يحد نصف القطر إلى 250 ميلاً بحرياً.
+AIRCRAFT_DEFAULT_CENTER = (15.37, 44.19)
 
 def _adsb_altitude_m(value):
     # ADS-B Exchange-compatible API returns barometric altitude in feet or "ground".
@@ -195,58 +192,46 @@ def _adsb_aircraft_state(ac):
     ]
 
 @app.get("/api/live/aircraft")
-async def live_aircraft():
+async def live_aircraft(lat: float = 15.37, lon: float = 44.19, radius: int = 250):
+    """Civil ADS-B observations near the requested map center; no generated positions."""
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(400, "إحداثيات مركز الخريطة غير صالحة")
+    if not (25 <= radius <= 250):
+        raise HTTPException(400, "نصف قطر الرصد يجب أن يكون بين 25 و250 ميلاً بحرياً")
+    key = (round(lat, 1), round(lon, 1), radius)
     now = time.time()
-    cached = AIRCRAFT_CACHE["data"]
-    if cached and now - AIRCRAFT_CACHE["at"] < AIRCRAFT_CACHE_TTL:
+    is_default = key == (round(AIRCRAFT_DEFAULT_CENTER[0], 1), round(AIRCRAFT_DEFAULT_CENTER[1], 1), 250)
+    cache = AIRCRAFT_CACHE if is_default else AIRCRAFT_VIEW_CACHE.setdefault(key, {"data": None, "at": 0})
+    cached = cache["data"]
+    if cached and now - cache["at"] < AIRCRAFT_CACHE_TTL:
         return {**cached, "cached": True, "status": "ok"}
     try:
         async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
-            requests = [
-                client.get(f"https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}")
-                for lat, lon, radius in AIRCRAFT_REGIONS
-            ]
-            responses = await asyncio.gather(*requests, return_exceptions=True)
+            response = await client.get(f"https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}")
+            response.raise_for_status()
+            payload = response.json()
+        aircraft = payload.get("ac", [])
+        if not isinstance(aircraft, list):
+            raise ValueError("صيغة بيانات ADSB.lol غير متوقعة")
         states_by_hex = {}
-        successful_regions = 0
-        for response in responses:
-            if isinstance(response, Exception):
-                print("ADSB.LOL REGION ERROR:", repr(response))
-                continue
-            try:
-                response.raise_for_status()
-                payload = response.json()
-                aircraft = payload.get("ac", [])
-                if not isinstance(aircraft, list):
-                    continue
-                successful_regions += 1
-                for ac in aircraft:
-                    state = _adsb_aircraft_state(ac)
-                    if state and state[0]:
-                        states_by_hex[state[0]] = state
-            except Exception as exc:
-                print("ADSB.LOL RESPONSE ERROR:", repr(exc))
-        if successful_regions == 0:
-            raise HTTPException(502, "تعذر الاتصال بمصدر ADSB.lol")
+        for ac in aircraft:
+            state = _adsb_aircraft_state(ac)
+            if state and state[0]:
+                states_by_hex[state[0]] = state
         result = {
-            "time": int(time.time()),
-            "states": list(states_by_hex.values()),
-            "source": "ADSB.lol",
-            "source_url": "https://www.adsb.lol/docs/open-data/api",
-            "license": "ODbL 1.0",
-            "coverage_regions": successful_regions,
+            "time": int(time.time()), "states": list(states_by_hex.values()),
+            "source": "ADSB.lol", "source_url": "https://www.adsb.lol/docs/open-data/api",
+            "license": "ODbL 1.0", "coverage": {"center_lat": lat, "center_lon": lon, "radius_nm": radius},
             "fetched_at": datetime.now(timezone.utc).isoformat()
         }
-        AIRCRAFT_CACHE["data"] = result
-        AIRCRAFT_CACHE["at"] = time.time()
+        cache["data"] = result
+        cache["at"] = time.time()
         return {**result, "cached": False, "status": "ok"}
     except Exception as exc:
         print("ADSB.LOL PROXY ERROR:", repr(exc))
         if cached:
             return {**cached, "cached": True, "status": "stale"}
-        raise HTTPException(503, "مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات غير مؤكدة")
-
-
+        raise HTTPException(503, "مصدر الطيران غير متاح في هذه المنطقة حالياً؛ لم تُعرض بيانات غير مؤكدة")
 
 
 # ===== USGS public earthquake feed for the live map =====
