@@ -36,7 +36,7 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
 </head>
 <body>
 <header>
- <div><div class="brand">YOSIN Ar · مركز التتبع المباشر</div><div class="sub">خريطة عالمية تفاعلية · بيانات المصدر فقط</div></div>
+ <div><div class="brand">YOSIN Ar · مركز التتبع المباشر</div><div class="sub">خريطة تفاعلية · بيانات المصدر فقط</div></div>
  <div class="actions">
   <button id="flightBtn" type="button">✈ الطيران المدني</button>
   <button id="marineBtn" type="button">🚢 الملاحة البحرية</button>
@@ -65,7 +65,7 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
    <div class="muted">حرّك الخريطة إلى المنطقة المطلوبة أو كبّرها. يجلب المرصد الطائرات المدنية التي يلتقطها ADS-B ضمن نطاق يصل إلى 250 ميلاً بحرياً حول مركز الخريطة. يتم تحديث البيانات دورياً، وقد تختلف التغطية حسب مستقبلات المصدر.</div>
   </section>
   <section class="panel wide" id="vesselEmpty">
-   <h2>🚢 الملاحة البحرية العالمية · AIS</h2>
+   <h2>🚢 الملاحة البحرية · AIS</h2>
    <div class="notice">يستخدم هذا العرض بث OpenSeaFeed المجتمعي المجاني دون مفتاح. تُعرض فقط رسائل AIS التي تصل فعلياً، وقد تختلف التغطية حسب المحطات المستقبلة.</div>
    <p class="muted">يُطلب نطاق الخريطة الحالي ضمن حد الخطة المجانية. عند غياب استقبال في منطقة ما ستبقى الخريطة بلا نقاط؛ وهذا لا يعني خلو البحر من السفن.</p>
   </section>
@@ -147,11 +147,11 @@ h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
    ws.onmessage=event=>{
     let frame;try{frame=JSON.parse(event.data);}catch(_){return;}
     if(frame.error||frame.Error){$("status").textContent="رفض مصدر AIS الطلب: "+String(frame.error||frame.Error);return;}
-    const meta=frame.MetaData||frame.metadata||{},pos=(frame.Message&&frame.Message.PositionReport)||frame.PositionReport||{};
+    if(frame.MessageType&&frame.MessageType!=="PositionReport")return;\n    const meta=frame.MetaData||frame.metadata||{},pos=(frame.Message&&frame.Message.PositionReport)||frame.PositionReport||{};
     const lat=Number(meta.latitude??pos.Latitude??pos.lat),lon=Number(meta.longitude??pos.Longitude??pos.lon);
     const mmsi=String(meta.MMSI??meta.mmsi??pos.UserID??"");
     if(!mmsi||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
-    const stamp=meta.time_utc||frame.time_utc||frame.timestamp||"",age=stamp?Math.max(0,(Date.now()-Date.parse(stamp))/1000):Infinity;
+    const stamp=meta.time_utc||frame.time_utc||frame.timestamp||"",parsedStamp=stamp?Date.parse(stamp):NaN,age=Number.isFinite(parsedStamp)?Math.max(0,(Date.now()-parsedStamp)/1000):Infinity;
     if(age>1800)return;
     const name=String(meta.ShipName||meta.ship_name||"اسم غير متاح").trim(),sog=pos.Sog??pos.sog,cog=pos.Cog??pos.cog,heading=pos.TrueHeading??pos.heading;
     const label=name!=="اسم غير متاح"?name:mmsi;
