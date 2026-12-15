@@ -700,5 +700,98 @@ loadReal();setInterval(loadReal,60000);
  map.on("moveend",()=>{});
 })();
 </script>
+
+<script id="yr-live-source-workspace">
+(function(){
+ const nav=document.getElementById('navTabs'),box=document.getElementById('events');
+ if(!nav||!box)return;
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ function shell(title,sub){box.replaceChildren();const head=document.createElement('div');head.className='ev';head.innerHTML='<b>'+esc(title)+'</b><small>'+esc(sub||'')+'</small>';box.append(head);return box;}
+ function item(parent,title,meta,body,url,label){
+  const card=document.createElement('article');card.className='ev';const h=document.createElement('b');h.textContent=title||'بدون عنوان';card.append(h);
+  if(meta){const m=document.createElement('small');m.textContent=meta;card.append(m);}
+  if(body){const p=document.createElement('p');p.textContent=body;card.append(p);}
+  if(url&&/^https:\/\//i.test(url)){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label||'فتح المصدر الأصلي ↗';a.style.cssText='display:inline-block;margin-top:5px;color:#48bfd5';card.append(a);}
+  parent.append(card);return card;
+ }
+ async function get(path){const r=await fetch(path,{cache:'no-store'});let d={};try{d=await r.json();}catch(_){}if(!r.ok)throw new Error(d.detail||('HTTP '+r.status));return d;}
+ function status(d){return (d.cached?'نسخة مخزنة مؤقتاً':'جلب من المصدر')+(d.stale?' · نسخة قديمة':'')+(d.fetched_at?' · '+new Date(d.fetched_at).toLocaleString('ar'):'');}
+ async function loadFeed(path,title,subtitle){
+  const host=shell(title,subtitle+' · جارٍ الاتصال بالمصدر…');
+  try{const d=await get(path);host.firstChild.querySelector('small').textContent=subtitle+' · '+status(d)+' · '+(d.count||d.items?.length||0)+' مادة';
+   (d.items||[]).forEach(x=>item(host,x.title,(x.source||'مصدر غير محدد')+' · '+(x.published||'تاريخ النشر غير متاح'),x.summary,x.url));
+   if(!(d.items||[]).length)item(host,'لا توجد مواد متاحة من المصادر الآن','قد يكون المصدر متوقفاً أو لا توجد نتائج حديثة.','','');
+   (d.sources||[]).forEach(s=>{const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='المصدر: '+s.name+' ↗';a.style.cssText='display:inline-block;margin:5px 9px;color:#48bfd5';host.append(a);});
+   if(d.failed_sources?.length)item(host,'مصادر تعذر جلبها',d.failed_sources.join('، '),'لم تُستبدل هذه المصادر ببيانات مصطنعة.','','');
+  }catch(e){item(host,'تعذر الاتصال بمصدر البيانات',e.message,'أعد المحاولة لاحقاً؛ لا توجد بيانات حية لعرضها الآن.','','');}
+ }
+ async function loadMarkets(){
+  const host=shell('الأسواق','أسعار صرف مرجعية يومية · البنك المركزي الأوروبي عبر Frankfurter API · ليست أسعار تداول لحظية');
+  try{const d=await get('/api/live/markets');host.firstChild.querySelector('small').textContent='المصدر: '+d.source+' · تاريخ السعر: '+d.date+' · '+(d.cached?'مخزن مؤقتاً':'تحديث ناجح');
+   item(host,'سعر الأساس','1 '+d.base,'أسعار مرجعية لعملات مختارة؛ تختلف عن أسعار الصرافة المحلية.','https://www.frankfurter.dev/');
+   Object.entries(d.rates||{}).forEach(([k,v])=>item(host,'1 USD = '+Number(v).toFixed(4)+' '+k,'تاريخ المرجع: '+d.date,'سعر مرجعي يومي وليس سعراً تنفيذياً.','https://www.frankfurter.dev/'));
+   item(host,'ملاحظة البيانات',d.notice,'لا تُستخدم هذه القيم كعرض سعر محلي في اليمن.','','');
+  }catch(e){item(host,'بيانات الأسواق غير متاحة',e.message,'لن نعرض أسعاراً قديمة على أنها حديثة.','','');}
+ }
+ async function loadEnergy(){
+  const host=shell('أسواق الطاقة','أسعار النفط المرجعية اليومية · FRED / سلاسل مصدرها EIA · ليست أسعار عقود لحظية');
+  try{const d=await get('/api/live/energy');host.firstChild.querySelector('small').textContent='المصدر: '+d.source+' · '+(d.cached?'مخزن مؤقتاً':'تم الجلب الآن');
+   Object.entries(d.prices||{}).forEach(([name,v])=>item(host,name+' · '+Number(v.value).toFixed(2)+' USD/برميل','تاريخ السعر: '+v.date+' · السلسلة: '+v.series,'سعر Spot يومي؛ التاريخ المعروض هو تاريخ الملاحظة المنشورة.',d.source_url));
+   item(host,'حدود المؤشر',d.notice,'قد تتأخر آخر ملاحظة عن تاريخ اليوم بسبب أيام العطلات وجدول النشر.','','');
+  }catch(e){item(host,'بيانات الطاقة غير متاحة',e.message,'لا تُعرض قيمة تقديرية أو رقم غير مؤكد.','','');}
+ }
+ async function loadForecast(){
+  const host=shell('التنبؤات الجوية','نموذج طقس لمدينة عدن · توقعات 3 أيام · ليس تنبؤاً سياسياً أو أمنياً');
+  try{const d=await get('/api/live/forecast'),v=d.current||{};host.firstChild.querySelector('small').textContent='المصدر: '+d.source+' · '+(d.cached?'مخزن مؤقتاً':'تم التحديث')+' · '+(v.time||'');
+   item(host,'عدن · الحالة الحالية',v.temperature_2m!=null?'الحرارة '+v.temperature_2m+'°C':'الحرارة غير متاحة','الرطوبة '+(v.relative_humidity_2m??'—')+'% · الرياح '+(v.wind_speed_10m??'—')+' كم/س · الهطول '+(v.precipitation??'—')+' مم',d.source_url);
+   const h=d.hourly||{};for(let i=0;i<Math.min(24,(h.time||[]).length);i+=3)item(host,'توقع '+h.time[i], 'الحرارة '+(h.temperature_2m?.[i]??'—')+'°C · احتمال المطر '+(h.precipitation_probability?.[i]??'—')+'%', 'سرعة الرياح '+(h.wind_speed_10m?.[i]??'—')+' كم/س',d.source_url);
+   item(host,'تنبيه منهجي',d.notice,'النموذج يتغير مع كل تشغيل جديد؛ لا يضمن حالة الطقس الفعلية.','','');
+  }catch(e){item(host,'خدمة الطقس غير متاحة',e.message,'لا توجد توقعات جديدة موثوقة لعرضها الآن.','','');}
+ }
+ function sourceDesk(){
+  const host=shell('مكتب المعلومات','دليل المصادر الفعلية وحالة ربطها داخل المنصة');
+  const rows=[
+   ['الطيران المدني · ADS-B','ADSB.lol · رصد الطائرات التي تبث ADS-B ضمن مجال التغطية فقط','https://www.adsb.lol/docs/open-data/api','موصول في طبقة الطيران'],
+   ['الملاحة البحرية · AIS','AISHub / MarineTraffic · يتطلب اشتراك/محطة أو وصلة مرخصة؛ لا توجد وصلة AIS حالياً','https://www.aishub.net/','غير موصول — لا تظهر سفن'],
+   ['الفضاء والأقمار','NASA GIBS للصور المؤرخة وCopernicus Sentinel-2 لفهرس المشاهد','https://earthdata.nasa.gov/','موصول للصور والفهرس؛ ليست فيديو حياً'],
+   ['الكوارث الطبيعية','NASA EONET وUSGS Earthquake Hazards','https://eonet.gsfc.nasa.gov/','موصول — أحداث منشورة من المصدر'],
+   ['الدبلوماسية','UN News وUN Geneva RSS','https://news.un.org/','موصول عبر موجز الأخبار'],
+   ['الأسواق','Frankfurter API / أسعار مرجعية من ECB','https://www.frankfurter.dev/','موصول — أسعار يومية'],
+   ['الطاقة','FRED · سلاسل أسعار النفط اليومية من EIA','https://fred.stlouisfed.org/','موصول — Spot يومي'],
+   ['الطقس','Open-Meteo Forecast API','https://open-meteo.com/','موصول — توقع عدن']
+  ];
+  rows.forEach(x=>item(host,x[0],x[3],x[1],x[2]));
+  item(host,'الكاميرات العامة','OpenCCTV / LivePublicWebcams','دليلان خارجيان لكاميرات نشرها أصحابها علناً؛ لا يوجد تكامل بث أو تحقق آلي داخل YOSIN Ar بعد.','https://opencctv.org/open-cameras');
+ }
+ function cameras(){
+  const host=shell('كاميرات عامة منشورة','روابط إلى أدلة كاميرات عامة؛ ليست كاميرات أمنية خاصة ولا بثاً مستضافاً داخل المرصد');
+  item(host,'Open Cameras · OpenCCTV','دليل كاميرات طرق وطقس وموانئ منشورة للعامة. تحقق من المشغل والترخيص وحالة كل كاميرا قبل الاعتماد عليها.','مصدر خارجي مستقل؛ لا نضمن توافر كل بث.','https://opencctv.org/open-cameras');
+  item(host,'Live Public Webcams','دليل بثوث عامة من أصحابها عبر YouTube، مع اختلاف التغطية حسب البلد.','المشغل الأصلي هو صاحب البث وقد يتوقف في أي وقت.','https://livepublicwebcams.com/public-webcams-map');
+  item(host,'تغطية اليمن','لم أعثر على مصدر عام موثوق يتيح كاميرات مباشرة لعدن أو الموانئ اليمنية مع ترخيص واضح.','لن نعرض كاميرات غير مصرح بها أو عناوين كاميرات مكشوفة.','','');
+ }
+ function previews(){
+  const host=shell('معاينات المصادر المرئية','صور أقمار مؤرخة وفهارس مشاهد قابلة للفتح؛ لا يوجد بث فيديو فضائي مباشر');
+  item(host,'NASA GIBS · صور يومية','VIIRS / MODIS بصور مرئية مؤرخة، بدقة تقريبية 250 متر.','افتح لوحة صور الأقمار الموجودة داخل الخريطة وحدد التاريخ والمصدر.','https://www.earthdata.nasa.gov/data/tools/gibs');
+  item(host,'Copernicus Sentinel-2','فهرس مشاهد L2A ومعاينات متاحة حسب المنطقة والغيوم.','استخدم أداة Sentinel-2 داخل لوحة صور الأقمار؛ المشاهد ليست بثاً مباشراً.','https://dataspace.copernicus.eu/');
+  const b=document.createElement('button');b.type='button';b.textContent='فتح لوحة صور الأقمار داخل الخريطة';b.onclick=()=>{document.querySelector('[data-tab="map"]')?.click();setTimeout(()=>document.getElementById('satelliteToolsBtn')?.click(),120);};host.append(b);
+ }
+ function help(){
+  const host=shell('المساعدة','كيفية قراءة البيانات ومصادرها');
+  [['الطيران','طبقة ADS-B تعرض الطائرات التي تبث بياناتها فقط؛ غياب النقاط لا يعني خلو المجال الجوي.'],['البحرية','لا توجد حالياً وصلة AIS داخل الخادم؛ لا تُعرض مواقع سفن تخمينية.'],['الفضاء','صور NASA مؤرخة وفهرس Sentinel-2؛ لا تساوي فيديو فضائياً آنياً.'],['الكوارث','NASA EONET للأحداث الطبيعية وUSGS للزلازل؛ هذه رصدات وليست تنبؤات.'],['الأسواق والطاقة','انتبه لتاريخ كل ملاحظة ووحدتها؛ أسعار مرجعية وليست أسعار تداول لحظية.'],['الأخبار والدبلوماسية','افتح المصدر الأصلي، وافصل بين البيان الرسمي والتغطية الصحفية والادعاء غير المحقق.']].forEach(x=>item(host,x[0],x[1],'','',''));
+ }
+ function onTab(tab){
+  if(tab==='markets')loadMarkets();
+  else if(tab==='energy')loadEnergy();
+  else if(tab==='forecast')loadForecast();
+  else if(tab==='diplomacy')loadFeed('/api/live/diplomacy','الدبلوماسية','بيانات وتقارير الأمم المتحدة وموجز جنيف');
+  else if(tab==='livebrief')loadFeed('/api/live/news','موجز الأخبار المباشر','UN News + أخبار اليمن عبر Google News RSS');
+  else if(tab==='cameras')cameras();
+  else if(tab==='previews')previews();
+  else if(tab==='infodesk')sourceDesk();
+  else if(tab==='help')help();
+ }
+ nav.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{const tab=b.dataset.tab;if(tab&&tab!=='map'&&tab!=='feeds')onTab(tab);}));
+})();
+</script>
 </body>
 </html>
