@@ -170,9 +170,26 @@ def geojson(s: Session = Depends(get_db)):
 
 # ===== بيانات الطيران الحقيقية عبر وسيط الخادم =====
 AIRCRAFT_CACHE = {"key": None, "expires": 0, "payload": None}
+# Respect provider rate limits: after HTTP 429, pause upstream calls for five minutes.
+AIRCRAFT_BACKOFF_UNTIL = 0
+AIRCRAFT_BACKOFF_SECONDS = 300
+AIRCRAFT_SOURCE_URL = "https://www.adsb.lol/docs/open-data/api"
+
+def aircraft_stale_payload(key, radius, reason=""):
+    cached = AIRCRAFT_CACHE.get("payload")
+    if cached and AIRCRAFT_CACHE.get("key") == key:
+        result = dict(cached)
+        result.update({"cached": True, "status": "stale", "notice": "بيانات آخر رصد محفوظة مؤقتاً؛ مصدر الطيران يفرض مهلة طلبات."})
+        return result
+    return {
+        "states": [], "count": 0, "source": "ADSB.lol", "source_url": AIRCRAFT_SOURCE_URL,
+        "updated_at": None, "coverage_radius_nm": radius, "cached": False,
+        "status": "rate_limited", "notice": "مصدر الطيران يفرض حالياً مهلة للطلبات؛ لم تُعرض مواقع تقديرية."
+    }
 
 @app.get("/api/live/aircraft")
 async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
+    global AIRCRAFT_BACKOFF_UNTIL
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise HTTPException(400, "إحداثيات غير صالحة")
     if not (10 <= radius <= 250):
@@ -181,10 +198,26 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
     now = time.time()
     if AIRCRAFT_CACHE["key"] == key and AIRCRAFT_CACHE["expires"] > now:
         return AIRCRAFT_CACHE["payload"]
+    if now < AIRCRAFT_BACKOFF_UNTIL:
+        payload = aircraft_stale_payload(key, radius)
+        record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), payload.get("notice"))
+        return payload
     url = f"https://api.adsb.lol/v2/lat/{lat:.3f}/lon/{lon:.3f}/dist/{radius}"
     try:
         async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
             response = await client.get(url, headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            if response.status_code == 429:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    pause = max(AIRCRAFT_BACKOFF_SECONDS, min(1800, int(retry_after)))
+                except (TypeError, ValueError):
+                    pause = AIRCRAFT_BACKOFF_SECONDS
+                AIRCRAFT_BACKOFF_UNTIL = time.time() + pause
+                print(f"AIRCRAFT SOURCE RATE LIMITED: HTTP 429; pausing upstream requests for {pause}s")
+                payload = aircraft_stale_payload(key, radius)
+                payload["retry_after_seconds"] = pause
+                record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), "HTTP 429; upstream polling paused")
+                return payload
             response.raise_for_status()
             data = response.json()
         aircraft = data.get("ac") or data.get("aircraft") or []
@@ -209,16 +242,20 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
                 continue
         payload = {
             "states": states, "count": len(states), "source": "ADSB.lol",
-            "source_url": "https://www.adsb.lol/docs/open-data/api",
+            "source_url": AIRCRAFT_SOURCE_URL,
             "updated_at": datetime.now(timezone.utc).isoformat(),
-            "coverage_radius_nm": radius
+            "coverage_radius_nm": radius, "status": "online", "cached": False
         }
-        AIRCRAFT_CACHE.update({"key": key, "expires": now + 25, "payload": payload})
-        record_source_health("ADSB.lol",payload["source_url"],"online","source-reported",payload["updated_at"],payload["updated_at"],payload["count"])
+        AIRCRAFT_CACHE.update({"key": key, "expires": time.time() + 60, "payload": payload})
+        AIRCRAFT_BACKOFF_UNTIL = 0
+        record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "online", "source-reported", payload["updated_at"], payload["updated_at"], payload["count"])
         return payload
     except Exception as exc:
         print("AIRCRAFT SOURCE ERROR:", repr(exc))
-        record_source_health("ADSB.lol","https://www.adsb.lol/docs/open-data/api","offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc))
+        payload = aircraft_stale_payload(key, radius)
+        record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), str(exc))
+        if payload.get("count"):
+            return payload
         raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
 
 
