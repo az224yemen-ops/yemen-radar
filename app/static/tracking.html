@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050b13">
+<title>YOSIN Ar · خريطة التتبع المباشر</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#050b13;--panel:#0c1926;--line:#294357;--text:#d9e7f1;--muted:#8ca4b7;--cyan:#40c9df;--green:#43c99a;--gold:#e5c65b}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Segoe UI,Tahoma,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{min-height:58px;display:flex;align-items:center;gap:12px;padding:8px 14px;background:linear-gradient(110deg,#0c1b2b,#10283a);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;color:var(--gold);white-space:nowrap}.sub{font-size:11px;color:var(--muted)}
+.actions{display:flex;gap:7px;margin-inline-start:auto;flex-wrap:wrap}
+button,a.action{border:1px solid #35546b;background:#12283a;color:var(--text);border-radius:6px;padding:8px 11px;font-size:12px;text-decoration:none;cursor:pointer}
+button.active{background:#164052;border-color:var(--cyan);color:#e8fbff}
+main{display:flex;flex:1;min-height:0;position:relative}
+#map{flex:1;min-width:0;background:#101b26}
+#map .leaflet-container{background:#101b26}
+aside{width:310px;max-width:38vw;background:var(--panel);border-inline-start:1px solid var(--line);padding:12px;overflow:auto}
+h2{font-size:15px;margin:0 0 8px;color:var(--cyan)}
+.panel{border:1px solid var(--line);background:#0a1420;border-radius:8px;padding:11px;margin-bottom:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #1c3041;font-size:12px}
+.row:last-child{border-bottom:0}
+.state{font-size:11px;color:var(--green);text-align:left}
+.muted{color:var(--muted);font-size:11px;line-height:1.7}
+#status{font-size:12px;line-height:1.7;color:var(--green);overflow-wrap:anywhere}
+#count{font-size:27px;font-weight:800;color:var(--cyan);font-variant-numeric:tabular-nums}
+.notice{border-inline-start:3px solid var(--gold);padding:8px 10px;background:#1b1b17;color:#e7dba9;font-size:11px;line-height:1.7}
+#vesselEmpty{display:none}
+.plane{font-size:21px;color:#50d8ed;text-shadow:0 0 8px #00bde8;line-height:1}
+.leaflet-popup-content{direction:rtl;font-size:12px;line-height:1.8}
+@media(max-width:760px){header{min-height:52px;padding:6px 8px;gap:6px}.brand{font-size:13px}.sub{display:none}.actions button,.actions a{padding:7px;font-size:10px}main{display:flex;flex-direction:column}#map{height:58%;min-height:220px;flex:none}aside{width:100%;max-width:none;flex:1;min-height:0;border-inline-start:0;border-top:1px solid var(--line);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:start}.panel{margin:0;padding:8px}.panel.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="brand">YOSIN Ar · مركز التتبع المباشر</div><div class="sub">خريطة عالمية تفاعلية · بيانات المصدر فقط</div></div>
+ <div class="actions">
+  <button id="flightBtn" type="button">✈ الطيران المدني</button>
+  <button id="marineBtn" type="button">🚢 الملاحة البحرية</button>
+  <button id="refreshBtn" type="button">تحديث الآن</button>
+  <a class="action" href="/">العودة للمنصة</a>
+ </div>
+</header>
+<main>
+ <div id="map" aria-label="خريطة التتبع"></div>
+ <aside>
+  <section class="panel">
+   <h2 id="layerTitle">✈ الطيران المدني المرصود</h2>
+   <div id="count">—</div>
+   <div class="muted" id="countLabel">طائرات ضمن نطاق الخريطة الحالي</div>
+  </section>
+  <section class="panel">
+   <h2>حالة المصدر</h2>
+   <div id="status">جارٍ الاتصال بالمصدر…</div>
+   <div class="row"><span>المصدر</span><span class="state" id="sourceName">ADSB.lol</span></div>
+   <div class="row"><span>نوع البيانات</span><span id="dataType">مواقع ADS-B مدنية</span></div>
+   <div class="row"><span>آخر جلب</span><span id="updatedAt">لم يُجلب بعد</span></div>
+   <div class="row"><span>نطاق الاستعلام</span><span id="coverage">250 ميل بحري حول مركز الخريطة</span></div>
+  </section>
+  <section class="panel wide" id="flightInfo">
+   <h2>طريقة الاستخدام</h2>
+   <div class="muted">حرّك الخريطة إلى المنطقة المطلوبة أو كبّرها. يجلب المرصد الطائرات المدنية التي يلتقطها ADS-B ضمن نطاق يصل إلى 250 ميلاً بحرياً حول مركز الخريطة. يتم تحديث البيانات دورياً، وقد تختلف التغطية حسب مستقبلات المصدر.</div>
+  </section>
+  <section class="panel wide" id="vesselEmpty">
+   <h2>🚢 الملاحة البحرية العالمية · AIS</h2>
+   <div class="notice">مصدر AIS غير موصول بالخادم حالياً. لا توجد مواقع سفن فعلية يمكن رسمها الآن؛ لن نعرض نقاطاً أو مسارات تجريبية على أنها تتبع مباشر.</div>
+   <p class="muted">تفعيل هذه الطبقة يتطلب ربط مزود AIS مرخّص وتوفير بياناته للخادم. بعد الربط ستظهر السفن على هذه الخريطة نفسها مع اسم المصدر ووقت آخر تحديث وحدود التغطية.</p>
+  </section>
+ </aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search);
+ let mode=params.get("layer")==="marine"?"marine":"flight";
+ const map=L.map("map",{worldCopyJump:true}).setView([19.5,47],4);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"}).addTo(map);
+ const aircraftLayer=L.layerGroup().addTo(map);
+ let busy=false,lastFetch=0;
+ const $=id=>document.getElementById(id);
+ function setMode(next){
+  mode=next;params.set("layer",mode);history.replaceState(null,"","?"+params.toString());
+  $("flightBtn").classList.toggle("active",mode==="flight");
+  $("marineBtn").classList.toggle("active",mode==="marine");
+  $("flightInfo").style.display=mode==="flight"?"block":"none";
+  $("vesselEmpty").style.display=mode==="marine"?"block":"none";
+  $("layerTitle").textContent=mode==="flight"?"✈ الطيران المدني المرصود":"🚢 الملاحة البحرية العالمية";
+  $("count").textContent=mode==="flight"?"—":"غير متاح";
+  $("countLabel").textContent=mode==="flight"?"طائرات ضمن نطاق الخريطة الحالي":"لا توجد بيانات AIS موصولة";
+  $("sourceName").textContent=mode==="flight"?"ADSB.lol":"لا يوجد مصدر AIS";
+  $("dataType").textContent=mode==="flight"?"مواقع ADS-B مدنية":"مواقع السفن عبر AIS";
+  $("coverage").textContent=mode==="flight"?"250 ميل بحري حول مركز الخريطة":"غير متاحة قبل ربط المصدر";
+  $("status").textContent=mode==="flight"?"بانتظار تحديث ADS-B…":"طبقة العرض جاهزة؛ مصدر بيانات السفن غير موصول.";
+  if(mode==="flight")refreshAircraft();
+  else {aircraftLayer.clearLayers();$("updatedAt").textContent="—";}
+ }
+ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+ async function refreshAircraft(){
+  if(mode!=="flight"||busy)return;busy=true;$("status").textContent="جارٍ جلب مواقع ADS-B من المصدر…";
+  const center=map.getCenter();
+  const url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
+  try{
+   const response=await fetch(url,{cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   const data=await response.json(),states=Array.isArray(data.states)?data.states:[];
+   aircraftLayer.clearLayers();let shown=0;
+   states.forEach(s=>{
+    if(!Array.isArray(s)||s.length<11||s[5]==null||s[6]==null)return;
+    const lat=Number(s[6]),lon=Number(s[5]);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat>90||lon < -180||lon>180)return;
+    const heading=Number.isFinite(Number(s[10]))?Number(s[10]):0;
+    const icon=L.divIcon({className:"",html:'<span class="plane" style="display:block;transform:rotate('+heading+'deg)">▲</span>',iconSize:[24,24],iconAnchor:[12,12]});
+    const popup='<b>✈ '+esc((s[1]||"").trim()||s[0])+'</b><br>التسجيل: '+esc(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(Number(s[7]))+" متر")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(Number(s[9])*3.6)+" كم/س")+'<br>المصدر: ADSB.lol · ICAO24: '+esc(s[0]);
+    L.marker([lat,lon],{icon}).bindPopup(popup).addTo(aircraftLayer);shown++;
+   });
+   $("count").textContent=String(shown);
+   const stamp=data.fetched_at?new Date(data.fetched_at):new Date();
+   $("updatedAt").textContent=stamp.toLocaleString("ar");
+   $("status").textContent=(data.cached?"بيانات مخزنة مؤقتاً":"تم الجلب من المصدر")+(data.status==="stale"?" · آخر نسخة متاحة":"")+(shown===0?" · لم تصل مواقع طائرات صالحة ضمن هذا النطاق":"");
+   lastFetch=Date.now();
+  }catch(err){
+   $("status").textContent="تعذر جلب ADS-B: "+err.message+" · لا يتم عرض مواقع تقديرية.";
+   $("count").textContent="0";
+  }finally{busy=false;}
+ }
+ $("flightBtn").addEventListener("click",()=>setMode("flight"));
+ $("marineBtn").addEventListener("click",()=>setMode("marine"));
+ $("refreshBtn").addEventListener("click",()=>mode==="flight"?refreshAircraft():$("status").textContent="لا يمكن تحديث السفن قبل توصيل مصدر AIS مرخّص.");
+ map.on("moveend",()=>{if(mode==="flight")refreshAircraft();});
+ setInterval(()=>{if(mode==="flight")refreshAircraft();},60000);
+ setTimeout(()=>map.invalidateSize(),250);
+ setMode(mode);
+})();
+</script>
+</body>
+</html>
