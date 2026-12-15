@@ -318,7 +318,8 @@ async def live_ais(provider: str="digitraffic"):
             stale=dict(AIS_CACHE["payload"]); stale["cached"]=True; stale["status"]="stale"; return stale
         raise HTTPException(502,"تعذر الوصول إلى Digitraffic؛ لم تُعرض مواقع سفن تقديرية")
 
-\n# ===== Unified source health and normalized live feeds =====
+
+# ===== Unified source health and normalized live feeds =====
 SOURCE_HEALTH = {}
 def record_source_health(source, source_url, status, confidence, observed_at=None, fetched_at=None, count=None, detail=None):
     SOURCE_HEALTH[source] = {"source":source,"source_url":source_url,"observed_at":observed_at,"fetched_at":fetched_at or datetime.now(timezone.utc).isoformat(),"status":status,"confidence":confidence,"count":count,"detail":detail}
