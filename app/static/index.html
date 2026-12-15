@@ -179,20 +179,22 @@ body{overflow:hidden}
 #mobileSideToggle{display:none}
 @media(max-width:760px){
  html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
- #topbar{height:46px;min-height:46px;padding:0 8px;gap:5px;overflow:hidden;justify-content:space-between;flex-wrap:nowrap}
- #logo{font-size:15px;white-space:nowrap;letter-spacing:0;flex:0 0 auto}
+ #topbar{height:40px;min-height:40px;padding:0 7px;gap:4px;overflow:hidden;justify-content:space-between;flex-wrap:nowrap}
+ #logo{font-size:14px;white-space:nowrap;letter-spacing:0;flex:0 0 auto;gap:6px}
+ #logo .dot{width:10px;height:10px}
  #logo small{display:none}
- #topbar .tb-btn{padding:5px 6px;font-size:9px;white-space:nowrap;flex:0 1 auto;min-width:0}
+ #topbar .tb-btn{padding:4px 5px;font-size:9px;white-space:nowrap;flex:0 1 auto;min-width:0}
  #topbar .tb-btn:first-of-type{display:none}
  #status,#clock{display:none}
- #ticker{height:25px;min-height:25px}
- #navTabs{height:42px;min-height:42px;padding:4px 6px;gap:4px}
- .nav-tab{height:32px;padding:0 10px;font-size:11px}
- #filterBar{height:40px;min-height:40px;gap:5px;padding:4px 6px}
+ #ticker{height:18px;min-height:18px}
+ #tickerIn{font-size:10px}
+ #navTabs{height:38px;min-height:38px;padding:3px 5px;gap:3px}
+ .nav-tab{height:30px;padding:0 8px;font-size:10px}
+ #filterBar{height:36px;min-height:36px;gap:4px;padding:3px 5px}
  #filterBar .filter-label{display:none}
- #filterBar select{height:30px;min-width:0;max-width:none;flex:1 1 0;padding:3px 18px 3px 5px;font-size:10px}
- #typeCount{height:30px;flex:0 0 auto;padding:0 6px;font-size:9px}
- #main{height:calc(100dvh - 153px);min-height:220px;display:block;position:relative;overflow:hidden;direction:ltr}
+ #filterBar select{height:28px;min-width:0;max-width:none;flex:1 1 0;padding:2px 15px 2px 4px;font-size:9px}
+ #typeCount{height:28px;flex:0 0 auto;padding:0 5px;font-size:8px;max-width:105px}
+ #main{height:calc(100dvh - 132px);min-height:220px;display:block;position:relative;overflow:hidden;direction:ltr}
  #map{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0}
  #sidebar{display:none;position:absolute;z-index:900;inset:auto 8px 8px 8px;width:auto;max-width:none;min-width:0;height:min(62dvh,520px);padding:8px;background:#091522f7;border:1px solid #35516a;border-radius:12px;box-shadow:0 10px 35px #000c;direction:rtl}
  #sidebar.mobile-open{display:block}
