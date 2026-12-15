@@ -7,9 +7,18 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 $("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/login",{method:"POST",body:new FormData(e.target),redirect:"manual"});if(r.status===401){$("#loginError").textContent="بيانات الدخول غير صحيحة";return}location.reload()};
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){
- try{await api("/api/me");IS_ADMIN=true}catch{}
- $("#login").classList.add("hide");$("#app").classList.remove("hide");
- document.body.classList.toggle("guest",!IS_ADMIN);
+ let authenticated=false;
+ try{await api("/api/me");authenticated=true}catch{}
+ IS_ADMIN=authenticated;
+ if(!authenticated){
+  $("#app").classList.add("hide");
+  $("#login").classList.remove("hide");
+  document.body.classList.add("guest");
+  return;
+ }
+ $("#login").classList.add("hide");
+ $("#app").classList.remove("hide");
+ document.body.classList.remove("guest");
  await dashboard();
 }
 $$("aside button[data-view]").forEach(b=>{
