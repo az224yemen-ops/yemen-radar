@@ -134,6 +134,19 @@ tr:hover td{background:#12253a}
 #mapPanel.mapFocus #leftRail,#mapPanel.mapFocus #rightRail,#mapPanel.mapFocus #belowMapWindows{display:none!important}
 #mapPanel.mapFocus #mapWrap{grid-column:1/-1;grid-row:1;min-height:calc(100vh - 170px);height:calc(100vh - 170px)}
 @media(max-width:720px){#mapPanel{grid-template-rows:minmax(430px,65vh) auto}#mapWrap{min-height:430px}#mapPanel.mapFocus #mapWrap{min-height:calc(100vh - 145px);height:calc(100vh - 145px)}}
+
+.mapToolbox{position:absolute;z-index:620;top:10px;right:10px;width:min(440px,calc(100% - 20px));max-height:55%;overflow:auto;background:#071321ed;border:1px solid #29465e;border-radius:8px;padding:8px;box-shadow:0 8px 25px #0008;font-size:10px}
+.mapToolRow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+.mapToolRow label{display:flex;align-items:center;gap:5px;color:#a9c2d7}
+.mapToolRow input,.mapToolRow select{min-width:0;max-width:145px;background:#102235;color:#d7e9f5;border:1px solid #35536a;border-radius:4px;padding:5px;font-size:10px}
+.mapToolRow button{background:#142a3d;color:#cde5f3;border:1px solid #35536a;border-radius:4px;padding:5px 7px;font-size:10px;cursor:pointer}
+.mapToolRow button:hover{border-color:#00dff5;color:#00dff5}
+.mapToolRow button.active{background:#075d62;border-color:#00d9cb;color:#fff}
+.timelineRow input{flex:1;max-width:none}
+#mapToolStatus{color:#66d9bd;font-size:10px;padding:3px}
+.mapSourcePanel{position:absolute;z-index:630;top:10px;left:10px;max-width:240px;background:#071321ed;border:1px solid #35536a;border-radius:7px;padding:10px;font-size:10px;line-height:1.7}
+.mapSourcePanel p{color:#b8cddd;margin:5px 0}
+@media(max-width:720px){.mapToolbox{top:48px;max-height:48%;width:calc(100% - 16px);right:8px}.mapSourcePanel{top:auto;bottom:45px;left:8px}}
 </style>
 </head>
 <body>
@@ -179,7 +192,17 @@ tr:hover td{background:#12253a}
       </div><small id="lastUpdated">آخر تحديث: —</small></section>
       <section class="monitorCard"><h3>أحدث الأحداث المرصودة</h3><div id="eventFeed" class="scrollFeed"><p class="muted">جارٍ تحميل الأحداث…</p></div></section>
     </aside>
-    <div id="mapWrap"><div id="map"></div><div id="mapLegend">الخريطة العالمية · طبقات موثقة فقط</div><button type="button" id="mapExpandBtn" class="mapExpandBtn" aria-pressed="false">⛶ تكبير الخريطة</button></div>
+    <div id="mapWrap"><div id="map"></div><div id="mapLegend">الخريطة العالمية · طبقات موثقة فقط</div><button type="button" id="mapExpandBtn" class="mapExpandBtn" aria-pressed="false">⛶ تكبير الخريطة</button>
+<div class="mapToolbox">
+<div class="mapToolRow"><label>نمط الخريطة <select id="baseMapSelect"><option value="dark">داكنة</option><option value="satellite">قمر صناعي</option><option value="hybrid">هجين</option><option value="aerial">صور جوية</option></select></label><button id="mapSourceInfo">مصدر الطبقة</button></div>
+<div class="mapToolRow"><input id="coordinateSearch" placeholder="إحداثيات: 15.3694, 44.1910"><button id="coordinateGo">انتقال</button></div>
+<div class="mapToolRow"><button id="drawPoint">نقطة</button><button id="drawLine">قياس مسافة</button><button id="drawPolygon">رسم مساحة</button><button id="finishDraw">إنهاء</button><button id="clearDraw">مسح الرسم</button><button id="exportGeoJSON">تصدير GeoJSON</button></div>
+<div class="mapToolRow"><label>من <input type="datetime-local" id="timeFrom"></label><label>إلى <input type="datetime-local" id="timeTo"></label><button id="applyTimeFilter">تطبيق</button><button id="resetTimeFilter">الكل</button></div>
+<div class="mapToolRow timelineRow"><button id="timelinePlay">▶ تشغيل الزمن</button><input id="timelineRange" type="range" min="0" max="0" value="0"><output id="timelineLabel">كل الأحداث</output></div>
+<div id="mapToolStatus">الأدوات جاهزة · اختر طبقة أو أداة</div>
+</div>
+<div id="mapSourcePanel" class="mapSourcePanel" hidden><b id="mapSourceTitle">مصدر الطبقة</b><p id="mapSourceDescription"></p><small id="mapSourceMeta"></small></div>
+</div>
     <aside id="rightRail">
       <section class="monitorCard"><h3>الطيران المرصود</h3><div id="airFeed" class="scrollFeed"><p class="muted">يتم تحميل بيانات ADS-B عند توفر المصدر.</p></div><small>المصدر: ADSB.lol · التغطية بحسب استقبال المصدر ومركز الخريطة.</small></section>
       <section class="monitorCard"><h3>موجز الرصد</h3><div id="quickStats"><p>الأحداث: <b id="statEvents">0</b></p><p>أحداث ذات إحداثيات: <b id="statMapped">0</b></p><p>طائرات مرصودة: <b id="statAircraft">—</b></p></div></section>
@@ -218,10 +241,41 @@ const map=L.map('map',{worldCopyJump:true,zoomControl:false}).setView([20,45],3)
 const mapExpandBtn=document.getElementById("mapExpandBtn");
 if(mapExpandBtn){mapExpandBtn.addEventListener("click",()=>{const focused=document.getElementById("mapPanel").classList.toggle("mapFocus");mapExpandBtn.setAttribute("aria-pressed",String(focused));mapExpandBtn.textContent=focused?"↙ تصغير الخريطة":"⛶ تكبير الخريطة";setTimeout(()=>map.invalidateSize(true),180);});}
 L.control.zoom({position:'bottomleft'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · CARTO',maxZoom:18}).addTo(map);
+const baseLayers={
+ dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · CARTO Dark Matter',maxZoom:20}),
+ satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19}),
+ aerial:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19}),
+ hybrid:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19})
+};
+const hybridLabels=L.layerGroup([
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Reference'}),
+ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Transportation'})
+]);
+baseLayers.dark.addTo(map);
+function setBaseMap(name){Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);baseLayers[name].addTo(map);if(name==='hybrid')hybridLabels.addTo(map);const meta={dark:['CARTO Dark Matter','خريطة داكنة للقراءة التشغيلية','© CARTO وOpenStreetMap'],satellite:['Esri World Imagery','صور أقمار صناعية/مرئيات أرضية حسب التغطية','Esri World Imagery'],aerial:['Esri World Imagery','الصور الجوية/المرئية المتاحة في خدمة Esri','Esri World Imagery'],hybrid:['Esri World Imagery + Reference','صور مع أسماء الأماكن والحدود والطرق المرجعية','Esri Reference + World Imagery']};const m=meta[name];document.getElementById('mapSourceTitle').textContent=m[0];document.getElementById('mapSourceDescription').textContent=m[1];document.getElementById('mapSourceMeta').textContent='المصدر: '+m[2]+' · وقت العرض: '+new Date().toLocaleString('ar');}
+
 const eventLayer=L.layerGroup().addTo(map);
 const aircraftLayer=L.layerGroup().addTo(map);
 const naturalLayer=L.layerGroup().addTo(map);
+const drawingLayer=L.featureGroup().addTo(map);let drawMode=null,drawPoints=[],drawShape=null,timelineTimer=null;
+const toolStatus=t=>document.getElementById('mapToolStatus').textContent=t;
+function setDrawMode(mode){drawMode=mode;drawPoints=[];if(drawShape){drawingLayer.removeLayer(drawShape);drawShape=null;}document.querySelectorAll('#drawPoint,#drawLine,#drawPolygon').forEach(b=>b.classList.remove('active'));if(mode)document.getElementById(mode==='point'?'drawPoint':mode==='line'?'drawLine':'drawPolygon').classList.add('active');toolStatus(mode==='point'?'انقر على الخريطة لإضافة نقطة':mode==='line'?'انقر لإضافة نقاط قياس المسافة ثم إنهاء':'انقر لإضافة رؤوس المضلع ثم إنهاء');}
+map.on('click',e=>{if(!drawMode)return;drawPoints.push([e.latlng.lat,e.latlng.lng]);if(drawMode==='point'){L.marker(e.latlng).addTo(drawingLayer).bindPopup('نقطة مرسومة · '+e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5)).openPopup();toolStatus('تمت إضافة نقطة');setDrawMode(null);return;}if(drawShape)drawingLayer.removeLayer(drawShape);if(drawMode==='line'&&drawPoints.length>1){drawShape=L.polyline(drawPoints,{color:'#ffd166',weight:3,dashArray:'6 4'}).addTo(drawingLayer);let meters=0;for(let i=1;i<drawPoints.length;i++)meters+=map.distance(L.latLng(drawPoints[i-1]),L.latLng(drawPoints[i]));toolStatus('المسافة التقريبية: '+(meters/1000).toFixed(2)+' كم · '+drawPoints.length+' نقاط');}if(drawMode==='polygon'&&drawPoints.length>2){drawShape=L.polygon(drawPoints,{color:'#00d9c8',fillOpacity:.12}).addTo(drawingLayer);const area=L.GeometryUtil?L.GeometryUtil.geodesicArea(drawShape.getLatLngs()[0]):null;toolStatus(area?'المساحة التقريبية: '+(area/1000000).toFixed(2)+' كم²':'تم رسم المضلع · '+drawPoints.length+' رؤوس');}});
+function finishDraw(){if(drawMode==='line'&&drawPoints.length>1)toolStatus('اكتمل القياس: '+(drawShape?map.distance(drawShape.getLatLngs()[0][0],drawShape.getLatLngs()[0][drawShape.getLatLngs()[0].length-1])/1000:0).toFixed(2)+' كم');else if(drawMode==='polygon'&&drawPoints.length<3)toolStatus('أضف ثلاثة رؤوس على الأقل للمساحة');setDrawMode(null);}
+document.getElementById('drawPoint').onclick=()=>setDrawMode('point');document.getElementById('drawLine').onclick=()=>setDrawMode('line');document.getElementById('drawPolygon').onclick=()=>setDrawMode('polygon');document.getElementById('finishDraw').onclick=finishDraw;document.getElementById('clearDraw').onclick=()=>{drawingLayer.clearLayers();setDrawMode(null);toolStatus('تم مسح الرسومات');};
+document.getElementById('baseMapSelect').onchange=e=>setBaseMap(e.target.value);
+document.getElementById('mapSourceInfo').onclick=()=>{const p=document.getElementById('mapSourcePanel');p.hidden=!p.hidden;};
+document.getElementById('coordinateGo').onclick=()=>{const v=document.getElementById('coordinateSearch').value.trim().split(/[ ,;]+/).map(Number);if(v.length!==2||!v.every(Number.isFinite)||Math.abs(v[0])>90||Math.abs(v[1])>180){toolStatus('أدخل الإحداثيات بصيغة خط العرض، خط الطول');return;}map.setView(v,9);L.marker(v).addTo(drawingLayer).bindPopup('الإحداثيات: '+v[0]+', '+v[1]).openPopup();toolStatus('تم الانتقال إلى الإحداثيات');};
+document.getElementById('exportGeoJSON').onclick=()=>{const fc=drawingLayer.toGeoJSON();const blob=new Blob([JSON.stringify(fc,null,2)],{type:'application/geo+json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='yemen-radar-map-drawings.geojson';a.click();URL.revokeObjectURL(url);toolStatus('تم تصدير الرسومات بصيغة GeoJSON');};
+function dateVal(id){const v=document.getElementById(id).value;return v?new Date(v).getTime():null;}
+let timelineLimit=null;
+function filteredRows(){const from=dateVal('timeFrom'),to=dateVal('timeTo');return eventRows.filter(e=>{const t=Date.parse(e.published_at||'');if(!Number.isFinite(t))return !from&&!to;return(from===null||t>=from)&&(to===null||t<=to)&&(timelineLimit===null||t<=timelineLimit);});}
+function applyEventTimeFilter(){const rows=filteredRows();renderEvents(rows);toolStatus('الأحداث ضمن النطاق الزمني: '+rows.length);}
+document.getElementById('applyTimeFilter').onclick=()=>{timelineLimit=null;applyEventTimeFilter();};
+document.getElementById('resetTimeFilter').onclick=()=>{document.getElementById('timeFrom').value='';document.getElementById('timeTo').value='';timelineLimit=null;renderEvents(eventRows);toolStatus('عرض جميع الأحداث');};
+function setupTimeline(){const dates=eventRows.map(e=>Date.parse(e.published_at||'')).filter(Number.isFinite).sort((a,b)=>a-b);const slider=document.getElementById('timelineRange');slider.max=Math.max(0,dates.length-1);slider.value=dates.length?dates.length-1:0;slider.oninput=()=>{timelineLimit=dates[Number(slider.value)]||null;const d=timelineLimit?new Date(timelineLimit):null;document.getElementById('timelineLabel').textContent=d?d.toLocaleString('ar'):'لا توجد تواريخ';applyEventTimeFilter();};document.getElementById('timelineLabel').textContent=dates.length?new Date(dates[dates.length-1]).toLocaleString('ar'):'لا توجد تواريخ قابلة للعرض';}
+document.getElementById('timelinePlay').onclick=()=>{if(timelineTimer){clearInterval(timelineTimer);timelineTimer=null;document.getElementById('timelinePlay').textContent='▶ تشغيل الزمن';return;}const slider=document.getElementById('timelineRange');if(Number(slider.max)===0){toolStatus('لا توجد تواريخ كافية لإعادة العرض');return;}document.getElementById('timelinePlay').textContent='Ⅱ إيقاف';timelineTimer=setInterval(()=>{let n=Number(slider.value)+1;if(n>Number(slider.max))n=0;slider.value=n;slider.dispatchEvent(new Event('input'));},1100);};
+
 let eventRows=[],aircraftRows=[],lastEventUpdate=null;
 const styleByCategory={'أمن':'#ff525d','زلازل':'#ff9f43','أخبار':'#38c9e8','سياسة':'#b49aff','إنساني':'#55d6a5','اقتصاد':'#ffd166','عام':'#7ab8ff'};
 function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -242,6 +296,7 @@ function renderEvents(rows){
  document.getElementById('lastUpdated').textContent='آخر تحديث: '+new Date().toLocaleString('ar');
  document.getElementById('tickerTrack').textContent=rows.slice(0,15).map(e=>'◆ '+e.title+' — '+(e.source_name||'مصدر غير محدد')).join('　　')||'لا توجد أحداث حديثة مسجلة';
  eventRows=rows;
+ if(typeof setupTimeline==='function')setupTimeline();
 }
 async function loadEvents(){
  try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const rows=await r.json();renderEvents(rows);lastEventUpdate=new Date();}
