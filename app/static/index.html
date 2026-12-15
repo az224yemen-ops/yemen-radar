@@ -405,7 +405,7 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
  $('layerMarine').addEventListener('change',e=>{enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
  $('marineRefresh').addEventListener('click',load);$('marineAreaSelect').addEventListener('change',load);
  $('marineShowMap').addEventListener('click',()=>{enabled=true;$('layerMarine').checked=true;layer.addTo(map);if(vessels.length){const b=L.latLngBounds(vessels.slice(0,500).map(v=>[v.latitude,v.longitude]));if(b.isValid())map.fitBounds(b.pad(.15),{maxZoom:8});}});
- load();setInterval(load,60000);
+ load();setInterval(load,300000);
 })();
 </script>
 </body>
