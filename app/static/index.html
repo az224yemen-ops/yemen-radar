@@ -358,7 +358,8 @@ function search(){const q=byId('webcamSearch').value.trim().toLowerCase();const 
 byId('webcamSearchBtn').addEventListener('click',search);byId('webcamSearch').addEventListener('keydown',e=>{if(e.key==='Enter')search();});byId('webcamZoomIn').addEventListener('click',()=>{const p=globe.pointOfView();globe.pointOfView({altitude:Math.max(.12,p.altitude*.72)},500);});byId('webcamZoomOut').addEventListener('click',()=>{const p=globe.pointOfView();globe.pointOfView({altitude:Math.min(4,p.altitude*1.35)},500);});byId('webcamReset').addEventListener('click',()=>globe.pointOfView({lat:20,lng:25,altitude:2.2},900));byId('webcamReload').addEventListener('click',load);const openFull=document.getElementById('openFullCameraMap');if(openFull)openFull.addEventListener('click',()=>document.querySelector('[data-panel="camerasPanel"]')?.click());load();setInterval(load,300000);
 })();
 </script>
-<script src="/static/live-intel.js">
+<script src="/static/live-intel.js"></script>
+<script>
 async function refreshSourceHealth(){
  const box=document.getElementById('sourceHealthStrip');if(!box)return;
  try{
