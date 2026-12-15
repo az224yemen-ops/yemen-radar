@@ -247,7 +247,7 @@ const mapExpandBtn=document.getElementById("mapExpandBtn");
 if(mapExpandBtn){mapExpandBtn.addEventListener("click",()=>{const focused=document.getElementById("mapPanel").classList.toggle("mapFocus");mapExpandBtn.setAttribute("aria-pressed",String(focused));mapExpandBtn.textContent=focused?"↙ تصغير الخريطة":"⛶ تكبير الخريطة";setTimeout(()=>map.invalidateSize(true),180);});}
 L.control.zoom({position:'bottomleft'}).addTo(map);
 const baseLayers={
- dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · CARTO Dark Matter',maxZoom:20}),
+ dark:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:19}),
  satellite:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19}),
  aerial:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19}),
  hybrid:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19})
@@ -257,7 +257,7 @@ const hybridLabels=L.layerGroup([
  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Transportation'})
 ]);
 baseLayers.dark.addTo(map);
-function setBaseMap(name){Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);baseLayers[name].addTo(map);if(name==='hybrid')hybridLabels.addTo(map);const meta={dark:['CARTO Dark Matter','خريطة داكنة للقراءة التشغيلية','© CARTO وOpenStreetMap'],satellite:['Esri World Imagery','صور أقمار صناعية/مرئيات أرضية حسب التغطية','Esri World Imagery'],aerial:['Esri World Imagery','الصور الجوية/المرئية المتاحة في خدمة Esri','Esri World Imagery'],hybrid:['Esri World Imagery + Reference','صور مع أسماء الأماكن والحدود والطرق المرجعية','Esri Reference + World Imagery']};const m=meta[name];document.getElementById('mapSourceTitle').textContent=m[0];document.getElementById('mapSourceDescription').textContent=m[1];document.getElementById('mapSourceMeta').textContent='المصدر: '+m[2]+' · وقت العرض: '+new Date().toLocaleString('ar');}
+function setBaseMap(name){Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);baseLayers[name].addTo(map);if(name==='hybrid')hybridLabels.addTo(map);const meta={dark:['OpenStreetMap Standard','الخريطة الأساسية المجانية · بديل بلا مفتاح API','© OpenStreetMap contributors'],satellite:['Esri World Imagery','صور أقمار صناعية/مرئيات أرضية حسب التغطية','Esri World Imagery'],aerial:['Esri World Imagery','الصور الجوية/المرئية المتاحة في خدمة Esri','Esri World Imagery'],hybrid:['Esri World Imagery + Reference','صور مع أسماء الأماكن والحدود والطرق المرجعية','Esri Reference + World Imagery']};const m=meta[name];document.getElementById('mapSourceTitle').textContent=m[0];document.getElementById('mapSourceDescription').textContent=m[1];document.getElementById('mapSourceMeta').textContent='المصدر: '+m[2]+' · وقت العرض: '+new Date().toLocaleString('ar');}
 
 const eventLayer=L.layerGroup().addTo(map);
 const aircraftLayer=L.layerGroup().addTo(map);
