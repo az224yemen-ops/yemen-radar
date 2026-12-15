@@ -225,7 +225,7 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
 
 # ===== Provider adapters: normalized AIS contract =====
 AIS_CACHE = {"expires": 0, "payload": None}
-AIS_PROVIDERS = {"digitraffic": {"name":"Digitraffic / Fintraffic","url":"https://meri.digitraffic.fi/api/ais/v1/locations","coverage":"فنلندا والمياه الفنلندية المجاورة","license":"CC BY 4.0","attribution":"Source: Fintraffic / digitraffic.fi, license CC 4.0 BY","adapter":"digitraffic_geojson_v1"}}
+AIS_PROVIDERS = {"digitraffic": {"name":"Digitraffic / Fintraffic","url":"https://meri.digitraffic.fi/api/ais/v1/locations","coverage":"فنلندا والمياه الفنلندية المجاورة","coverage_region":"FI","license":"CC BY 4.0","attribution":"Source: Fintraffic / digitraffic.fi, license CC 4.0 BY","adapter":"digitraffic_geojson_v1"}}
 
 def normalize_digitraffic_feature(feature):
     props=feature.get("properties") or {}; geometry=feature.get("geometry") or {}; coords=geometry.get("coordinates") or []
@@ -239,6 +239,10 @@ def normalize_digitraffic_feature(feature):
     return {"mmsi":str(props.get("mmsi") or ""),"latitude":lat,"longitude":lon,"speed_knots":props.get("sog"),"course_degrees":props.get("cog"),"heading_degrees":props.get("heading"),"navigation_status":props.get("navStat"),"observed_at":observed}
 
 AIS_ADAPTERS={"digitraffic_geojson_v1":normalize_digitraffic_feature}
+
+@app.get("/api/live/ais/providers")
+def live_ais_providers():
+    return {"providers":[{"id":key,"name":cfg["name"],"coverage":cfg["coverage"],"coverage_region":cfg.get("coverage_region",""),"source_url":cfg["url"],"license":cfg["license"],"attribution":cfg["attribution"],"adapter":cfg["adapter"],"status":"registered"} for key,cfg in AIS_PROVIDERS.items()]}
 
 @app.get("/api/live/ais")
 async def live_ais(provider: str="digitraffic"):
