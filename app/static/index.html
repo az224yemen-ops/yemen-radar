@@ -147,12 +147,17 @@ tr:hover td{background:#12253a}
 .mapSourcePanel{position:absolute;z-index:630;top:10px;left:10px;max-width:240px;background:#071321ed;border:1px solid #35536a;border-radius:7px;padding:10px;font-size:10px;line-height:1.7}
 .mapSourcePanel p{color:#b8cddd;margin:5px 0}
 @media(max-width:720px){.mapToolbox{top:48px;max-height:48%;width:calc(100% - 16px);right:8px}.mapSourcePanel{top:auto;bottom:45px;left:8px}}
+
+#sourceHealthStrip{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:10px;color:#9bb5ca}
+.healthPill{border:1px solid #28445a;border-radius:12px;padding:3px 7px;white-space:nowrap}
+.healthPill.online{color:#2dff8a;border-color:#236b4a}.healthPill.stale{color:#ffbd55;border-color:#805e28}.healthPill.offline,.healthPill.unconfigured{color:#ff7777;border-color:#743a42}.healthPill.unknown{color:#9bb5ca}
+@media(max-width:850px){#sourceHealthStrip{display:none}}
 </style>
 </head>
 <body>
 <header id="topbar">
   <div id="logo"><span class="dot"></span> YOSIN <span class="ar">Ar</span><small>GLOBAL INTELLIGENCE MONITOR</small></div>
-  <div id="topStatus">● نظام الرصد</div><div id="clock">--:--:-- UTC</div>
+  <div id="topStatus">● نظام الرصد</div><div id="sourceHealthStrip" aria-live="polite">مصادر البيانات: جارٍ الفحص…</div><div id="clock">--:--:-- UTC</div>
   <a class="tb-btn" href="/admin">لوحة الإدارة</a>
 </header>
 <nav id="tabs" aria-label="أقسام المنصة">
@@ -353,6 +358,16 @@ function search(){const q=byId('webcamSearch').value.trim().toLowerCase();const 
 byId('webcamSearchBtn').addEventListener('click',search);byId('webcamSearch').addEventListener('keydown',e=>{if(e.key==='Enter')search();});byId('webcamZoomIn').addEventListener('click',()=>{const p=globe.pointOfView();globe.pointOfView({altitude:Math.max(.12,p.altitude*.72)},500);});byId('webcamZoomOut').addEventListener('click',()=>{const p=globe.pointOfView();globe.pointOfView({altitude:Math.min(4,p.altitude*1.35)},500);});byId('webcamReset').addEventListener('click',()=>globe.pointOfView({lat:20,lng:25,altitude:2.2},900));byId('webcamReload').addEventListener('click',load);const openFull=document.getElementById('openFullCameraMap');if(openFull)openFull.addEventListener('click',()=>document.querySelector('[data-panel="camerasPanel"]')?.click());load();setInterval(load,300000);
 })();
 </script>
-<script src="/static/live-intel.js"></script>
+<script src="/static/live-intel.js">
+async function refreshSourceHealth(){
+ const box=document.getElementById('sourceHealthStrip');if(!box)return;
+ try{
+  const response=await fetch('/api/sources/health',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
+  const payload=await response.json();const names={'ADSB.lol':'✈ الطيران','AIS provider':'⚓ AIS','NASA EONET':'🌍 البيئة','OpenEye Cameras':'◉ الكاميرات'};
+  box.innerHTML=(payload.sources||[]).map(x=>{const label=names[x.source]||x.source;const status=x.status==='online'?'متصل':x.status==='stale'?'متأخر':x.status==='offline'?'منقطع':x.status==='unconfigured'?'غير مضبوط':'بانتظار أول اتصال';const count=x.count==null?'':' · '+x.count;return '<span class="healthPill '+x.status+'">'+label+': '+status+count+'</span>';}).join('');
+ }catch(e){box.textContent='تعذر فحص صحة المصادر';}
+}
+refreshSourceHealth();setInterval(refreshSourceHealth,15000);
+</script>
 </body>
 </html>
