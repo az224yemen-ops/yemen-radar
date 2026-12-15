@@ -121,10 +121,10 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","admin"];
+const ADMIN_VIEWS=["events","verify","sources","alerts","admin","monitorSources"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){$("#login").classList.remove("hide");$("#app").classList.add("hide");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -166,6 +166,10 @@ $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(n
 window.editEvent=async id=>{let e=(await api("/api/events")).find(x=>x.id===id),f=$("#eventForm");Object.keys(e).forEach(k=>{if(f.elements[k])f.elements[k].value=e[k]??""});f.classList.remove("hide");f.scrollIntoView({behavior:"smooth"})};
 window.removeEvent=async id=>{if(confirm("حذف الحدث؟")){await api("/api/events/"+id,{method:"DELETE"});loadEvents();dashboard()}};
 $("#verifyForm").onsubmit=async e=>{e.preventDefault();await api("/api/verifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();load("verify");dashboard();toast("حُفظ سجل التحقق")};
+$("#monitorSourceForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/monitor-sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadMonitorSources();toast("تم تسجيل المصدر");}catch(err){toast(err.message)}};
+async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sources");$("#monitorSourceList").innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.kind)} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></p><small>${esc(x.description||"لا توجد ملاحظات")}</small></div><span class="tag">${x.active?"نشط":"متوقف"}</span><button onclick="toggleMonitorSource(${x.id},${!x.active})">${x.active?"إيقاف النشر":"تفعيل النشر"}</button><button class="muted" onclick="deleteMonitorSource(${x.id})">حذف</button></article>`).join("")||"<p>لا توجد مصادر مسجلة بعد.</p>"}
+window.toggleMonitorSource=async(id,active)=>{await api("/api/admin/monitor-sources/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active})});loadMonitorSources()};
+window.deleteMonitorSource=async id=>{if(confirm("حذف هذا المصدر نهائياً؟")){await api("/api/admin/monitor-sources/"+id,{method:"DELETE"});loadMonitorSources()}};
 $("#sourceForm").onsubmit=async e=>{e.preventDefault();await api("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadSources();dashboard();toast("أُضيف المصدر")};
 async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("")}
 window.removeSource=async id=>{if(confirm("حذف المصدر؟")){await api("/api/sources/"+id,{method:"DELETE"});loadSources();dashboard()}};
