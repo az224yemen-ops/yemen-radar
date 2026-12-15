@@ -23,7 +23,9 @@
   async function refresh(){
     if(busy)return;busy=true;status("جارٍ جلب بيانات ADSB.lol…");
     try{
-      var center=map.getCenter();\n      var url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";\n      var response=await fetch(url,{cache:"no-store"});
+      var center=map.getCenter();
+      var url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
+      var response=await fetch(url,{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
       var data=await response.json(),states=data.states||[];
       layer.clearLayers();var count=0;
@@ -43,7 +45,9 @@
   }
   document.addEventListener("change",function(e){if(e.target&&e.target.id==="yrAdsbToggle"){enabled=e.target.checked;enabled?layer.addTo(map):map.removeLayer(layer);}});
   document.addEventListener("click",function(e){if(e.target&&e.target.id==="yrAdsbRefresh")refresh();});
-  refresh();\n  map.on("moveend",function(){if(enabled)refresh();});\n  setInterval(function(){if(enabled)refresh();},60000);
+  refresh();
+  map.on("moveend",function(){if(enabled)refresh();});
+  setInterval(function(){if(enabled)refresh();},60000);
 })();
 
 /* NASA EONET natural hazards: source-backed public events only. */
