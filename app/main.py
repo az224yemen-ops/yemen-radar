@@ -247,6 +247,69 @@ async def live_aircraft():
         raise HTTPException(503, "مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات غير مؤكدة")
 
 
+
+# ===== NASA EONET: كوارث طبيعية منشورة علناً =====
+EONET_CACHE = {"data": None, "at": 0}
+EONET_CACHE_TTL = 900
+
+@app.get("/api/live/earth-events")
+async def live_earth_events():
+    """Return open NASA EONET natural-hazard events; only source-provided point locations are mapped."""
+    now = time.time()
+    cached = EONET_CACHE["data"]
+    if cached and now - EONET_CACHE["at"] < EONET_CACHE_TTL:
+        return {**cached, "cached": True}
+    url = "https://eonet.gsfc.nasa.gov/api/v3/events"
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(url, params={"status": "open", "limit": 100})
+            response.raise_for_status()
+            payload = response.json()
+        events = []
+        for item in payload.get("events", []):
+            geometries = item.get("geometry") or []
+            point = next((g for g in reversed(geometries)
+                          if g.get("type") == "Point"
+                          and isinstance(g.get("coordinates"), list)
+                          and len(g["coordinates"]) >= 2), None)
+            coords = point.get("coordinates") if point else None
+            if not coords:
+                continue
+            try:
+                lon, lat = float(coords[0]), float(coords[1])
+            except (TypeError, ValueError):
+                continue
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                continue
+            categories = item.get("categories") or []
+            links = item.get("sources") or []
+            events.append({
+                "id": item.get("id"),
+                "title": item.get("title") or "حدث طبيعي",
+                "category": (categories[0].get("title") if categories else "حدث طبيعي"),
+                "date": point.get("date") or "",
+                "latitude": lat,
+                "longitude": lon,
+                "url": item.get("link") or "",
+                "source_url": (links[0].get("url") if links else ""),
+                "location_type": "NASA EONET point"
+            })
+        result = {
+            "source": "NASA EONET",
+            "source_url": "https://eonet.gsfc.nasa.gov/",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "count": len(events),
+            "events": events
+        }
+        EONET_CACHE["data"] = result
+        EONET_CACHE["at"] = time.time()
+        return {**result, "cached": False}
+    except Exception as exc:
+        print("NASA EONET ERROR:", repr(exc))
+        if cached:
+            return {**cached, "cached": True, "stale": True}
+        raise HTTPException(503, "مصدر NASA EONET غير متاح حالياً")
+
 @app.get("/api/admin/diagnostics/adsb")
 async def diagnose_adsb_connection(user: str = Depends(admin)):
     """Admin-only DNS/TLS connectivity check; does not request or display aircraft data."""
