@@ -310,7 +310,7 @@ body{overflow:hidden}
 </nav>
 <div id="filterBar" aria-label="مرشحات الرصد"><span class="filter-label">الفترة</span><select id="timeFilter" aria-label="الفترة الزمنية"><option value="24">◷ آخر 24 ساعة</option><option value="all">كل الفترات</option><option value="6">آخر 6 ساعات</option></select><span class="filter-label">النطاق</span><select id="regionFilter" aria-label="المنطقة الجغرافية"><option value="">⌖ المناطق · الكل</option><option>اليمن</option><option>الخليج</option><option>الشرق الأوسط</option><option>أوروبا</option><option>آسيا</option><option>أفريقيا</option><option>الأمريكتان</option></select><span class="filter-label">التصنيف</span><select id="categoryFilter" aria-label="تصنيف الأحداث"><option value="">الأحداث · الكل</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select><button id="typeCount" type="button" aria-controls="eventLegend" aria-expanded="true">أنواع الأحداث · 7 / 7</button></div>
 <div id="main">
-  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><button id="satelliteToolsBtn" type="button">صور NASA المؤرخة وSentinel‑2</button><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div><div id="sentinelBox"><div class="s2-title">Copernicus Sentinel‑2 · دقة 10م</div><div class="s2-grid"><label>من تاريخ<input id="s2Start" type="date"></label><label>إلى تاريخ<input id="s2End" type="date"></label><label>أقصى غيوم %<input id="s2Cloud" type="number" min="0" max="100" value="30"></label><button id="s2Search">ابحث عن صور للمنطقة الظاهرة</button></div><div id="s2Status">ابحث عن مشاهد Sentinel‑2 التي تغطي حدود الخريطة الحالية.</div><div id="s2Results"></div></div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><div id="assistantPrompts"><button type="button" data-question="ما آخر ما أُفيد به عن إيران اليوم؟">ما آخر ما أُفيد به عن إيران اليوم؟</button><button type="button" data-question="ما آخر ما أُفيد به عن اليمن اليوم؟">ما آخر ما أُفيد به عن اليمن اليوم؟</button></div><input id="mapQuestion" placeholder="اسأل عن حدث أو دولة في المرصد..." aria-label="اسأل المرصد"><button id="askMap" type="button">➜</button></div></div>
+  <div id="map"><div id="earthTools"><button id="earthLayersBtn" title="طبقات الخريطة" aria-label="طبقات الخريطة"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></button><div id="earthExplorer"><h4>طبقات الخريطة <button id="earthClose" title="إغلاق">×</button></h4><label class="earth-choice"><input type="radio" name="earthBase" value="dark" checked> خريطة داكنة <small>OSM</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="satellite"> قمر / صور فضائية <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="hybrid"> هجين · صور + أسماء <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="topo"> تضاريس وارتفاعات <small>Esri</small></label><label class="earth-choice"><input type="radio" name="earthBase" value="street"> شوارع وحدود <small>OSM</small></label><button id="satelliteToolsBtn" type="button">صور NASA المؤرخة وSentinel‑2</button><div id="earthInfo">اختر طبقة الأساس التي تريد استكشافها.</div></div></div><div id="satellitePanel"><div class="sat-head">🛰 صور الأقمار · NASA GIBS <button id="satToggle">إظهار الطبقة</button></div><div class="sat-controls"><label>مصدر الصور <select id="satSource"><option value="VIIRS_SNPP_CorrectedReflectance_TrueColor">NASA VIIRS · يومي · 250م</option><option value="MODIS_Terra_CorrectedReflectance_TrueColor">NASA MODIS Terra · يومي · 250م</option><option value="MODIS_Aqua_CorrectedReflectance_TrueColor">NASA MODIS Aqua · يومي · 250م</option></select></label><label>الصورة الأحدث <input id="satDate" type="date"></label><label>صورة المقارنة <input id="satCompareDate" type="date"></label><label class="sat-check"><input id="satCompare" type="checkbox"> مقارنة قبل / بعد</label><label id="satSwipeWrap" style="grid-column:1/-1">حرّك الفاصل للمقارنة <input id="satSwipe" type="range" min="0" max="100" value="50"></label></div><div id="satMeta">صور مرئية عامة · دقة تقريبية 250م/بكسل · ليست صوراً تفصيلية للمباني</div><div id="sentinelBox"><div class="s2-title">Copernicus Sentinel‑2 · دقة 10م</div><div class="s2-grid"><label>من تاريخ<input id="s2Start" type="date"></label><label>إلى تاريخ<input id="s2End" type="date"></label><label>أقصى غيوم %<input id="s2Cloud" type="number" min="0" max="100" value="30"></label><button id="s2Search">ابحث عن صور للمنطقة الظاهرة</button></div><div id="s2Status">ابحث عن مشاهد Sentinel‑2 التي تغطي حدود الخريطة الحالية.</div><div id="s2Results"></div></div></div><div id="eventLegend"><h4>أنواع الأحداث · اضغط للتصفية</h4><div id="legendItems"></div></div><div id="assistant"><button id="yrAssistantToggle" type="button" aria-expanded="false">✦ مساعد YR</button><input id="mapQuestion" placeholder="اسأل المساعد عن الخريطة والبيانات..." aria-label="اسأل مساعد المرصد"><button id="yrVoice" type="button" title="إدخال صوتي" aria-label="إدخال صوتي">🎙</button><button id="askMap" type="button" aria-label="إرسال السؤال">➜</button></div><section id="yrAssistantPanel" aria-label="مساعد مرصد اليمن" hidden><header><div><b>YR · مساعد ذكاء الخريطة</b><small>بيانات موثقة وأوامر جغرافية</small></div><button id="yrAssistantClose" type="button" aria-label="إغلاق">×</button></header><div id="yrAssistantWelcome"><b>مرحباً، أنا مساعدك في استخدام الخريطة.</b><p>اسألني عن مكان أو حدث أو طبقة بيانات، وسأعرض لك ما يتوفر من مصادر المرصد.</p><div class="yr-assistant-examples"><button type="button" data-question="خذني إلى مضيق هرمز">خذني إلى مضيق هرمز</button><button type="button" data-question="اعرض زلازل بقوة 5 فأكثر خلال آخر 24 ساعة">زلازل آخر 24 ساعة</button><button type="button" data-question="ما آخر الأخبار عن اليمن؟">آخر أخبار اليمن</button><button type="button" data-question="كيف حال أسواق النفط والعملات؟">الأسواق والطاقة</button></div></div><div id="yrAssistantMessages" aria-live="polite"></div></section></div>
   <button id="mobileSideToggle" type="button" aria-expanded="false">☷ موجز الأحداث</button>
   <div id="sidebar">
     <div class="sec"><div class="sec-h">مصادر الرصد الفعلية <small>LIVE SOURCES</small></div><div class="sec-b" id="layersBox">الطيران المدني: ADS-B · الأحداث: مصادر المرصد</div></div>
@@ -515,7 +515,7 @@ document.getElementById('typeCount').addEventListener('click',()=>{const legend=
 ['timeFilter','regionFilter','categoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',renderEventMap));
 document.querySelectorAll('#eventTabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#eventTabs button').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-selected',String(active));});eventKind=b.dataset.kind;renderEventMap();}));
 document.querySelectorAll('#assistantPrompts button').forEach(b=>b.addEventListener('click',()=>{document.getElementById('mapQuestion').value=b.dataset.question;document.getElementById('askMap').click();}));
-document.getElementById('askMap').addEventListener('click',()=>{const q=document.getElementById('mapQuestion').value.trim();if(!q)return;const terms=q.toLowerCase().split(/\s+/).filter(w=>w.length>2&&!['ما','آخر','اخر','أفيد','به','عن','اليوم'].includes(w));const matches=allRows.filter(e=>terms.some(w=>[e.title,e.summary,e.country,e.location].join(' ').toLowerCase().includes(w))).slice(0,5);const box=document.getElementById('events');box.replaceChildren();matches.forEach(e=>{const row=document.createElement('button');row.type='button';row.className='ev';row.style.cssText='display:block;width:100%;text-align:right;background:transparent;color:inherit;border:0;border-bottom:1px solid #1b2a39;cursor:pointer';const b=document.createElement('b');b.textContent=e.title||'';const small=document.createElement('small');small.textContent=(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'');row.append(b,small);row.addEventListener('click',()=>{const marker=eventMarkers.get(String(e.id));if(marker){map.flyTo(marker.getLatLng(),Math.max(map.getZoom(),7));marker.openPopup();}});box.append(row);});if(!matches.length){const p=document.createElement('div');p.className='ev';p.textContent='لا توجد مواد مطابقة في قاعدة المرصد حالياً؛ لا توجد إجابة موثقة متاحة لهذا السؤال.';box.append(p);}});
+// Assistant interaction is initialized by #yrMapAssistant below.
 document.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.nav-tab').forEach(x=>x.classList.toggle('active',x===b));const tab=b.dataset.tab,box=document.getElementById('events');document.getElementById('main').style.display='flex';if(tab==='map'){renderEventMap();setTimeout(()=>map.invalidateSize(),100);}else if(tab==='feeds'||tab==='livebrief'){eventKind='all';renderEventMap();if(tab==='livebrief'){const h=document.createElement('div');h.className='ev';h.textContent='موجز مباشر من الأخبار التي وصلت إلى قاعدة المرصد؛ تُحدّث المواد تلقائياً كل دقيقة، وتبقى الادعاءات قيد التحقق.';box.prepend(h);}}else{const panels={markets:'الأسواق العامة: لا تتوفر حالياً بيانات أسعار موثقة مرتبطة بالمنصة.',diplomacy:'الدبلوماسية: مساحة لمتابعة البيانات الرسمية والاتصالات والتطورات الدبلوماسية؛ لا توجد حالياً خلاصة موثقة مستقلة.',cameras:'كاميرات المراقبة: لا توجد كاميرات أو بثّ مرئي موصول حالياً. لن نعرض روابط أو صوراً حية غير متحقق منها.',previews:'المعاينات المباشرة: ستظهر هنا المعاينات العامة الموثقة عند ربط مصادر بثّ مرخصة؛ لا يوجد بث مباشر متاح حالياً.',infodesk:'مكتب المعلومات: نقطة مركزية لتعريف المصادر، وقراءة بياناتها، ومراجعة سياق الأحداث وسجل التحقق.',help:'المساعدة: اختر طبقة من الشريط الجانبي، أو استخدم أدوات الخريطة للقياس والتكبير والتحديث. اضغط على الحدث لعرض تفاصيله ومصدره.',forecast:'التنبؤ: لا تُعرض توقعات حالياً دون نماذج وبيانات قابلة للتحقق. أي تقدير مستقبلي يجب أن يوضح المنهجية ودرجة عدم اليقين.',energy:'أسواق الطاقة: لا تتوفر حالياً أسعار أو مؤشرات طاقة مباشرة موثقة؛ لن تُعرض أرقام تقديرية على أنها أسعار حية.'};box.replaceChildren();const p=document.createElement('div');p.className='ev';p.textContent=panels[tab]||'هذا القسم قيد الإعداد.';box.append(p);}}));
 loadReal();setInterval(loadReal,60000);
 </script>
@@ -793,5 +793,93 @@ loadReal();setInterval(loadReal,60000);
  nav.querySelectorAll('.nav-tab').forEach(b=>b.addEventListener('click',()=>{const tab=b.dataset.tab;if(tab&&tab!=='map'&&tab!=='feeds')onTab(tab);}));
 })();
 </script>
+
+<script id="yrMapAssistant">
+(function(){
+ const input=document.getElementById('mapQuestion'),send=document.getElementById('askMap');
+ const panel=document.getElementById('yrAssistantPanel'),toggle=document.getElementById('yrAssistantToggle');
+ const messages=document.getElementById('yrAssistantMessages'),close=document.getElementById('yrAssistantClose');
+ const voice=document.getElementById('yrVoice');
+ if(!input||!send||!panel||!messages)return;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const pointLayer=L.layerGroup().addTo(map);
+ function open(){panel.hidden=false;toggle?.setAttribute('aria-expanded','true');input.focus();}
+ function shut(){panel.hidden=true;toggle?.setAttribute('aria-expanded','false');}
+ toggle?.addEventListener('click',open);close?.addEventListener('click',shut);
+ function bubble(text,who='assistant',meta=''){
+  const el=document.createElement('article');el.className='yr-chat-bubble '+who;
+  const p=document.createElement('p');p.textContent=text;el.append(p);
+  if(meta){const small=document.createElement('small');small.textContent=meta;el.append(small);}
+  messages.append(el);messages.scrollTop=messages.scrollHeight;return el;
+ }
+ function renderItems(items){
+  if(!items?.length)return;
+  const wrap=document.createElement('div');wrap.className='yr-chat-results';
+  items.forEach(e=>{
+   const card=document.createElement('article');const b=document.createElement('b');b.textContent=e.title||'حدث';
+   const meta=document.createElement('small');meta.textContent=[e.source_name||'مصدر غير محدد',e.published_at||'تاريخ غير متوفر',e.confidence||''].filter(Boolean).join(' · ');
+   card.append(b,meta);
+   if(e.summary){const p=document.createElement('p');p.textContent=e.summary;card.append(p);}
+   if(e.source_url&&/^https?:\/\//i.test(e.source_url)){const a=document.createElement('a');a.href=e.source_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='فتح المصدر الأصلي ↗';card.append(a);}
+   if(e.latitude!==''&&e.longitude!==''&&Number.isFinite(Number(e.latitude))&&Number.isFinite(Number(e.longitude))){
+    const btt=document.createElement('button');btt.type='button';btt.textContent='عرض على الخريطة';btt.onclick=()=>{map.flyTo([Number(e.latitude),Number(e.longitude)],Math.max(map.getZoom(),7));const marker=eventMarkers.get(String(e.id));if(marker)setTimeout(()=>marker.openPopup(),650);};card.append(btt);
+   }
+   wrap.append(card);
+  });messages.append(wrap);messages.scrollTop=messages.scrollHeight;
+ }
+ function runAction(action){
+  if(!action)return;
+  if(action.type==='flyTo'&&Number.isFinite(action.lat)&&Number.isFinite(action.lon)){map.flyTo([action.lat,action.lon],Math.min(12,Math.max(3,Number(action.zoom)||7)),{duration:1.1});return;}
+  if(action.type==='openTab'){document.querySelector('#navTabs [data-tab="'+String(action.tab||'').replace(/[^a-z0-9_-]/gi,'')+'"]')?.click();return;}
+  if(action.type==='showPoints'){
+   pointLayer.clearLayers();
+   (action.points||[]).forEach(p=>{
+    if(!Number.isFinite(Number(p.lat))||!Number.isFinite(Number(p.lon)))return;
+    const marker=L.circleMarker([Number(p.lat),Number(p.lon)],{radius:7,color:'#f0c84b',weight:2,fillColor:'#d84a4a',fillOpacity:.85}).addTo(pointLayer);
+    marker.bindPopup('<b>'+esc(p.title||'حدث')+'</b><br>'+esc(p.place||'')+'<br>القوة: '+esc(p.magnitude??'غير محدد')+'<br>'+esc(p.time||'')+(p.url?'<br><a href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer">USGS ↗</a>':''));
+   });
+   if((action.points||[]).length){const bounds=pointLayer.getBounds();if(bounds.isValid())map.fitBounds(bounds.pad(.18),{maxZoom:7});}
+  }
+ }
+ async function ask(){
+  const q=input.value.trim();if(!q)return;
+  open();bubble(q,'user');input.value='';send.disabled=true;send.textContent='…';
+  const wait=bubble('أفحص بيانات المرصد والمصادر المتصلة…','assistant');
+  try{
+   const response=await fetch('/api/assistant/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q}),cache:'no-store'});
+   let data={};try{data=await response.json();}catch(_){}
+   if(!response.ok)throw new Error(data.detail||'تعذر تنفيذ الطلب.');
+   wait.remove();bubble(data.answer||'لم تصل إجابة من المساعد.','assistant',[data.source||'',data.mode==='ai'?'إجابة ذكاء اصطناعي':data.mode==='map'?'أمر خريطة':'بيانات ومصادر'].filter(Boolean).join(' · '));
+   runAction(data.action);renderItems(data.items||[]);
+  }catch(err){wait.remove();bubble('تعذر الاتصال بالمساعد: '+(err.message||'خطأ غير معروف')+'، حاول مرة أخرى.');}
+  finally{send.disabled=false;send.textContent='➜';}
+ }
+ send.addEventListener('click',ask);
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ask();}});
+ document.querySelectorAll('#yrAssistantWelcome [data-question]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.question;ask();}));
+ voice?.addEventListener('click',()=>{
+  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech){bubble('الإدخال الصوتي غير مدعوم في هذا المتصفح. استخدم Chrome أو اكتب سؤالك.');return;}
+  const rec=new Speech();rec.lang='ar';rec.interimResults=false;rec.maxAlternatives=1;
+  voice.disabled=true;rec.onresult=e=>{input.value=e.results?.[0]?.[0]?.transcript||'';};rec.onerror=()=>bubble('لم أتمكن من التقاط الصوت. تحقق من إذن الميكروفون.');rec.onend=()=>{voice.disabled=false;if(input.value.trim())ask();};rec.start();
+ });
+ const style=document.createElement('style');
+ style.textContent=
+ '#assistant{z-index:1000;gap:6px;width:min(680px,76%);max-width:calc(100% - 24px)}'+
+ '#assistant #yrAssistantToggle,#assistant #yrVoice{background:#13283a;color:#c8e7ef;border:1px solid #38576d;border-radius:6px;padding:7px 9px;font-size:11px;white-space:nowrap}'+
+ '#assistant #yrAssistantToggle{color:#f0d36b}#assistant #askMap{min-width:38px}'+
+ '#yrAssistantPanel{position:absolute;z-index:990;left:50%;transform:translateX(-50%);bottom:66px;width:min(620px,calc(100% - 28px));height:min(58vh,560px);min-height:260px;display:flex;flex-direction:column;overflow:hidden;background:#081521f7;border:1px solid #3a566b;border-radius:12px;box-shadow:0 12px 40px #000d;color:#dce7ef;direction:rtl}'+
+ '#yrAssistantPanel[hidden]{display:none}#yrAssistantPanel>header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #2a4053;background:#102235}'+
+ '#yrAssistantPanel>header small{display:block;color:#8da6b8;font-size:10px;margin-top:3px}#yrAssistantPanel>header button{background:transparent;border:0;color:#dbe8ef;font-size:24px;cursor:pointer}'+
+ '#yrAssistantWelcome{padding:13px;border-bottom:1px solid #24384a}#yrAssistantWelcome p{font-size:12px;color:#9db0bf;line-height:1.7;margin:6px 0 10px}'+
+ '.yr-assistant-examples{display:flex;flex-wrap:wrap;gap:6px}.yr-assistant-examples button,.yr-chat-results button{background:#132a3d;border:1px solid #38556b;color:#cde2ec;border-radius:6px;padding:6px 8px;font-size:10px;cursor:pointer}'+
+ '#yrAssistantMessages{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}.yr-chat-bubble{max-width:92%;padding:9px 11px;border:1px solid #2d4559;border-radius:9px;background:#102235;align-self:flex-start}'+
+ '.yr-chat-bubble.user{align-self:flex-end;background:#173b45;border-color:#36716e}.yr-chat-bubble p{margin:0;font-size:12px;line-height:1.8;white-space:pre-wrap}.yr-chat-bubble small,.yr-chat-results small{display:block;color:#8ea5b7;font-size:9px;margin-top:5px}'+
+ '.yr-chat-results{display:flex;flex-direction:column;gap:7px}.yr-chat-results article{padding:9px;border:1px solid #2b4052;border-radius:7px;background:#0c1b29}.yr-chat-results b{font-size:11px;color:#e1eaf0}.yr-chat-results p{font-size:10px;color:#aebdca;line-height:1.6}.yr-chat-results a{font-size:10px;color:#54c6d7;margin-left:8px}.yr-chat-results button{margin-top:6px}'+
+ '@media(max-width:760px){#assistant{width:calc(100% - 18px);bottom:8px}#assistant #yrAssistantToggle,#assistant #yrVoice{padding:6px}#assistant input{font-size:11px}#yrAssistantPanel{bottom:62px;height:min(58dvh,520px);width:calc(100% - 18px)}}';
+ document.head.append(style);
+})();
+</script>
+
 </body>
 </html>
