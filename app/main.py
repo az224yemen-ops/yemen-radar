@@ -248,6 +248,70 @@ async def live_aircraft():
 
 
 
+
+# ===== USGS public earthquake feed for the live map =====
+USGS_LIVE_CACHE = {"data": None, "at": 0}
+USGS_LIVE_CACHE_TTL = 300
+
+@app.get("/api/live/earthquakes")
+async def live_earthquakes():
+    """Public USGS earthquake observations for the wider Middle East; source locations only."""
+    now = time.time()
+    cached = USGS_LIVE_CACHE["data"]
+    if cached and now - USGS_LIVE_CACHE["at"] < USGS_LIVE_CACHE_TTL:
+        return {**cached, "cached": True}
+    end = datetime.now(timezone.utc)
+    start = datetime.fromtimestamp(now - 7 * 86400, timezone.utc)
+    params = {
+        "format": "geojson", "starttime": start.isoformat(), "endtime": end.isoformat(),
+        "minlatitude": 5, "maxlatitude": 40, "minlongitude": 30, "maxlongitude": 65,
+        "minmagnitude": 2.5, "orderby": "time", "limit": 300
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            response = await client.get("https://earthquake.usgs.gov/fdsnws/event/1/query", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        events = []
+        for feature in payload.get("features", []):
+            props = feature.get("properties") or {}
+            geometry = feature.get("geometry") or {}
+            coords = geometry.get("coordinates") or []
+            if len(coords) < 3:
+                continue
+            try:
+                lon, lat, depth = float(coords[0]), float(coords[1]), float(coords[2])
+                magnitude = float(props.get("mag"))
+            except (TypeError, ValueError):
+                continue
+            if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                continue
+            events.append({
+                "id": feature.get("id", ""),
+                "title": props.get("title") or "حدث زلزالي",
+                "place": props.get("place") or "موقع غير محدد",
+                "magnitude": magnitude, "depth_km": depth,
+                "latitude": lat, "longitude": lon,
+                "time": datetime.fromtimestamp(props["time"] / 1000, timezone.utc).isoformat()
+                        if props.get("time") else "",
+                "url": props.get("url") or ""
+            })
+        result = {
+            "source": "USGS Earthquake Hazards Program",
+            "source_url": "https://earthquake.usgs.gov/earthquakes/feed/",
+            "fetched_at": end.isoformat(), "count": len(events), "events": events,
+            "window": "7 days", "minimum_magnitude": 2.5,
+            "notice": "رصد زلزالي منشور من USGS؛ لا يشمل كل الهزات ولا يمثل تنبؤاً."
+        }
+        USGS_LIVE_CACHE["data"] = result
+        USGS_LIVE_CACHE["at"] = time.time()
+        return {**result, "cached": False}
+    except Exception as exc:
+        print("USGS LIVE ERROR:", repr(exc))
+        if cached:
+            return {**cached, "cached": True, "stale": True}
+        raise HTTPException(503, "بيانات الزلازل من USGS غير متاحة حالياً")
+
 # ===== NASA EONET: كوارث طبيعية منشورة علناً =====
 EONET_CACHE = {"data": None, "at": 0}
 EONET_CACHE_TTL = 900
