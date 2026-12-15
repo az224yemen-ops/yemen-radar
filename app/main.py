@@ -257,7 +257,8 @@ async def live_ais(provider: str="digitraffic"):
             if vessel: vessels.append(vessel)
         fetched=datetime.now(timezone.utc).isoformat()
         times=[v["observed_at"] for v in vessels if v.get("observed_at")]
-        payload={"provider":provider,"source":config["name"],"source_url":config["url"],"coverage":config["coverage"],"license":config["license"],"attribution":config["attribution"],"status":"online","confidence":"provider-reported","observed_at":max(times) if times else None,"fetched_at":fetched,"count":len(vessels),"vessels":vessels,"cached":False}
+        provider_updated=data.get("dataUpdatedTime") if isinstance(data,dict) else None
+        payload={"provider":provider,"provider_adapter":config["adapter"],"source":config["name"],"source_url":config["url"],"coverage":config["coverage"],"coverage_region":"FI","license":config["license"],"attribution":config["attribution"],"status":"online","confidence":"provider-reported","observed_at":max(times) if times else provider_updated,"provider_updated_at":provider_updated,"fetched_at":fetched,"count":len(vessels),"vessels":vessels,"cached":False}
         AIS_CACHE.update({"expires":now+15,"payload":payload})
         record_source_health("Digitraffic",config["url"],"online","provider-reported",payload["observed_at"],fetched,len(vessels))
         return payload
