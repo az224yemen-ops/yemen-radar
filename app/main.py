@@ -544,6 +544,180 @@ def verifications(s: Session = Depends(get_db)):
 def alerts(s: Session = Depends(get_db)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
+
+
+# ===== Public intelligence feeds: source-backed, cached and timestamped =====
+PUBLIC_FEED_CACHE = {}
+PUBLIC_FEED_TTL = 300
+
+async def _read_rss_feed(client, name, url, limit=12):
+    response = await client.get(url)
+    response.raise_for_status()
+    parsed = feedparser.parse(response.text)
+    items = []
+    for entry in parsed.entries[:limit]:
+        link = entry.get("link", "")
+        title = clean_html(entry.get("title", "")).strip()
+        if not title or not link.startswith("http"):
+            continue
+        items.append({
+            "title": title[:500],
+            "summary": clean_html(entry.get("summary", ""))[:900],
+            "url": link,
+            "published": entry.get("published", entry.get("updated", "")),
+            "source": name
+        })
+    return items
+
+async def _cached_public_feeds(cache_key, feeds, limit=12):
+    now = time.time()
+    cached = PUBLIC_FEED_CACHE.get(cache_key)
+    if cached and now - cached["at"] < PUBLIC_FEED_TTL:
+        return {**cached["data"], "cached": True}
+    errors = []
+    items = []
+    async with httpx.AsyncClient(timeout=18, follow_redirects=True,
+                                 headers={"User-Agent": "YemenRadar/1.0 (public RSS reader)"}) as client:
+        for name, url in feeds:
+            try:
+                items.extend(await _read_rss_feed(client, name, url, limit))
+            except Exception as exc:
+                print("PUBLIC RSS ERROR:", name, repr(exc))
+                errors.append(name)
+    items.sort(key=lambda item: item.get("published", ""), reverse=True)
+    if not items and cached:
+        return {**cached["data"], "cached": True, "stale": True, "errors": errors}
+    result = {
+        "items": items[:limit * max(1, len(feeds))],
+        "count": min(len(items), limit * max(1, len(feeds))),
+        "fetched_at": datetime.now(timezone.utc).isoformat(),
+        "sources": [{"name": name, "url": url} for name, url in feeds],
+        "failed_sources": errors
+    }
+    if items:
+        PUBLIC_FEED_CACHE[cache_key] = {"data": result, "at": time.time()}
+    return {**result, "cached": False}
+
+@app.get("/api/live/news")
+async def live_news():
+    feeds = [
+        ("UN News · الشرق الأوسط", "https://news.un.org/feed/subscribe/en/news/region/middle-east/feed/rss.xml"),
+        ("UN News · السلام والأمن", "https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml"),
+        ("Google News · اليمن بالعربية", "https://news.google.com/rss/search?q=Yemen+OR+%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar")
+    ]
+    return await _cached_public_feeds("news", feeds, 15)
+
+@app.get("/api/live/diplomacy")
+async def live_diplomacy():
+    feeds = [
+        ("UN News · الشرق الأوسط", "https://news.un.org/feed/subscribe/en/news/region/middle-east/feed/rss.xml"),
+        ("UN News · السلام والأمن", "https://news.un.org/feed/subscribe/en/news/topic/peace-and-security/feed/rss.xml"),
+        ("UN Geneva · البيانات والإحاطات", "https://www.ungeneva.org/en/news-media/rss")
+    ]
+    return await _cached_public_feeds("diplomacy", feeds, 10)
+
+@app.get("/api/live/markets")
+async def live_markets():
+    cache = PUBLIC_FEED_CACHE.get("markets")
+    now = time.time()
+    if cache and now - cache["at"] < 3600:
+        return {**cache["data"], "cached": True}
+    url = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,JPY,CHF,SAR,AED"
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            payload = response.json()
+        result = {
+            "base": payload.get("base", "USD"),
+            "date": payload.get("date", ""),
+            "rates": payload.get("rates", {}),
+            "source": "Frankfurter API · ECB reference rates",
+            "source_url": "https://www.frankfurter.dev/",
+            "notice": "أسعار مرجعية يومية مشتقة من بيانات البنك المركزي الأوروبي؛ ليست أسعار تداول لحظية."
+        }
+        PUBLIC_FEED_CACHE["markets"] = {"data": result, "at": time.time()}
+        return {**result, "cached": False, "fetched_at": datetime.now(timezone.utc).isoformat()}
+    except Exception as exc:
+        print("MARKETS API ERROR:", repr(exc))
+        if cache:
+            return {**cache["data"], "cached": True, "stale": True}
+        raise HTTPException(503, "تعذر جلب أسعار الصرف المرجعية حالياً")
+
+@app.get("/api/live/energy")
+async def live_energy():
+    cache = PUBLIC_FEED_CACHE.get("energy")
+    now = time.time()
+    if cache and now - cache["at"] < 3600:
+        return {**cache["data"], "cached": True}
+    # FRED's public graph CSV exports the EIA-sourced daily Brent/WTI spot-price series.
+    series = {"Brent": "DCOILBRENTEU", "WTI": "DCOILWTICO"}
+    values = {}
+    async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+        for label, series_id in series.items():
+            try:
+                response = await client.get(
+                    "https://fred.stlouisfed.org/graph/fredgraph.csv",
+                    params={"id": series_id, "cosd": (datetime.now(timezone.utc).date().replace(day=1)).isoformat()}
+                )
+                response.raise_for_status()
+                rows = [line.strip().split(",") for line in response.text.splitlines() if "," in line]
+                valid = [(row[0], row[1]) for row in rows[1:] if len(row) > 1 and row[1] not in (".", "")]
+                if valid:
+                    date, value = valid[-1]
+                    values[label] = {"value": float(value), "date": date, "unit": "USD/barrel", "series": series_id}
+            except Exception as exc:
+                print("ENERGY SERIES ERROR:", series_id, repr(exc))
+    if not values:
+        if cache:
+            return {**cache["data"], "cached": True, "stale": True}
+        raise HTTPException(503, "بيانات أسعار النفط غير متاحة حالياً من FRED")
+    result = {
+        "prices": values,
+        "source": "FRED · U.S. Federal Reserve Bank; series sourced from EIA",
+        "source_url": "https://fred.stlouisfed.org/categories/32255",
+        "notice": "أسعار فورية مرجعية يومية (Spot) وليست أسعار عقود لحظية. تاريخ كل قيمة ظاهر بجانبها."
+    }
+    PUBLIC_FEED_CACHE["energy"] = {"data": result, "at": time.time()}
+    return {**result, "cached": False, "fetched_at": datetime.now(timezone.utc).isoformat()}
+
+@app.get("/api/live/forecast")
+async def live_forecast():
+    cache = PUBLIC_FEED_CACHE.get("forecast")
+    now = time.time()
+    if cache and now - cache["at"] < 1800:
+        return {**cache["data"], "cached": True}
+    # Aden city forecast; Open-Meteo provides model output, not a geopolitical prediction.
+    url = "https://api.open-meteo.com/v1/forecast"
+    params = {
+        "latitude": 12.7855, "longitude": 45.0187,
+        "current": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m",
+        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m",
+        "forecast_days": 3, "timezone": "Asia/Aden"
+    }
+    try:
+        async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+            response = await client.get(url, params=params)
+            response.raise_for_status()
+            payload = response.json()
+        result = {
+            "location": "عدن، اليمن",
+            "coordinates": {"latitude": 12.7855, "longitude": 45.0187},
+            "current": payload.get("current", {}),
+            "hourly": payload.get("hourly", {}),
+            "timezone": payload.get("timezone", "Asia/Aden"),
+            "source": "Open-Meteo",
+            "source_url": "https://open-meteo.com/",
+            "notice": "توقع جوي آلي لثلاثة أيام؛ ليس تنبؤاً سياسياً أو أمنياً، وقد يتغير مع تحديث النماذج."
+        }
+        PUBLIC_FEED_CACHE["forecast"] = {"data": result, "at": time.time()}
+        return {**result, "cached": False, "fetched_at": datetime.now(timezone.utc).isoformat()}
+    except Exception as exc:
+        print("FORECAST API ERROR:", repr(exc))
+        if cache:
+            return {**cache["data"], "cached": True, "stale": True}
+        raise HTTPException(503, "خدمة التوقعات الجوية غير متاحة حالياً")
+
 # ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
 def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
