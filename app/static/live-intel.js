@@ -45,3 +45,38 @@
   document.addEventListener("click",function(e){if(e.target&&e.target.id==="yrAdsbRefresh")refresh();});
   refresh();setInterval(refresh,900000);
 })();
+
+/* NASA EONET natural hazards: source-backed public events only. */
+(function(){
+  if(typeof L==="undefined"||typeof map==="undefined")return;
+  var layer=L.layerGroup(),enabled=false,busy=false;
+  var host=document.getElementById("layersBox");if(!host)return;
+  var panel=document.createElement("section");panel.className="yr-eonet-panel";
+  panel.innerHTML='<div class="yr-eonet-head"><b>🌋 الكوارث الطبيعية — NASA EONET</b><span id="yrEonetStatus">لم يتم التحديث بعد</span></div><div class="yr-eonet-actions"><label><input id="yrEonetToggle" type="checkbox"> إظهار الأحداث</label><button id="yrEonetRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EONET</a> · أحداث طبيعية منشورة علناً؛ المواقع كما يوفرها المصدر.</small>';
+  host.appendChild(panel);
+  var css=document.createElement("style");
+  css.textContent="#layersBox .yr-eonet-panel{margin-top:7px;padding:8px;border:1px solid #31513f;border-radius:6px;background:#091a18;color:#cfe3f5;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-eonet-head{display:flex;gap:8px;justify-content:space-between;align-items:center;color:#8de0ae}#layersBox #yrEonetStatus{font-size:9px;color:#9fb5aa}#layersBox .yr-eonet-actions{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#layersBox .yr-eonet-actions label{display:flex;gap:5px;align-items:center}#layersBox .yr-eonet-actions button{background:#122b25;border:1px solid #37604a;color:#d7eee0;border-radius:4px;padding:3px 8px}#layersBox .yr-eonet-panel small{color:#9bb4a7}#layersBox .yr-eonet-panel a{color:#8de0ae}";
+  document.head.appendChild(css);
+  function status(t){var el=document.getElementById("yrEonetStatus");if(el)el.textContent=t;}
+  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  async function refresh(){
+    if(busy)return;busy=true;status("جارٍ جلب بيانات NASA…");
+    try{
+      var r=await fetch("/api/live/earth-events",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+      var data=await r.json(),events=data.events||[];layer.clearLayers();
+      events.forEach(function(e){
+        var lat=Number(e.latitude),lon=Number(e.longitude);
+        if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+        var html='<div class="popup-card"><b>'+esc(e.title)+'</b><br>النوع: '+esc(e.category)+'<br>تاريخ المصدر: '+esc(e.date||"غير متاح")+'<br><small>NASA EONET · إحداثيات الحدث كما وردت في المصدر</small>'+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">سجل الحدث ↗</a>':"")+'</div>';
+        L.circleMarker([lat,lon],{radius:6,color:"#78d69a",weight:2,fillColor:"#276b49",fillOpacity:.9}).bindPopup(html).addTo(layer);
+      });
+      if(enabled)layer.addTo(map);
+      var stamp=data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"";
+      status(events.length+" حدثاً · "+(data.cached?"مخزن مؤقتاً":"تحديث من NASA")+" · "+stamp+(data.stale?" · آخر نسخة متاحة":""));
+    }catch(err){status("المصدر غير متاح؛ لا توجد بيانات جديدة.");}
+    finally{busy=false;}
+  }
+  document.getElementById("yrEonetToggle").addEventListener("change",function(e){enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
+  document.getElementById("yrEonetRefresh").addEventListener("click",refresh);
+  refresh();setInterval(refresh,900000);
+})();
