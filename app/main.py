@@ -303,6 +303,86 @@ async def live_broadcasts():
             stale = dict(BROADCAST_CACHE["payload"]); stale["stale"] = True; return stale
         raise HTTPException(502, "تعذر جلب حالة البث المباشر")
 
+
+# ===== كاميرات الويب العامة عبر Windy Webcams API =====
+WEBCAMS_CACHE = {}
+
+def normalize_windy_camera(item):
+    loc = item.get("location") or {}
+    player = item.get("player") or {}
+    urls = item.get("urls") or {}
+    try:
+        lat = float(loc.get("latitude")); lon = float(loc.get("longitude"))
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180): return None
+    except (TypeError, ValueError):
+        return None
+    return {
+        "id": str(item.get("webcamId") or item.get("id") or ""),
+        "title": str(item.get("title") or "كاميرا عامة"),
+        "lat": lat, "lon": lon,
+        "country": str(loc.get("country") or ""),
+        "region": str(loc.get("region") or ""),
+        "categories": item.get("categories") or [],
+        "status": str(item.get("status") or "unknown"),
+        "last_updated": item.get("lastUpdatedOn"),
+        "player_url": player.get("live") or player.get("day") or player.get("lifetime") or player.get("month") or "",
+        "detail_url": urls.get("detail") or urls.get("website") or "",
+        "source": "Windy Webcams"
+    }
+
+@app.get("/api/live/webcams")
+async def live_webcams(limit: int = 50, offset: int = 0):
+    if not (1 <= limit <= 50) or not (0 <= offset <= 1000):
+        raise HTTPException(400, "حدود طلب الكاميرات غير صالحة")
+    api_key = os.getenv("WINDY_WEBCAMS_API_KEY", "").strip()
+    if not api_key:
+        return {"available": False, "requires_key": True, "cameras": [], "loaded": 0, "total": None,
+                "source": "Windy Webcams API", "source_url": "https://api.windy.com/webcams/docs",
+                "message": "يتطلب هذا المصدر مفتاح WINDY_WEBCAMS_API_KEY؛ لم يتم عرض نقاط تقديرية."}
+    cache_key = (limit, offset)
+    now = time.time()
+    cached = WEBCAMS_CACHE.get(cache_key)
+    if cached and cached["expires"] > now: return cached["payload"]
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+            response = await client.get("https://api.windy.com/webcams/api/v3/webcams",
+                params={"limit": limit, "offset": offset, "include": "categories,location,player,urls", "lang": "en"},
+                headers={"x-windy-api-key": api_key, "Accept": "application/json", "User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            response.raise_for_status(); data = response.json()
+        rows = data if isinstance(data, list) else (data.get("webcams") or data.get("result", {}).get("webcams") or data.get("data") or [])
+        cameras = [x for x in (normalize_windy_camera(v) for v in rows) if x and x["id"]]
+        total = data.get("total") if isinstance(data, dict) else None
+        if total is None and isinstance(data, dict): total = (data.get("result") or {}).get("total")
+        payload = {"available": True, "requires_key": False, "cameras": cameras, "loaded": len(cameras), "total": total,
+                   "offset": offset, "limit": limit, "source": "Windy Webcams API", "source_url": "https://api.windy.com/webcams/docs",
+                   "updated_at": datetime.now(timezone.utc).isoformat(), "stale": False}
+        WEBCAMS_CACHE[cache_key] = {"expires": now + 300, "payload": payload}
+        return payload
+    except Exception as exc:
+        print("WEBCAMS SOURCE ERROR:", repr(exc))
+        if cached:
+            stale = dict(cached["payload"]); stale["stale"] = True; return stale
+        raise HTTPException(502, "تعذر الاتصال بمصدر كاميرات الويب")
+
+@app.get("/api/live/webcams/{webcam_id}")
+async def live_webcam_detail(webcam_id: str):
+    api_key = os.getenv("WINDY_WEBCAMS_API_KEY", "").strip()
+    if not api_key: raise HTTPException(503, "مفتاح مصدر الكاميرات غير مضبوط")
+    if not webcam_id.isalnum(): raise HTTPException(400, "معرّف كاميرا غير صالح")
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(f"https://api.windy.com/webcams/api/v3/webcams/{webcam_id}",
+                params={"include": "categories,location,player,urls", "lang": "en"},
+                headers={"x-windy-api-key": api_key, "Accept": "application/json"})
+            response.raise_for_status(); data = response.json()
+        item = data.get("webcam") or data.get("result") or data
+        camera = normalize_windy_camera(item)
+        if not camera: raise HTTPException(404, "بيانات الكاميرا غير متاحة")
+        return camera
+    except HTTPException: raise
+    except Exception as exc:
+        print("WEBCAM DETAIL ERROR:", repr(exc)); raise HTTPException(502, "تعذر جلب تفاصيل الكاميرا")
+
 FX_CACHE = {"expires": 0, "payload": None}
 CYBER_CACHE = {"expires": 0, "payload": None}
 
