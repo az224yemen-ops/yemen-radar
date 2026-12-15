@@ -1033,6 +1033,157 @@ async def search_sentinel2(bbox: str = "", start: str = "", end: str = "", max_c
         print("SENTINEL-2 STAC ERROR:", repr(e))
         raise HTTPException(502, "تعذر الاتصال بفهرس صور Sentinel-2")
     
+
+# ===== YR Map Intelligence Assistant =====
+YR_ASSISTANT_PLACES = [
+    (("مضيق هرمز", "هرمز", "strait of hormuz"), "مضيق هرمز", 26.5667, 56.2500, 7),
+    (("البحر الاحمر", "البحر الأحمر", "red sea"), "البحر الأحمر", 20.0, 38.5, 5),
+    (("خليج عدن", "gulf of aden"), "خليج عدن", 12.0, 48.0, 6),
+    (("باب المندب", "باب المندب", "bab el mandeb", "bab al-mandab"), "مضيق باب المندب", 12.5833, 43.3333, 8),
+    (("عدن", "aden"), "عدن", 12.7855, 45.0187, 9),
+    (("صنعاء", "صنعاء", "sanaa", "sana'a"), "صنعاء", 15.3694, 44.1910, 8),
+    (("الحديدة", "hodeidah", "hudaydah"), "الحديدة", 14.7979, 42.9545, 8),
+    (("مأرب", "marib"), "مأرب", 15.4625, 45.3258, 8),
+    (("تعز", "taiz"), "تعز", 13.5795, 44.0209, 8),
+    (("الرياض", "riyadh"), "الرياض", 24.7136, 46.6753, 7),
+    (("طهران", "tehran"), "طهران", 35.6892, 51.3890, 7),
+    (("الدوحة", "doha"), "الدوحة", 25.2854, 51.5310, 8),
+]
+def _yr_find_place(question):
+    q = (question or "").casefold()
+    for aliases, label, lat, lon, zoom in YR_ASSISTANT_PLACES:
+        if any(alias.casefold() in q for alias in aliases):
+            return {"type": "flyTo", "label": label, "lat": lat, "lon": lon, "zoom": zoom}
+    return None
+
+def _yr_event_match(question, rows):
+    q = clean_html(question or "").casefold()
+    stop = {"ما","ماذا","هل","اين","أين","عن","في","من","الى","إلى","على","آخر","اخر","اليوم","الامس","الأمس","حدث","اخبار","أخبار","اريد","أرني","اعرض","ابحث","خذني","هناك","هذه","هذا","خريطة","المرصد","خلال","اليوم"}
+    terms = [w for w in re.findall(r"[\w\u0600-\u06ff]+", q) if len(w) > 2 and w not in stop]
+    if not terms:
+        return []
+    found = []
+    for event in rows:
+        hay = " ".join((event.title or "", event.summary or "", event.country or "", event.location or "", event.category or "")).casefold()
+        if any(term in hay for term in terms):
+            found.append(obj(event, EVENT_KEYS))
+        if len(found) >= 12:
+            break
+    return found
+
+@app.post("/api/assistant/ask")
+async def yr_assistant_ask(payload: dict, s: Session = Depends(get_db)):
+    question = clean_html(str(payload.get("question") or "")).strip()[:1200]
+    if len(question) < 2:
+        raise HTTPException(400, "اكتب سؤالك أولاً.")
+    q = question.casefold()
+    place_action = _yr_find_place(q)
+    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    items = _yr_event_match(question, rows)
+    earthquake_points = []
+
+    if any(term in q for term in ("زلزال", "زلازل", "earthquake", "هزة أرضية")) and any(term in q for term in ("5", "خمسة", "خمس")):
+        end = datetime.now(timezone.utc)
+        start = end - __import__("datetime").timedelta(hours=24)
+        try:
+            async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+                response = await client.get(
+                    "https://earthquake.usgs.gov/fdsnws/event/1/query",
+                    params={"format":"geojson","starttime":start.isoformat(),"endtime":end.isoformat(),
+                            "minmagnitude":5,"orderby":"time","limit":100}
+                )
+                response.raise_for_status()
+                data = response.json()
+            for feature in data.get("features", []):
+                props = feature.get("properties") or {}
+                coords = (feature.get("geometry") or {}).get("coordinates") or []
+                if len(coords) < 3:
+                    continue
+                earthquake_points.append({
+                    "title": props.get("title") or "حدث زلزالي",
+                    "lat": coords[1], "lon": coords[0], "magnitude": props.get("mag"),
+                    "place": props.get("place") or "موقع غير محدد",
+                    "time": datetime.fromtimestamp(props.get("time", 0)/1000, timezone.utc).isoformat(),
+                    "url": props.get("url") or ""
+                })
+            items = []
+            action = {"type":"showPoints","label":"زلازل بقوة 5 فأكثر خلال آخر 24 ساعة","points":earthquake_points}
+            answer = ("وجدت " + str(len(earthquake_points)) + " حدثاً زلزالياً في بيانات USGS خلال آخر 24 ساعة بقوة 5 فأكثر. "
+                      "هذه رصدات منشورة وليست توقعات؛ افتح المصدر لكل حدث للتحقق من التفاصيل.")
+            return {"answer":answer,"action":action,"items":[],"source":"USGS","mode":"data"}
+        except Exception as exc:
+            print("YR ASSISTANT USGS ERROR:", repr(exc))
+            return {"answer":"تعذر الاتصال بخدمة USGS الآن؛ لم أستبدل البيانات بأرقام تقديرية. حاول التحديث لاحقاً.",
+                    "action":None,"items":[],"source":"USGS","mode":"data"}
+
+    if place_action:
+        return {"answer":"انتقلت إلى " + place_action["label"] + " على الخريطة. يمكنك الآن فحص الطبقات والبيانات المتاحة لهذه المنطقة.",
+                "action":place_action,"items":[],"source":"قاعدة المواقع الجغرافية","mode":"map"}
+
+    if any(term in q for term in ("سفن","السفن","ملاحة بحرية","ais","ships","vessels")):
+        return {"answer":"لا توجد حالياً وصلة AIS بحرية موثوقة متصلة بمرصد اليمن، لذلك لا أستطيع عرض مواقع السفن أو الادعاء بأنني أراها مباشرة. أستطيع نقلك إلى البحر الأحمر أو مضيق هرمز، ويمكن إضافة بيانات بحرية لاحقاً عند توفير مصدر مرخّص وموثوق.",
+                "action":None,"items":[],"source":"حالة تكامل المصادر","mode":"data"}
+    if any(term in q for term in ("طائرات عسكرية","طائرة عسكرية","military aircraft","مقاتلات","مسيرات عسكرية")):
+        return {"answer":"لا أوفر تتبعاً عملياتياً للطائرات العسكرية أو المسيّرات. يمكن للمرصد عرض بيانات الطيران المدني العامة ADS-B ضمن حدود تغطية المصدر، من دون استنتاج أن غياب الإشارة يعني خلو المجال الجوي.",
+                "action":None,"items":[],"source":"سياسة عرض البيانات","mode":"data"}
+    if any(term in q for term in ("كاميرا","كاميرات","بث مباشر","live camera","webcam")):
+        return {"answer":"لا يوجد حالياً تكامل بث كاميرات موثّق داخل المرصد. لن أُظهر بثاً مجهول المصدر أو غير مرخّص. يمكنك استخدام قسم «كاميرات مراقبة» لمعرفة حالة المصادر العامة المتاحة.",
+                "action":None,"items":[],"source":"حالة تكامل المصادر","mode":"data"}
+    if any(term in q for term in ("السوق","الأسواق","النفط","الذهب","البيتكوين","bitcoin","gold","oil","سعر")):
+        return {"answer":"أستطيع قراءة المؤشرات المرتبطة حالياً بالمرصد، لكن أسعار العملات المرجعية اليومية وأسعار النفط المنشورة ليست أسعار تداول لحظية، ولا توجد حالياً وصلة موثقة لأسعار الذهب والبيتكوين. افتح قسمي «الأسواق» و«أسواق الطاقة» لمراجعة المصدر وتاريخ آخر ملاحظة.",
+                "action":{"type":"openTab","tab":"markets"},"items":[],"source":"مصادر الأسواق المتصلة","mode":"data"}
+    if any(term in q for term in ("طقس","الطقس","توقعات جوية","weather")):
+        return {"answer":"سأفتح قسم التنبؤات الجوية المرتبط حالياً بنموذج Open-Meteo لمدينة عدن. هذه توقعات طقس وليست تنبؤات سياسية أو أمنية.",
+                "action":{"type":"openTab","tab":"forecast"},"items":[],"source":"Open-Meteo","mode":"data"}
+
+    context = []
+    for event in (items[:10] if items else rows[:10]):
+        context.append({
+            "title": event.title, "summary": event.summary, "category": event.category,
+            "location": event.location, "country": event.country,
+            "source": event.source_name, "published_at": event.published_at,
+            "url": event.source_url, "confidence": event.confidence, "status": event.status
+        })
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if api_key:
+        model = os.getenv("OPENAI_MODEL", "gpt-6.3-astra").strip()
+        instructions = (
+            "أنت مساعد مرصد اليمن YR، مساعد جغرافي وتحليلي عربي. أجب بالعربية الواضحة وباختصار. "
+            "اعتمد على سياق السجلات المرفق فقط عند وصف أحداث المرصد، واذكر المصدر والتاريخ ودرجة الثقة إن وجدت. "
+            "لا تخترع أحداثاً أو أسعاراً أو بثاً أو مواقع. إذا لم تكف البيانات فقل ذلك صراحة. "
+            "ميّز بين الخبر والادعاء والتحقق. لا تقدم تتبعاً عملياتياً للطائرات العسكرية أو المسيّرات أو أهدافاً تكتيكية. "
+            "لا تدّعِ وجود AIS أو كاميرات أو أسعار لحظية غير متصلة. التوقعات المستقبلية احتمالية وليست حقائق."
+        )
+        try:
+            async with httpx.AsyncClient(timeout=35) as client:
+                response = await client.post(
+                    "https://api.openai.com/v1/responses",
+                    headers={"Authorization":"Bearer " + api_key,"Content-Type":"application/json"},
+                    json={"model":model,"instructions":instructions,
+                          "input":"سؤال المستخدم: "+question+"\n\nسجلات مرصد اليمن المتاحة (قد تكون غير مكتملة أو قديمة):\n"+__import__("json").dumps(context,ensure_ascii=False),
+                          "max_output_tokens":500,"store":False}
+                )
+                response.raise_for_status()
+                result = response.json()
+            answer_parts = []
+            for output in result.get("output", []):
+                if output.get("type") == "message":
+                    for part in output.get("content", []):
+                        if part.get("type") == "output_text" and part.get("text"):
+                            answer_parts.append(part["text"])
+            answer = "\n".join(answer_parts).strip()
+            if answer:
+                return {"answer":answer,"action":None,"items":items[:10],"source":"OpenAI Responses API + سجلات المرصد","mode":"ai"}
+        except Exception as exc:
+            print("YR ASSISTANT AI ERROR:", repr(exc))
+
+    if items:
+        return {"answer":"وجدت مواد مرتبطة بسؤالك في قاعدة المرصد. راجع النتائج أدناه؛ وهي سجلات أولية قيد المراجعة وليست حكماً بصحة الادعاءات.",
+                "action":{"type":"showEvents"},"items":items[:10],"source":"قاعدة بيانات مرصد اليمن","mode":"data"}
+    return {"answer":"لم أجد سجلات كافية للإجابة من قاعدة المرصد. يمكن تفعيل الإجابات الذكية بإضافة OPENAI_API_KEY كمتغير سري في Render؛ سيبقى المفتاح على الخادم ولن يظهر في المتصفح. وحتى ذلك الحين أستطيع تنفيذ أوامر المواقع والبيانات المتصلة فقط.",
+            "action":None,"items":[],"source":"قاعدة بيانات مرصد اليمن","mode":"data"}
+
+
 @app.get("/health")
 def health(): return {"status": "ok", "service": "Yemen Radar", "version": "2.0"}
 
