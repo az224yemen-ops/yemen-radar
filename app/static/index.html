@@ -252,12 +252,31 @@ const baseLayers={
  aerial:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19}),
  hybrid:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri — World Imagery',maxZoom:19})
 };
+// Automatic fallback for authorization/error tiles; keep the map, event markers and tools alive.
+let mapTileFallbackActive=false;
+const emergencyStreetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri World Street Map',maxZoom:19});
+function useEmergencyMapTiles(failedLayer){
+ if(mapTileFallbackActive||!map.hasLayer(failedLayer))return;
+ mapTileFallbackActive=true;
+ Object.values(baseLayers).forEach(layer=>{if(map.hasLayer(layer))map.removeLayer(layer);});
+ if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);
+ emergencyStreetLayer.addTo(map);
+ const title=document.getElementById('mapSourceTitle');
+ const description=document.getElementById('mapSourceDescription');
+ const meta=document.getElementById('mapSourceMeta');
+ if(title)title.textContent='Esri World Street Map · مصدر احتياطي';
+ if(description)description.textContent='تم التحويل تلقائياً لأن طبقة الخريطة المختارة أعادت أخطاء تحميل أو تفويض.';
+ if(meta)meta.textContent='المصدر: Esri World Street Map · وقت التحويل: '+new Date().toLocaleString('ar');
+ const status=document.getElementById('mapToolStatus');
+ if(status)status.textContent='تم تفعيل طبقة خريطة احتياطية بعد تعذر تحميل الطبقة الأساسية';
+}
+Object.values(baseLayers).forEach(layer=>layer.on('tileerror',()=>useEmergencyMapTiles(layer)));
 const hybridLabels=L.layerGroup([
  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Reference'}),
  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri Transportation'})
 ]);
 baseLayers.dark.addTo(map);
-function setBaseMap(name){Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);baseLayers[name].addTo(map);if(name==='hybrid')hybridLabels.addTo(map);const meta={dark:['OpenStreetMap Standard','الخريطة الأساسية المجانية · بديل بلا مفتاح API','© OpenStreetMap contributors'],satellite:['Esri World Imagery','صور أقمار صناعية/مرئيات أرضية حسب التغطية','Esri World Imagery'],aerial:['Esri World Imagery','الصور الجوية/المرئية المتاحة في خدمة Esri','Esri World Imagery'],hybrid:['Esri World Imagery + Reference','صور مع أسماء الأماكن والحدود والطرق المرجعية','Esri Reference + World Imagery']};const m=meta[name];document.getElementById('mapSourceTitle').textContent=m[0];document.getElementById('mapSourceDescription').textContent=m[1];document.getElementById('mapSourceMeta').textContent='المصدر: '+m[2]+' · وقت العرض: '+new Date().toLocaleString('ar');}
+function setBaseMap(name){mapTileFallbackActive=false;if(map.hasLayer(emergencyStreetLayer))map.removeLayer(emergencyStreetLayer);Object.values(baseLayers).forEach(l=>{if(map.hasLayer(l))map.removeLayer(l)});if(map.hasLayer(hybridLabels))map.removeLayer(hybridLabels);baseLayers[name].addTo(map);if(name==='hybrid')hybridLabels.addTo(map);const meta={dark:['OpenStreetMap Standard','الخريطة الأساسية المجانية · بديل بلا مفتاح API','© OpenStreetMap contributors'],satellite:['Esri World Imagery','صور أقمار صناعية/مرئيات أرضية حسب التغطية','Esri World Imagery'],aerial:['Esri World Imagery','الصور الجوية/المرئية المتاحة في خدمة Esri','Esri World Imagery'],hybrid:['Esri World Imagery + Reference','صور مع أسماء الأماكن والحدود والطرق المرجعية','Esri Reference + World Imagery']};const m=meta[name];document.getElementById('mapSourceTitle').textContent=m[0];document.getElementById('mapSourceDescription').textContent=m[1];document.getElementById('mapSourceMeta').textContent='المصدر: '+m[2]+' · وقت العرض: '+new Date().toLocaleString('ar');}
 
 const eventLayer=L.layerGroup().addTo(map);
 const aircraftLayer=L.layerGroup().addTo(map);
