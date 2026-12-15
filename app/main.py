@@ -597,6 +597,15 @@ def seed_monitor_sources():
         ("NASA EONET", "data", "https://eonet.gsfc.nasa.gov/docs/v3", "توثيق واجهة NASA للأحداث البيئية."),
         ("ADSB.lol Open Data", "data", "https://www.adsb.lol/docs/open-data/api", "توثيق واجهة بيانات الطيران المفتوحة ADS-B؛ التغطية والتوافر متغيران."),
         ("NOAA RSS Feeds", "data", "https://www.noaa.gov/rss-feeds", "دليل خلاصات RSS الرسمية للطقس والمحيطات والمناخ."),
+        ("Bloomberg Television Live", "stream", "https://www.bloomberg.com/live", "صفحة البث التلفزيوني الرسمية من Bloomberg؛ قد يختلف توفر البث حسب المنطقة."),
+        ("Sky News Live", "stream", "https://news.sky.com/watch-live", "صفحة المشاهدة المباشرة الرسمية من Sky News؛ قد تتغير الإتاحة حسب البلد."),
+        ("Euronews Live", "stream", "https://www.euronews.com/live", "البث المباشر الرسمي لقناة Euronews."),
+        ("DW News Live", "stream", "https://www.dw.com/en/live-tv/s-100825", "صفحة البث التلفزيوني الرسمية لدويتشه فيله؛ توفر اللغات حسب الخدمة."),
+        ("CNN Live", "stream", "https://www.cnn.com/videos/live", "صفحة CNN الرسمية للمشاهدة؛ البث الكامل يتطلب اشتراكاً أو تسجيل دخول عبر مزود تلفزيوني في بعض المناطق."),
+        ("France 24 Live", "stream", "https://www.france24.com/en/live", "صفحة البث المباشر الرسمية لقناة France 24؛ تتوفر قنوات ولغات متعددة."),
+        ("Al Arabiya Live", "stream", "https://live.alarabiya.net/", "صفحة البث المباشر الرسمية لقناة العربية."),
+        ("Al Jazeera Live", "stream", "https://www.aljazeera.com/video/live", "صفحة البث المباشر الرسمية لقناة الجزيرة الإنجليزية."),
+        ("LiveNOW from FOX", "stream", "https://www.livenowfox.com/live", "البث المباشر الرسمي من LiveNOW from FOX؛ التغطية والإتاحة تختلف حسب المنطقة."),
     ]
     db = SessionLocal()
     try:
