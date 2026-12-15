@@ -190,6 +190,25 @@ document.getElementById('sideToggle').onclick=()=>{const side=document.getElemen
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.tab==='flights'){if(window.toggleRealAircraft)window.toggleRealAircraft();}else if(b.dataset.tab==='markets'||b.dataset.tab==='diplomacy'){document.getElementById('source').textContent=b.dataset.tab==='markets'?'لا توجد حالياً وصلة بيانات أسواق موثقة.':'لا توجد حالياً وصلة بيانات دبلوماسية موثقة.';}else{document.getElementById('source').textContent='البيانات من قاعدة المرصد ومصادرها المدرجة في كل مادة.';}setTimeout(()=>map.invalidateSize(),80);});
 setInterval(()=>document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25),1000);
 load();setInterval(load,60000);window.addEventListener('resize',()=>map.invalidateSize());setTimeout(()=>map.invalidateSize(),250);
-</script><script src="/static/live-intel.js"></script>
+</script><script>
+/* USGS earthquake map layer — observed public catalogue, no generated markers. */
+(function(){
+ if(typeof L==="undefined"||typeof map==="undefined")return;
+ var host=document.getElementById("layersBox");if(!host)return;
+ var layer=L.layerGroup(),enabled=false,busy=false,all=[];
+ var panel=document.createElement("section");panel.className="yr-usgs-panel";
+ panel.innerHTML='<div class="yr-usgs-head"><b>◉ الزلازل المرصودة — USGS</b><span id="yrUsgsStatus">جارٍ الاتصال…</span></div><div class="yr-usgs-actions"><label><input id="yrUsgsToggle" type="checkbox"> إظهار الأحداث</label><button id="yrUsgsRefresh" type="button">تحديث</button></div><small>آخر 7 أيام · قوة 2.5 فأعلى · المصدر: <a href="https://earthquake.usgs.gov/earthquakes/feed/" target="_blank" rel="noopener">USGS</a></small>';
+ host.appendChild(panel);
+ var style=document.createElement("style");style.textContent="#layersBox .yr-usgs-panel{margin-top:7px;padding:8px;border:1px solid #69533a;border-radius:6px;background:#19150f;color:#e8dfd1;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-usgs-head{display:flex;gap:6px;justify-content:space-between;color:#f1bd78}#layersBox #yrUsgsStatus{font-size:9px;color:#c4b29c}#layersBox .yr-usgs-actions{display:flex;justify-content:space-between;margin:6px 0}#layersBox .yr-usgs-actions button{background:#302316;border:1px solid #69533a;color:#f3dfc5;border-radius:4px;padding:3px 8px}#layersBox .yr-usgs-panel small{color:#b7a58e}#layersBox .yr-usgs-panel a{color:#f1bd78}";document.head.appendChild(style);
+ function status(t){var el=document.getElementById("yrUsgsStatus");if(el)el.textContent=t;}
+ function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(x){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x];});}
+ function draw(){layer.clearLayers();var count=0;all.forEach(function(e){var lat=Number(e.latitude),lon=Number(e.longitude),mag=Number(e.magnitude);if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(mag))return;var radius=Math.max(5,Math.min(13,mag*2));var html='<div dir="rtl"><b>'+esc(e.title)+'</b><br>القوة: '+mag.toFixed(1)+'<br>العمق: '+Number(e.depth_km).toFixed(1)+' كم<br>الموقع: '+esc(e.place)+'<br>وقت الرصد: '+esc(e.time)+'<br><small>USGS · بيانات زلزالية منشورة</small>'+(e.url?'<br><a target="_blank" rel="noopener" href="'+esc(e.url)+'">تفاصيل USGS ↗</a>':"")+'</div>';L.circleMarker([lat,lon],{radius:radius,color:"#ffc27d",weight:2,fillColor:"#e77a37",fillOpacity:.75}).bindPopup(html).addTo(layer);count++;});if(enabled)layer.addTo(map);status(count+" زلزالاً في الفهرس");}
+ async function refresh(){if(busy)return;busy=true;status("جارٍ جلب بيانات USGS…");try{var r=await fetch("/api/live/earthquakes",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);var d=await r.json();all=d.events||[];draw();var stamp=d.fetched_at?new Date(d.fetched_at).toLocaleTimeString("ar"):"";status(d.count+" حدثاً · "+(d.cached?"مخزن مؤقتاً":"تحديث من USGS")+" · "+stamp+(d.stale?" · نسخة قديمة":""));}catch(e){status("المصدر غير متاح؛ لا توجد بيانات جديدة.");}finally{busy=false;}}
+ document.getElementById("yrUsgsToggle").addEventListener("change",function(e){enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
+ document.getElementById("yrUsgsRefresh").addEventListener("click",refresh);
+ refresh();setInterval(refresh,300000);
+})();
+</script>
+<script src="/static/live-intel.js"></script>
 <script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));</script>
 </body></html>
