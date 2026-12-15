@@ -125,6 +125,15 @@ tr:hover td{background:#12253a}
 \n/* Embedded public-source maps */\n.opencamBlocked{border:1px solid #765b2b;background:#171b20;padding:14px;margin:10px 0}.sourceLaunch{display:inline-block;margin:8px 0;padding:9px 13px;border:1px solid #00b9ce;border-radius:5px;color:#00e3f2!important;text-decoration:none;font-weight:700}\n.externalMapFrame{width:100%;height:min(72vh,760px);min-height:420px;margin:10px 0;border:1px solid #25445d;border-radius:7px;overflow:hidden;background:#02070c;direction:ltr}\n.externalMapFrame iframe{display:block;width:100%;height:100%;border:0;background:#02070c}\n.externalMapFrame.compactMap{height:310px;min-height:240px;margin:7px 0}\n.radiationFrame{height:min(76vh,800px)}\n@media(max-width:720px){.externalMapFrame{height:65vh;min-height:360px}.externalMapFrame.compactMap{height:260px;min-height:220px}}\n
 /* Global webcam globe */
 .webcamDashboard{background:#080e16;border:1px solid #1b3548;border-radius:10px;padding:12px;color:#d9e8f5}.webcamTopbar,.webcamTools,.webcamCounters,.webcamFooter{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.webcamTopbar{justify-content:space-between;padding:5px 4px 12px}.webcamTopbar b{letter-spacing:1.4px;color:#65dfc0}.webcamTopbar small,.webcamCounters small{display:block;color:#8198ad;font-size:10px;margin-top:4px}.webcamCounters span{background:#101e2b;border:1px solid #1d3a50;border-radius:7px;padding:7px 12px;min-width:88px;text-align:center}.webcamCounters b{font-size:20px;color:#55e2bd}.webcamTools{padding:8px;background:#0d1925;border:1px solid #1b3548;border-radius:7px}.webcamTools input{flex:1;min-width:180px;background:#07111b;border:1px solid #28465c;color:#e7f4ff;padding:9px;border-radius:5px}.webcamTools button{background:#142a3b;color:#cfe8f8;border:1px solid #31516a;border-radius:5px;padding:8px 11px;cursor:pointer}.webcamMain{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:10px;margin-top:10px}.webcamMiniGlobe{height:270px;min-height:220px;background:#03070c;border-radius:7px;overflow:hidden}.inlineAction{background:#142a3b;color:#65dfc0;border:1px solid #31516a;border-radius:5px;padding:5px 9px;cursor:pointer}.webcamMain #webcamGlobe{height:560px;min-height:400px;background:#03070c;border-radius:8px;overflow:hidden}.webcamDetails{background:#0d1a27;border:1px solid #203b50;border-radius:8px;padding:12px;min-width:0}.webcamDetails h3{color:#f1b94d;font-size:14px}.webcamDetails a{color:#5ad9ed;font-size:11px}.webcamPreview{height:180px;margin:12px 0;background:#050b11;border:1px solid #203b50;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#8198ad;font-size:11px;text-align:center}.webcamPreview img,.webcamPreview iframe{width:100%;height:100%;object-fit:contain;border:0}.webcamFooter{justify-content:space-between;color:#7e9bb0;font-size:10px;padding:10px 3px 0}.webcamFooter span:first-child{color:#59dfbb}@media(max-width:850px){.webcamMain{grid-template-columns:1fr}.webcamMain #webcamGlobe{height:430px;min-height:360px}}
+
+/* Map-first workspace: keep broadcast and camera windows intact below */
+#mapPanel{grid-template-rows:minmax(560px,70vh) minmax(300px,auto)}
+#mapWrap{min-height:560px}
+.mapExpandBtn{position:absolute;z-index:650;top:10px;left:10px;background:#071321ed;border:1px solid #2c536e;color:#d7edf7;border-radius:6px;padding:8px 11px;font-size:11px;cursor:pointer}
+#mapPanel.mapFocus{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+#mapPanel.mapFocus #leftRail,#mapPanel.mapFocus #rightRail,#mapPanel.mapFocus #belowMapWindows{display:none!important}
+#mapPanel.mapFocus #mapWrap{grid-column:1/-1;grid-row:1;min-height:calc(100vh - 170px);height:calc(100vh - 170px)}
+@media(max-width:720px){#mapPanel{grid-template-rows:minmax(430px,65vh) auto}#mapWrap{min-height:430px}#mapPanel.mapFocus #mapWrap{min-height:calc(100vh - 145px);height:calc(100vh - 145px)}}
 </style>
 </head>
 <body>
@@ -170,7 +179,7 @@ tr:hover td{background:#12253a}
       </div><small id="lastUpdated">آخر تحديث: —</small></section>
       <section class="monitorCard"><h3>أحدث الأحداث المرصودة</h3><div id="eventFeed" class="scrollFeed"><p class="muted">جارٍ تحميل الأحداث…</p></div></section>
     </aside>
-    <div id="mapWrap"><div id="map"></div><div id="mapLegend">الخريطة العالمية · طبقات موثقة فقط</div></div>
+    <div id="mapWrap"><div id="map"></div><div id="mapLegend">الخريطة العالمية · طبقات موثقة فقط</div><button type="button" id="mapExpandBtn" class="mapExpandBtn" aria-pressed="false">⛶ تكبير الخريطة</button></div>
     <aside id="rightRail">
       <section class="monitorCard"><h3>الطيران المرصود</h3><div id="airFeed" class="scrollFeed"><p class="muted">يتم تحميل بيانات ADS-B عند توفر المصدر.</p></div><small>المصدر: ADSB.lol · التغطية بحسب استقبال المصدر ومركز الخريطة.</small></section>
       <section class="monitorCard"><h3>موجز الرصد</h3><div id="quickStats"><p>الأحداث: <b id="statEvents">0</b></p><p>أحداث ذات إحداثيات: <b id="statMapped">0</b></p><p>طائرات مرصودة: <b id="statAircraft">—</b></p></div></section>
@@ -206,6 +215,8 @@ tr:hover td{background:#12253a}
 </main>
 <script>
 const map=L.map('map',{worldCopyJump:true,zoomControl:false}).setView([20,45],3);
+const mapExpandBtn=document.getElementById("mapExpandBtn");
+if(mapExpandBtn){mapExpandBtn.addEventListener("click",()=>{const focused=document.getElementById("mapPanel").classList.toggle("mapFocus");mapExpandBtn.setAttribute("aria-pressed",String(focused));mapExpandBtn.textContent=focused?"↙ تصغير الخريطة":"⛶ تكبير الخريطة";setTimeout(()=>map.invalidateSize(true),180);});}
 L.control.zoom({position:'bottomleft'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · CARTO',maxZoom:18}).addTo(map);
 const eventLayer=L.layerGroup().addTo(map);
