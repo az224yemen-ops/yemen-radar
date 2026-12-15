@@ -88,289 +88,123 @@ tr:hover td{background:#12253a}
 @keyframes flash{50%{opacity:.2}}
 ::-webkit-scrollbar{width:6px}
 ::-webkit-scrollbar-thumb{background:#1e3a52;border-radius:3px}
+
+/* YOSIN Ar monitor workspace */
+#topbar{height:52px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#081522;border-bottom:1px solid #1e3a52}
+#logo{display:flex;align-items:center;gap:7px;font-weight:800;color:#ffb020;font-size:18px;white-space:nowrap}#logo .ar{color:#00dff5}#logo small{font-size:9px;color:#7892aa;font-weight:400}#logo .dot{width:9px;height:9px;border-radius:50%;background:#2dff8a;box-shadow:0 0 10px #2dff8a}
+#topStatus{margin-inline-start:auto;color:#2dff8a;font-size:11px}#clock{font:12px monospace;color:#2dff8a;direction:ltr}
+#tabs{height:40px;display:flex;gap:4px;align-items:center;padding:4px 10px;overflow-x:auto;background:#0b1724;border-bottom:1px solid #1e3a52;white-space:nowrap}#tabs button,.tb-btn{border:1px solid #244258;background:#102235;color:#cfe3f5;border-radius:5px;padding:7px 10px;font-size:11px;text-decoration:none;cursor:pointer}#tabs button.active{background:#00dff5;color:#04111a;font-weight:800}
+#ticker{height:29px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#101b29;border-bottom:1px solid #1e3a52;overflow:hidden;font-size:11px}#ticker b{color:#ffb020;white-space:nowrap}#tickerTrack{color:#00dff5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspace{height:calc(100vh - 121px);min-height:400px;position:relative;background:#05090f}.workPanel{display:none;height:100%;min-height:0}.workPanel.active{display:flex}.workPanel:not(#mapPanel){display:none;overflow:auto;padding:18px}.workPanel:not(#mapPanel).active{display:block}
+#mapPanel{display:none;grid-template-columns:270px minmax(0,1fr) 270px;gap:8px;padding:8px;min-height:0}#mapPanel.active{display:grid}#leftRail,#rightRail{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}.monitorCard{background:#0b1724;border:1px solid #1e3a52;border-radius:7px;padding:10px;color:#cfe3f5}.monitorCard h3{font-size:12px;color:#ffb020;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #1e3a52}.monitorCard p{font-size:11px;line-height:1.7;margin:5px 0}.monitorCard small,.muted{font-size:10px;color:#7892aa}.layerRow{display:flex;align-items:center;gap:7px;padding:6px 2px;border-bottom:1px solid #14283a;font-size:11px}.layerRow input{accent-color:#00dff5}.layerRow small{margin-inline-start:auto;color:#7892aa;font-size:9px}.layerRow.unavailable{opacity:.55}.swatch{width:8px;height:8px;border-radius:50%;flex:none}.statusDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#2dff8a;margin-inline-end:5px}.scrollFeed{max-height:230px;overflow:auto}.feedItem{padding:7px 0;border-bottom:1px solid #1b3042}.feedItem b{display:block;font-size:11px;line-height:1.6}.feedItem small{display:block;color:#7892aa;font-size:9px;margin:3px 0}.feedItem p{color:#9cb0c3;font-size:10px;line-height:1.5}.feedItem a,.monitorCard a{color:#00dff5}#mapWrap{position:relative;min-width:0;min-height:0;border:1px solid #1e3a52;border-radius:7px;overflow:hidden}#map{position:absolute;inset:0;min-height:0;background:#040810}#mapLegend{position:absolute;z-index:500;bottom:10px;right:10px;background:#071321dd;border:1px solid #244258;padding:6px 9px;border-radius:5px;font-size:10px;color:#9fb5c8}.panelHeading{margin-bottom:14px}.panelHeading h2{font-size:20px;color:#00dff5}.panelHeading p{font-size:12px;color:#7892aa;margin-top:5px}.contentGrid,.newsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.emptyState{border:1px dashed #35516a;border-radius:8px;padding:24px;color:#9cb0c3;background:#0b1724;font-size:13px;max-width:900px}.newsGrid .feedItem{background:#0b1724;border:1px solid #1e3a52;border-radius:7px;padding:12px}#sourceStatus p{font-size:10px}#quickStats b{color:#00dff5}
+@media(max-width:1050px){#mapPanel{grid-template-columns:220px minmax(0,1fr)}#rightRail{display:none}}
+@media(max-width:720px){#topbar{gap:7px;padding:0 7px}#logo small{display:none}#tabs{height:42px}#workspace{height:calc(100vh - 123px)}#mapPanel{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:5px}#leftRail{display:none}#rightRail{display:none}#mapWrap{grid-row:1;min-height:0}.workPanel:not(#mapPanel){padding:10px}}
 </style>
 </head>
 <body>
-<div id="topbar">
-  <div id="logo"><div class="dot"></div> YOSIN<span class="ar">Ar</span> <small style="font-size:10px;color:var(--dim);font-weight:400">GEOPOLITICAL INTELLIGENCE PLATFORM</small></div>
-  <button class="tb-btn active" onclick="setMode(this,'all')">عرض شامل</button>
-  <button class="tb-btn" onclick="setMode(this,'air')">الطيران</button>
-  <button class="tb-btn" onclick="setMode(this,'drone')">المسيّرات</button>
-  <button class="tb-btn" onclick="setMode(this,'missile')">الصواريخ</button>
-  <button class="tb-btn" onclick="setMode(this,'sat')">الأقمار</button>
-  <button class="tb-btn" onclick="loadReal();addEvent('info','تحديث','تم سحب البيانات الحقيقية من خادم المرصد')">تحديث المصادر</button>
-  <button class="tb-btn" onclick="alert('تم تنشيط وضع التتبع العميق')">تتبع عميق</button>
-  <div id="status">● مباشر</div>
-  <div id="clock">00:00:00 UTC</div>
-</div>
-<div id="main">
-  <div id="map"></div>
-  <div id="sidebar">
-    <div class="sec"><div class="sec-h">الطبقات الجيومكانية <small>LAYERS</small></div><div class="sec-b" id="layersBox"></div></div>
-    <div class="sec"><div class="sec-h">الأقمار الصناعية <small id="satCnt">0</small></div>
-      <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="satTable">
-      <tr><th>القمر</th><th>خط الطول</th><th>الارتفاع</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">تتبع الطيران المباشر <small id="airCnt">0</small></div>
-      <div class="sec-b" style="max-height:150px;overflow-y:auto"><table id="airTable">
-      <tr><th>النداء</th><th>النوع</th><th>الارتفاع</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">المسيّرات <small id="droneCnt">0</small></div>
-      <div class="sec-b" style="max-height:130px;overflow-y:auto"><table id="droneTable">
-      <tr><th>المعرف</th><th>المهمة</th><th>البطارية</th></tr></table></div></div>
-    <div class="sec"><div class="sec-h">مرصد الأحداث الأمنية <small>LIVE</small></div>
-      <div class="sec-b"><div id="events"></div></div></div>
-  </div>
-</div>
-<div id="ticker"><div id="tickerIn"></div></div>
-<div id="threat"><h5>مؤشر التهديد العام</h5><div id="threatBar"><div id="threatFill"></div></div><div id="threatTxt">مستوى: معتدل</div></div>
-<button id="sos" onclick="sosMode()">⚠ إنذار أحمر</button>
+<header id="topbar">
+  <div id="logo"><span class="dot"></span> YOSIN <span class="ar">Ar</span><small>GLOBAL INTELLIGENCE MONITOR</small></div>
+  <div id="topStatus">● نظام الرصد</div><div id="clock">--:--:-- UTC</div>
+  <a class="tb-btn" href="/admin">لوحة الإدارة</a>
+</header>
+<nav id="tabs" aria-label="أقسام المنصة">
+  <button class="active" data-panel="mapPanel">الخريطة</button>
+  <button data-panel="feedsPanel">الخلاصات</button>
+  <button data-panel="marketsPanel">الأسواق</button>
+  <button data-panel="diplomacyPanel">الدبلوماسية</button>
+  <button data-panel="airPanel">الطيران</button>
+  <button data-panel="marinePanel">الملاحة البحرية</button>
+  <button data-panel="camerasPanel">كاميرات عامة</button>
+  <button data-panel="previewPanel">معاينات مباشرة</button>
+  <button data-panel="newsPanel">موجز الأخبار</button>
+  <button data-panel="infoPanel">مكتب المعلومات</button>
+  <button data-panel="helpPanel">المساعدة</button>
+</nav>
+<div id="ticker"><b>YR LIVE MONITOR</b><div id="tickerTrack">جارٍ تحميل آخر التحديثات من قاعدة المرصد…</div></div>
+<main id="workspace">
+  <section id="mapPanel" class="workPanel active">
+    <aside id="leftRail">
+      <section class="monitorCard"><h3>طبقات الاستكشاف</h3><div id="layersBox">
+        <label class="layerRow"><input type="checkbox" id="layerEvents" checked><span class="swatch" style="background:#41c9e8"></span>أحداث المرصد <small id="eventCount">0</small></label>
+        <label class="layerRow"><input type="checkbox" id="layerAircraft" checked><span class="swatch" style="background:#36e0bd"></span>الطيران المدني ADS-B <small id="airCount">—</small></label>
+        <label class="layerRow"><input type="checkbox" id="layerNatural"><span class="swatch" style="background:#f6a84a"></span>الكوارث الطبيعية NASA <small>مصدر حي</small></label>
+        <label class="layerRow"><input type="checkbox" id="layerAirports"><span class="swatch" style="background:#b7a1ff"></span>المطارات والبنية العامة <small>OSM</small></label>
+        <label class="layerRow"><input type="checkbox" id="layerPorts"><span class="swatch" style="background:#5db8ff"></span>الموانئ والممرات <small>OSM</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>الملاحة البحرية AIS <small>مصدر غير موصول</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>كابلات الإنترنت البحرية <small>بانتظار مصدر موثق</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>الكاميرات العامة <small>بانتظار روابط موثقة</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>الأقمار الصناعية <small>مصدر مداري غير موصول</small></label>
+        <label class="layerRow unavailable"><input type="checkbox" disabled><span class="swatch" style="background:#8d9aaa"></span>مناطق النزاع والقواعد <small>لا تُعرض دون بيانات موثقة</small></label>
+      </div></section>
+      <section class="monitorCard"><h3>حالة مصادر البيانات</h3><div id="sourceStatus">
+        <p><span class="statusDot"></span> أحداث المرصد: <b id="eventsStatus">جارٍ الاتصال</b></p>
+        <p><span class="statusDot"></span> الطيران ADS-B: <b id="airStatus">بانتظار التحديث</b></p>
+        <p><span class="statusDot"></span> NASA EONET: <b id="eonetStatus">يُحمّل عند تفعيل الطبقة</b></p>
+      </div><small id="lastUpdated">آخر تحديث: —</small></section>
+      <section class="monitorCard"><h3>أحدث الأحداث المرصودة</h3><div id="eventFeed" class="scrollFeed"><p class="muted">جارٍ تحميل الأحداث…</p></div></section>
+    </aside>
+    <div id="mapWrap"><div id="map"></div><div id="mapLegend">الخريطة العالمية · طبقات موثقة فقط</div></div>
+    <aside id="rightRail">
+      <section class="monitorCard"><h3>الطيران المرصود</h3><div id="airFeed" class="scrollFeed"><p class="muted">يتم تحميل بيانات ADS-B عند توفر المصدر.</p></div><small>المصدر: ADSB.lol · التغطية بحسب استقبال المصدر ومركز الخريطة.</small></section>
+      <section class="monitorCard"><h3>موجز الرصد</h3><div id="quickStats"><p>الأحداث: <b id="statEvents">0</b></p><p>أحداث ذات إحداثيات: <b id="statMapped">0</b></p><p>طائرات مرصودة: <b id="statAircraft">—</b></p></div></section>
+      <section class="monitorCard"><h3>منهجية الرصد</h3><p class="muted">افصل الوقائع عن الادعاءات، وتحقق من المصدر والتوقيت، ولا تعرض مواقع أو مسارات غير مؤكدة.</p></section>
+    </aside>
+  </section>
+  <section id="feedsPanel" class="workPanel"><div class="panelHeading"><h2>الخلاصات</h2><p>مصادر الأخبار والبيانات المرتبطة بالمرصد.</p></div><div id="feedsGrid" class="contentGrid"><article class="monitorCard"><h3>خلاصات RSS</h3><p>تظهر الأخبار التي استوردها المرصد من مصادر RSS المسجلة.</p><a href="/admin">إدارة المصادر من لوحة الإدارة</a></article><article class="monitorCard"><h3>GDELT</h3><p>الأحداث المستوردة محفوظة في قاعدة المرصد، وتظهر بعد مراجعة بيانات المصدر.</p></article></div></section>
+  <section id="marketsPanel" class="workPanel"><div class="panelHeading"><h2>الأسواق</h2><p>لوحة مخصصة لبيانات الأسواق عند ربط مزود موثوق.</p></div><div class="emptyState">لا يوجد مزود بيانات أسواق موصول حالياً. لن نعرض أسعاراً أو مؤشرات غير موثقة.</div></section>
+  <section id="diplomacyPanel" class="workPanel"><div class="panelHeading"><h2>الدبلوماسية</h2><p>متابعة البيانات الرسمية والزيارات والاتفاقيات من مصادرها الأصلية.</p></div><div id="diplomacyFeed" class="contentGrid"></div></section>
+  <section id="airPanel" class="workPanel"><div class="panelHeading"><h2>رصد الطيران المدني</h2><p>بيانات ADS-B حقيقية فقط، مع بيان المصدر وآخر تحديث.</p></div><div class="monitorCard"><div id="airPanelStatus">جارٍ تحميل الحالة…</div><div id="airPanelFeed" class="scrollFeed"></div></div></section>
+  <section id="marinePanel" class="workPanel"><div class="panelHeading"><h2>الملاحة البحرية</h2><p>طبقة AIS لا تعرض مواقع سفن قبل ربط مصدر مرخص وموثوق.</p></div><div class="emptyState">مصدر AIS غير موصول حالياً. لا توجد مواقع سفن معروضة.</div></section>
+  <section id="camerasPanel" class="workPanel"><div class="panelHeading"><h2>الكاميرات العامة</h2><p>روابط كاميرات منشورة علناً من جهات رسمية أو مشغّلين موثوقين فقط.</p></div><div class="emptyState">لا توجد كاميرات عامة موثقة مضافة حتى الآن. ستظهر هنا بعد تسجيل روابطها ومراجعتها في لوحة الإدارة.</div></section>
+  <section id="previewPanel" class="workPanel"><div class="panelHeading"><h2>المعاينات المباشرة</h2><p>معاينات البث والخرائط والبيانات الحية.</p></div><div class="emptyState">بانتظار ربط مصادر بث عامة موثوقة. لن نعرض مشغلات فارغة أو بثاً وهمياً.</div></section>
+  <section id="newsPanel" class="workPanel"><div class="panelHeading"><h2>موجز الأخبار الحي</h2><p>آخر الأخبار المسجلة في قاعدة المرصد، مع المصدر ووقت النشر.</p></div><div id="newsFeed" class="newsGrid"></div></section>
+  <section id="infoPanel" class="workPanel"><div class="panelHeading"><h2>مكتب المعلومات</h2><p>دليل المصادر ومنهجية التحقق وملاحظات الرصد.</p></div><div class="monitorCard"><p>تعتمد المنصة على مصادر مفتوحة، وتفصل بين الخبر والادعاء والتحليل. يمكن مراجعة المصادر المسجلة وسجل التحقق من لوحة الإدارة.</p><a href="/admin">فتح لوحة الإدارة</a></div></section>
+  <section id="helpPanel" class="workPanel"><div class="panelHeading"><h2>المساعدة</h2><p>دليل استخدام طبقات الخريطة وقراءة حالة المصادر.</p></div><div class="monitorCard"><ul><li>فعّل الطبقة من قائمة طبقات الاستكشاف.</li><li>افتح النقطة على الخريطة لمراجعة المصدر والتوقيت.</li><li>تعني «غير موصول» أن المنصة لا تملك حالياً مصدراً صالحاً لهذه البيانات.</li><li>لا تعني عبارة «مباشر» أن جميع الطبقات تُحدّث في اللحظة نفسها؛ راجع توقيت كل مصدر.</li></ul></div></section>
+</main>
 <script>
-
-const map = L.map('map',{worldCopyJump:true,zoomControl:false}).setView([24,45],3);
+const map=L.map('map',{worldCopyJump:true,zoomControl:false}).setView([20,45],3);
 L.control.zoom({position:'bottomleft'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'YOSIN Ar OSINT',maxZoom:12}).addTo(map);
-
-/* ==== تعريفات الطبقات ==== */
-const LAYERS = [
- {id:'bases',   name:'قواعد عسكرية',        color:'#ff3b3b', on:true},
- {id:'conflict',name:'مناطق النزاع',         color:'#ff7043', on:true},
- {id:'air',     name:'حركة الطيران',         color:'#00e5ff', on:true},
- {id:'drone',   name:'المسيّرات',            color:'#2dff8a', on:true},
- {id:'missile', name:'مسارات الصواريخ',      color:'#ffb020', on:true},
- {id:'sat',     name:'مسارات الأقمار',       color:'#c17bff', on:true},
- {id:'ports',   name:'موانئ وممرات',         color:'#4fc3f7', on:true},
- {id:'energy',  name:'بنية الطاقة',          color:'#ffd54f', on:true},
-];
-const groups = {};
-LAYERS.forEach(l=>{ groups[l.id]=L.layerGroup().addTo(map); });
-
-/* صندوق الطبقات */
-const lb=document.getElementById('layersBox');
-LAYERS.forEach(l=>{
-  const d=document.createElement('div');d.className='layer';
-  d.innerHTML=`<input type="checkbox" ${l.on?'checked':''} id="ck_${l.id}">
-    <div class="swatch" style="background:${l.color};box-shadow:0 0 6px ${l.color}"></div>${l.name}
-    <span class="cnt" id="cnt_${l.id}">0</span>`;
-  d.querySelector('input').onchange=e=> e.target.checked?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
-  lb.appendChild(d);
-});
-
-const rnd=(a,b)=>a+Math.random()*(b-a);
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const fmt=n=>(n>=0?'+':'')+n.toFixed(3)+'°';
-
-/* ==== القواعد والنزاعات ==== */
-const HOTSPOTS=[
- {n:'أوكرانيا',lat:49.5,lng:32.0},{n:'شرق المتوسط',lat:33.5,lng:34.5},
- {n:'البحر الأحمر',lat:14.5,lng:42.5},{n:'السودان',lat:15.5,lng:30.0},
- {n:'الساحل الأفريقي',lat:15.0,lng:1.0},{n:'شبه الجزيرة الكورية',lat:39.0,lng:127.0},
- {n:'تايوان / مضيق',lat:24.0,lng:120.5},{n:'أمريكا اللاتينية',lat:-10.0,lng:-63.0}];
-HOTSPOTS.forEach(h=>{
-  L.circle([h.lat,h.lng],{radius:120000,color:'#ff7043',weight:1,fillOpacity:.18})
-   .bindPopup(`<div class="popup-card"><h4>🔥 ${h.n}</h4>منطقة نزاع نشط<br>الإحداثيات: <span class="mono">${fmt(h.lat)}, ${fmt(h.lng)}</span></div>`)
-   .addTo(groups.conflict);
-});
-const BASES=[['قاعدة العديد',25.1,51.3],['قاعدة إنجرليك',37.0,35.4],['رامشتاين',49.4,7.6],
- ['العديد البحرية',26.0,50.6],['دييغو غارسيا',-7.3,72.4],['أوكيناوا',26.3,127.8],
- ['قاعدة حميميم',35.1,35.9],['بوغنفيل',-6.3,155.5]];
-BASES.forEach(b=>{
-  L.marker([b[1],b[2]],{icon:L.divIcon({className:'',html:'<div style="color:#ff3b3b;font-size:13px">⬤</div>',iconSize:[12,12]})})
-   .bindPopup(`<div class="popup-card"><h4>⬤ ${b[0]}</h4>قاعدة عسكرية<br><span class="mono">${fmt(b[1])}, ${fmt(b[2])}</span></div>`)
-   .addTo(groups.bases);
-});
-
-/* ==== الطيران ==== */
-const TYPES=['مقاتلة','نقل عسكري','استطلاع','طائرة إنذار','مدني'];
-const CALLS=['YOS-01','FALCON-2','GHOST-7','RAPTOR-4','VULTURE-9','HERC-3','SENTRY-1','NOMAD-5'];
-let flights=[];
-function makeFlight(){
-  const s=pick(HOTSPOTS);
-  return {call:pick(CALLS)+Math.floor(rnd(10,99)),type:pick(TYPES),
-    lat:s.lat+rnd(-6,6),lng:s.lng+rnd(-8,8),
-    hdg:rnd(0,360),spd:rnd(6,14),alt:Math.floor(rnd(20,55))*1000,mkr:null};
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap · CARTO',maxZoom:18}).addTo(map);
+const eventLayer=L.layerGroup().addTo(map);
+const aircraftLayer=L.layerGroup().addTo(map);
+const naturalLayer=L.layerGroup().addTo(map);
+let eventRows=[],aircraftRows=[],lastEventUpdate=null;
+const styleByCategory={'أمن':'#ff525d','زلازل':'#ff9f43','أخبار':'#38c9e8','سياسة':'#b49aff','إنساني':'#55d6a5','اقتصاد':'#ffd166','عام':'#7ab8ff'};
+function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function eventPopup(e){return '<div class="popup-card"><b>'+safeText(e.title)+'</b><br>'+safeText(e.location||e.country||'موقع غير محدد')+'<br><small>'+safeText(e.source_name||'مصدر غير محدد')+' · '+safeText(e.published_at||'وقت النشر غير متاح')+'</small><br><small>الثقة: '+safeText(e.confidence||'غير محدد')+' · الحالة: '+safeText(e.status||'قيد المراجعة')+'</small>'+(e.source_url?'<br><a href="'+safeText(e.source_url)+'" target="_blank" rel="noopener">فتح المصدر</a>':'')+'</div>';}
+function renderEvents(rows){
+ eventLayer.clearLayers();let mapped=0;const feed=document.getElementById('eventFeed'),news=document.getElementById('newsFeed');
+ feed.innerHTML='';news.innerHTML='';
+ rows.slice(0,80).forEach(e=>{
+  const lat=Number(e.latitude),lon=Number(e.longitude),valid=e.latitude!==''&&e.longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+  if(valid){mapped++;const color=styleByCategory[e.category]||styleByCategory['عام'];L.circleMarker([lat,lon],{radius:6,color,fillColor:color,fillOpacity:.78,weight:1}).bindPopup(eventPopup(e)).addTo(eventLayer);}
+  const item='<article class="feedItem"><b>'+safeText(e.title)+'</b><small>'+safeText(e.source_name||'مصدر غير محدد')+' · '+safeText(e.published_at||'وقت غير متاح')+'</small><p>'+safeText((e.summary||'').slice(0,220))+'</p></article>';
+  feed.insertAdjacentHTML('beforeend',item);news.insertAdjacentHTML('beforeend',item);
+ });
+ document.getElementById('eventCount').textContent=rows.length;
+ document.getElementById('statEvents').textContent=rows.length;
+ document.getElementById('statMapped').textContent=mapped;
+ document.getElementById('eventsStatus').textContent='متصل · '+rows.length+' حدث';
+ document.getElementById('lastUpdated').textContent='آخر تحديث: '+new Date().toLocaleString('ar');
+ document.getElementById('tickerTrack').textContent=rows.slice(0,15).map(e=>'◆ '+e.title+' — '+(e.source_name||'مصدر غير محدد')).join('　　')||'لا توجد أحداث حديثة مسجلة';
+ eventRows=rows;
 }
-function drawFlight(f){
-  const ic=L.divIcon({className:'',html:`<div class="plane-i" style="transform:rotate(${f.hdg}deg)">▲</div>`,iconSize:[18,18]});
-  if(f.mkr){f.mkr.setLatLng([f.lat,f.lng]);f.mkr.setIcon(ic);}
-  else f.mkr=L.marker([f.lat,f.lng],{icon:ic})
-    .bindPopup(()=>`<div class="popup-card"><h4>✈ ${f.call}</h4>النوع: ${f.type}<br>
-      الارتفاع: <span class="mono">${f.alt} ft</span><br>السرعة: <span class="mono">${Math.round(f.spd*10)} kt</span><br>
-      الإحداثيات: <span class="mono">${fmt(f.lat)}, ${fmt(f.lng)}</span></div>`).addTo(groups.air);
+async function loadEvents(){
+ try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const rows=await r.json();renderEvents(rows);lastEventUpdate=new Date();}
+ catch(e){document.getElementById('eventsStatus').textContent='تعذر الاتصال';document.getElementById('eventFeed').textContent='تعذر تحميل الأحداث من خادم المرصد.';}
 }
-function stepFlights(){
-  flights.forEach(f=>{
-    const r=f.hdg*Math.PI/180;
-    f.lat+=Math.cos(r)*f.spd*0.02; f.lng+=Math.sin(r)*f.spd*0.02/ Math.cos(f.lat*Math.PI/180||1);
-    f.hdg+=rnd(-6,6);
-    if(Math.abs(f.lat)>85||Math.abs(f.lng)>180){f.lat=rnd(-40,55);f.lng=rnd(-30,120);}
-    drawFlight(f);
-  });
-}
-
-/* ==== المسيّرات ==== */
-const DMISSION=['استطلاع','هجومي','مراقبة حدود','استهداف دقيق'];
-let drones=[];
-function makeDrone(){const s=pick(HOTSPOTS);
-  return {id:'UAV-'+Math.floor(rnd(100,999)),msn:pick(DMISSION),
-    lat:s.lat+rnd(-4,4),lng:s.lng+rnd(-6,6),bat:Math.floor(rnd(40,98)),mkr:null,orbit:rnd(0,6)};}
-function drawDrone(d,i){
-  const a=Date.now()/4000+d.orbit;
-  const lat=d.lat+Math.sin(a)*0.6, lng=d.lng+Math.cos(a)*0.8;
-  const ic=L.divIcon({className:'',html:'<div style="color:#2dff8a;font-size:13px;filter:drop-shadow(0 0 5px #2dff8a)">⬢</div>',iconSize:[14,14]});
-  if(d.mkr){d.mkr.setLatLng([lat,lng]);}
-  else d.mkr=L.marker([lat,lng],{icon:ic}).bindPopup(()=>`<div class="popup-card"><h4>⬢ ${d.id}</h4>
-    المهمة: ${d.msn}<br>البطارية: <span class="mono">${d.bat}%</span><br>
-    الإحداثيات: <span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`).addTo(groups.drone);
-  return [lat,lng];
-}
-
-/* ==== الصواريخ ==== */
-function launchMissile(){
-  const s=pick(HOTSPOTS);
-  const tgt=[s.lat+rnd(-10,10), s.lng+rnd(-12,12)];
-  const pts=[]; for(let t=0;t<=1;t+=0.1){const b=Math.sin(t*Math.PI)*6;
-    pts.push([s.lat+(tgt[0]-s.lat)*t+b*rnd(-.3,.3), s.lng+(tgt[1]-s.lng)*t+b*rnd(-.3,.3)]);}
-  L.polyline(pts,{color:'#ffb020',weight:2,dashArray:'6 6',opacity:.9}).addTo(groups.missile);
-  const flash=L.marker(pts[pts.length-1],{icon:L.divIcon({className:'',html:'<div class="missile-flash" style="color:#ff3b3b;font-size:18px">✸</div>',iconSize:[20,20]})})
-    .bindPopup(`<div class="popup-card"><h4>✸ إطلاق صاروخ مكتشف</h4>نقطة الانطلاق: <span class="mono">${fmt(s.lat)}, ${fmt(s.lng)}</span><br>
-    الهدف التقديري: <span class="mono">${fmt(tgt[0])}, ${fmt(tgt[1])}</span></div>`).addTo(groups.missile);
-  setTimeout(()=>groups.missile.removeLayer(flash),30000);
-  setTimeout(()=>{groups.missile.eachLayer(l=>{if(l instanceof L.Polyline)groups.missile.removeLayer(l)});},60000);
-  addEvent('missile','إطلاق صاروخ','من '+s.n+' نحو إحداثيات '+fmt(tgt[0])+' '+fmt(tgt[1]));
-  document.getElementById('cnt_missile').textContent=groups.missile.getLayers().length;
-}
-
-/* ==== الأقمار ==== */
-const SATS=['YOS-SAT-1','EYE-9','ORBIT-X','KESTREL-3','HALO-7','NOVA-12'];
-const sats=SATS.map(n=>({n,alt:Math.floor(rnd(400,850)),ph:rnd(0,6.28),inc:rnd(-60,60)}));
-function drawSats(){
-  const t=Date.now()/60000;
-  groups.sat.clearLayers();
-  sats.forEach(s=>{
-    const lat=s.inc*Math.sin(t*2+s.ph), lng=(t*40+s.ph*57)%360-180;
-    L.circleMarker([lat,lng],{radius:3,color:'#c17bff',fillOpacity:.9})
-     .bindPopup(`<div class="popup-card"><h4>🛰 ${s.n}</h4>الارتفاع: <span class="mono">${s.alt} km</span><br>
-     المدار: <span class="mono">${fmt(lat)}, ${fmt(lng)}</span></div>`).addTo(groups.sat);
-    L.polyline([[lat,lng],[lat+8,lng+8]],{color:'#c17bff',weight:1,opacity:.4}).addTo(groups.sat);
-  });
-  document.getElementById('cnt_sat').textContent=sats.length;
-}
-
-/* ==== الأحداث ==== */
-const ETAG={missile:['صاروخ','#ffb020'],air:['طيران','#00e5ff'],drone:['مسيّرة','#2dff8a'],alert:['إنذار','#ff3b3b'],info:['معلومات','#4fc3f7']};
-function addEvent(type,title,desc){
-  const e=document.createElement('div');e.className='ev';
-  const now=new Date().toUTCString().slice(17,25);
-  const [tn,tc]=ETAG[type]||ETAG.info;
-  e.innerHTML=`<span class="t">${now}</span><span class="tag" style="background:${tc}22;color:${tc};border:1px solid ${tc}">${tn}</span><span>${title} — ${desc}</span>`;
-  const box=document.getElementById('events');
-  box.prepend(e); while(box.children.length>40)box.lastChild.remove();
-}
-
-/* ==== الجداول ==== */
-function refreshTables(){
-  const at=document.getElementById('airTable');
-  at.innerHTML='<tr><th>النداء</th><th>النوع</th><th>الارتفاع</th></tr>'+
-    flights.map(f=>`<tr><td>${f.call}</td><td>${f.type}</td><td>${f.alt}</td></tr>`).join('');
-  document.getElementById('airCnt').textContent=flights.length;
-  const dt=document.getElementById('droneTable');
-  dt.innerHTML='<tr><th>المعرف</th><th>المهمة</th><th>البطارية</th></tr>'+
-    drones.map(d=>`<tr><td>${d.id}</td><td>${d.msn}</td><td>${d.bat}%</td></tr>`).join('');
-  document.getElementById('droneCnt').textContent=drones.length;
-  const st=document.getElementById('satTable');
-  st.innerHTML='<tr><th>القمر</th><th>خط الطول</th><th>الارتفاع</th></tr>'+
-    sats.map(s=>{const lng=((Date.now()/60000*40+s.ph*57)%360-180).toFixed(1);
-      return `<tr><td>${s.n}</td><td>${lng}°E</td><td>${s.alt}</td></tr>`;}).join('');
-  document.getElementById('cnt_air').textContent=flights.length;
-  document.getElementById('cnt_drone').textContent=drones.length;
-}
-
-/* ==== الشريط الإخباري ==== */
-const TICKS=['🌍 يوسين آر: تكثيف المراقبة فوق شرق المتوسط','✈ اكتشاف تشكيل طيران عند <b>33.4°N 35.1°E</b>',
- '⬢ مسيّرة استطلاع فوق البحر الأحمر','🛰 القمر YOS-SAT-1 يعبر خط الطول 55°E','🔥 تصعيد ميداني في الساحل الأفريقي',
- '⚠ تحذير ملاحي في مضيق تايوان','🎯 تحليل جديد: حركة غير اعتيادية قرب <b>25.1°N 51.3°E</b>'];
-document.getElementById('tickerIn').innerHTML=TICKS.map(t=>`<span class="tk">${t}</span>`).join('');
-
-/* ==== الساعة والتهديد ==== */
-setInterval(()=>{document.getElementById('clock').textContent=new Date().toUTCString().slice(17,25)+' UTC';},1000);
-function setThreat(v,label){document.getElementById('threatFill').style.width=v+'%';
-  document.getElementById('threatTxt').textContent='مستوى: '+label;}
-
-/* ==== أوضاع العرض ==== */
-function setMode(btn,mode){
-  document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  LAYERS.forEach(l=>{
-    const show= mode==='all' || l.id===mode || ['bases','conflict'].includes(l.id);
-    document.getElementById('ck_'+l.id).checked=show;
-    show?groups[l.id].addTo(map):map.removeLayer(groups[l.id]);
-  });
-  addEvent('info','وضع العرض',btn.textContent);
-}
-
-/* ==== زر الإنذار ==== */
-let sos=false;
-function sosMode(){
-  sos=!sos;
-  const b=document.getElementById('sos');
-  b.style.background=sos?'linear-gradient(180deg,#333,#111)':'';
-  b.textContent=sos?'إلغاء الإنذار':'⚠ إنذار أحمر';
-  setThreat(sos?92:45, sos?'حرج':'معتدل');
-  addEvent('alert',sos?'تم رفع مستوى الإنذار إلى الأحمر':'تم إلغاء الإنذار الأحمر','غرفة العمليات المركزية');
-}
-
-/* ==== التهيئة والحلقة الرئيسية ==== */
-for(let i=0;i<14;i++)flights.push(makeFlight());
-for(let i=0;i<8;i++)drones.push(makeDrone());
-drawSats(); refreshTables(); setThreat(45,'معتدل');
-addEvent('info','تشغيل المنصة','تم تفعيل مرصد YOSIN Ar بنجاح');
-addEvent('air','رصد نشاط جوي','تشكيل مقاتلات قرب الحدود الشمالية');
-addEvent('drone','إقلاع مسيّرة','مهمة استطلاع ليلية معتمدة');
-
-setInterval(()=>{stepFlights(); drones.forEach(drawDrone);},900);
-setInterval(drawSats,5000);
-setInterval(refreshTables,3000);
-setInterval(launchMissile,18000);
-setInterval(()=>{
-  const f=pick(flights);
-  addEvent('air','تحديث مسار',`${f.call} عند ${fmt(f.lat)} ${fmt(f.lng)}`);
-  if(Math.random()<.3)addEvent('drone','تغيير مسار',pick(drones).id+' غيّرت ارتفاع التحليق');
-  setThreat(sos?90:Math.floor(rnd(30,65)), sos?'حرج':pick(['منخفض','معتدل','مرتفع']));
-},7000);
+function toggleLayer(id,layer,checked){if(checked)layer.addTo(map);else map.removeLayer(layer);}
+document.getElementById('layerEvents').addEventListener('change',e=>toggleLayer('events',eventLayer,e.target.checked));
+document.getElementById('layerAircraft').addEventListener('change',e=>toggleLayer('aircraft',aircraftLayer,e.target.checked));
+document.getElementById('layerNatural').addEventListener('change',e=>toggleLayer('natural',naturalLayer,e.target.checked));
+function updateClock(){document.getElementById('clock').textContent=new Date().toISOString().slice(11,19)+' UTC';}
+updateClock();setInterval(updateClock,1000);loadEvents();setInterval(loadEvents,30000);
+document.querySelectorAll('#tabs button').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b===btn));
+ document.querySelectorAll('.workPanel').forEach(p=>p.classList.toggle('active',p.id===btn.dataset.panel));
+ if(btn.dataset.panel==='mapPanel')setTimeout(()=>map.invalidateSize(),120);
+}));
 </script>
-
-<script>
-/* ===== جسر البيانات الحقيقية من خادم مرصد اليمن ===== */
-const CAT_STYLE={'أمن':['#ff3b3b','رصد أمن'],'زلازل':['#ff7043','زلازل'],'أخبار':['#00e5ff','رصد'],'سياسة':['#c17bff','سياسة'],'إنساني':['#2dff8a','إنساني'],'اقتصاد':['#ffd54f','اقتصاد'],'عام':['#4fc3f7','رصد']};
-const realLayer=L.layerGroup().addTo(map);
-let realCount=0;
-async function loadReal(){
-  try{
-    const r=await fetch('/api/events');if(!r.ok)return;
-    const rows=await r.json();
-    realLayer.clearLayers();realCount=0;
-    const box=document.getElementById('events');
-    rows.slice(0,60).forEach(e=>{
-      const [col,tag]=CAT_STYLE[e.category]||['#00e5ff','رصد'];
-      const lat=parseFloat(e.latitude),lng=parseFloat(e.longitude);
-      const ok=Number.isFinite(lat)&&Number.isFinite(lng)&&e.latitude!==''&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-      if(ok){realCount++;
-        L.circleMarker([lat,lng],{radius:5,color:col,fillColor:col,fillOpacity:.75,weight:1})
-        .bindPopup('<div class="popup-card"><h4 style="color:'+col+'">● '+tag+' — '+(e.location||e.country||'')+
-          '</h4>'+String(e.title||'').slice(0,140)+'<br><small>'+(e.source_name||'')+' · '+(e.published_at||'').slice(0,16)+
-          '</small><br><small style="color:#6d8aa5">الثقة: '+(e.confidence||'غير محدد')+' · الحالة: '+(e.status||'')+'</small></div>')
-        .addTo(realLayer);}
-      const ev=document.createElement('div');ev.className='ev';
-      const tm=(e.published_at||'').slice(11,19)||new Date().toUTCString().slice(17,25);
-      ev.innerHTML='<span class="t">'+tm+'</span><span class="tag" style="background:'+col+'22;color:'+col+';border:1px solid '+col+'">'+tag+
-        '</span><span>'+String(e.title||'').slice(0,80)+'</span>';
-      box.prepend(ev);
-    });
-    while(box.children.length>40)box.lastChild.remove();
-    const st=document.getElementById('status');
-    st.textContent='● مباشر — '+rows.length+' حدث حقيقي ('+realCount+' على الخريطة)';
-  }catch(err){}
-}
-loadReal();setInterval(loadReal,30000);
-</script>
+<script src="/static/live-intel.js"></script>
 </body>
 </html>
