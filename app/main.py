@@ -1,7 +1,7 @@
-import os, io, csv, secrets, asyncio
+import os, io, csv, secrets, asyncio, json
 from pathlib import Path
 from datetime import datetime, timezone
-from fastapi import FastAPI, Depends, HTTPException, Request, Form
+from fastapi import FastAPI, Depends, HTTPException, Request, Form, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, select, func
@@ -214,11 +214,81 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
             "coverage_radius_nm": radius
         }
         AIRCRAFT_CACHE.update({"key": key, "expires": now + 25, "payload": payload})
+        record_source_health("ADSB.lol",payload["source_url"],"online","source-reported",payload["updated_at"],payload["updated_at"],payload["count"])
         return payload
     except Exception as exc:
         print("AIRCRAFT SOURCE ERROR:", repr(exc))
+        record_source_health("ADSB.lol","https://www.adsb.lol/docs/open-data/api","offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc))
         raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
 
+
+# ===== Unified source health and normalized live feeds =====
+SOURCE_HEALTH = {}
+def record_source_health(source, source_url, status, confidence, observed_at=None, fetched_at=None, count=None, detail=None):
+    SOURCE_HEALTH[source] = {"source":source,"source_url":source_url,"observed_at":observed_at,"fetched_at":fetched_at or datetime.now(timezone.utc).isoformat(),"status":status,"confidence":confidence,"count":count,"detail":detail}
+
+@app.get("/api/sources/health")
+def source_health():
+    now = datetime.now(timezone.utc)
+    result = []
+    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
+        row = dict(SOURCE_HEALTH.get(name) or {"source":name,"source_url":url,"observed_at":None,"fetched_at":None,"status":"unconfigured" if name=="AIS provider" and not url else "unknown","confidence":"none","count":None,"detail":"لم يُسجل اتصال بعد"})
+        fetched = row.get("fetched_at")
+        if fetched:
+            try:
+                age = (now-datetime.fromisoformat(fetched.replace("Z","+00:00"))).total_seconds()
+                row["age_seconds"] = max(0,int(age))
+                if age > ttl and row["status"]=="online": row["status"]="stale"
+            except Exception: row["age_seconds"] = None
+        else: row["age_seconds"] = None
+        row["max_age_seconds"] = ttl
+        result.append(row)
+    return {"sources":result,"fetched_at":now.isoformat()}
+
+@app.get("/api/live/aircraft/stream")
+async def aircraft_sse(lat: float=24, lon: float=45, radius: int=150):
+    async def events():
+        while True:
+            try:
+                payload = await live_aircraft(lat=lat,lon=lon,radius=radius)
+                fetched = datetime.now(timezone.utc).isoformat()
+                normalized = {"source":"ADSB.lol","source_url":payload.get("source_url"),"observed_at":payload.get("updated_at"),"fetched_at":fetched,"status":"online","confidence":"source-reported","count":payload.get("count",0),"data":payload}
+                record_source_health("ADSB.lol",normalized["source_url"],"online",normalized["confidence"],normalized["observed_at"],fetched,normalized["count"])
+                yield "data: "+json.dumps(normalized,ensure_ascii=False)+"\n\n"
+            except Exception as exc:
+                record_source_health("ADSB.lol","https://www.adsb.lol/docs/open-data/api","offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc))
+                yield "event: source_error\ndata: "+json.dumps({"source":"ADSB.lol","status":"offline","detail":"مصدر الطيران غير متاح"},ensure_ascii=False)+"\n\n"
+            await asyncio.sleep(20)
+    return StreamingResponse(events(),media_type="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+
+@app.websocket("/ws/ais")
+async def ais_websocket(websocket: WebSocket):
+    await websocket.accept()
+    upstream_url=os.getenv("AIS_UPSTREAM_WS_URL","").strip()
+    api_key=os.getenv("AIS_API_KEY","").strip()
+    if not upstream_url:
+        await websocket.send_json({"source":"AIS","status":"unconfigured","confidence":"none","detail":"AIS_UPSTREAM_WS_URL وAIS_API_KEY غير مضبوطين في إعدادات الخادم"})
+        await websocket.close(code=1013)
+        return
+    try:
+        import websockets
+        headers={"Authorization":f"Bearer {api_key}"} if api_key else {}
+        async with websockets.connect(upstream_url,additional_headers=headers,open_timeout=12,ping_interval=20,ping_timeout=20) as upstream:
+            record_source_health("AIS provider",upstream_url,"online","provider-reported",fetched_at=datetime.now(timezone.utc).isoformat())
+            async for message in upstream:
+                fetched=datetime.now(timezone.utc).isoformat()
+                try:
+                    parsed=json.loads(message)
+                    observed=(parsed.get("timestamp") or parsed.get("observed_at")) if isinstance(parsed,dict) else None
+                except Exception: parsed,observed=message,None
+                await websocket.send_json({"source":"AIS provider","source_url":upstream_url,"observed_at":observed,"fetched_at":fetched,"status":"online","confidence":"provider-reported","data":parsed})
+    except WebSocketDisconnect: return
+    except Exception as exc:
+        record_source_health("AIS provider",upstream_url,"offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc))
+        try:
+            await websocket.send_json({"source":"AIS provider","status":"offline","confidence":"none","detail":"تعذر الاتصال بمزود AIS"})
+            await websocket.close(code=1011)
+        except Exception: pass
 
 # ===== NASA EONET public natural-events feed =====
 EONET_CACHE = {"expires": 0, "payload": None}
