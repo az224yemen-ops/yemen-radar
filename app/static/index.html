@@ -486,13 +486,20 @@ loadReal();setInterval(loadReal,60000);
 (function(){
  document.addEventListener("click",function(ev){
   var btn=ev.target.closest("[data-tool]");if(!btn)return;
-  var kind=btn.getAttribute("data-tool"),target=null;
-  if(kind==="flight")target=document.getElementById("yrAdsbToggle");
-  if(kind==="marine")target=document.getElementById("yrMarineToggle");
-  if(kind==="hazards")target=document.getElementById("yrEonetToggle");
-  if(kind==="space"){var sat=document.getElementById("satToggle");if(sat){sat.click();btn.classList.toggle("active");}return;}
-  if(target){target.checked=!target.checked;target.dispatchEvent(new Event("change",{bubbles:true}));btn.classList.toggle("active",target.checked);}
-  else if(kind==="marine"){var s=document.getElementById("yrDeckMarine");if(s)s.textContent="لا توجد وصلة AIS مرخّصة بعد";}
+  var kind=btn.getAttribute("data-tool");
+  if(kind==="flight"||kind==="marine"){
+   window.location.href="/static/tracking.html?layer="+encodeURIComponent(kind);
+   return;
+  }
+  if(kind==="hazards"){
+   var target=document.getElementById("yrEonetToggle");
+   if(target){target.checked=!target.checked;target.dispatchEvent(new Event("change",{bubbles:true}));btn.classList.toggle("active",target.checked);}
+   return;
+  }
+  if(kind==="space"){
+   var sat=document.getElementById("satToggle");
+   if(sat){sat.click();btn.classList.toggle("active");}
+  }
  });
  setInterval(function(){
   var flight=document.getElementById("yrAdsbStatus"),marine=document.getElementById("yrMarineStatus"),haz=document.getElementById("yrEonetStatus");
