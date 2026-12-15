@@ -157,6 +157,58 @@ def geojson(s: Session = Depends(get_db)):
                                          "source_name": x.source_name, "published_at": x.published_at}})
     return {"type": "FeatureCollection", "features": feats}
 
+
+# ===== بيانات الطيران الحقيقية عبر وسيط الخادم =====
+AIRCRAFT_CACHE = {"key": None, "expires": 0, "payload": None}
+
+@app.get("/api/live/aircraft")
+async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(400, "إحداثيات غير صالحة")
+    if not (10 <= radius <= 250):
+        raise HTTPException(400, "نطاق الرصد يجب أن يكون بين 10 و250 ميلاً بحرياً")
+    key = (round(lat, 2), round(lon, 2), radius)
+    now = time.time()
+    if AIRCRAFT_CACHE["key"] == key and AIRCRAFT_CACHE["expires"] > now:
+        return AIRCRAFT_CACHE["payload"]
+    url = f"https://api.adsb.lol/v2/lat/{lat:.3f}/lon/{lon:.3f}/dist/{radius}"
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(url, headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
+            response.raise_for_status()
+            data = response.json()
+        aircraft = data.get("ac") or data.get("aircraft") or []
+        states = []
+        for item in aircraft:
+            try:
+                al = item.get("alt_baro")
+                if al == "ground" or al is None:
+                    al = item.get("alt_geom")
+                alt_m = float(al) * 0.3048 if isinstance(al, (int, float)) else None
+                gs = item.get("gs")
+                speed_ms = float(gs) * 0.514444 if isinstance(gs, (int, float)) else None
+                lon0, lat0 = item.get("lon"), item.get("lat")
+                if lon0 is None or lat0 is None:
+                    continue
+                states.append([
+                    item.get("hex", ""), item.get("flight", ""), None, None, None,
+                    float(lon0), float(lat0), alt_m, False, speed_ms,
+                    float(item.get("track") or 0)
+                ])
+            except (TypeError, ValueError):
+                continue
+        payload = {
+            "states": states, "count": len(states), "source": "ADSB.lol",
+            "source_url": "https://www.adsb.lol/docs/open-data/api",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "coverage_radius_nm": radius
+        }
+        AIRCRAFT_CACHE.update({"key": key, "expires": now + 25, "payload": payload})
+        return payload
+    except Exception as exc:
+        print("AIRCRAFT SOURCE ERROR:", repr(exc))
+        raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
+
 @app.get("/api/sources")
 def sources(s: Session = Depends(get_db)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
