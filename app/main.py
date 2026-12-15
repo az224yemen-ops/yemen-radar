@@ -346,7 +346,7 @@ async def live_webcams(limit: int = 50, offset: int = 0):
     try:
         async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
             response = await client.get("https://api.windy.com/webcams/api/v3/webcams",
-                params={"limit": limit, "offset": offset, "include": "categories,location,player,urls", "lang": "en"},
+                params={"limit": limit, "offset": offset, "include": "categories,images,location,player,urls", "lang": "en"},
                 headers={"x-windy-api-key": api_key, "Accept": "application/json", "User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
             response.raise_for_status(); data = response.json()
         rows = data if isinstance(data, list) else (data.get("webcams") or data.get("result", {}).get("webcams") or data.get("data") or [])
