@@ -52,25 +52,41 @@
   var layer=L.layerGroup(),enabled=false,busy=false;
   var host=document.getElementById("layersBox");if(!host)return;
   var panel=document.createElement("section");panel.className="yr-eonet-panel";
-  panel.innerHTML='<div class="yr-eonet-head"><b>🌋 الكوارث الطبيعية — NASA EONET</b><span id="yrEonetStatus">لم يتم التحديث بعد</span></div><div class="yr-eonet-actions"><label><input id="yrEonetToggle" type="checkbox"> إظهار الأحداث</label><button id="yrEonetRefresh" type="button">تحديث</button></div><small>المصدر: <a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EONET</a> · أحداث طبيعية منشورة علناً؛ المواقع كما يوفرها المصدر.</small>';
+  panel.innerHTML='<div class="yr-eonet-head"><b>🌋 الكوارث الطبيعية — NASA EONET</b><span id="yrEonetStatus">لم يتم التحديث بعد</span></div><div class="yr-eonet-actions"><label><input id="yrEonetToggle" type="checkbox"> إظهار الأحداث</label><button id="yrEonetRefresh" type="button">تحديث</button></div><div class="yr-eonet-filters"><label>النوع <select id="yrEonetCategory"><option value="">كل الأنواع</option></select></label><label>الفترة <select id="yrEonetPeriod"><option value="all">كل الفترات</option><option value="1">24 ساعة</option><option value="7">7 أيام</option><option value="30">30 يوماً</option></select></label></div><small>المصدر: <a href="https://eonet.gsfc.nasa.gov/" target="_blank" rel="noopener">NASA EONET</a> · أحداث طبيعية منشورة علناً؛ المواقع كما يوفرها المصدر.</small>';
   host.appendChild(panel);
   var css=document.createElement("style");
-  css.textContent="#layersBox .yr-eonet-panel{margin-top:7px;padding:8px;border:1px solid #31513f;border-radius:6px;background:#091a18;color:#cfe3f5;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-eonet-head{display:flex;gap:8px;justify-content:space-between;align-items:center;color:#8de0ae}#layersBox #yrEonetStatus{font-size:9px;color:#9fb5aa}#layersBox .yr-eonet-actions{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#layersBox .yr-eonet-actions label{display:flex;gap:5px;align-items:center}#layersBox .yr-eonet-actions button{background:#122b25;border:1px solid #37604a;color:#d7eee0;border-radius:4px;padding:3px 8px}#layersBox .yr-eonet-panel small{color:#9bb4a7}#layersBox .yr-eonet-panel a{color:#8de0ae}";
+  css.textContent="#layersBox .yr-eonet-panel{margin-top:7px;padding:8px;border:1px solid #31513f;border-radius:6px;background:#091a18;color:#cfe3f5;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-eonet-head{display:flex;gap:8px;justify-content:space-between;align-items:center;color:#8de0ae}#layersBox #yrEonetStatus{font-size:9px;color:#9fb5aa}#layersBox .yr-eonet-actions{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#layersBox .yr-eonet-actions label{display:flex;gap:5px;align-items:center}#layersBox .yr-eonet-actions button{background:#122b25;border:1px solid #37604a;color:#d7eee0;border-radius:4px;padding:3px 8px}#layersBox .yr-eonet-filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}#layersBox .yr-eonet-filters label{display:flex;flex-direction:column;gap:3px;color:#9bb4a7;font-size:10px}#layersBox .yr-eonet-filters select{min-width:0;width:100%;background:#10251f;color:#d7eee0;border:1px solid #37604a;border-radius:4px;padding:4px;font-size:10px}#layersBox .yr-eonet-panel small{color:#9bb4a7}#layersBox .yr-eonet-panel a{color:#8de0ae}";
   document.head.appendChild(css);
+  var allEvents=[];
   function status(t){var el=document.getElementById("yrEonetStatus");if(el)el.textContent=t;}
   function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function drawEvents(){
+    layer.clearLayers();
+    var category=document.getElementById("yrEonetCategory").value;
+    var days=document.getElementById("yrEonetPeriod").value;
+    var cutoff=days==="all"?0:Date.now()-Number(days)*86400000,shown=0;
+    allEvents.forEach(function(e){
+      var date=Date.parse(e.date||"");
+      if(category&&e.category!==category)return;
+      if(cutoff&&(!Number.isFinite(date)||date<cutoff))return;
+      var lat=Number(e.latitude),lon=Number(e.longitude);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+      var html='<div class="popup-card"><b>'+esc(e.title)+'</b><br>النوع: '+esc(e.category)+'<br>تاريخ المصدر: '+esc(e.date||"غير متاح")+'<br><small>NASA EONET · إحداثيات الحدث كما وردت في المصدر</small>'+(e.source_url?'<br><a href="'+esc(e.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر الأصلي ↗</a>':"")+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">سجل الحدث ↗</a>':"")+'</div>';
+      L.circleMarker([lat,lon],{radius:6,color:"#78d69a",weight:2,fillColor:"#276b49",fillOpacity:.9}).bindPopup(html).addTo(layer);shown++;
+    });
+    if(enabled)layer.addTo(map);
+    status(shown+" من "+allEvents.length+" حدثاً · حسب التصفية");
+  }
   async function refresh(){
     if(busy)return;busy=true;status("جارٍ جلب بيانات NASA…");
     try{
       var r=await fetch("/api/live/earth-events",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
-      var data=await r.json(),events=data.events||[];layer.clearLayers();
-      events.forEach(function(e){
-        var lat=Number(e.latitude),lon=Number(e.longitude);
-        if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
-        var html='<div class="popup-card"><b>'+esc(e.title)+'</b><br>النوع: '+esc(e.category)+'<br>تاريخ المصدر: '+esc(e.date||"غير متاح")+'<br><small>NASA EONET · إحداثيات الحدث كما وردت في المصدر</small>'+(e.url?'<br><a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">سجل الحدث ↗</a>':"")+'</div>';
-        L.circleMarker([lat,lon],{radius:6,color:"#78d69a",weight:2,fillColor:"#276b49",fillOpacity:.9}).bindPopup(html).addTo(layer);
-      });
-      if(enabled)layer.addTo(map);
+      var data=await r.json(),events=data.events||[];allEvents=events;
+      var select=document.getElementById("yrEonetCategory"),previous=select.value;
+      var categories=Array.from(new Set(events.map(function(e){return e.category||"حدث طبيعي";}))).sort();
+      select.innerHTML='<option value="">كل الأنواع</option>'+categories.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join('');
+      if(categories.indexOf(previous)>=0)select.value=previous;
+      drawEvents();
       var stamp=data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"";
       status(events.length+" حدثاً · "+(data.cached?"مخزن مؤقتاً":"تحديث من NASA")+" · "+stamp+(data.stale?" · آخر نسخة متاحة":""));
     }catch(err){status("المصدر غير متاح؛ لا توجد بيانات جديدة.");}
@@ -78,5 +94,7 @@
   }
   document.getElementById("yrEonetToggle").addEventListener("change",function(e){enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
   document.getElementById("yrEonetRefresh").addEventListener("click",refresh);
+  document.getElementById("yrEonetCategory").addEventListener("change",drawEvents);
+  document.getElementById("yrEonetPeriod").addEventListener("change",drawEvents);
   refresh();setInterval(refresh,900000);
 })();
