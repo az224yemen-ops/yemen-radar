@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#05090f">
+  <meta name="theme-color" content="#091522">
   <title>إدارة مرصد اليمن | YR Admin</title>
-  <link rel="stylesheet" href="/static/style.css?v=yosin-identity-1">
+  <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     .guest .admin-only{display:none!important}
     .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
-    #login{position:fixed;inset:0;z-index:9999;background:#05090f;display:flex;align-items:center;justify-content:center}
-    .login-box{background:#0b1420;border:1px solid #1e3a52;border-radius:12px;padding:28px;width:320px}
+    #login{position:fixed;inset:0;z-index:9999;background:#091522;display:flex;align-items:center;justify-content:center}
+    .login-box{background:#0e1528;border:1px solid #26345a;border-radius:12px;padding:28px;width:320px}
     .login-box label{display:block;margin-bottom:10px;font-size:12px}
-    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #1e3a52;background:#08121e;color:#cfe3f5}
-    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#00e5c3;color:#04131b;font-weight:800;cursor:pointer}
+    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #26345a;background:#0b1122;color:#dbe4f5}
+    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#f5b942;color:#0a0f1c;font-weight:800;cursor:pointer}
   </style>
 </head>
 <body>
 
 <div id="login">
-  <form id="loginForm" class="login-box" action="/api/login" method="post">
-    <div style="font-size:22px;font-weight:800;color:#00e5ff;margin-bottom:6px">YR · مرصد اليمن</div>
+  <form id="loginForm" class="login-box">
+    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">YR · مرصد اليمن</div>
     <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">لوحة الإدارة — YEMEN RADAR ADMIN</div>
     <label>اسم المستخدم
       <input name="username" required autocomplete="username">
@@ -119,9 +119,7 @@
           <button id="newEvent">＋ إضافة حدث</button>
         </div>
         <div class="toolbar">
-          <input id="search" placeholder="ابحث في العنوان أو الدولة أو المصدر...">
-          <select id="eventCategory"><option value="">كل التصنيفات</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select>
-          <select id="eventStatus"><option value="">كل الحالات</option><option>قيد المراجعة</option><option>مؤكد جزئياً</option><option>مؤكد من مصادر متعددة</option><option>مرفوض</option><option>مؤرشف</option></select>
+          <input id="search" placeholder="ابحث في الأحداث...">
           <a href="/api/export.csv">تصدير CSV</a>
         </div>
         <div id="eventTable" class="table"></div>
@@ -169,13 +167,6 @@
         <div class="page-heading">
           <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
         </div>
-        <div class="stats">
-          <article><span>إجمالي الادعاءات</span><strong id="verifyTotal">0</strong></article>
-          <article><span>غير محسوم</span><strong id="verifyPending">0</strong></article>
-          <article><span>صحيح / جزئي</span><strong id="verifyTrue">0</strong></article>
-          <article><span>مضلل / زائف</span><strong id="verifyFalse">0</strong></article>
-        </div>
-        <div class="toolbar"><input id="verifySearch" placeholder="ابحث في الادعاءات والأدلة..."><select id="verifyVerdict"><option value="">كل الأحكام</option><option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option><option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option></select></div>
         <form id="verifyForm" class="form">
           <label>الادعاء<textarea name="claim" required></textarea></label>
           <label>الحكم
@@ -237,24 +228,13 @@
         <div class="page-heading">
           <div><small class="eyebrow">ANALYSIS ROOM</small><h1>مركز التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div>
         </div>
-        <div class="stats">
-          <article><span>الأحداث المسجلة</span><strong id="analysisEvents">0</strong></article>
-          <article><span>دول / مواقع مذكورة</span><strong id="analysisPlaces">0</strong></article>
-          <article><span>أحداث بإحداثيات</span><strong id="analysisMapped">0</strong></article>
-          <article><span>ادعاءات غير محسومة</span><strong id="analysisOpenClaims">0</strong></article>
-        </div>
-        <div class="cards">
-          <article class="panel"><h3>توزيع الأحداث حسب التصنيف</h3><div id="categoryChart"></div></article>
-          <article class="panel"><h3>أكثر الدول وروداً</h3><div id="countryChart"></div></article>
-          <article class="panel"><h3>حالة التحقق</h3><div id="verdictChart"></div></article>
-        </div>
         <div class="panel">
-          <h3>إطار التحليل المنهجي</h3>
+          <h3>إطار التحليل</h3>
           <ol>
-            <li>الوقائع المؤكدة ومصادرها وتواريخها.</li>
-            <li>الادعاءات التي لم تُحسم والأدلة الناقصة.</li>
-            <li>التفسيرات والفرضيات البديلة ومؤشرات كل فرضية.</li>
-            <li>فجوات المعلومات والتحيزات والقيود.</li>
+            <li>الوقائع المؤكدة ومصادرها.</li>
+            <li>الادعاءات التي لم تُحسم.</li>
+            <li>التفسيرات والفرضيات البديلة.</li>
+            <li>فجوات المعلومات والقيود.</li>
             <li>الاستنتاج ومستوى الثقة ومبرراته.</li>
           </ol>
         </div>
@@ -286,7 +266,7 @@
 <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js?v=yosin-identity-1"></script>
+<script src="/static/app.js"></script>
 
 </body>
 </html>
