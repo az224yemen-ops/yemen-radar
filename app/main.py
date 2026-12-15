@@ -319,6 +319,94 @@ async def live_ais(provider: str="digitraffic"):
         raise HTTPException(502,"تعذر الوصول إلى Digitraffic؛ لم تُعرض مواقع سفن تقديرية")
 
 
+# ===== MyShipTracking regional AIS provider =====
+MYSHIPTRACKING_CACHE = {}
+MYSHIPTRACKING_AREAS = {
+    "gulf_aden": {"name":"خليج عدن وباب المندب","minlon":42.0,"maxlon":54.0,"minlat":8.0,"maxlat":16.5},
+    "red_sea": {"name":"البحر الأحمر","minlon":32.0,"maxlon":44.5,"minlat":12.0,"maxlat":30.0},
+    "arabian_sea": {"name":"بحر العرب","minlon":48.0,"maxlon":62.0,"minlat":8.0,"maxlat":25.0},
+    "oman_gulf": {"name":"خليج عُمان","minlon":54.0,"maxlon":62.0,"minlat":20.0,"maxlat":27.5},
+}
+
+@app.get("/api/live/ais/myshiptracking")
+async def live_ais_myshiptracking(area: str = "gulf_aden"):
+    api_key = os.getenv("MYSHIPTRACKING_API_KEY", "").strip()
+    if not api_key:
+        return {"provider":"MyShipTracking","status":"unconfigured","requires_key":True,
+                "message":"أضف MYSHIPTRACKING_API_KEY إلى متغيرات بيئة Render ثم أعد النشر.",
+                "area":area,"count":0,"vessels":[]}
+    area = area.strip().lower()
+    zone = MYSHIPTRACKING_AREAS.get(area)
+    if not zone:
+        raise HTTPException(400, "نطاق بحري غير معروف")
+    now = time.time()
+    cached = MYSHIPTRACKING_CACHE.get(area)
+    if cached and cached["expires"] > now:
+        payload = dict(cached["payload"]); payload["cached"] = True
+        return payload
+    params = {
+        "minlon": zone["minlon"], "maxlon": zone["maxlon"],
+        "minlat": zone["minlat"], "maxlat": zone["maxlat"],
+        "response": "simple", "minutesBack": 60
+    }
+    try:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+            response = await client.get(
+                "https://api.myshiptracking.com/api/v2/vessel/zone",
+                params=params,
+                headers={"Authorization": f"Bearer {api_key}", "Accept":"application/json"}
+            )
+            response.raise_for_status()
+            data = response.json()
+        if data.get("status") != "success":
+            raise RuntimeError(data.get("message") or data.get("code") or "مزود AIS أعاد استجابة غير ناجحة")
+        vessels = []
+        for item in data.get("data") or []:
+            try:
+                lat, lon = float(item.get("lat")), float(item.get("lng"))
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    continue
+            except (TypeError, ValueError):
+                continue
+            vessels.append({
+                "mmsi": str(item.get("mmsi") or ""),
+                "imo": item.get("imo"),
+                "name": item.get("vessel_name") or "اسم غير متاح",
+                "vessel_type": item.get("vtype"),
+                "latitude": lat, "longitude": lon,
+                "speed_knots": item.get("speed"),
+                "course_degrees": item.get("course"),
+                "navigation_status": item.get("nav_status"),
+                "observed_at": item.get("received")
+            })
+        fetched = datetime.now(timezone.utc).isoformat()
+        observed = max((v["observed_at"] for v in vessels if v.get("observed_at")), default=None)
+        payload = {
+            "provider":"MyShipTracking","source":"MyShipTracking AIS API",
+            "source_url":"https://api.myshiptracking.com/docs/vessels-in-zone",
+            "coverage":zone["name"],"area":area,"status":"online",
+            "confidence":"terrestrial-AIS-provider","license":"وفق شروط حساب MyShipTracking",
+            "attribution":"Source: MyShipTracking AIS API",
+            "observed_at":observed,"fetched_at":fetched,
+            "count":len(vessels),"vessels":vessels,"cached":False,
+            "credit_charged":response.headers.get("X-Credit-Charged")
+        }
+        MYSHIPTRACKING_CACHE[area] = {"expires":now+45,"payload":payload}
+        record_source_health("MyShipTracking", payload["source_url"], "online" if vessels else "stale",
+                             "terrestrial-AIS-provider" if vessels else "none",
+                             observed, fetched, len(vessels),
+                             None if vessels else "لا توجد مواقع سفن حديثة ضمن هذا النطاق خلال آخر 60 دقيقة")
+        return payload
+    except Exception as exc:
+        print("MYSHIPTRACKING AIS ERROR:", repr(exc))
+        record_source_health("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",
+                             "offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc)[:300])
+        if cached:
+            stale = dict(cached["payload"]); stale["cached"] = True; stale["status"] = "stale"
+            return stale
+        raise HTTPException(502, "تعذر جلب بيانات MyShipTracking: " + str(exc)[:180])
+
+
 # ===== Unified source health and normalized live feeds =====
 SOURCE_HEALTH = {}
 def record_source_health(source, source_url, status, confidence, observed_at=None, fetched_at=None, count=None, detail=None):
@@ -328,7 +416,7 @@ def record_source_health(source, source_url, status, confidence, observed_at=Non
 def source_health():
     now = datetime.now(timezone.utc)
     result = []
-    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
+    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
         row = dict(SOURCE_HEALTH.get(name) or {"source":name,"source_url":url,"observed_at":None,"fetched_at":None,"status":"unconfigured" if name=="AIS provider" and not url else "unknown","confidence":"none","count":None,"detail":"لم يُسجل اتصال بعد"})
         fetched = row.get("fetched_at")
         if fetched:
