@@ -306,18 +306,11 @@ async def diagnose_adsb_connection(user: str = Depends(admin)):
     }
 
 
-MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
-
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    ua = (request.headers.get("user-agent") or "").lower()
-    # Explicit view selector also works when a mobile browser requests "Desktop site".
-    requested_view = (request.query_params.get("view") or "").lower()
-    force_mobile = requested_view == "mobile"
-    force_desktop = requested_view == "desktop"
-    use_mobile = force_mobile or (not force_desktop and any(k in ua for k in MOBILE_AGENTS))
-    f = "app/static/mobile.html" if use_mobile else "app/static/index.html"
-    return Path(f).read_text(encoding="utf8")
+    # One responsive interface for desktop and mobile. Keep the old mobile file
+    # in the repository as a rollback reference; do not route users to a second UI.
+    return Path("app/static/index.html").read_text(encoding="utf8")
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(): return Path("app/static/admin.html").read_text(encoding="utf8")
