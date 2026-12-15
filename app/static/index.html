@@ -358,6 +358,19 @@ function addEvent(type,title,desc){
   box.prepend(e); while(box.children.length>40)box.lastChild.remove();
 }
 
+
+/* Top-bar mode control: filter the real feed without generating any synthetic events. */
+function setMode(button, mode){
+  document.querySelectorAll('#topbar .tb-btn').forEach(function(b){b.classList.toggle('active',b===button);});
+  if(mode==='all'){
+    document.getElementById('timeFilter').value='24';
+    document.getElementById('regionFilter').value='';
+    document.getElementById('categoryFilter').value='';
+    if(typeof renderEventMap==='function')renderEventMap();
+    document.getElementById('status').textContent='● العرض الشامل · سجلات المرصد ومصادر البيانات المتاحة';
+  }
+}
+
 /* ==== شريط الأخبار: عناوين قاعدة المرصد فقط ==== */
 async function refreshNewsTicker(){
   const target=document.getElementById('tickerIn');
