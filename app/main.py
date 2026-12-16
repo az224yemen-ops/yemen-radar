@@ -315,7 +315,7 @@ OPENWATERS_MAX_VESSELS = 5000
 OPENWATERS_STALE_SECONDS = 120
 OPENWATERS_STATE = {
     "connected": False, "connecting": False, "last_message_at": None,
-    "last_error": None, "limits": {}, "role": None, "vessels": {}
+    "last_error": None, "last_control_type": None, "last_control_at": None, "welcome_received": False, "limits": {}, "role": None, "vessels": {}
 }
 
 def normalize_openwaters_event(event):
@@ -359,7 +359,10 @@ async def openwaters_ais_loop():
                         continue
                     if not isinstance(event, dict):
                         continue
+                    OPENWATERS_STATE["last_control_type"] = event.get("type")
+                    OPENWATERS_STATE["last_control_at"] = datetime.now(timezone.utc).isoformat()
                     if event.get("type") == "welcome":
+                        OPENWATERS_STATE["welcome_received"] = True
                         OPENWATERS_STATE["limits"] = event.get("limits") or {}
                         OPENWATERS_STATE["role"] = event.get("role")
                         print("OPENWATERS AIS WELCOME:", json.dumps({
@@ -431,8 +434,52 @@ def live_ais_openwaters():
         "bbox": OPENWATERS_BBOX, "count": len(vessels), "vessels": vessels,
         "last_message_at": last_message, "age_seconds": age,
         "last_error": OPENWATERS_STATE["last_error"],
+        "welcome_received": OPENWATERS_STATE["welcome_received"],
+        "last_control_type": OPENWATERS_STATE["last_control_type"],
+        "last_control_at": OPENWATERS_STATE["last_control_at"],
+        "limits": OPENWATERS_STATE["limits"], "role": OPENWATERS_STATE["role"],
         "cached": True, "license_note": "تحقق من شروط الترخيص والاستخدام قبل النشر العام."
     }
+
+
+@app.get("/api/live/ais/openwaters/snapshot")
+async def live_ais_openwaters_snapshot():
+    params = {"bbox": "10,42,18,50"}
+    headers = {"Accept": "application/geo+json, application/json",
+               "User-Agent": "Yemen-Radar/1.0 (https://yemen-radar.onrender.com)"}
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
+            response.raise_for_status()
+            data = response.json()
+        vessels = []
+        for feature in data.get("features", []) if isinstance(data, dict) else []:
+            geometry = feature.get("geometry") or {}
+            props = feature.get("properties") or {}
+            coords = geometry.get("coordinates") or []
+            if geometry.get("type") != "Point" or len(coords) < 2:
+                continue
+            try:
+                lon, lat = float(coords[0]), float(coords[1])
+            except (TypeError, ValueError):
+                continue
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            vessels.append({
+                "mmsi": str(props.get("mmsi") or feature.get("id") or ""),
+                "name": props.get("name"), "latitude": lat, "longitude": lon,
+                "observed_at": props.get("seen") or props.get("time"),
+                "source": props.get("source") or "Open Waters AIS",
+                "speed_knots": props.get("sog"), "course_degrees": props.get("cog"),
+                "kind": props.get("kind"), "station": props.get("station")
+            })
+        return {"provider": "openwaters", "mode": "http_snapshot", "status": "online",
+                "bbox": OPENWATERS_BBOX, "count": len(vessels), "vessels": vessels,
+                "truncated": data.get("truncated", False) if isinstance(data, dict) else False,
+                "source_url": "https://ais.openwaters.io/v1/vessels"}
+    except Exception as exc:
+        print("OPENWATERS SNAPSHOT ERROR:", repr(exc))
+        raise HTTPException(502, "تعذر جلب لقطة السفن من Open Waters: " + str(exc)[:250])
 
 
 @app.get("/api/live/ais/providers")
