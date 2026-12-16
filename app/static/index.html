@@ -394,7 +394,27 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
 (()=> {
  const $=id=>document.getElementById(id), layer=L.layerGroup(); let vessels=[],enabled=!!$('layerMarine')?.checked,lastPayload=null;
  const areaNames={gulf_aden:'خليج عدن وباب المندب',red_sea:'البحر الأحمر',arabian_sea:'بحر العرب',oman_gulf:'خليج عُمان'};
- function popup(v,p){return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(v.mmsi||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small></div>';}
+ const trackLayer=L.layerGroup().addTo(map);
+ function popup(v,p){
+  const mmsi=String(v.mmsi||'').replace(/\\D/g,'');
+  return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(mmsi||'—')+'<br>IMO: '+safeText(v.imo||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>حالة الملاحة: '+safeText(v.navigation_status??'—')+'<br>الموقع: '+Number(v.latitude).toFixed(5)+', '+Number(v.longitude).toFixed(5)+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small><br>'+(mmsi.length===9?'<button type="button" onclick="window.yrLoadVesselTrack(\\''+mmsi+'\\',\\''+safeText(v.name||'السفينة')+'\\')">عرض المسار التاريخي</button>':'<small>لا يتوفر MMSI صالح لطلب المسار.</small>')+'</div>';
+ }
+ window.yrLoadVesselTrack=async function(mmsi,name){
+  if(!/^\\d{9}$/.test(String(mmsi)))return;
+  trackLayer.clearLayers();
+  $('marinePanelStatus').textContent='جارٍ طلب المسار التاريخي للسفينة '+mmsi+'…';
+  try{
+   const result=await sourceJson('/api/live/ais/myshiptracking/track?mmsi='+encodeURIComponent(mmsi)+'&days=1&timegroup=15');
+   const pts=(result.points||[]).filter(p=>Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude)));
+   if(!pts.length){$('marinePanelStatus').textContent=result.message||'لا توجد نقاط مسار متاحة لهذه السفينة.';return;}
+   const latlngs=pts.map(p=>[Number(p.latitude),Number(p.longitude)]);
+   L.polyline(latlngs,{color:'#ffb84d',weight:3,opacity:.9,dashArray:'7 6'}).addTo(trackLayer);
+   L.circleMarker(latlngs[0],{radius:6,color:'#fff',fillColor:'#20c997',fillOpacity:1}).bindPopup('بداية السجل: '+safeText(pts[0].observed_at||'غير متاح')).addTo(trackLayer);
+   L.circleMarker(latlngs[latlngs.length-1],{radius:7,color:'#fff',fillColor:'#ff9f43',fillOpacity:1}).bindPopup('آخر نقطة: '+safeText(pts[pts.length-1].observed_at||'غير متاح')).addTo(trackLayer);
+   const bounds=L.latLngBounds(latlngs);map.fitBounds(bounds.pad(.2),{maxZoom:10});
+   $('marinePanelStatus').textContent='المسار التاريخي لـ '+safeText(name)+' · '+pts.length+' نقطة · فترة يوم واحد · '+(result.credit_charged==null?'الرصيد غير معلن':'الرصيد المستهلك '+result.credit_charged);
+  }catch(err){$('marinePanelStatus').textContent='تعذر جلب المسار التاريخي: '+(err.message||'خطأ اتصال');}
+ };
  function draw(){
   layer.clearLayers();
   const valid=vessels.filter(v=>Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))&&Math.abs(Number(v.latitude))<=90&&Math.abs(Number(v.longitude))<=180);
