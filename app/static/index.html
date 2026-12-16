@@ -397,9 +397,11 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
  const trackLayer=L.layerGroup().addTo(map);
  function popup(v,p){
   const mmsi=String(v.mmsi||'').replace(/\\D/g,'');
-  return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(mmsi||'—')+'<br>IMO: '+safeText(v.imo||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>حالة الملاحة: '+safeText(v.navigation_status??'—')+'<br>الموقع: '+Number(v.latitude).toFixed(5)+', '+Number(v.longitude).toFixed(5)+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small><br>'+(mmsi.length===9?'<button type="button" onclick="window.yrLoadVesselTrack(\\''+mmsi+'\\',\\''+safeText(v.name||'السفينة')+'\\')">عرض المسار التاريخي</button>':'<small>لا يتوفر MMSI صالح لطلب المسار.</small>')+'</div>';
+  return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(mmsi||'—')+'<br>IMO: '+safeText(v.imo||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>حالة الملاحة: '+safeText(v.navigation_status??'—')+'<br>الموقع: '+Number(v.latitude).toFixed(5)+', '+Number(v.longitude).toFixed(5)+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small><br>'+(mmsi.length===9?'<button type="button" onclick="window.yrLoadVesselTrack(\\''+mmsi+'\\')">عرض المسار التاريخي</button>':'<small>لا يتوفر MMSI صالح لطلب المسار.</small>')+'</div>';
  }
- window.yrLoadVesselTrack=async function(mmsi,name){
+ window.yrLoadVesselTrack=async function(mmsi){
+  const vessel=vessels.find(v=>String(v.mmsi||'').replace(/\\D/g,'')===String(mmsi));
+  const name=vessel?.name||mmsi;
   if(!/^\\d{9}$/.test(String(mmsi)))return;
   trackLayer.clearLayers();
   $('marinePanelStatus').textContent='جارٍ طلب المسار التاريخي للسفينة '+mmsi+'…';
