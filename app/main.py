@@ -340,6 +340,9 @@ async def live_ais(provider: str="digitraffic"):
 
 # ===== MyShipTracking regional AIS provider =====
 MYSHIPTRACKING_CACHE = {}
+# Stop repeated billable requests after provider payment/credit rejection.
+MYSHIPTRACKING_PAYMENT_BLOCKED_UNTIL = {}
+MYSHIPTRACKING_PAYMENT_COOLDOWN = 6 * 60 * 60
 MYSHIPTRACKING_AREAS = {
     "gulf_aden": {"name":"خليج عدن وباب المندب","minlon":42.0,"maxlon":54.0,"minlat":8.0,"maxlat":16.5},
     "red_sea": {"name":"البحر الأحمر","minlon":32.0,"maxlon":44.5,"minlat":12.0,"maxlat":30.0},
@@ -364,6 +367,13 @@ async def live_ais_myshiptracking(area: str = "gulf_aden"):
     if cached and cached["expires"] > now:
         payload = dict(cached["payload"]); payload["cached"] = True
         return payload
+    blocked_until = MYSHIPTRACKING_PAYMENT_BLOCKED_UNTIL.get(area, 0)
+    if blocked_until > now:
+        return {"provider":"MyShipTracking","source":"MyShipTracking AIS API",
+                "status":"payment_required","requires_payment":True,"area":area,
+                "coverage":zone["name"],"count":0,"vessels":[],"cached":False,
+                "retry_after_seconds":int(blocked_until-now),
+                "message":"مزود MyShipTracking رفض الطلب برمز 402؛ أوقفنا إعادة المحاولة مؤقتاً لتجنب طلبات مدفوعة متكررة. تحقق من الرصيد أو الخطة في حساب المزود."}
     params = {
         "minlon": zone["minlon"], "maxlon": zone["maxlon"],
         "minlat": zone["minlat"], "maxlat": zone["maxlat"],
@@ -417,6 +427,28 @@ async def live_ais_myshiptracking(area: str = "gulf_aden"):
                              observed, fetched, len(vessels),
                              None if vessels else "لا توجد مواقع سفن حديثة ضمن هذا النطاق خلال آخر 60 دقيقة")
         return payload
+    except httpx.HTTPStatusError as exc:
+        status_code = exc.response.status_code
+        detail = "MyShipTracking أعاد 402 Payment Required؛ تحقق من رصيد الحساب أو صلاحية الخطة."
+        print("MYSHIPTRACKING AIS HTTP ERROR:", status_code, str(exc)[:300])
+        if status_code == 402:
+            MYSHIPTRACKING_PAYMENT_BLOCKED_UNTIL[area] = time.time() + MYSHIPTRACKING_PAYMENT_COOLDOWN
+            record_source_health("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",
+                                 "payment_required","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=detail)
+            if cached:
+                stale = dict(cached["payload"]); stale["cached"] = True; stale["status"] = "stale"
+                stale["provider_error"] = "402 Payment Required"
+                return stale
+            return {"provider":"MyShipTracking","source":"MyShipTracking AIS API",
+                    "status":"payment_required","requires_payment":True,"area":area,
+                    "coverage":zone["name"],"count":0,"vessels":[],"cached":False,
+                    "retry_after_seconds":MYSHIPTRACKING_PAYMENT_COOLDOWN,"message":detail}
+        record_source_health("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",
+                             "offline","none",fetched_at=datetime.now(timezone.utc).isoformat(),detail=str(exc)[:300])
+        if cached:
+            stale = dict(cached["payload"]); stale["cached"] = True; stale["status"] = "stale"
+            return stale
+        raise HTTPException(502, "تعذر جلب بيانات MyShipTracking: " + str(exc)[:180])
     except Exception as exc:
         print("MYSHIPTRACKING AIS ERROR:", repr(exc))
         record_source_health("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",
