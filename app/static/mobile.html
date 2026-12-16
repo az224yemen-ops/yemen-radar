@@ -29,14 +29,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 .chip.active{border-color:var(--cyan);color:var(--cyan);background:#0b2939}
 #mapTitle{position:absolute;z-index:600;top:111px;right:11px;background:#071827df;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:10px;color:#d4e5ef;pointer-events:none}
 #mapTitle b{color:var(--gold);font-size:11px}
-#mapTools{position:absolute;z-index:700;left:11px;top:112px;display:flex;flex-direction:column;gap:8px}
+#mapTools{position:absolute;z-index:850;right:11px;left:auto;top:178px;display:flex;flex-direction:column;gap:8px}
 .mapTool{width:42px;height:42px;border:1px solid var(--line);border-radius:13px;background:#0a1c2deF;color:var(--cyan);font-size:19px;box-shadow:0 4px 14px #0005}
-#bottomNav{position:absolute;z-index:1100;bottom:0;left:0;right:0;padding:5px 4px calc(5px + env(safe-area-inset-bottom));height:68px;display:flex;background:#071321f5;border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+#bottomNav{position:absolute;z-index:1200;bottom:0;left:0;right:0;padding:5px 4px calc(5px + env(safe-area-inset-bottom));height:calc(68px + env(safe-area-inset-bottom));display:flex;background:#071321f5;border-top:1px solid var(--line);backdrop-filter:blur(12px);pointer-events:auto}
 #bottomNav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;font-size:10px}
 #bottomNav button .ico{font-size:20px;line-height:22px}
 #bottomNav button.active{color:var(--cyan)}
 #bottomNav button.active .ico{filter:drop-shadow(0 0 5px #45d9ee88)}
-#sheet{position:absolute;z-index:1000;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));height:min(56dvh,500px);max-height:calc(100dvh - 190px);background:#091827f7;border:1px solid #34536a;border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 35px #0008;transform:translateY(calc(100% + 20px));transition:transform .26s ease;display:flex;flex-direction:column;backdrop-filter:blur(16px)}
+#sheet{position:absolute;z-index:950;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));height:min(54dvh,470px);max-height:calc(100dvh - 210px);background:#091827f7;border:1px solid #34536a;border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 35px #0008;transform:translateY(calc(100% + 24px));transition:transform .26s ease;display:flex;flex-direction:column;backdrop-filter:blur(16px);pointer-events:auto}
 #sheet.open{transform:translateY(0)}
 #sheetBody{min-height:0;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #sheetHead{padding:10px 14px 8px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
@@ -145,12 +145,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 </nav>
 <script>
 const $=id=>document.getElementById(id);
-const map=L.map('map',{zoomControl:true,preferCanvas:true,worldCopyJump:true,renderer:L.canvas({padding:0.5})}).setView([15.5,46.5],6);
+const map=L.map('map',{zoomControl:true,preferCanvas:true,worldCopyJump:true,renderer:L.canvas({padding:0.5}),minZoom:2}).setView([16.5,47],5);
 map.zoomControl.setPosition('topleft');
+const osmStreet=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors',crossOrigin:true});
 const esriStreet=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — World Street Map'});
-const osmStreet=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
-let street=esriStreet,streetFallbackUsed=false;
-esriStreet.on('tileerror',()=>{if(!streetFallbackUsed){streetFallbackUsed=true;if(map.hasLayer(esriStreet)){map.removeLayer(esriStreet);street=osmStreet;osmStreet.addTo(map);}}});
+let street=osmStreet,streetFallbackUsed=false,streetTileErrors=0;
+osmStreet.on('tileerror',()=>{streetTileErrors++;if(streetTileErrors>=4&&!streetFallbackUsed){streetFallbackUsed=true;if(map.hasLayer(osmStreet)){map.removeLayer(osmStreet);street=esriStreet;esriStreet.addTo(map);}}});
 const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — World Imagery'});
 const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri Reference'});
 const roads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri Transportation'});
@@ -161,7 +161,43 @@ function setSheet(title,section){$('sheetTitle').textContent=title;$('sheet').cl
 function closeSheet(){$('sheet').classList.remove('open')}
 function setTab(tab){document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='all'){closeSheet();map.invalidateSize();return;}if(tab==='events')setSheet('موجز الأحداث','eventsSection');else if(tab==='marine')setSheet('الملاحة البحرية','marineSection');else if(tab==='layers')setSheet('الطبقات الجيومكانية','layersSection');else setSheet('مركز أدوات YOSIN Ar','basemapSection');}
 function popup(title,body,meta){return '<div class="popupTitle">'+title+'</div><div>'+body+'</div><small style="color:#91a9bb">'+meta+'</small>'}
-function renderEvents(rows){eventRows=Array.isArray(rows)?rows:[];eventLayer.clearLayers();let mapped=0;const feed=$('eventFeed');feed.innerHTML='';eventRows.forEach((e,index)=>{const lat=Number(e.latitude),lng=Number(e.longitude),valid=e.latitude!==null&&e.latitude!==''&&e.longitude!==null&&e.longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180;if(valid){const color=({'أمن':'#ff6570','زلازل':'#ff9a55','أخبار':'#45d9ee','سياسة':'#bd91ff','إنساني':'#42d6a0','اقتصاد':'#ffca68'})[e.category]||'#ffbd55';const m=L.circleMarker([lat,lng],{renderer:map.options.renderer,radius:6,color:color,weight:2,fillColor:color,fillOpacity:.85}).bindPopup(popup('حدث مرصود',String(e.title||'بدون عنوان').slice(0,180),'التصنيف: '+(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')));eventLayer.addLayer(m);mapped++;}if(index>=60)return;const card=document.createElement('article');card.className='eventItem';const title=document.createElement('strong');title.textContent=e.title||'حدث بدون عنوان';const meta=document.createElement('div');meta.className='eventMeta';meta.textContent=(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'وقت غير متاح');card.append(title,meta);if(valid){card.addEventListener('click',()=>{closeSheet();map.setView([lat,lng],Math.max(map.getZoom(),7));});}feed.appendChild(card);});if(!eventRows.length)feed.innerHTML='<div id="empty">لا توجد أحداث متاحة حالياً.</div>';if($('eventsToggle').checked)eventLayer.addTo(map);$('eventCount').textContent=mapped+' من '+eventRows.length+' حدث';$('eventsUpdated').textContent='آخر جلب: '+new Date().toLocaleTimeString('ar');}
+const CITY_POINTS=[
+ ['عدن',12.7855,45.0187],['Aden',12.7855,45.0187],['صنعاء',15.3694,44.1910],["Sanaa",15.3694,44.1910],["Sana'a",15.3694,44.1910],
+ ['تعز',13.5795,44.0209],['Taiz',13.5795,44.0209],['الحديدة',14.7979,42.9545],['Hodeidah',14.7979,42.9545],['مأرب',15.4625,45.3258],['Marib',15.4625,45.3258],
+ ['المكلا',14.5425,49.1242],['Mukalla',14.5425,49.1242],['باب المندب',12.6500,43.3500],['باب المندب',12.6500,43.3500],['سقطرى',12.5100,53.9000],['Socotra',12.5100,53.9000],
+ ['شبوة',14.5,47.0],['حضرموت',15.5,49.0],['الجوف',16.8,45.5],['صعدة',16.94,43.76],['لحج',13.06,44.88],['أبين',13.6,46.0],['الضالع',13.7,44.73],
+ ['الرياض',24.7136,46.6753],['Riyadh',24.7136,46.6753],['جدة',21.4858,39.1925],['Jeddah',21.4858,39.1925],['مكة',21.3891,39.8579],['Mecca',21.3891,39.8579],
+ ['دبي',25.2048,55.2708],['Dubai',25.2048,55.2708],['أبوظبي',24.4539,54.3773],['الدوحة',25.2854,51.5310],['Doha',25.2854,51.5310],
+ ['القاهرة',30.0444,31.2357],['Cairo',30.0444,31.2357],['الخرطوم',15.5007,32.5599],['Khartoum',15.5007,32.5599],['جيبوتي',11.5721,43.1456],['Djibouti',11.5721,43.1456],
+ ['مسقط',23.5880,58.3829],['Muscat',23.5880,58.3829],['البحر الأحمر',18,40],['Red Sea',18,40],['خليج عدن',12,47.5],['Gulf of Aden',12,47.5],['بحر العرب',15,60],['Arabian Sea',15,60]
+].sort((a,b)=>b[0].length-a[0].length);
+function eventPoint(e){
+ const rawLat=e.latitude,rawLng=e.longitude,lat=Number(rawLat),lng=Number(rawLng);
+ if(rawLat!==null&&rawLat!==''&&rawLng!==null&&rawLng!==''&&Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)return [lat,lng,'إحداثيات المصدر'];
+ const text=[e.location,e.title,e.summary,e.country].filter(Boolean).join(' ').toLowerCase();
+ const hit=CITY_POINTS.find(x=>text.includes(x[0].toLowerCase()));
+ return hit?[hit[1],hit[2],'موقع مستنتج من اسم مكان مذكور']:null;
+}
+let eventMapFitted=false;
+function renderEvents(rows){
+ eventRows=Array.isArray(rows)?rows:[];
+ eventLayer.clearLayers();let mapped=0,inferred=0;const points=[],feed=$('eventFeed');feed.innerHTML='';
+ eventRows.forEach((e,index)=>{
+  const point=eventPoint(e),valid=!!point;
+  if(valid){
+   const [lat,lng,method]=point;const color=({'أمن':'#ff6570','زلازل':'#ff9a55','أخبار':'#45d9ee','سياسة':'#bd91ff','إنساني':'#42d6a0','اقتصاد':'#ffca68'})[e.category]||'#ffbd55';
+   const m=L.circleMarker([lat,lng],{renderer:map.options.renderer,radius:7,color:color,weight:2,fillColor:color,fillOpacity:.88})
+    .bindPopup(popup('حدث مرصود',String(e.title||'بدون عنوان').slice(0,180),'التصنيف: '+(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')+' · '+method));
+   eventLayer.addLayer(m);mapped++;points.push([lat,lng]);if(method!=='إحداثيات المصدر')inferred++;
+  }
+  if(index<100){const card=document.createElement('article');card.className='eventItem';const title=document.createElement('strong');title.textContent=e.title||'حدث بدون عنوان';const meta=document.createElement('div');meta.className='eventMeta';meta.textContent=(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'وقت غير متاح');card.append(title,meta);if(valid)card.addEventListener('click',()=>{closeSheet();map.setView([point[0],point[1]],Math.max(map.getZoom(),7));});feed.appendChild(card);}
+ });
+ if(!eventRows.length)feed.innerHTML='<div id="empty">لا توجد أحداث متاحة حالياً.</div>';
+ if($('eventsToggle').checked)eventLayer.addTo(map);
+ $('eventCount').textContent=mapped+' موقعاً من '+eventRows.length+' حدث';
+ $('eventsUpdated').textContent='آخر جلب: '+new Date().toLocaleTimeString('ar');
+ if(!eventMapFitted&&points.length){eventMapFitted=true;if(points.length>1){map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[35,165],paddingBottomRight:[35,115],maxZoom:5});}else{map.setView([16.5,47],5);}}
+}
 async function loadEvents(){try{const r=await fetch('/api/events',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);renderEvents(await r.json());$('connectionText').textContent='تحديث البيانات ناجح';}catch(e){$('connectionText').textContent='الخريطة متاحة · تعذر جلب الأحداث';$('eventFeed').innerHTML='<div id="empty">تعذر الاتصال بواجهة أحداث المرصد. ستبقى الخريطة الأساسية متاحة.</div>';}}
 function renderMarine(p){marinePayload=p;marineLayer.clearLayers();const vessels=p.vessels||[];vessels.forEach(v=>{const lat=Number(v.latitude),lng=Number(v.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;L.circleMarker([lat,lng],{radius:5,color:'#45d9ee',weight:2,fillColor:'#168acb',fillOpacity:.85}).bindPopup(popup(v.name||'سفينة غير معروفة','MMSI: '+(v.mmsi||'—')+' · سرعة: '+(v.speed_knots??'—')+' عقدة','المصدر: '+(p.source||'AIS')+' · آخر رصد: '+(v.observed_at||'غير متاح'))).addTo(marineLayer);});if($('marineToggle').checked)marineLayer.addTo(map);$('marineCount').textContent=vessels.length+' سفينة';$('marineStatus').textContent=(p.status||'غير معروف')+' · '+(p.source||'AIS');$('marineInfo').textContent='التغطية: '+(p.coverage||'غير محددة')+' · عدد المواقع: '+vessels.length+'. غياب البيانات لا يعني خلو المنطقة من السفن.';}
 async function loadMarine(){const area=$('marineArea').value;$('marineStatus').textContent='جارٍ الاتصال…';try{const r=await fetch('/api/live/ais/myshiptracking?area='+encodeURIComponent(area),{cache:'no-store'});const p=await r.json();if(!r.ok)throw Error(p.detail||'HTTP '+r.status);renderMarine(p);}catch(e){$('marineStatus').textContent='غير متاح';$('marineInfo').textContent='تعذر جلب AIS: '+e.message+' · لا تُعرض مواقع تقديرية.';$('marineCount').textContent='—';}}
@@ -179,7 +215,7 @@ $('marineRefresh').onclick=loadMarine;$('marineArea').onchange=loadMarine;
 $('langBtn').onclick=()=>{const en=document.documentElement.lang==='ar';document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';$('langBtn').textContent=en?'عربي':'EN';};
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false,timeZone:'UTC'})+' UTC',1000);
 loadEvents();loadSources();setInterval(loadEvents,60000);setInterval(loadSources,30000);
-map.whenReady(()=>setTimeout(()=>map.invalidateSize(true),250));window.addEventListener('resize',()=>setTimeout(()=>map.invalidateSize(true),180));
+map.whenReady(()=>setTimeout(()=>map.invalidateSize(true),250));window.addEventListener('resize',()=>setTimeout(()=>map.invalidateSize(true),180));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>map.invalidateSize(true),250);});
 </script>
 </body>
 </html>
