@@ -1095,11 +1095,11 @@
                 zoom: 6
             });
 
-         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-         maxZoom: 19,
-                attribution: '&copy; OpenStreetMap contributors | C2 TACTICAL'
-                subdomains: 'abc',
-            }).addTo(overviewMap);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors | C2 TACTICAL',
+    subdomains: 'abc'
+}).addTo(overviewMap);
 
             overviewMarkersLayer.addTo(overviewMap);
 
