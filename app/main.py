@@ -427,6 +427,63 @@ async def live_ais_myshiptracking(area: str = "gulf_aden"):
         raise HTTPException(502, "تعذر جلب بيانات MyShipTracking: " + str(exc)[:180])
 
 
+@app.get("/api/live/ais/myshiptracking/track")
+async def myshiptracking_vessel_track(mmsi: str, days: int = 1, timegroup: int = 15):
+    """Fetch a bounded historical AIS track only when an analyst requests it."""
+    api_key = os.getenv("MYSHIPTRACKING_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(503, "مفتاح MyShipTracking غير مضبوط")
+    mmsi = str(mmsi).strip()
+    if not mmsi.isdigit() or len(mmsi) != 9:
+        raise HTTPException(400, "رقم MMSI يجب أن يتكون من 9 أرقام")
+    if days < 1 or days > 3:
+        raise HTTPException(400, "الفترة المسموحة من يوم إلى 3 أيام")
+    if timegroup < 1 or timegroup > 60:
+        raise HTTPException(400, "قيمة تجميع الوقت يجب أن تكون بين 1 و60 دقيقة")
+    params = {"mmsi": mmsi, "days": days, "timegroup": timegroup}
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(
+                "https://api.myshiptracking.com/api/v2/vessel/track",
+                params=params,
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+            )
+            response.raise_for_status()
+            data = response.json()
+        if data.get("status") != "success":
+            raise RuntimeError(data.get("message") or data.get("code") or "لم يُرجع المزود مساراً")
+        points = []
+        for item in data.get("data") or []:
+            try:
+                lat, lon = float(item.get("lat")), float(item.get("lng"))
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    continue
+                points.append({
+                    "latitude": lat, "longitude": lon,
+                    "course_degrees": item.get("course"),
+                    "speed_knots": item.get("speed"),
+                    "observed_at": item.get("time")
+                })
+            except (TypeError, ValueError):
+                continue
+        points.sort(key=lambda x: x.get("observed_at") or "")
+        return {
+            "provider": "MyShipTracking",
+            "status": "online" if points else "empty",
+            "mmsi": mmsi, "days_requested": days,
+            "timegroup_minutes": timegroup,
+            "count": len(points), "points": points,
+            "credit_charged": response.headers.get("X-Credit-Charged"),
+            "source_url": "https://api.myshiptracking.com/docs/vessel-historical-track-api",
+            "message": None if points else "لا توجد نقاط مسار تاريخية متاحة لهذه السفينة ضمن الفترة المحددة."
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print("MYSHIPTRACKING TRACK ERROR:", repr(exc))
+        raise HTTPException(502, "تعذر جلب مسار السفينة من MyShipTracking: " + str(exc)[:160])
+
+
 # ===== Unified source health and normalized live feeds =====
 SOURCE_HEALTH = {}
 def record_source_health(source, source_url, status, confidence, observed_at=None, fetched_at=None, count=None, detail=None):
