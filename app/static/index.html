@@ -402,7 +402,7 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
  const trackLayer=L.layerGroup().addTo(map);
  function popup(v,p){
   const mmsi=String(v.mmsi||'').replace(/\\D/g,'');
-  return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(mmsi||'—')+'<br>IMO: '+safeText(v.imo||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>حالة الملاحة: '+safeText(v.navigation_status??'—')+'<br>الموقع: '+Number(v.latitude).toFixed(5)+', '+Number(v.longitude).toFixed(5)+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small><br>'+(mmsi.length===9?'<button type="button" onclick="window.yrLoadVesselTrack(\\''+mmsi+'\\')">عرض المسار التاريخي</button>':'<small>لا يتوفر MMSI صالح لطلب المسار.</small>')+'</div>';
+  return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(mmsi||'—')+'<br>IMO: '+safeText(v.imo||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>حالة الملاحة: '+safeText(v.navigation_status??'—')+'<br>الموقع: '+Number(v.latitude).toFixed(5)+', '+Number(v.longitude).toFixed(5)+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small><br>'+(mmsi.length===9&&String(v.source||p.source||'').includes('MyShipTracking')?'<button type="button" onclick="window.yrLoadVesselTrack(\\''+mmsi+'\\')">عرض المسار التاريخي</button>':'<small>المسار التاريخي غير متاح لهذا المصدر.</small>')+'</div>';
  }
  window.yrLoadVesselTrack=async function(mmsi){
   const vessel=vessels.find(v=>String(v.mmsi||'').replace(/\\D/g,'')===String(mmsi));
@@ -478,20 +478,38 @@ async function load(){
   const area=$('marineAreaSelect')?.value||'gulf_aden';
   const center=map.getCenter();
   $('marinePanelStatus').textContent='جارٍ تحديث مصدري الطيران والسفن…';
-  const [flights,ships]=await Promise.allSettled([
+  const [flights,ships,openwaters]=await Promise.allSettled([
    sourceJson('/api/flights?lat='+encodeURIComponent(center.lat.toFixed(3))+'&lon='+encodeURIComponent(center.lng.toFixed(3))+'&radius=250'),
-   sourceJson('/api/ships?area='+encodeURIComponent(area))
+   sourceJson('/api/ships?area='+encodeURIComponent(area)),
+   sourceJson('/api/live/ais/openwaters')
   ]);
   if(flights.status==='fulfilled'){
    try{updateFlightsLayer(flights.value);}catch(err){console.error('Aircraft layer update failed',err);const small=$('layerAircraft')?.parentElement?.querySelector('small');if(small)small.textContent='تعذر تحديث طبقة الطيران';}
   }else{
    const small=$('layerAircraft')?.parentElement?.querySelector('small');if(small)small.textContent='مصدر الطيران غير متاح: '+(flights.reason?.message||'خطأ');
   }
+  const regionalVessels=openwaters.status==='fulfilled'?(openwaters.value.vessels||[]).map(v=>({...v,source:'Open Waters AIS'})):[];
+  if(openwaters.status==='rejected')console.warn('Open Waters AIS unavailable:',openwaters.reason);
   if(ships.status==='fulfilled'){
-   try{updateShipsLayer(ships.value);}catch(err){console.error('Marine layer update failed',err);$('marinePanelStatus').textContent='وصلت استجابة السفن لكن تعذر رسمها: '+(err.message||'خطأ في الواجهة');}
+   try{
+    const base=ships.value;
+    const combined={...base,vessels:[...(base.vessels||[]),...regionalVessels],count:(base.vessels||[]).length+regionalVessels.length,
+     source:regionalVessels.length?'MyShipTracking + Open Waters AIS':base.source,
+     coverage:regionalVessels.length?'نطاق Open Waters التجريبي · '+(base.coverage||'') : base.coverage};
+    updateShipsLayer(combined);
+    if(regionalVessels.length)$('marinePanelStatus').textContent+=' · Open Waters: '+regionalVessels.length+' موقعاً · '+openwaters.value.status;
+    else if(openwaters.status==='fulfilled')$('marinePanelStatus').textContent+=' · Open Waters: '+openwaters.value.status+' (0 موقع مستلم)';
+   }catch(err){console.error('Marine layer update failed',err);$('marinePanelStatus').textContent='وصلت استجابة السفن لكن تعذر رسمها: '+(err.message||'خطأ في الواجهة');}
+  }else if(regionalVessels.length){
+   try{
+    updateShipsLayer({provider:'openwaters',source:'Open Waters AIS',status:openwaters.value.status,coverage:openwaters.value.coverage,
+     count:regionalVessels.length,vessels:regionalVessels,observed_at:openwaters.value.last_message_at,
+     fetched_at:new Date().toISOString(),cached:true});
+    $('marinePanelStatus').textContent='Open Waters AIS · '+regionalVessels.length+' موقع سفينة · '+openwaters.value.status+'؛ MyShipTracking غير متاح.';
+   }catch(err){$('marinePanelStatus').textContent='تعذر رسم بيانات Open Waters: '+(err.message||'خطأ');}
   }else{
-   $('marinePanelStatus').textContent='مصدر السفن غير متاح: '+(ships.reason?.message||'خطأ اتصال');
-   $('deskAis').textContent='مصدر السفن غير متاح؛ لا تعرض مواقع تقديرية.';
+   $('marinePanelStatus').textContent='لا تتوفر بيانات سفن من المصدرين حالياً.';
+   $('deskAis').textContent='مصادر السفن غير متاحة؛ لا تعرض مواقع تقديرية.';
    $('deskAisStatus').textContent='غير متاح';$('marineCount').textContent='غير متاح';
   }
   if(flights.status==='rejected'&&ships.status==='rejected')$('marinePanelStatus').textContent='مصدر الطيران ومصدر السفن غير متاحين حالياً.';
