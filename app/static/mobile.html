@@ -112,6 +112,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
    <div class="sectionHead"><span>طبقات الخريطة</span><small>إظهار / إخفاء</small></div>
    <div class="sectionBody">
     <label class="layerRow"><input type="checkbox" id="eventsToggle" checked><i class="layerIcon" style="background:#ffbd55"></i><span>أحداث مرصد اليمن ذات الإحداثيات</span><span class="layerDesc" id="eventCount">—</span></label>
+    <label class="layerRow"><input type="checkbox" id="flightToggle"><i class="layerIcon" style="background:#35d8f0"></i><span>الطيران المدني (ADS-B)</span><span class="layerDesc" id="flightCount">متوقف</span></label>
     <label class="layerRow"><input type="checkbox" id="marineToggle"><i class="layerIcon" style="background:#45d9ee"></i><span>مواقع السفن (AIS)</span><span class="layerDesc" id="marineCount">متوقف</span></label>
     <label class="layerRow"><input type="checkbox" id="labelsToggle" checked><i class="layerIcon" style="background:#a9c5d8"></i><span>أسماء المدن والحدود</span><span class="layerDesc">Esri</span></label>
    </div>
@@ -210,7 +211,7 @@ function renderMarine(p){marinePayload=p;marineLayer.clearLayers();const vessels
 function renderFlights(p){
  flightLayer.clearLayers();const states=p.states||[];let count=0;
  states.forEach(s=>{if(!Array.isArray(s)||s.length<11||s[5]==null||s[6]==null)return;const lat=Number(s[6]),lng=Number(s[5]);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;const icon=L.divIcon({className:'',html:'<span style="color:#35d8f0;text-shadow:0 0 7px #35d8f0;font-size:17px">▲</span>',iconSize:[20,20],iconAnchor:[10,10]});L.marker([lat,lng],{icon}).bindPopup(popup('طائرة مدنية',String((s[1]||'').trim()||s[0])+' · '+(s[2]||'تسجيل غير محدد'),'ADSB.lol · '+(s[7]==null?'ارتفاع غير متاح':Math.round(s[7])+' م'))).addTo(flightLayer);count++;});
- flightLayer.addTo(map);$('connectionText').textContent=count+' طائرة مدنية · '+(p.cached?'بيانات مخزنة مؤقتاً':'استجابة الخادم');
+ if($('flightToggle').checked)flightLayer.addTo(map);else map.removeLayer(flightLayer);$('flightCount').textContent=count+' طائرة';$('connectionText').textContent=count+' طائرة مدنية · '+(p.cached?'بيانات مخزنة مؤقتاً':'استجابة الخادم');
 }
 async function loadMarine(){
  const area=$('marineArea').value,center=map.getCenter();$('marineStatus').textContent='جارٍ تحديث الطيران والسفن…';
@@ -267,10 +268,11 @@ async function loadCameras(){
 }
 
 $('eventsToggle').addEventListener('change',e=>e.target.checked?eventLayer.addTo(map):map.removeLayer(eventLayer));
-$('marineToggle').addEventListener('change',e=>{if(e.target.checked){marineLayer.addTo(map);if(!marinePayload)loadMarine();}else map.removeLayer(marineLayer);});
+$('flightToggle').addEventListener('change',e=>{if(e.target.checked){flightLayer.addTo(map);loadMarine();}else map.removeLayer(flightLayer);});
+ $('marineToggle').addEventListener('change',e=>{if(e.target.checked){marineLayer.addTo(map);if(!marinePayload)loadMarine();}else map.removeLayer(marineLayer);});
 $('labelsToggle').addEventListener('change',e=>{if(e.target.checked)labels.addTo(map);else map.removeLayer(labels);});
 document.querySelectorAll('[data-base]').forEach(b=>b.addEventListener('click',()=>setBase(b.dataset.base)));
-document.querySelectorAll('[data-shortcut]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-shortcut]').forEach(x=>x.classList.toggle('active',x===b));const v=b.dataset.shortcut;if(v==='all'){setTab('all');}else if(v==='events')setTab('events');else if(v==='marine')setTab('marine');else if(v==='layers')setTab('layers');else setSheet('نوع الخريطة الأساسية','basemapSection');}));
+document.querySelectorAll('[data-shortcut]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-shortcut]').forEach(x=>x.classList.toggle('active',x===b));const v=b.dataset.shortcut;if(v==='all'){setTab('all');}else if(v==='events')setTab('events');else if(v==='marine')setTab('marine');else if(v==='air'){setTab('layers');$('flightToggle').checked=true;flightLayer.addTo(map);loadMarine();}else if(v==='layers')setTab('layers');else setSheet('نوع الخريطة الأساسية','basemapSection');}));
 document.querySelectorAll('#bottomNav button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 $('layersBtn').onclick=()=>setTab('layers');$('sheetClose').onclick=closeSheet;$('handle').onclick=closeSheet;
 $('homeBtn').onclick=()=>{map.setView([15.5,46.5],6);setBase('street');};
