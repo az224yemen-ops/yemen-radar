@@ -121,20 +121,20 @@
                         <span>OPERATOR CREDENTIALS // بيانات المشغّل</span>
                     </div>
                     <div class="font-mono text-[11px] text-gray-300 flex justify-between pt-1">
-                        <span>ID: <strong class="text-white">OP-SANAA-01</strong></span>
-                        <span>KEY: <strong class="text-hudGreen">INTELINK2026</strong></span>
+                        <span>ID: <strong class="text-white">OP-YEMARA-01</strong></span>
+                        <span>KEY: <strong class="text-hudGreen">INTELAMERI2026</strong></span>
                     </div>
                 </div>
 
                 <div>
                     <label class="block text-xs text-gray-400 mb-1.5">معرّف المشغّل (Operator ID)</label>
-                    <input type="text" id="login-id" value="OP-SANAA-01" required
+                    <input type="text" id="login-id" value="OP-YEMARA-01" required
                         class="w-full bg-hudBg border border-hudBorder focus:border-hudGreen rounded px-3 py-2 font-mono text-xs text-white outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs text-gray-400 mb-1.5">مفتاح المصادقة الأمني (Security Token)</label>
-                    <input type="password" id="login-pass" value="INTELINK2026" required
+                    <input type="password" id="login-pass" value="INTELAMERI2026" required
                         class="w-full bg-hudBg border border-hudBorder focus:border-hudGreen rounded px-3 py-2 font-mono text-xs text-white outline-none">
                 </div>
 
@@ -198,7 +198,7 @@
 
             <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-hudBg border border-hudBorder font-mono text-[11px] text-gray-300">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-hudGreen"></i>
-                <span id="active-operator-label">OP-SANAA-01</span>
+                <span id="active-operator-label">OP-YEMARA-01</span>
             </div>
 
             <a href="/" target="_blank" class="hidden md:flex items-center gap-1 px-2.5 py-1 rounded bg-hudBg hover:bg-hudPanelAlt text-hudCyan border border-hudBorder font-mono text-[11px] transition">
@@ -842,7 +842,7 @@
             ],
             auditLogs: [
                 { time: new Date().toISOString().substr(11, 8), actor: 'SYSTEM', action: 'MONITOR v3.4.1 C2 Console initialized.' },
-                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-SANAA-01', action: 'Verified Red Sea & Bab el-Mandeb telemetry layers.' }
+                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-YEMARA-01', action: 'Verified Red Sea & Bab el-Mandeb telemetry layers.' }
             ]
         };
 
@@ -970,7 +970,7 @@
             e.preventDefault();
             const id = document.getElementById('login-id').value.trim();
             const pass = document.getElementById('login-pass').value.trim();
-            if (id && pass === 'INTELINK2026') {
+            if (id && pass === 'INTELAMERI2026') {
                 completeLoginSession(id, 'Operator authenticated into MONITOR v3.4.1 C2.');
             } else {
                 document.getElementById('login-error').classList.remove('hidden');
@@ -979,7 +979,7 @@
 
         function quickDemoLogin() {
             document.getElementById('login-id').value = 'LEAD-ANALYST-01';
-            document.getElementById('login-pass').value = 'INTELINK2026';
+            document.getElementById('login-pass').value = 'INTELAMERI2026';
             completeLoginSession('LEAD-ANALYST-01', 'Lead Analyst session initialized.');
         }
 
