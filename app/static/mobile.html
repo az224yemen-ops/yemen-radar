@@ -27,9 +27,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 #topActions::-webkit-scrollbar{display:none}
 .chip{white-space:nowrap;border:1px solid #34536a;background:#091a2bdc;color:#d8e8f1;border-radius:20px;padding:8px 12px;font-size:11px;box-shadow:0 3px 10px #0004}
 .chip.active{border-color:var(--cyan);color:var(--cyan);background:#0b2939}
-#mapTitle{position:absolute;z-index:600;top:111px;right:11px;background:#071827df;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:10px;color:#d4e5ef;pointer-events:none}
+#newsTicker{position:absolute;z-index:780;top:111px;left:10px;right:10px;height:32px;display:flex;align-items:center;gap:8px;overflow:hidden;background:#071827ef;border:1px solid #29465d;border-radius:9px;padding:0 9px;color:#dceaf2;font-size:10px}#newsTicker b{flex:none;color:var(--gold)}#tickerTrack{white-space:nowrap;display:inline-block;min-width:100%;animation:tickerMove 32s linear infinite}@keyframes tickerMove{0%{transform:translateX(100%)}100%{transform:translateX(-110%)}}
+.mediaCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mediaCard{border:1px solid var(--line);background:#0c2031;border-radius:10px;padding:9px;font-size:11px;min-width:0}.mediaCard strong{display:block;color:#eaf5fb;margin-bottom:5px;line-height:1.5}.mediaCard small{display:block;color:var(--muted);font-size:9px;line-height:1.6}.mediaCard a{display:inline-block;color:var(--cyan);margin-top:7px;text-decoration:none}.mediaCard iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:7px;margin-top:6px;background:#000}.eventDate{display:block;color:var(--gold);font-size:10px;margin-top:5px}.eventStatus{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}.eventStatus span{font-size:9px;color:#a9c2d1;background:#163147;border-radius:5px;padding:2px 5px}
+#mapTitle{position:absolute;z-index:600;top:151px;right:11px;background:#071827df;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:10px;color:#d4e5ef;pointer-events:none}
 #mapTitle b{color:var(--gold);font-size:11px}
-#mapTools{position:absolute;z-index:850;right:11px;left:auto;top:178px;display:flex;flex-direction:column;gap:8px}
+#mapTools{position:absolute;z-index:850;right:11px;left:auto;top:218px;display:flex;flex-direction:column;gap:8px}
 .mapTool{width:42px;height:42px;border:1px solid var(--line);border-radius:13px;background:#0a1c2deF;color:var(--cyan);font-size:19px;box-shadow:0 4px 14px #0005}
 #bottomNav{position:absolute;z-index:1200;bottom:0;left:0;right:0;padding:5px 4px calc(5px + env(safe-area-inset-bottom));height:calc(68px + env(safe-area-inset-bottom));display:flex;background:#071321f5;border-top:1px solid var(--line);backdrop-filter:blur(12px);pointer-events:auto}
 #bottomNav button{flex:1;min-width:0;border:0;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;font-size:10px}
@@ -86,6 +88,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
  <button class="chip" data-shortcut="layers">▦ الطبقات</button>
  <button class="chip" data-shortcut="basemap">🗺 نوع الخريطة</button>
 </div>
+<div id="newsTicker"><b>آخر الأخبار</b><span id="tickerTrack">جارٍ تحميل الأخبار…</span></div>
 <div id="mapTitle"><b>منطقة الرصد</b><br>اليمن · البحر الأحمر · خليج عدن</div>
 <div id="mapTools">
  <button class="mapTool" id="locateBtn" title="موقعي">◎</button>
@@ -127,22 +130,19 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
    </div>
   </section>
   <section class="panelSection" id="eventsSection">
-   <div class="sectionHead"><span>موجز الأحداث</span><small id="eventsUpdated">بانتظار التحديث</small></div>
+   <div class="sectionHead"><span>موجز الأحداث والتوثيق الزمني</span><small id="eventsUpdated">بانتظار التحديث</small></div>
    <div class="sectionBody"><div id="eventFeed"><div id="empty">جارٍ تحميل أحداث المرصد…</div></div></div>
   </section>
-  <section class="panelSection">
+  <section class="panelSection" id="broadcastSection"><div class="sectionHead"><span>البث التلفزيوني المباشر</span><small id="broadcastStatus">جارٍ الاتصال</small></div><div class="sectionBody"><div id="broadcastCards" class="mediaCards">جارٍ تحميل القنوات…</div></div></section>
+<section class="panelSection" id="cameraSection"><div class="sectionHead"><span>الكاميرات العامة والمعاينات</span><small id="cameraStatus">جارٍ الاتصال</small></div><div class="sectionBody"><div id="cameraCards" class="mediaCards">جارٍ تحميل الكاميرات…</div></div></section>
+<section class="panelSection" id="intelSection"><div class="sectionHead"><span>مركز المعلومات والاستخبارات المفتوحة</span></div><div class="sectionBody"><div class="mediaCards"><article class="mediaCard"><strong>الأحداث والتحقق</strong><small>الوقائع والادعاءات والمصادر وأوقات النشر.</small></article><article class="mediaCard"><strong>البيانات البيئية</strong><small>الزلازل والأحداث البيئية من الجهات العامة.</small></article><article class="mediaCard"><strong>الطيران المدني والملاحة</strong><small>بيانات ADS-B وAIS وفق التغطية والتحديث.</small></article><article class="mediaCard"><strong>الأمن السيبراني والملف النووي</strong><small>التقارير والأخبار المنشورة علناً.</small></article></div></div></section>
+<section class="panelSection">
    <div class="sectionHead"><span>حالة مصادر البيانات</span><small>المصدر والتحديث</small></div>
    <div class="sectionBody" id="sourceStatus">جارٍ فحص المصادر…</div>
   </section>
  </div>
 </section>
-<nav id="bottomNav">
- <button class="active" data-tab="all"><span class="ico">🌍</span><span>الخريطة</span></button>
- <button data-tab="events"><span class="ico">◉</span><span>الأحداث</span></button>
- <button data-tab="marine"><span class="ico">⚓</span><span>الملاحة</span></button>
- <button data-tab="layers"><span class="ico">▦</span><span>الطبقات</span></button>
- <button data-tab="more"><span class="ico">☰</span><span>المزيد</span></button>
-</nav>
+<nav id="bottomNav"><button class="active" data-tab="all"><span class="ico">🌍</span><span>الخريطة</span></button><button data-tab="events"><span class="ico">◉</span><span>الأخبار</span></button><button data-tab="broadcast"><span class="ico">📺</span><span>البث</span></button><button data-tab="cameras"><span class="ico">◉</span><span>الكاميرات</span></button><button data-tab="intel"><span class="ico">▤</span><span>المعلومات</span></button><button data-tab="layers"><span class="ico">▦</span><span>الطبقات</span></button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const map=L.map('map',{zoomControl:true,preferCanvas:true,worldCopyJump:true,renderer:L.canvas({padding:0.5}),minZoom:2}).setView([16.5,47],5);
@@ -159,8 +159,10 @@ street.addTo(map);
 function setBase(mode){baseMode=mode;[esriStreet,osmStreet,satellite,roads,labels].forEach(x=>{if(map.hasLayer(x))map.removeLayer(x)});if(mode==='street'){street.addTo(map);}else if(mode==='satellite'){satellite.addTo(map);if($('labelsToggle').checked)labels.addTo(map);}else{satellite.addTo(map);roads.addTo(map);labels.addTo(map);}document.querySelectorAll('[data-base]').forEach(b=>b.classList.toggle('active',b.dataset.base===mode));}
 function setSheet(title,section){$('sheetTitle').textContent=title;$('sheet').classList.add('open');if(section){setTimeout(()=>$(section).scrollIntoView({behavior:'smooth',block:'start'}),80)}}
 function closeSheet(){$('sheet').classList.remove('open')}
-function setTab(tab){document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='all'){closeSheet();map.invalidateSize();return;}if(tab==='events')setSheet('موجز الأحداث','eventsSection');else if(tab==='marine')setSheet('الملاحة البحرية','marineSection');else if(tab==='layers')setSheet('الطبقات الجيومكانية','layersSection');else setSheet('مركز أدوات YOSIN Ar','basemapSection');}
-function popup(title,body,meta){return '<div class="popupTitle">'+title+'</div><div>'+body+'</div><small style="color:#91a9bb">'+meta+'</small>'}
+function setTab(tab){document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='all'){closeSheet();map.invalidateSize();return;}if(tab==='events')setSheet('الأخبار والأحداث','eventsSection');else if(tab==='marine')setSheet('الملاحة البحرية','marineSection');else if(tab==='layers')setSheet('الطبقات الجيومكانية','layersSection');else if(tab==='broadcast')setSheet('البث التلفزيوني','broadcastSection');else if(tab==='cameras')setSheet('الكاميرات العامة','cameraSection');else if(tab==='intel')setSheet('مركز المعلومات المفتوحة','intelSection');else setSheet('مركز أدوات YOSIN Ar','basemapSection');}
+function safe(v){return String(v??'').replace(/[&<>\"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));}
+function formatDate(v){if(!v)return 'وقت النشر غير متاح';const d=new Date(v);if(Number.isNaN(d.getTime()))return safe(v);return d.toLocaleString('ar-YE',{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'})+' UTC';}
+function popup(title,body,meta){return '<div class="popupTitle">'+safe(title)+'</div><div>'+safe(body)+'</div><small style="color:#91a9bb">'+safe(meta)+'</small>'}
 const CITY_POINTS=[
  ['عدن',12.7855,45.0187],['Aden',12.7855,45.0187],['صنعاء',15.3694,44.1910],["Sanaa",15.3694,44.1910],["Sana'a",15.3694,44.1910],
  ['تعز',13.5795,44.0209],['Taiz',13.5795,44.0209],['الحديدة',14.7979,42.9545],['Hodeidah',14.7979,42.9545],['مأرب',15.4625,45.3258],['Marib',15.4625,45.3258],
@@ -181,7 +183,7 @@ function eventPoint(e){
 let eventMapFitted=false;
 function renderEvents(rows){
  eventRows=Array.isArray(rows)?rows:[];
- eventLayer.clearLayers();let mapped=0,inferred=0;const points=[],feed=$('eventFeed');feed.innerHTML='';
+ eventLayer.clearLayers();let mapped=0,inferred=0;const points=[],feed=$('eventFeed');feed.innerHTML='';$('tickerTrack').textContent=eventRows.slice(0,18).map(e=>'◆ '+(e.title||'حدث')+' — '+(e.source_name||'مصدر غير محدد')+' — '+formatDate(e.published_at)).join('     |     ')||'لا توجد أخبار حديثة متاحة.';
  eventRows.forEach((e,index)=>{
   const point=eventPoint(e),valid=!!point;
   if(valid){
@@ -190,7 +192,7 @@ function renderEvents(rows){
     .bindPopup(popup('حدث مرصود',String(e.title||'بدون عنوان').slice(0,180),'التصنيف: '+(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')+' · '+method));
    eventLayer.addLayer(m);mapped++;points.push([lat,lng]);if(method!=='إحداثيات المصدر')inferred++;
   }
-  if(index<100){const card=document.createElement('article');card.className='eventItem';const title=document.createElement('strong');title.textContent=e.title||'حدث بدون عنوان';const meta=document.createElement('div');meta.className='eventMeta';meta.textContent=(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد')+' · '+(e.published_at||'وقت غير متاح');card.append(title,meta);if(valid)card.addEventListener('click',()=>{closeSheet();map.setView([point[0],point[1]],Math.max(map.getZoom(),7));});feed.appendChild(card);}
+  if(index<250){const card=document.createElement('article');card.className='eventItem';const title=document.createElement('strong');title.textContent=e.title||'حدث بدون عنوان';const meta=document.createElement('div');meta.className='eventMeta';meta.textContent=(e.category||'عام')+' · '+(e.source_name||'مصدر غير محدد');const date=document.createElement('time');date.className='eventDate';date.textContent='تاريخ النشر: '+formatDate(e.published_at);const tags=document.createElement('div');tags.className='eventStatus';[e.confidence&&('الثقة: '+e.confidence),e.status&&('الحالة: '+e.status),valid?point[2]:'لا توجد إحداثيات موثوقة'].filter(Boolean).forEach(t=>{const s=document.createElement('span');s.textContent=t;tags.appendChild(s)});card.append(title,meta,date,tags);if(e.source_url){const link=document.createElement('a');link.href=e.source_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='فتح المصدر الأصلي ↗';card.append(link);}if(valid)card.addEventListener('click',ev=>{if(ev.target.tagName==='A')return;closeSheet();map.setView([point[0],point[1]],Math.max(map.getZoom(),7));});feed.appendChild(card);}
  });
  if(!eventRows.length)feed.innerHTML='<div id="empty">لا توجد أحداث متاحة حالياً.</div>';
  if($('eventsToggle').checked)eventLayer.addTo(map);
@@ -202,6 +204,9 @@ async function loadEvents(){try{const r=await fetch('/api/events',{cache:'no-sto
 function renderMarine(p){marinePayload=p;marineLayer.clearLayers();const vessels=p.vessels||[];vessels.forEach(v=>{const lat=Number(v.latitude),lng=Number(v.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return;L.circleMarker([lat,lng],{radius:5,color:'#45d9ee',weight:2,fillColor:'#168acb',fillOpacity:.85}).bindPopup(popup(v.name||'سفينة غير معروفة','MMSI: '+(v.mmsi||'—')+' · سرعة: '+(v.speed_knots??'—')+' عقدة','المصدر: '+(p.source||'AIS')+' · آخر رصد: '+(v.observed_at||'غير متاح'))).addTo(marineLayer);});if($('marineToggle').checked)marineLayer.addTo(map);$('marineCount').textContent=vessels.length+' سفينة';$('marineStatus').textContent=(p.status||'غير معروف')+' · '+(p.source||'AIS');$('marineInfo').textContent='التغطية: '+(p.coverage||'غير محددة')+' · عدد المواقع: '+vessels.length+'. غياب البيانات لا يعني خلو المنطقة من السفن.';}
 async function loadMarine(){const area=$('marineArea').value;$('marineStatus').textContent='جارٍ الاتصال…';try{const r=await fetch('/api/live/ais/myshiptracking?area='+encodeURIComponent(area),{cache:'no-store'});const p=await r.json();if(!r.ok)throw Error(p.detail||'HTTP '+r.status);renderMarine(p);}catch(e){$('marineStatus').textContent='غير متاح';$('marineInfo').textContent='تعذر جلب AIS: '+e.message+' · لا تُعرض مواقع تقديرية.';$('marineCount').textContent='—';}}
 async function loadSources(){try{const r=await fetch('/api/sources/health',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();$('sourceStatus').textContent=(d.sources||[]).map(s=>(s.source||'مصدر')+' : '+({online:'متصل',stale:'بيانات متأخرة',offline:'غير متصل',unconfigured:'غير مهيأ'}[s.status]||s.status||'غير معروف')+(s.updated_at?' · '+s.updated_at:'')).join('  |  ')||'لا توجد معلومات صحة مصادر.';}catch(e){$('sourceStatus').textContent='تعذر قراءة حالة المصادر حالياً.';}}
+async function loadBroadcasts(){const box=$('broadcastCards');try{const r=await fetch('/api/live/broadcasts',{cache:'no-store'});if(!r.ok)throw Error();const p=await r.json();$('broadcastStatus').textContent=(p.live_count||0)+' قناة متاحة · '+formatDate(p.updated_at);box.innerHTML='';(p.channels||[]).forEach(ch=>{const card=document.createElement('article');card.className='mediaCard';const title=document.createElement('strong');title.textContent=ch.name+(ch.live?' · مباشر':' · غير متاح حالياً');const desc=document.createElement('small');desc.textContent=ch.title||ch.channel_title||'قناة عامة؛ التوفر حسب الناشر والمنطقة.';card.append(title,desc);if(ch.live&&ch.video_id){const frame=document.createElement('iframe');frame.loading='lazy';frame.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture';frame.allowFullscreen=true;frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(ch.video_id);card.append(frame);}box.append(card);});}catch(e){$('broadcastStatus').textContent='غير متاح';box.textContent='تعذر جلب دليل البث حالياً.';}}
+async function loadCameras(){const box=$('cameraCards');try{const b=map.getBounds(),p=b.getSouthWest(),q=b.getNorthEast(),url='/api/live/cameras?west='+p.lng+'&south='+p.lat+'&east='+q.lng+'&north='+q.lat+'&zoom='+map.getZoom();const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();$('cameraStatus').textContent=(d.total??(d.items||[]).length)+' نتيجة · '+formatDate(d.updated_at);box.innerHTML='';(d.items||[]).slice(0,40).forEach(cam=>{const card=document.createElement('article');card.className='mediaCard';const title=document.createElement('strong');title.textContent=cam.title||'كاميرا عامة';const desc=document.createElement('small');desc.textContent=(cam.city||cam.country||'موقع عام')+' · '+(cam.kind==='cluster'?(cam.count+' كاميرا في مجموعة'):'فهرس عام');card.append(title,desc);const go=document.createElement('a');go.href='#';go.textContent='عرض الموقع على الخريطة';go.onclick=ev=>{ev.preventDefault();closeSheet();map.setView([cam.lat,cam.lon],Math.max(map.getZoom(),9));};card.append(go);box.append(card);});if(!box.children.length)box.textContent='لا توجد كاميرات مفهرسة في النطاق الحالي.';}catch(e){$('cameraStatus').textContent='غير متاح';box.textContent='تعذر الاتصال بفهرس الكاميرات العامة.';}}
+
 $('eventsToggle').addEventListener('change',e=>e.target.checked?eventLayer.addTo(map):map.removeLayer(eventLayer));
 $('marineToggle').addEventListener('change',e=>{if(e.target.checked){marineLayer.addTo(map);if(!marinePayload)loadMarine();}else map.removeLayer(marineLayer);});
 $('labelsToggle').addEventListener('change',e=>{if(e.target.checked)labels.addTo(map);else map.removeLayer(labels);});
@@ -214,7 +219,7 @@ $('locateBtn').onclick=()=>{if(!navigator.geolocation){alert('خدمة تحدي�
 $('marineRefresh').onclick=loadMarine;$('marineArea').onchange=loadMarine;
 $('langBtn').onclick=()=>{const en=document.documentElement.lang==='ar';document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';$('langBtn').textContent=en?'عربي':'EN';};
 setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString('en-GB',{hour12:false,timeZone:'UTC'})+' UTC',1000);
-loadEvents();loadSources();setInterval(loadEvents,60000);setInterval(loadSources,30000);
+loadEvents();loadSources();loadBroadcasts();setInterval(loadEvents,60000);setInterval(loadSources,30000);setInterval(loadBroadcasts,300000);$('bottomNav').querySelector('[data-tab="cameras"]').addEventListener('click',loadCameras);
 map.whenReady(()=>setTimeout(()=>map.invalidateSize(true),250));window.addEventListener('resize',()=>setTimeout(()=>map.invalidateSize(true),180));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>map.invalidateSize(true),250);});
 </script>
 </body>
