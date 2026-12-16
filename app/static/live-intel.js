@@ -20,6 +20,24 @@
   document.addEventListener("click",function(e){if(e.target&&e.target.closest("#yrAdsbExpand")){var d=document.getElementById("yrAdsbDetails"),b=document.getElementById("yrAdsbExpand"),open=d.hidden;d.hidden=!open;b.setAttribute("aria-expanded",String(open));var ch=b.querySelector(".yr-adsb-chevron");if(ch)ch.textContent=open?"⌃":"⌄";}});
   function status(s){var e=document.getElementById("yrAdsbStatus");if(e)e.textContent=s;}
   function safe(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  function updateFlightsLayer(data){
+    var states=data.states||[];layer.clearLayers();var count=0;
+    states.forEach(function(s){
+      if(!Array.isArray(s)||s.length<11||s[5]==null||s[6]==null)return;
+      var lat=Number(s[6]),lon=Number(s[5]);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+      var hdg=Number.isFinite(s[10])?s[10]:0;
+      var icon=L.divIcon({className:"",html:'<span class="yr-adsb-plane" style="display:block;transform:rotate('+hdg+'deg)">▲</span>',iconSize:[20,20],iconAnchor:[10,10]});
+      var pop='<div class="popup-card"><b>✈ '+safe((s[1]||"").trim()||s[0])+'</b><br>التسجيل: '+safe(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(s[7])+" م")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(s[9]*3.6)+" كم/س")+'<br><small>ADSB.lol · ICAO24: '+safe(s[0])+'</small></div>';
+      L.marker([lat,lon],{icon:icon}).bindPopup(pop).addTo(layer);count++;
+    });
+    if(!enabled)map.removeLayer(layer);
+    var stamp=data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"";
+    status(count+" طائرة ضمن نطاق الخريطة · "+(data.cached?"مخزنة مؤقتاً":"استجابة الخادم")+" · "+stamp+(data.status==="stale"?" · آخر بيانات متاحة":""));
+  }
+  window.updateFlightsLayer=updateFlightsLayer;
+  window.markSourceDown=function(source){
+    if(source==="flights")status("مصدر الطيران غير متاح حالياً؛ لم تُعرض بيانات قديمة على أنها مباشرة.");
+  };
   async function refresh(){
     if(busy)return;busy=true;status("جارٍ جلب بيانات ADSB.lol…");
     try{
@@ -27,19 +45,7 @@
       var url="/api/flights?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
       var response=await fetch(url,{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
-      var data=await response.json(),states=data.states||[];
-      layer.clearLayers();var count=0;
-      states.forEach(function(s){
-        if(s.length<11||s[5]==null||s[6]==null)return;
-        var lat=Number(s[6]),lon=Number(s[5]);if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
-        var hdg=Number.isFinite(s[10])?s[10]:0;
-        var icon=L.divIcon({className:"",html:'<span class="yr-adsb-plane" style="display:block;transform:rotate('+hdg+'deg)">▲</span>',iconSize:[20,20],iconAnchor:[10,10]});
-        var pop='<div class="popup-card"><b>✈ '+safe((s[1]||"").trim()||s[0])+'</b><br>التسجيل: '+safe(s[2]||"غير محدد")+'<br>الارتفاع: '+(s[7]==null?"غير متاح":Math.round(s[7])+" م")+'<br>السرعة: '+(s[9]==null?"غير متاحة":Math.round(s[9]*3.6)+" كم/س")+'<br><small>ADSB.lol · ICAO24: '+safe(s[0])+'</small></div>';
-        L.marker([lat,lon],{icon:icon}).bindPopup(pop).addTo(layer);count++;
-      });
-      if(!enabled)map.removeLayer(layer);
-      var stamp=data.fetched_at?new Date(data.fetched_at).toLocaleTimeString("ar"):"";
-      status(count+" طائرة ضمن نطاق الخريطة · "+(data.cached?"مخزنة مؤقتاً":"مباشر من المصدر")+" · "+stamp+(data.status==="stale"?" · آخر بيانات متاحة":""));
+      updateFlightsLayer(await response.json());
     }catch(err){status("تعذر الوصول إلى مصدر ADSB.lol. لن نعرض مواقع طائرات وهمية.");}
     finally{busy=false;}
   }
