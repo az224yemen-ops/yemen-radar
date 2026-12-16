@@ -304,6 +304,125 @@ def normalize_digitraffic_feature(feature):
 
 AIS_ADAPTERS={"digitraffic_geojson_v1":normalize_digitraffic_feature}
 
+
+# ===== Open Waters AIS live WebSocket (regional trial) =====
+OPENWATERS_URL = "wss://ais.openwaters.io/v1/stream"
+# Bounding box order follows the provider example: [min_lat, min_lon, max_lat, max_lon].
+# This 8x8-degree test window covers the southern Red Sea, Bab el-Mandeb and Gulf of Aden.
+OPENWATERS_BBOX = [[10, 42, 18, 50]]
+OPENWATERS_MAX_VESSELS = 5000
+OPENWATERS_STALE_SECONDS = 120
+OPENWATERS_STATE = {
+    "connected": False, "connecting": False, "last_message_at": None,
+    "last_error": None, "vessels": {}
+}
+
+def normalize_openwaters_event(event):
+    if not isinstance(event, dict) or event.get("type") != "event":
+        return None
+    mmsi = str(event.get("mmsi") or "").strip()
+    if not mmsi:
+        return None
+    try:
+        lat, lon = float(event.get("lat")), float(event.get("lon"))
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            return None
+    except (TypeError, ValueError):
+        return None
+    received_at = datetime.now(timezone.utc).isoformat()
+    observed_at = event.get("time") or event.get("timestamp") or received_at
+    return {
+        "mmsi": mmsi, "latitude": lat, "longitude": lon,
+        "msg_type": event.get("msg_type"), "observed_at": observed_at,
+        "received_at": received_at, "source": "Open Waters AIS"
+    }
+
+async def openwaters_ais_loop():
+    while True:
+        OPENWATERS_STATE["connecting"] = True
+        OPENWATERS_STATE["connected"] = False
+        try:
+            async with websockets.connect(
+                OPENWATERS_URL, ping_interval=20, ping_timeout=20,
+                open_timeout=15, close_timeout=5, max_size=2 * 1024 * 1024
+            ) as ws:
+                await ws.send(json.dumps({"type": "subscribe", "bbox": OPENWATERS_BBOX}))
+                OPENWATERS_STATE["connected"] = True
+                OPENWATERS_STATE["connecting"] = False
+                OPENWATERS_STATE["last_error"] = None
+                print("OPENWATERS AIS: connected; subscription sent")
+                async for frame in ws:
+                    try:
+                        event = json.loads(frame)
+                    except (TypeError, ValueError):
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    if event.get("type") == "error":
+                        OPENWATERS_STATE["last_error"] = str(event.get("message") or event)[:300]
+                        print("OPENWATERS AIS PROVIDER ERROR:", OPENWATERS_STATE["last_error"])
+                        continue
+                    vessel = normalize_openwaters_event(event)
+                    if vessel:
+                        OPENWATERS_STATE["vessels"][vessel["mmsi"]] = vessel
+                        OPENWATERS_STATE["last_message_at"] = vessel["received_at"]
+                        if len(OPENWATERS_STATE["vessels"]) > OPENWATERS_MAX_VESSELS:
+                            oldest = min(
+                                OPENWATERS_STATE["vessels"],
+                                key=lambda key: OPENWATERS_STATE["vessels"][key].get("received_at", "")
+                            )
+                            OPENWATERS_STATE["vessels"].pop(oldest, None)
+                        record_source_health(
+                            "Open Waters AIS", OPENWATERS_URL, "online",
+                            "community-AIS-live", vessel["observed_at"],
+                            vessel["received_at"], len(OPENWATERS_STATE["vessels"])
+                        )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            OPENWATERS_STATE["last_error"] = str(exc)[:300]
+            print("OPENWATERS AIS CONNECTION ERROR:", repr(exc))
+        finally:
+            OPENWATERS_STATE["connected"] = False
+            OPENWATERS_STATE["connecting"] = False
+        await asyncio.sleep(5)
+
+@app.get("/api/live/ais/openwaters")
+def live_ais_openwaters():
+    now = datetime.now(timezone.utc)
+    last_message = OPENWATERS_STATE.get("last_message_at")
+    age = None
+    if last_message:
+        try:
+            age = max(0, int((now - datetime.fromisoformat(last_message)).total_seconds()))
+        except (TypeError, ValueError):
+            age = None
+    if OPENWATERS_STATE["connected"] and age is not None and age <= OPENWATERS_STALE_SECONDS:
+        status = "online"
+    elif OPENWATERS_STATE["connected"]:
+        status = "connected_no_recent_positions"
+    elif OPENWATERS_STATE["connecting"]:
+        status = "connecting"
+    elif OPENWATERS_STATE["vessels"]:
+        status = "stale"
+    else:
+        status = "offline"
+    vessels = sorted(
+        OPENWATERS_STATE["vessels"].values(),
+        key=lambda item: item.get("received_at", ""), reverse=True
+    )
+    return {
+        "provider": "openwaters", "source": "Open Waters AIS",
+        "source_url": "https://openwaters.io/ais/",
+        "status": status, "connected": OPENWATERS_STATE["connected"],
+        "coverage": "نطاق تجريبي: جنوب البحر الأحمر وباب المندب وخليج عدن",
+        "bbox": OPENWATERS_BBOX, "count": len(vessels), "vessels": vessels,
+        "last_message_at": last_message, "age_seconds": age,
+        "last_error": OPENWATERS_STATE["last_error"],
+        "cached": True, "license_note": "تحقق من شروط الترخيص والاستخدام قبل النشر العام."
+    }
+
+
 @app.get("/api/live/ais/providers")
 def live_ais_providers():
     return {"providers":[{"id":key,"name":cfg["name"],"coverage":cfg["coverage"],"coverage_region":cfg.get("coverage_region",""),"source_url":cfg["url"],"license":cfg["license"],"attribution":cfg["attribution"],"adapter":cfg["adapter"],"status":"registered"} for key,cfg in AIS_PROVIDERS.items()]}
@@ -525,7 +644,7 @@ def record_source_health(source, source_url, status, confidence, observed_at=Non
 def source_health():
     now = datetime.now(timezone.utc)
     result = []
-    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
+    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Open Waters AIS","wss://ais.openwaters.io/v1/stream",120),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
         row = dict(SOURCE_HEALTH.get(name) or {"source":name,"source_url":url,"observed_at":None,"fetched_at":None,"status":"unconfigured" if name=="AIS provider" and not url else "unknown","confidence":"none","count":None,"detail":"لم يُسجل اتصال بعد"})
         fetched = row.get("fetched_at")
         if fetched:
@@ -1266,3 +1385,4 @@ async def on_startup():
     seed_if_empty()
     seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
+    asyncio.create_task(openwaters_ais_loop())
