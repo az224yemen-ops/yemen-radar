@@ -502,8 +502,8 @@ async function load(){
     });
     const mergedVessels=[...byMmsi.values()];
     const combined={...base,vessels:mergedVessels,count:mergedVessels.length,
-     source:regionalVessels.length?'MyShipTracking + Open Waters AIS':base.source,
-     coverage:regionalVessels.length?'نطاق Open Waters التجريبي · '+(base.coverage||'') : base.coverage};
+     source:'Open Waters AIS',
+     coverage:base.coverage||'مناطق الرصد البحرية الخمس'};
     updateShipsLayer(combined);
     if(regionalVessels.length)$('marinePanelStatus').textContent+=' · Open Waters: '+regionalVessels.length+' موقعاً · '+openwaters.value.status;
     else if(openwaters.status==='fulfilled')$('marinePanelStatus').textContent+=' · Open Waters: '+openwaters.value.status+' (0 موقع مستلم)';
