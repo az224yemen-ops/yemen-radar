@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ADMIN C2 // YEMEN & MIDDLE EAST RADAR | مركز القيادة والتحكم</title>
+    <title>رادار اليمن | YOSIN Ar — ADMIN C2 | مركز القيادة والتحكم</title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -100,7 +100,7 @@
                         <i data-lucide="shield-alert" class="w-4 h-4 text-kinetic"></i>
                     </div>
                     <div>
-                        <div class="font-bold text-sm text-white">YEMEN & ME RADAR</div>
+                        <div class="font-bold text-sm text-white">رادار اليمن | YOSIN Ar</div>
                         <div class="font-mono text-[10px] text-radar">ADMIN C2 // RESTRICTED ACCESS</div>
                     </div>
                 </div>
@@ -118,7 +118,7 @@
                     </div>
                     <div class="font-mono text-[11px] text-slate-300 flex justify-between pt-1">
                         <span>ID: <strong class="text-white">OP-SANAA-01</strong></span>
-                        <span>KEY: <strong class="text-radar">INTELAMERI2026</strong></span>
+                        <span>KEY: <strong class="text-radar">INTELINK2026</strong></span>
                     </div>
                 </div>
 
@@ -130,7 +130,7 @@
 
                 <div>
                     <label class="block text-xs text-slate-400 mb-1.5">مفتاح المصادقة الأمني (Security Token)</label>
-                    <input type="password" id="login-pass" value="INTELAMERI2026" required
+                    <input type="password" id="login-pass" value="INTELINK2026" required
                         class="w-full bg-obsidian border border-borderline focus:border-radar rounded px-3 py-2 font-mono text-xs text-white outline-none">
                 </div>
 
@@ -143,12 +143,14 @@
                         <i data-lucide="lock-open" class="w-4 h-4"></i>
                         <span>تأكيد الهوية وفتح مركز القيادة</span>
                     </button>
-                    
+                    <button type="button" onclick="quickDemoLogin()" class="w-full py-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition">
+                        دخول سريع كـ "مسؤول العمليات / Lead Analyst"
+                    </button>
                 </div>
             </form>
 
             <div class="px-5 py-2.5 bg-obsidian border-t border-borderline flex items-center justify-between font-mono text-[10px] text-slate-500">
-                <span>NODE: yemen-radar.onrender.com/admin</span>
+                <span>NODE: https://yemen-radar.onrender.com/admin</span>
                 <span>AES-256-GCM</span>
             </div>
         </div>
@@ -168,13 +170,13 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-sm text-white">المرصد الجغرافي الاستخباراتي</span>
+                        <span class="font-bold text-sm text-white">رادار اليمن | YOSIN Ar</span>
                         <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-red-950/80 text-red-400 border border-red-800/70 font-bold">
                             ADMIN C2 / SECURE ACCESS
                         </span>
                     </div>
                     <div class="font-mono text-[10px] text-slate-400">
-                        YEMEN & MIDDLE EAST RADAR // COMMAND & CONTROL TERMINAL
+                        YEMEN RADAR • YOSIN AR // https://yemen-radar.onrender.com/admin
                     </div>
                 </div>
             </div>
@@ -221,7 +223,7 @@
         <div class="flex items-center gap-2">
             <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-obsidian border border-borderline font-mono text-[11px] text-slate-300">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-verified"></i>
-                <span id="active-operator-label">OP-YEMARA-01</span>
+                <span id="active-operator-label">OP-SANAA-01</span>
             </div>
 
             <button onclick="exportRadarJSON()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-radar/15 hover:bg-radar/25 text-radar border border-radar/40 text-xs font-medium transition">
@@ -378,25 +380,30 @@
                 <!-- Map Coordinate Picker & Live Audit Log Grid -->
                 <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
                     <!-- Interactive Tactical Map (2 Columns) -->
-                    <div class="xl:col-span-2 bg-slatepanel border border-borderline rounded-lg overflow-hidden flex flex-col">
-                        <div class="px-3.5 py-2.5 bg-obsidian border-b border-borderline flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-radar animate-ping"></span>
-                                <span class="text-xs font-bold text-white">الخريطة التكتيكية المصغرة (انقر لالتقاط الإحداثيات فوراً)</span>
-                            </div>
-                            <div class="flex items-center gap-2 font-mono text-[11px]">
-                                <span id="picked-coords-display" class="px-2 py-0.5 rounded bg-slatepanel border border-borderline text-radar">
-                                    LAT: 15.3694 | LON: 44.1910
-                                </span>
-                                <button onclick="sendPickedCoordsToEventForm()" class="px-2 py-0.5 rounded bg-radar text-obsidian font-bold hover:bg-cyan-400 transition">
-                                    استخدام في حدث جديد
-                                </button>
-                            </div>
-                        </div>
-                        <div id="overview-map" class="h-80 w-full z-10"></div>
+            <div class="xl:col-span-2 bg-slatepanel border border-borderline rounded-lg overflow-hidden flex flex-col">
+                <div class="px-3.5 py-2.5 bg-obsidian border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-radar animate-ping"></span>
+                        <span class="text-xs font-bold text-white">الخريطة التكتيكية المصغرة (انقر لالتقاط الإحداثيات فوراً)</span>
                     </div>
+                    <div class="flex items-center gap-2 font-mono text-[11px]">
+                        <span id="picked-coords-display" class="px-2 py-0.5 rounded bg-slatepanel border border-borderline text-radar">
+                            LAT: 15.3694 | LON: 44.1910
+                        </span>
+                        <button onclick="sendPickedCoordsToEventForm()" class="px-2 py-0.5 rounded bg-radar text-obsidian font-bold hover:bg-cyan-400 transition">
+                            استخدام في حدث جديد
+                        </button>
+                    </div>
+                </div>
+                <div id="overview-map" class="h-80 w-full z-10 relative">
+                    <div id="overview-map-fallback" class="hidden absolute inset-0 bg-[#05080E] flex flex-col items-center justify-center text-center p-4 z-[400]">
+                        <div class="font-mono text-xs text-radar mb-1">TACTICAL RADAR GRID // OFFLINE TILE FALLBACK</div>
+                        <p class="text-[11px] text-slate-400 max-w-sm">تعذر تحميل بلاطات الخريطة الخارجية، لكن الشبكة التكتيكية ونقاط الإحداثيات تعمل محلياً.</p>
+                    </div>
+                </div>
+            </div>
 
-                    <!-- System & Operator Audit Log (1 Column) -->
+            <!-- System & Operator Audit Log (1 Column) -->
                     <div class="bg-slatepanel border border-borderline rounded-lg flex flex-col overflow-hidden">
                         <div class="px-3.5 py-2.5 bg-obsidian border-b border-borderline flex items-center justify-between">
                             <span class="text-xs font-bold text-white flex items-center gap-1.5">
@@ -943,17 +950,17 @@
             ],
             auditLogs: [
                 { time: new Date().toISOString().substr(11, 8), actor: 'SYSTEM', action: 'C2 Command Terminal initialized & synced with local storage.' },
-                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-YEMARA-01', action: 'Corroborated EVT-9041 (Bab al-Mandab USV Incident) with UKMTO feed.' },
+                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-SANAA-01', action: 'Corroborated EVT-9041 (Bab al-Mandab USV Incident) with UKMTO feed.' },
                 { time: new Date(Date.now() - 600000).toISOString().substr(11, 8), actor: 'AUTO-INGEST', action: 'Received 3 new raw OSINT reports from Telegram & ADS-B watchers.' }
             ]
         };
 
         let c2State = loadState();
         let overviewMap, trajectoryMap;
-        let overviewMarkersLayer = L.layerGroup();
+        let overviewMarkersLayer = null;
         let pickedMarker = null;
         let lastPickedCoords = { lat: 15.3694, lon: 44.1910 };
-        let trajectoryLayerGroup = L.layerGroup();
+        let trajectoryLayerGroup = null;
 
         // Category Styling Dictionary
         const CAT_BADGES = {
@@ -997,28 +1004,41 @@
 
         // 2. INITIALIZATION ON WINDOW LOAD
         window.onload = function() {
-            lucide.createIcons();
-            initClocks();
-            initOverviewMap();
-            initTrajectoryMap();
-            applyConfigCheckboxes();
-            refreshAllUI();
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    lucide.createIcons();
+                }
+                initClocks();
+                initOverviewMap();
+                initTrajectoryMap();
+                applyConfigCheckboxes();
+                refreshAllUI();
+            } catch (err) {
+                console.error('C2 Initialization error:', err);
+                showToast('حدث خطأ أثناء تهيئة لوحة القيادة — راجع وحدة التحكم');
+            }
         };
 
         // 3. AUTHENTICATION HANDLERS
+        function completeLoginSession(operatorId, logMessage) {
+            document.getElementById('active-operator-label').textContent = operatorId;
+            document.getElementById('auth-overlay').classList.add('hidden');
+            addAuditLog(operatorId, logMessage);
+            persistState();
+            setTimeout(() => {
+                if (overviewMap) overviewMap.invalidateSize();
+                if (trajectoryMap) trajectoryMap.invalidateSize();
+                renderOverviewMarkers();
+                previewTrajectoryOnMap();
+            }, 220);
+        }
+
         function handleLogin(e) {
             e.preventDefault();
             const id = document.getElementById('login-id').value.trim();
             const pass = document.getElementById('login-pass').value.trim();
-            if (id && pass === 'INTELAMERI2026') {
-                document.getElementById('active-operator-label').textContent = id;
-                document.getElementById('auth-overlay').classList.add('hidden');
-                addAuditLog(id, 'Operator authenticated into C2 Command Terminal.');
-                persistState();
-                setTimeout(() => {
-                    overviewMap.invalidateSize();
-                    trajectoryMap.invalidateSize();
-                }, 200);
+            if (id && pass === 'INTELINK2026') {
+                completeLoginSession(id, 'Operator authenticated into C2 Command Terminal.');
             } else {
                 document.getElementById('login-error').classList.remove('hidden');
             }
@@ -1026,15 +1046,8 @@
 
         function quickDemoLogin() {
             document.getElementById('login-id').value = 'LEAD-ANALYST-01';
-            document.getElementById('login-pass').value = 'INTELAMERI2026';
-            document.getElementById('active-operator-label').textContent = 'LEAD-ANALYST-01';
-            document.getElementById('auth-overlay').classList.add('hidden');
-            addAuditLog('LEAD-ANALYST-01', 'Quick-access Lead Analyst session started.');
-            persistState();
-            setTimeout(() => {
-                overviewMap.invalidateSize();
-                trajectoryMap.invalidateSize();
-            }, 200);
+            document.getElementById('login-pass').value = 'INTELINK2026';
+            completeLoginSession('LEAD-ANALYST-01', 'Quick-access Lead Analyst session started.');
         }
 
         function lockSession() {
@@ -1090,25 +1103,41 @@
 
         // 6. OVERVIEW TACTICAL MAP & COORDINATE PICKER
         function initOverviewMap() {
+            if (!window.L) {
+                const fb = document.getElementById('overview-map-fallback');
+                if (fb) fb.classList.remove('hidden');
+                return;
+            }
+            const mapEl = document.getElementById('overview-map');
+            if (!mapEl) return;
+
             overviewMap = L.map('overview-map', {
                 center: [15.5, 44.0],
                 zoom: 6
             });
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors | C2 TACTICAL',
-    subdomains: 'abc'
-}).addTo(overviewMap);
+            const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CARTO | C2 TACTICAL',
+                subdomains: 'abcd'
+            });
 
-            overviewMarkersLayer.addTo(overviewMap);
+            tileLayer.on('tileerror', () => {
+                const fb = document.getElementById('overview-map-fallback');
+                if (fb) fb.classList.remove('hidden');
+            });
+
+            tileLayer.addTo(overviewMap);
+            setTimeout(() => overviewMap.invalidateSize(), 120);
+
+            overviewMarkersLayer = L.layerGroup().addTo(overviewMap);
 
             // Click on map to pick Lat/Lon
             overviewMap.on('click', function(e) {
                 const lat = parseFloat(e.latlng.lat.toFixed(4));
                 const lon = parseFloat(e.latlng.lng.toFixed(4));
                 lastPickedCoords = { lat, lon };
-                document.getElementById('picked-coords-display').textContent = `LAT: ${lat} | LON: ${lon}`;
+                const coordEl = document.getElementById('picked-coords-display');
+                if (coordEl) coordEl.textContent = `LAT: ${lat} | LON: ${lon}`;
 
                 if (pickedMarker) overviewMap.removeLayer(pickedMarker);
                 pickedMarker = L.circleMarker([lat, lon], {
@@ -1122,7 +1151,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         }
 
         function renderOverviewMarkers() {
-            if (!overviewMarkersLayer) return;
+            if (!overviewMarkersLayer || !window.L) return;
             overviewMarkersLayer.clearLayers();
             c2State.events.forEach(ev => {
                 const meta = CAT_BADGES[ev.category] || CAT_BADGES.AIRSTRIKE;
@@ -1291,6 +1320,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 
         // 8. TRAJECTORY & VECTOR BUILDER
         function initTrajectoryMap() {
+            if (!window.L) return;
+            const mapEl = document.getElementById('trajectory-map');
+            if (!mapEl) return;
+
             trajectoryMap = L.map('trajectory-map', {
                 center: [16.5, 42.5],
                 zoom: 6
@@ -1301,7 +1334,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 subdomains: 'abcd'
             }).addTo(trajectoryMap);
 
-            trajectoryLayerGroup.addTo(trajectoryMap);
+            trajectoryLayerGroup = L.layerGroup().addTo(trajectoryMap);
         }
 
         function computeCurvedArc(start, end, segments = 32) {
@@ -1318,7 +1351,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         }
 
         function previewTrajectoryOnMap() {
-            if (!trajectoryMap) return;
+            if (!trajectoryMap || !trajectoryLayerGroup || !window.L) return;
             trajectoryLayerGroup.clearLayers();
 
             // Render existing published trajectories subtly
@@ -1549,7 +1582,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         function exportRadarJSON() {
             const payload = {
                 generatedAt: new Date().toISOString(),
-                platform: 'YEMEN & MIDDLE EAST RADAR | INTELINK-ME C2',
+                platform: 'رادار اليمن | YOSIN Ar — https://yemen-radar.onrender.com/admin',
                 config: c2State.config,
                 events: c2State.events,
                 trajectories: c2State.trajectories
@@ -1568,7 +1601,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         }
 
         function importRadarJSON(event) {
-            const file = event.target.files[0];
+            const file = event && event.target && event.target.files ? event.target.files[0] : null;
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
@@ -1586,6 +1619,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 }
             };
             reader.readAsText(file);
+            event.target.value = '';
         }
 
         function resetFactoryData() {
@@ -1620,6 +1654,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                     <div class="text-slate-300 text-[11px] leading-snug">${log.action}</div>
                 </div>
             `).join('');
+
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
         }
     </script>
 </body>
