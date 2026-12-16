@@ -109,16 +109,101 @@
   refresh();setInterval(refresh,900000);
 })();
 
-
-/* Global marine layer control. No vessel positions are drawn until a licensed,
-   policy-compliant AIS feed is configured; never synthesize ship locations. */
+/* MyShipTracking AIS: real positions from the server proxy only. */
 (function(){
-  var host=document.getElementById("layersBox");if(!host||document.getElementById("yrMarinePanel"))return;
-  var panel=document.createElement("section");panel.id="yrMarinePanel";
-  panel.innerHTML='<div class="yr-marine-head"><b>🚢 الملاحة البحرية العالمية — AIS</b><span id="yrMarineStatus">غير موصول</span></div><div class="yr-marine-actions"><label><input id="yrMarineToggle" type="checkbox"> إظهار طبقة السفن</label><button id="yrMarineRefresh" type="button">فحص الحالة</button></div><div class="yr-marine-meta"><span>نوع البيانات: مواقع AIS للسفن التجارية</span><span>التغطية: عالمية حسب استقبال المصدر</span><span>التحديث: يتطلب وصلة AIS مباشرة مرخّصة</span></div><small>لا توجد حالياً وصلة AIS في الخادم. لن نعرض نقاطاً أو مسارات مصطنعة. التتبع الفردي الفوري للسفن غير متاح هنا؛ يمكن لاحقاً عرض بيانات ملاحة عامة مجمّعة أو متأخرة بعد ربط مصدر مرخّص.</small>';
-  host.appendChild(panel);
-  var css=document.createElement("style");css.textContent="#layersBox #yrMarinePanel{margin-top:7px;padding:8px;border:1px solid #31566a;border-radius:6px;background:#091725;color:#d5e5ef;font:11px/1.6 Segoe UI,Tahoma,sans-serif}#layersBox .yr-marine-head{display:flex;justify-content:space-between;gap:6px;align-items:center;color:#8bd8e8}#layersBox #yrMarineStatus{font-size:9px;color:#e0bd78}#layersBox .yr-marine-actions{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#layersBox .yr-marine-actions label{display:flex;gap:5px;align-items:center}#layersBox .yr-marine-actions button{background:#122b3b;border:1px solid #31566a;color:#d5e5ef;border-radius:4px;padding:3px 8px}#layersBox .yr-marine-meta{display:grid;gap:3px;color:#9eb5c4;font-size:10px;margin:5px 0}#layersBox #yrMarinePanel small{display:block;color:#9eb5c4;line-height:1.7}";document.head.appendChild(css);
-  var toggle=document.getElementById("yrMarineToggle"),status=document.getElementById("yrMarineStatus");
-  toggle.addEventListener("change",function(){status.textContent=toggle.checked?"لا توجد وصلة AIS لعرض بيانات فعلية":"الطبقة مخفية";});
-  document.getElementById("yrMarineRefresh").addEventListener("click",function(){status.textContent="لم يُضبط مصدر AIS مرخّص بعد";});
+  var select=document.getElementById("marineAreaSelect");
+  var refreshButton=document.getElementById("marineRefresh");
+  var showButton=document.getElementById("marineShowMap");
+  var statusEl=document.getElementById("marinePanelStatus");
+  var statsEl=document.getElementById("marinePanelStats");
+  var feedEl=document.getElementById("marinePanelFeed");
+  if(!select||!refreshButton||!statusEl||!statsEl||!feedEl)return;
+
+  var busy=false,lastPayload=null;
+  var vesselLayer=(typeof L!=="undefined")?L.layerGroup():null;
+  var areaViews={
+    gulf_aden:{center:[12.7,48.0],zoom:6},
+    red_sea:{center:[20.0,38.0],zoom:5},
+    arabian_sea:{center:[16.5,57.0],zoom:5},
+    oman_gulf:{center:[24.0,58.0],zoom:6}
+  };
+  function esc(v){
+    return String(v==null?"":v).replace(/[&<>"']/g,function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function stamp(v){
+    if(!v)return "غير متاح";
+    var d=new Date(v);
+    return Number.isNaN(d.getTime())?esc(v):d.toLocaleString("ar",{timeZone:"UTC",hour12:false})+" UTC";
+  }
+  function showError(message){
+    statusEl.textContent="تعذر تحديث AIS: "+message;
+    statsEl.innerHTML="";
+    feedEl.innerHTML='<p class="muted">لم يتم استلام بيانات سفن. لن تُعرض مواقع تقديرية.</p>';
+  }
+  function draw(payload){
+    var vessels=Array.isArray(payload.vessels)?payload.vessels:[];
+    if(vesselLayer)vesselLayer.clearLayers();
+    vessels.forEach(function(v){
+      var lat=Number(v.latitude),lon=Number(v.longitude);
+      if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+      if(vesselLayer){
+        var marker=L.circleMarker([lat,lon],{radius:5,color:"#45c8ff",weight:2,fillColor:"#087da5",fillOpacity:.9});
+        marker.bindPopup('<b>'+esc(v.name||"سفينة دون اسم")+'</b><br>MMSI: '+esc(v.mmsi||"غير متاح")+
+          '<br>السرعة: '+esc(v.speed_knots==null?"غير متاحة":v.speed_knots+" عقدة")+
+          '<br>الاتجاه: '+esc(v.course_degrees==null?"غير متاح":v.course_degrees+"°")+
+          '<br>آخر استقبال AIS: '+stamp(v.observed_at)+'<br><small>MyShipTracking · AIS أرضي</small>');
+        marker.addTo(vesselLayer);
+      }
+    });
+    statsEl.innerHTML=
+      '<article class="monitorCard"><b>'+vessels.length+'</b><small>سفن مستلمة من المصدر</small></article>'+
+      '<article class="monitorCard"><b>'+esc(payload.coverage||"—")+'</b><small>منطقة الرصد</small></article>'+
+      '<article class="monitorCard"><b>'+stamp(payload.observed_at)+'</b><small>أحدث وقت استقبال ضمن النتائج</small></article>';
+    if(!vessels.length){
+      feedEl.innerHTML='<p class="muted">اتصل المصدر، لكنه لم يُرجع مواقع سفن حديثة ضمن هذه المنطقة. لا يعني ذلك وجود سفن أو عدم وجودها خارج تغطية AIS الأرضي.</p>';
+    }else{
+      feedEl.innerHTML=vessels.slice(0,100).map(function(v){
+        return '<article class="card"><div><b>'+esc(v.name||"سفينة دون اسم")+'</b>'+
+          '<p>MMSI: '+esc(v.mmsi||"غير متاح")+' · النوع: '+esc(v.vessel_type||"غير محدد")+'</p>'+
+          '<small>السرعة: '+esc(v.speed_knots==null?"—":v.speed_knots+" عقدة")+
+          ' · الاتجاه: '+esc(v.course_degrees==null?"—":v.course_degrees+"°")+
+          ' · الاستقبال: '+stamp(v.observed_at)+'</small></div></article>';
+      }).join("");
+    }
+    var mode=payload.cached?"بيانات مخزنة مؤقتاً":"استجابة جديدة";
+    statusEl.textContent=(payload.status==="online"?"متصل":"الحالة: "+payload.status)+
+      " · "+vessels.length+" سفينة · "+mode+" · جلب "+stamp(payload.fetched_at);
+  }
+  async function refresh(){
+    if(busy)return;
+    busy=true;refreshButton.disabled=true;refreshButton.textContent="جارٍ التحديث…";
+    statusEl.textContent="جارٍ الاتصال بخادم المرصد ومصدر MyShipTracking…";
+    try{
+      var area=select.value||"gulf_aden";
+      var response=await fetch("/api/live/ais/myshiptracking?area="+encodeURIComponent(area),{cache:"no-store"});
+      var payload=await response.json().catch(function(){return {};});
+      if(!response.ok)throw new Error(payload.detail||("HTTP "+response.status));
+      if(payload.status==="unconfigured")throw new Error(payload.message||"مفتاح API غير مضبوط في الخادم");
+      if(payload.status==="error")throw new Error(payload.message||payload.code||"رفض المصدر الطلب");
+      lastPayload=payload;draw(payload);
+    }catch(err){
+      showError(err&&err.message?err.message:"خطأ اتصال غير معروف");
+    }finally{
+      busy=false;refreshButton.disabled=false;refreshButton.textContent="تحديث AIS الآن";
+    }
+  }
+  refreshButton.addEventListener("click",refresh);
+  select.addEventListener("change",refresh);
+  if(showButton)showButton.addEventListener("click",function(){
+    if(!lastPayload){refresh();return;}
+    if(vesselLayer&&typeof map!=="undefined"){
+      vesselLayer.addTo(map);
+      var view=areaViews[select.value]||areaViews.gulf_aden;
+      map.setView(view.center,view.zoom);
+      setTimeout(function(){map.invalidateSize();},150);
+    }
+  });
+  refresh();
 })();
