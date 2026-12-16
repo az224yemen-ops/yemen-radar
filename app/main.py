@@ -436,8 +436,8 @@ async def myshiptracking_vessel_track(mmsi: str, days: int = 1, timegroup: int =
     mmsi = str(mmsi).strip()
     if not mmsi.isdigit() or len(mmsi) != 9:
         raise HTTPException(400, "رقم MMSI يجب أن يتكون من 9 أرقام")
-    if days < 1 or days > 3:
-        raise HTTPException(400, "الفترة المسموحة من يوم إلى 3 أيام")
+    if days < 1 or days > 1:
+        raise HTTPException(400, "النسخة التجريبية: طلب المسار محدود بيوم واحد لتقليل الرصيد والنتائج")
     if timegroup < 1 or timegroup > 60:
         raise HTTPException(400, "قيمة تجميع الوقت يجب أن تكون بين 1 و60 دقيقة")
     params = {"mmsi": mmsi, "days": days, "timegroup": timegroup}
