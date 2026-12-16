@@ -151,7 +151,7 @@ tr:hover td{background:#12253a}
 #sourceHealthStrip{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:10px;color:#9bb5ca}
 .healthPill{border:1px solid #28445a;border-radius:12px;padding:3px 7px;white-space:nowrap}
 .healthPill.online{color:#2dff8a;border-color:#236b4a}.healthPill.stale{color:#ffbd55;border-color:#805e28}.healthPill.offline,.healthPill.unconfigured{color:#ff7777;border-color:#743a42}.healthPill.unknown{color:#9bb5ca}
-@media(max-width:850px){#sourceHealthStrip{display:none}}
+@media(max-width:850px){#sourceHealthStrip{display:flex;max-width:38vw;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}}
 </style>
 </head>
 <body>
@@ -383,7 +383,7 @@ async function refreshSourceHealth(){
  const box=document.getElementById('sourceHealthStrip');if(!box)return;
  try{
   const response=await fetch('/api/sources/health',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);
-  const payload=await response.json();const names={'ADSB.lol':'✈ الطيران','Digitraffic':'⚓ AIS · فنلندا','AIS provider':'⚓ AIS · مزود إقليمي لاحقاً','NASA EONET':'🌍 البيئة','OpenEye Cameras':'◉ الكاميرات'};
+  const payload=await response.json();const names={'ADSB.lol':'✈ الطيران','MyShipTracking':'⚓ الملاحة البحرية AIS','Digitraffic':'⚓ AIS · فنلندا','AIS provider':'⚓ AIS · مزود إقليمي لاحقاً','NASA EONET':'🌍 البيئة','OpenEye Cameras':'◉ الكاميرات','Satellite imagery':'🛰 صور الأقمار الصناعية'};
   box.innerHTML=(payload.sources||[]).map(x=>{const label=names[x.source]||x.source;const status=x.status==='online'?'متصل':x.status==='stale'?'متأخر':x.status==='offline'?'منقطع':x.status==='unconfigured'?'غير مضبوط':'بانتظار أول اتصال';const count=x.count==null?'':' · '+x.count;return '<span class="healthPill '+x.status+'">'+label+': '+status+count+'</span>';}).join('');
  }catch(e){box.textContent='تعذر فحص صحة المصادر';}
 }
@@ -463,7 +463,10 @@ function updateFlightsLayer(data){
  $('layerAircraft').parentElement.querySelector('small').textContent=count+' طائرة · '+(data.cached?'مخزنة مؤقتاً':data.status||'استجابة الخادم');
 }
 async function sourceJson(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(12000)});let d;try{d=await r.json();}catch(_){throw Error('استجابة غير صالحة');}if(!r.ok)throw Error(d.detail||d.error||'HTTP '+r.status);return d;}
+let marineLoadBusy=false;
 async function load(){
+ if(marineLoadBusy)return;marineLoadBusy=true;
+ const refreshButton=$('marineRefresh');if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='جارٍ التحديث…';}
  const area=$('marineAreaSelect').value,center=map.getCenter();$('marinePanelStatus').textContent='جارٍ تحديث مصدري الطيران والسفن…';
  const [flights,ships]=await Promise.allSettled([
   sourceJson('/api/flights?lat='+encodeURIComponent(center.lat.toFixed(3))+'&lon='+encodeURIComponent(center.lng.toFixed(3))+'&radius=250'),
@@ -472,6 +475,7 @@ async function load(){
  if(flights.status==='fulfilled')updateFlightsLayer(flights.value);else $('layerAircraft').parentElement.querySelector('small').textContent='مصدر الطيران غير متاح: '+flights.reason.message;
  if(ships.status==='fulfilled')updateShipsLayer(ships.value);else{$('marinePanelStatus').textContent='مصدر السفن غير متاح: '+ships.reason.message;$('deskAis').textContent='مصدر السفن غير متاح؛ لا تعرض مواقع تقديرية.';$('deskAisStatus').textContent='غير متاح';$('marineCount').textContent='غير متاح';}
  if(flights.status==='rejected'&&ships.status==='rejected')$('marinePanelStatus').textContent='مصدر الطيران ومصدر السفن غير متاحين حالياً.';
+ marineLoadBusy=false;if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='تحديث AIS الآن';}
 }
  $('layerMarine').addEventListener('change',e=>{enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
  map.on('zoomend moveend',()=>{if(vessels.length)draw();});
