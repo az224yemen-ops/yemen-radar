@@ -24,7 +24,7 @@
     if(busy)return;busy=true;status("جارٍ جلب بيانات ADSB.lol…");
     try{
       var center=map.getCenter();
-      var url="/api/live/aircraft?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
+      var url="/api/flights?lat="+encodeURIComponent(center.lat.toFixed(3))+"&lon="+encodeURIComponent(center.lng.toFixed(3))+"&radius=250";
       var response=await fetch(url,{cache:"no-store"});
       if(!response.ok)throw new Error("HTTP "+response.status);
       var data=await response.json(),states=data.states||[];
