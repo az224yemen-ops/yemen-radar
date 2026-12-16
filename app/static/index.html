@@ -197,11 +197,11 @@
 
     <!-- Right Controls -->
     <div class="flex items-center gap-1.5 flex-wrap">
-      <!-- Switch to English Web Version -->
-      <a href="index_en.html"
-        class="px-2.5 py-1 rounded bg-hudCyan/15 hover:bg-hudCyan/25 border border-hudCyan/40 text-hudCyan font-mono text-[11px] font-bold flex items-center gap-1 transition">
+      <!-- Instant Language Switcher (AR / EN) inside Web View -->
+      <button type="button" onclick="toggleWebLanguage()" id="web-lang-toggle-btn"
+        class="px-2.5 py-1 rounded bg-hudCyan/15 hover:bg-hudCyan/25 border border-hudCyan/40 text-hudCyan font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer transition">
         <span>EN</span>
-      </a>
+      </button>
 
       <!-- Info & Help Desk Button -->
       <button type="button" onclick="openHelpDeskModal()"
@@ -609,7 +609,89 @@
       points: [],
       news: [],
       tickerPaused: false,
+      lang: localStorage.getItem('yosin_web_lang') || 'ar',
     };
+
+    const WEB_I18N = {
+      ar: {
+        dir: 'rtl',
+        lang: 'ar',
+        title: 'رادار اليمن | YOSIN Ar — مرصد استخباراتي جغرافي عالمي مباشر',
+        brand: 'رادار اليمن | YOSIN Ar',
+        langBtn: 'EN',
+        helpBtn: 'ℹ مكتب المعلومات',
+        syncBtn: 'تحديث حي',
+        searchBtn: 'بحث',
+        breakingBadge: 'عاجل // BREAKING',
+        energyBadge: '⚡ أسواق الطاقة والسلع',
+        predBadge: '📊 أسواق التنبؤ (PREDICTION)',
+        globalRadarLabel: 'GLOBAL RADAR // رصد عالمي حي',
+        camsHeader: 'LIVE WEBCAMS & PREVIEWS • كاميرات المراقبة',
+        locateCam: 'تتبع على الخريطة',
+        nextCam: 'الكاميرا التالية ↻',
+        newsHeader: 'LIVE NEWS BRIEF • موجز الأخبار المباشر',
+        aiHeader: 'AI SITUATION BRIEF',
+        postureHeader: 'STRATEGIC POSTURE'
+      },
+      en: {
+        dir: 'ltr',
+        lang: 'en',
+        title: 'Yemen Radar | YOSIN Ar — Real-Time Global GEOINT Observatory',
+        brand: 'Yemen Radar | YOSIN Ar',
+        langBtn: 'AR',
+        helpBtn: 'ℹ Help & Info',
+        syncBtn: 'Live Sync',
+        searchBtn: 'Search',
+        breakingBadge: 'BREAKING NEWS',
+        energyBadge: '⚡ ENERGY MARKETS',
+        predBadge: '📊 PREDICTION MARKETS',
+        globalRadarLabel: 'GLOBAL SITUATION // LIVE GEOINT',
+        camsHeader: 'LIVE WEBCAMS & PREVIEWS',
+        locateCam: 'Locate on Map',
+        nextCam: 'Next Cam ↻',
+        newsHeader: 'LIVE NEWS BRIEF',
+        aiHeader: 'AI SITUATION BRIEF',
+        postureHeader: 'STRATEGIC POSTURE'
+      }
+    };
+
+    function applyWebLanguage() {
+      const t = WEB_I18N[state.lang] || WEB_I18N.ar;
+      document.documentElement.lang = t.lang;
+      document.documentElement.dir = t.dir;
+      document.title = t.title;
+      document.getElementById('web-lang-toggle-btn').innerHTML = `<span>${t.langBtn}</span>`;
+      const brandEl = document.querySelector('header .font-bold.text-xs');
+      if (brandEl) brandEl.textContent = t.brand;
+      document.querySelector('button[onclick="openHelpDeskModal()"]').innerHTML = `<span>${t.helpBtn.split(' ')[0]}</span><span>${t.helpBtn.split(' ').slice(1).join(' ')}</span>`;
+      document.getElementById('sync-btn').innerHTML = `<span id="sync-spinner">↻</span><span>${t.syncBtn}</span>`;
+      document.querySelector('button[onclick="openSearchModal()"]').innerHTML = `<span>⌘K</span><span>${t.searchBtn}</span>`;
+      document.querySelector('.bg-red-600.text-white.font-mono.font-bold').lastElementChild.textContent = t.breakingBadge;
+      document.getElementById('energy-ticker-track').parentElement.previousElementSibling.textContent = t.energyBadge;
+      document.getElementById('prediction-ticker-track').parentElement.previousElementSibling.textContent = t.predBadge;
+      const radarLbl = document.querySelector('.bg-\\[\\#0C0F14\\] .text-gray-300.font-bold');
+      if (radarLbl) radarLbl.textContent = t.globalRadarLabel;
+      const camsTitle = document.querySelector('section.grid .lg\\:col-span-5 .font-mono.font-bold.text-xs');
+      if (camsTitle) camsTitle.textContent = t.camsHeader;
+      const camActionBtns = document.querySelectorAll('#active-cam-preview button');
+      if (camActionBtns[0]) camActionBtns[0].textContent = t.locateCam;
+      if (camActionBtns[1]) camActionBtns[1].textContent = t.nextCam;
+      const newsTitle = document.querySelector('section.grid .lg\\:col-span-4 .font-mono.font-bold.text-xs');
+      if (newsTitle) newsTitle.textContent = t.newsHeader;
+      updateActiveWebcamPreview();
+      if (state.points.length) {
+        const airC = state.points.filter(p => p.layer === 'aircraft').length;
+        const quakeC = state.points.filter(p => p.layer === 'seismic').length;
+        updateDashboardMetrics(airC, quakeC);
+      }
+    }
+
+    function toggleWebLanguage() {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      localStorage.setItem('yosin_web_lang', state.lang);
+      applyWebLanguage();
+      showToast(state.lang === 'en' ? 'Switched to English (LTR)' : 'تم التبديل إلى العربية (RTL)');
+    }
 
     document.addEventListener('DOMContentLoaded', async () => {
       try {
@@ -624,6 +706,7 @@
       } catch (e) {}
 
       startUtcClock();
+      applyWebLanguage();
       initGlobalMap();
       renderLayersChecklist();
       renderWebcamMatrix();
@@ -1245,8 +1328,9 @@
       document.getElementById('posture-quake-count').textContent = quakeCount;
       document.getElementById('telemetry-total-label').textContent = `${state.points.length} LIVE SIGNALS`;
 
-      document.getElementById('ai-world-brief-text').textContent =
-        `يرصد مرصد رادار اليمن | YOSIN Ar عالمياً الآن ${airCount} رحلة جوية مباشرة، و${seaCount} قطاعاً وممراً ملاحياً نشطاً (يتصدرها مضيق باب المندب والبحر الأحمر)، و${quakeCount} نشاطاً زلزالياً مسجلاً من USGS مع مراقبة مستمرة لأخبار الملاحة وأسواق الطاقة والتنبؤ.`;
+      document.getElementById('ai-world-brief-text').textContent = state.lang === 'en'
+        ? `Yemen Radar | YOSIN Ar is currently tracking ${airCount} live flights, ${seaCount} maritime corridors & chokepoints (led by Bab el-Mandeb and the Red Sea), and ${quakeCount} USGS seismic events alongside live news and market feeds.`
+        : `يرصد مرصد رادار اليمن | YOSIN Ar عالمياً الآن ${airCount} رحلة جوية مباشرة، و${seaCount} قطاعاً وممراً ملاحياً نشطاً (يتصدرها مضيق باب المندب والبحر الأحمر)، و${quakeCount} نشاطاً زلزالياً مسجلاً من USGS مع مراقبة مستمرة لأخبار الملاحة وأسواق الطاقة والتنبؤ.`;
     }
 
     // ==================== MODALS & HELPERS ====================
