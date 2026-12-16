@@ -118,7 +118,7 @@
                     </div>
                     <div class="font-mono text-[11px] text-slate-300 flex justify-between pt-1">
                         <span>ID: <strong class="text-white">OP-SANAA-01</strong></span>
-                        <span>KEY: <strong class="text-radar">INTELINK2026</strong></span>
+                        <span>KEY: <strong class="text-radar">INTELAMERI2026</strong></span>
                     </div>
                 </div>
 
@@ -130,7 +130,7 @@
 
                 <div>
                     <label class="block text-xs text-slate-400 mb-1.5">مفتاح المصادقة الأمني (Security Token)</label>
-                    <input type="password" id="login-pass" value="INTELINK2026" required
+                    <input type="password" id="login-pass" value="INTELAMERI2026" required
                         class="w-full bg-obsidian border border-borderline focus:border-radar rounded px-3 py-2 font-mono text-xs text-white outline-none">
                 </div>
 
@@ -223,7 +223,7 @@
         <div class="flex items-center gap-2">
             <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-obsidian border border-borderline font-mono text-[11px] text-slate-300">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-verified"></i>
-                <span id="active-operator-label">OP-SANAA-01</span>
+                <span id="active-operator-label">OP-YEMARA-01</span>
             </div>
 
             <button onclick="exportRadarJSON()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-radar/15 hover:bg-radar/25 text-radar border border-radar/40 text-xs font-medium transition">
@@ -945,7 +945,7 @@
             ],
             auditLogs: [
                 { time: new Date().toISOString().substr(11, 8), actor: 'SYSTEM', action: 'C2 Command Terminal initialized & synced with local storage.' },
-                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-SANAA-01', action: 'Corroborated EVT-9041 (Bab al-Mandab USV Incident) with UKMTO feed.' },
+                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-YEMARA-01', action: 'Corroborated EVT-9041 (Bab al-Mandab USV Incident) with UKMTO feed.' },
                 { time: new Date(Date.now() - 600000).toISOString().substr(11, 8), actor: 'AUTO-INGEST', action: 'Received 3 new raw OSINT reports from Telegram & ADS-B watchers.' }
             ]
         };
@@ -1012,7 +1012,7 @@
             e.preventDefault();
             const id = document.getElementById('login-id').value.trim();
             const pass = document.getElementById('login-pass').value.trim();
-            if (id && pass === 'INTELINK2026') {
+            if (id && pass === 'INTELAMERI2026') {
                 document.getElementById('active-operator-label').textContent = id;
                 document.getElementById('auth-overlay').classList.add('hidden');
                 addAuditLog(id, 'Operator authenticated into C2 Command Terminal.');
@@ -1028,7 +1028,7 @@
 
         function quickDemoLogin() {
             document.getElementById('login-id').value = 'LEAD-ANALYST-01';
-            document.getElementById('login-pass').value = 'INTELINK2026';
+            document.getElementById('login-pass').value = 'INTELAMERI2026';
             document.getElementById('active-operator-label').textContent = 'LEAD-ANALYST-01';
             document.getElementById('auth-overlay').classList.add('hidden');
             addAuditLog('LEAD-ANALYST-01', 'Quick-access Lead Analyst session started.');
