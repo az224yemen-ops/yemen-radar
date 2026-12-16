@@ -1,148 +1,1627 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#05090f">
-  <title>YOSIN Ar | مركز العمليات والإدارة</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <link rel="stylesheet" href="/static/yosin-admin.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADMIN C2 // YEMEN & MIDDLE EAST RADAR | مركز القيادة والتحكم</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Cairo, IBM Plex Sans Arabic & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Leaflet.js CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        obsidian: '#070B12',
+                        slatepanel: '#0D131F',
+                        slatehover: '#131C2E',
+                        borderline: '#1E293B',
+                        kinetic: '#EF4444',
+                        warning: '#F59E0B',
+                        radar: '#06B6D4',
+                        verified: '#10B981',
+                        uav: '#A855F7'
+                    },
+                    fontFamily: {
+                        sans: ['Cairo', 'IBM Plex Sans Arabic', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #070B12;
+            color: #E2E8F0;
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Custom Tactical Scrollbar */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #070B12; }
+        ::-webkit-scrollbar-thumb { background: #1E293B; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* Leaflet Dark HUD Overrides */
+        .leaflet-container {
+            background: #05080E !important;
+            font-family: 'JetBrains Mono', monospace !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(7, 11, 18, 0.85) !important;
+            color: #64748B !important;
+            font-size: 9px !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: #0D131F !important;
+            color: #CBD5E1 !important;
+            border-bottom: 1px solid #1E293B !important;
+        }
+
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -40; }
+        }
+        .animated-trajectory {
+            animation: dashFlow 1.2s linear infinite;
+        }
+
+        .hud-grid {
+            background-image: linear-gradient(to right, rgba(30, 41, 59, 0.22) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(30, 41, 59, 0.22) 1px, transparent 1px);
+            background-size: 26px 26px;
+        }
+    </style>
 </head>
-<body>
-<div id="login">
-  <form id="loginForm" class="login-box">
-    <div class="login-brand"><span class="signal"></span> YOSIN <span style="color:var(--yr-cyan)">Ar</span></div>
-    <div class="login-sub">SECURE ADMINISTRATION ACCESS · YR</div>
-    <label>اسم المستخدم<input name="username" required autocomplete="username"></label>
-    <label>كلمة المرور<input name="password" type="password" required autocomplete="current-password"></label>
-    <button type="submit">دخول إلى مركز الإدارة</button>
-    <small id="loginError"></small>
-  </form>
-</div>
-<div id="app" class="hide">
-  <header class="topbar">
-    <div class="brand">
-      <b class="logo">YR</b>
-      <div><strong>YOSIN Ar — مركز الإدارة</strong><small>GEOPOLITICAL INTELLIGENCE · ADMIN CONSOLE</small></div>
-    </div>
-    <div class="top-status">
-      <span class="status-dot"></span><span>جلسة الإدارة</span>
-      <a href="/">العودة إلى المنصة العامة ↗</a>
-      <button id="logout" class="out">إنهاء الجلسة</button>
-    </div>
-  </header>
-  <div class="ticker"><span>YR · OPERATIONS DESK</span> المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها — اربط كل معلومة بمصدرها وتوقيت تحديثها.</div>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="sidebar-heading">مركز العمليات · WORKSPACE</div>
-      <button data-view="home" class="sel">◫ نظرة المشهد</button>
-      <button data-view="events">◈ قاعدة الأحداث</button>
-      <button data-view="verify">✓ مركز التحقق</button>
-      <button data-view="monitorSources">▣ مصادر البث والكاميرات</button>
-      <button data-view="sources">▤ دليل المصادر</button>
-      <button data-view="alerts">♢ التنبيهات</button>
-      <button data-view="analysis">⌁ غرفة التحليل</button>
-      <button data-view="admin">⚙ النظام والسجل</button>
-      <div class="sidebar-note"><small>منهجية الرصد والتحقق</small><p>افصل الوقائع عن الادعاءات، وثّق المصدر والتوقيت، ودوّن فجوات المعلومات، ولا تعتمد على مصدر منفرد.</p></div>
-      <div class="sidebar-footer">YOSIN Ar · OPEN SOURCE INTELLIGENCE</div>
-    </aside>
-    <main class="workspace">
-      <section id="home" class="view">
-        <div class="page-heading">
-          <div><small class="eyebrow">INTELLIGENCE OVERVIEW</small><h1>صورة المشهد</h1><p>مؤشرات قاعدة البيانات والرصد الجغرافي للأحداث المسجلة</p></div>
-          <div class="actions"><button id="ingestRss">استيراد RSS</button><button id="ingestUSGS">استيراد زلازل USGS</button><button id="ingest">استيراد GDELT</button></div>
+<body class="h-screen w-screen flex flex-col bg-obsidian text-slate-200 overflow-hidden">
+
+    <!-- ==================== 1. SECURE OPERATOR LOGIN OVERLAY ==================== -->
+    <div id="auth-overlay" class="fixed inset-0 z-50 bg-obsidian hud-grid flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-slatepanel border border-slate-700/80 rounded-lg shadow-2xl overflow-hidden">
+            <!-- Top Security Header -->
+            <div class="bg-obsidian px-5 py-4 border-b border-borderline flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded bg-kinetic/15 border border-kinetic/40 flex items-center justify-center">
+                        <i data-lucide="shield-alert" class="w-4 h-4 text-kinetic"></i>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-white">YEMEN & ME RADAR</div>
+                        <div class="font-mono text-[10px] text-radar">ADMIN C2 // RESTRICTED ACCESS</div>
+                    </div>
+                </div>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-red-950/70 text-red-400 border border-red-800/60">
+                    CLEARANCE: LVL-4
+                </span>
+            </div>
+
+            <!-- Login Form -->
+            <form onsubmit="handleLogin(event)" class="p-5 space-y-4">
+                <div class="bg-obsidian/90 border border-borderline rounded p-3 text-xs space-y-1">
+                    <div class="font-mono text-[10px] text-amber-400 flex items-center gap-1.5">
+                        <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+                        <span>DEMO OPERATOR CREDENTIALS // بيانات الدخول التجريبية</span>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-300 flex justify-between pt-1">
+                        <span>ID: <strong class="text-white">OP-SANAA-01</strong></span>
+                        <span>KEY: <strong class="text-radar">INTELINK2026</strong></span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">معرّف المشغّل (Operator ID)</label>
+                    <input type="text" id="login-id" value="OP-SANAA-01" required
+                        class="w-full bg-obsidian border border-borderline focus:border-radar rounded px-3 py-2 font-mono text-xs text-white outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">مفتاح المصادقة الأمني (Security Token)</label>
+                    <input type="password" id="login-pass" value="INTELINK2026" required
+                        class="w-full bg-obsidian border border-borderline focus:border-radar rounded px-3 py-2 font-mono text-xs text-white outline-none">
+                </div>
+
+                <div id="login-error" class="hidden text-xs text-kinetic font-mono bg-red-950/40 border border-red-800/50 rounded p-2">
+                    ACCESS DENIED: INVALID OPERATOR TOKEN.
+                </div>
+
+                <div class="pt-1 flex flex-col gap-2">
+                    <button type="submit" class="w-full py-2.5 rounded bg-radar hover:bg-cyan-500 text-obsidian font-bold text-xs tracking-wide transition flex items-center justify-center gap-2">
+                        <i data-lucide="lock-open" class="w-4 h-4"></i>
+                        <span>تأكيد الهوية وفتح مركز القيادة</span>
+                    </button>
+                    <button type="button" onclick="quickDemoLogin()" class="w-full py-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition">
+                        دخول سريع كـ "مسؤول العمليات / Lead Analyst"
+                    </button>
+                </div>
+            </form>
+
+            <div class="px-5 py-2.5 bg-obsidian border-t border-borderline flex items-center justify-between font-mono text-[10px] text-slate-500">
+                <span>NODE: yemen-radar.onrender.com/admin</span>
+                <span>AES-256-GCM</span>
+            </div>
         </div>
-        <div class="stats">
-          <article><span>إجمالي الأحداث</span><strong id="nEvents">0</strong></article>
-          <article><span>المصادر المسجلة</span><strong id="nSources">0</strong></article>
-          <article><span>عمليات التحقق</span><strong id="nVerify">0</strong></article>
-          <article><span>التنبيهات المفتوحة</span><strong id="nAlerts">0</strong></article>
+    </div>
+
+    <!-- ==================== 2. TOP COMMAND BAR ==================== -->
+    <header class="h-14 bg-slatepanel border-b border-borderline px-3.5 flex items-center justify-between shrink-0 z-30">
+        <!-- Left/Start: Platform Logo & C2 Badge -->
+        <div class="flex items-center gap-3">
+            <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded bg-obsidian border border-borderline text-slate-300">
+                <i data-lucide="menu" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded bg-kinetic/15 border border-kinetic/50 flex items-center justify-center relative">
+                    <span class="w-2.5 h-2.5 rounded-full bg-kinetic animate-ping absolute"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-kinetic relative"></span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-sm text-white">المرصد الجغرافي الاستخباراتي</span>
+                        <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-red-950/80 text-red-400 border border-red-800/70 font-bold">
+                            ADMIN C2 / SECURE ACCESS
+                        </span>
+                    </div>
+                    <div class="font-mono text-[10px] text-slate-400">
+                        YEMEN & MIDDLE EAST RADAR // COMMAND & CONTROL TERMINAL
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="section-heading"><div><small class="eyebrow">GEOSPATIAL INTELLIGENCE</small><h2>الخريطة الجغرافية للأحداث</h2></div><span class="tag">بيانات قاعدة المرصد</span></div>
-        <div class="map-panel"><div id="map"></div></div>
-        <div class="section-heading"><div><small class="eyebrow">LATEST REPORTS</small><h2>أحدث الأحداث المسجلة</h2></div></div>
-        <div id="latest" class="cards"></div>
-      </section>
-      <section id="events" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">EVENT DATABASE</small><h1>قاعدة الأحداث</h1><p>إدارة ومراجعة السجلات المرتبطة بالمصادر</p></div><button id="newEvent">＋ إضافة حدث</button></div>
-        <div class="toolbar"><input id="search" placeholder="ابحث في الأحداث..."><a href="/api/export.csv">تصدير قاعدة الأحداث CSV ↗</a></div>
-        <div id="eventTable" class="table"></div>
-        <form id="eventForm" class="form hide">
-          <h3>بيانات الحدث</h3><input type="hidden" name="id">
-          <label>العنوان<input name="title" required></label><label>الملخص<textarea name="summary"></textarea></label>
-          <div class="cols">
-            <label>التصنيف<select name="category"><option>عام</option><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option></select></label>
-            <label>الدولة<input name="country"></label><label>الموقع النصي<input name="location"></label>
-            <label>خط العرض<input name="latitude"></label><label>خط الطول<input name="longitude"></label>
-            <label>اسم المصدر<input name="source_name"></label><label>رابط المصدر<input name="source_url" type="url"></label>
-            <label>تاريخ النشر<input name="published_at"></label>
-            <label>الثقة<select name="confidence"><option>غير محدد</option><option>منخفضة</option><option>متوسطة</option><option>مرتفعة</option><option>غير متحقق</option></select></label>
-            <label>الحالة<select name="status"><option>قيد المراجعة</option><option>مؤكد جزئياً</option><option>مؤكد من مصادر متعددة</option><option>مرفوض</option><option>مؤرشف</option></select></label>
-          </div>
-          <button type="submit">حفظ الحدث</button><button type="button" id="cancel" class="muted">إلغاء</button>
-        </form>
-      </section>
-      <section id="verify" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة المتاحة</p></div></div>
-        <form id="verifyForm" class="form">
-          <label>الادعاء<textarea name="claim" required></textarea></label>
-          <label>الحكم<select name="verdict"><option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option><option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option></select></label>
-          <label>الأدلة والملاحظات<textarea name="evidence"></textarea></label><button type="submit">حفظ التحقق</button>
-        </form>
-        <div id="verifyList" class="cards"></div>
-      </section>
-      <section id="sources" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">SOURCE DIRECTORY</small><h1>دليل المصادر</h1><p>تسجيل المصادر وتصنيف نوعها وموثوقيتها</p></div></div>
-        <form id="sourceForm" class="form">
-          <label>اسم المصدر<input name="name" required></label><label>الرابط<input name="url" type="url"></label>
-          <div class="cols">
-            <label>النوع<select name="source_type"><option>إعلام</option><option>حكومي</option><option>منظمة دولية</option><option>بحثي</option><option>بيانات مفتوحة</option></select></label>
-            <label>الموثوقية<select name="reliability"><option>غير مصنف</option><option>مرتفع</option><option>متوسط</option><option>منخفض</option></select></label>
-          </div>
-          <label>ملاحظات<textarea name="notes"></textarea></label><button type="submit">إضافة المصدر</button>
-        </form>
-        <div id="sourceList" class="cards"></div>
-      </section>
-      <section id="monitorSources" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">PUBLIC MONITOR SOURCES</small><h1>مصادر البث والكاميرات</h1><p>إدارة روابط الأخبار والكاميرات والبث والمعاينات التي تظهر في المنصة العامة</p></div></div>
-        <form id="monitorSourceForm" class="form">
-          <label>اسم المصدر<input name="name" required maxlength="250" placeholder="مثال: كاميرا ميناء عامة"></label>
-          <div class="cols">
-            <label>نوع المصدر<select name="kind"><option value="news">موجز أخبار / رابط RSS أو خبر</option><option value="camera">كاميرا عامة</option><option value="stream">بث مباشر</option><option value="preview">معاينة مباشرة</option><option value="data">مصدر بيانات</option></select></label>
-            <label>رابط المصدر<input name="url" type="url" required placeholder="https://"></label>
-          </div>
-          <label>وصف وملاحظات<textarea name="description" placeholder="الجهة المالكة، نطاق التغطية، ملاحظات التحقق..."></textarea></label>
-          <button type="submit">إضافة المصدر إلى سجل المراقبة</button>
-        </form>
-        <div class="section-heading"><h2>سجل المصادر المنشورة</h2></div>
-        <div id="monitorSourceList" class="cards"></div>
-      </section>
-      <section id="alerts" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">ALERT CENTER</small><h1>مركز التنبيهات</h1><p>إنشاء التنبيهات ومتابعة حالة الاطلاع</p></div></div>
-        <form id="alertForm" class="form">
-          <label>العنوان<input name="title" required></label><label>التفاصيل<textarea name="details"></textarea></label>
-          <label>الأهمية<select name="severity"><option>منخفضة</option><option selected>متوسطة</option><option>مرتفعة</option></select></label>
-          <button type="submit">إنشاء تنبيه</button>
-        </form>
-        <div id="alertList" class="cards"></div>
-      </section>
-      <section id="analysis" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">ANALYSIS ROOM</small><h1>غرفة التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div></div>
-        <div class="panel"><h3>إطار التحليل</h3><ol><li>الوقائع المؤكدة ومصادرها.</li><li>الادعاءات التي لم تُحسم.</li><li>التفسيرات والفرضيات البديلة.</li><li>فجوات المعلومات والقيود.</li><li>الاستنتاج ومستوى الثقة ومبرراته.</li></ol></div>
-        <div class="form"><label>مذكرة التحليل<textarea id="memo" rows="14" placeholder="اكتب مذكرة التحليل هنا..."></textarea></label><button id="copyMemo" type="button">نسخ المذكرة</button></div>
-        <p class="note">اربط كل استنتاج بمصدر قابل للفحص، ولا تعامل المعلومات الأولية باعتبارها حقائق مؤكدة.</p>
-      </section>
-      <section id="admin" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">SYSTEM ADMINISTRATION</small><h1>إدارة النظام وسجل النشاط</h1><p>مراجعة عمليات الإدارة وحالة الخدمة</p></div></div>
-        <div class="panel">توثيق API: <a href="/docs" target="_blank" rel="noopener">/docs</a> · فحص الخدمة: <a href="/health" target="_blank" rel="noopener">/health</a> · المنصة العامة: <a href="/" target="_blank" rel="noopener">/</a></div>
-        <div id="auditList" class="cards"></div>
-      </section>
-    </main>
-  </div>
-</div>
-<div id="toast"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js"></script>
+
+        <!-- Center: Multi-Zone Live Clocks & API Health -->
+        <div class="hidden xl:flex items-center gap-4">
+            <!-- Clocks -->
+            <div class="flex items-center gap-3 bg-obsidian border border-borderline px-3 py-1 rounded font-mono text-xs">
+                <div class="text-center">
+                    <div class="text-[9px] text-slate-500">UTC / ZULU</div>
+                    <div id="clock-utc" class="text-verified font-bold">00:00:00</div>
+                </div>
+                <div class="h-5 w-[1px] bg-borderline"></div>
+                <div class="text-center">
+                    <div class="text-[9px] text-slate-500">SANAA / ADEN</div>
+                    <div id="clock-sanaa" class="text-white font-bold">00:00:00</div>
+                </div>
+                <div class="h-5 w-[1px] bg-borderline"></div>
+                <div class="text-center">
+                    <div class="text-[9px] text-slate-500">TEHRAN</div>
+                    <div id="clock-tehran" class="text-slate-300">00:00:00</div>
+                </div>
+            </div>
+
+            <!-- Live API Feed Health Pills -->
+            <div class="flex items-center gap-1.5 font-mono text-[10px]">
+                <span class="px-2 py-1 rounded bg-obsidian border border-verified/40 text-verified flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse"></span> OpenSky ADS-B
+                </span>
+                <span class="px-2 py-1 rounded bg-obsidian border border-verified/40 text-verified flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse"></span> AIS Marine
+                </span>
+                <span class="px-2 py-1 rounded bg-obsidian border border-verified/40 text-verified flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-verified animate-pulse"></span> USGS Seismic
+                </span>
+                <span class="px-2 py-1 rounded bg-obsidian border border-radar/40 text-radar flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-radar animate-pulse"></span> OSINT Feeds
+                </span>
+            </div>
+        </div>
+
+        <!-- Right/End: Operator Badge, Export JSON, Lock Session -->
+        <div class="flex items-center gap-2">
+            <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-obsidian border border-borderline font-mono text-[11px] text-slate-300">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 text-verified"></i>
+                <span id="active-operator-label">OP-SANAA-01</span>
+            </div>
+
+            <button onclick="exportRadarJSON()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-radar/15 hover:bg-radar/25 text-radar border border-radar/40 text-xs font-medium transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span class="hidden md:inline">تصدير radar-data.json</span>
+            </button>
+
+            <button onclick="lockSession()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-red-950/60 hover:bg-red-900/70 text-red-400 border border-red-800/60 text-xs font-medium transition">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                <span>قفل الجلسة</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 3. MAIN WORKSPACE (SIDEBAR + DYNAMIC VIEWS) ==================== -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- SIDEBAR NAVIGATION -->
+        <aside id="admin-sidebar" class="w-64 bg-slatepanel border-e border-borderline flex flex-col justify-between shrink-0 z-20 transition-all duration-300 hidden lg:flex">
+            <div class="p-3 space-y-1.5">
+                <div class="px-2.5 py-1.5 font-mono text-[10px] text-slate-500 uppercase tracking-wider">
+                    C2 MODULES // وحدات القيادة
+                </div>
+
+                <button onclick="switchSection('overview')" id="nav-overview" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-md bg-radar/15 text-radar border border-radar/40 text-xs font-bold transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                        <span>مركز القيادة والبث المباشر</span>
+                    </span>
+                    <span class="font-mono text-[10px]">01</span>
+                </button>
+
+                <button onclick="switchSection('events')" id="nav-events" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-md text-slate-300 hover:bg-slatehover border border-transparent text-xs font-medium transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="crosshair" class="w-4 h-4 text-kinetic"></i>
+                        <span>إدارة الأحداث والضربات</span>
+                    </span>
+                    <span id="badge-events-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-obsidian text-slate-400">0</span>
+                </button>
+
+                <button onclick="switchSection('trajectories')" id="nav-trajectories" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-md text-slate-300 hover:bg-slatehover border border-transparent text-xs font-medium transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="navigation" class="w-4 h-4 text-warning"></i>
+                        <span>رسم مسارات الصواريخ والمسيّرات</span>
+                    </span>
+                    <span id="badge-traj-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-obsidian text-slate-400">0</span>
+                </button>
+
+                <button onclick="switchSection('osint')" id="nav-osint" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-md text-slate-300 hover:bg-slatehover border border-transparent text-xs font-medium transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="radar" class="w-4 h-4 text-verified"></i>
+                        <span>سلسلة التحقق والمصادر</span>
+                    </span>
+                    <span id="badge-pending-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800/60">0</span>
+                </button>
+
+                <button onclick="switchSection('settings')" id="nav-settings" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-md text-slate-300 hover:bg-slatehover border border-transparent text-xs font-medium transition">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="sliders" class="w-4 h-4 text-uav"></i>
+                        <span>إعدادات الطبقات و API</span>
+                    </span>
+                    <span class="font-mono text-[10px]">05</span>
+                </button>
+            </div>
+
+            <!-- Sidebar Bottom System Status Card -->
+            <div class="p-3 border-t border-borderline bg-obsidian/50 space-y-2.5">
+                <div class="flex items-center justify-between font-mono text-[10px]">
+                    <span class="text-slate-400">THEATRE STATUS</span>
+                    <span id="sidebar-defcon-badge" class="px-1.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-800">HIGH ALERT</span>
+                </div>
+                <div class="text-[11px] text-slate-400 leading-relaxed">
+                    جميع التعديلات تُحفظ تلقائياً في الذاكرة المحلية ويمكن تصديرها كـ <code class="text-radar">radar-data.json</code> للربط الفوري مع الواجهة الرئيسية.
+                </div>
+                <button onclick="resetFactoryData()" class="w-full py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-mono text-[10px] border border-borderline transition">
+                    إعادة ضبط البيانات الافتراضية
+                </button>
+            </div>
+        </aside>
+
+        <!-- ==================== CONTENT VIEWPORT ==================== -->
+        <main class="flex-1 overflow-y-auto p-4 lg:p-5 hud-grid space-y-5">
+
+            <!-- Global Toast Notification Banner -->
+            <div id="c2-toast" class="hidden fixed bottom-4 start-4 z-50 bg-slatepanel border border-verified text-slate-100 px-4 py-2.5 rounded-md shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-verified"></i>
+                <span id="c2-toast-msg">تم حفظ التحديثات بنجاح</span>
+            </div>
+
+            <!-- ===================================================================== -->
+            <!-- SECTION 1: COMMAND OVERVIEW (مركز القيادة والبث المباشر)              -->
+            <!-- ===================================================================== -->
+            <section id="sec-overview" class="c2-section space-y-5">
+                <!-- Section Header -->
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4 text-radar"></i>
+                            <span>مركز القيادة والبث المباشر (Command Overview)</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">مراقبة المؤشرات العملياتية الحية، الخريطة التكتيكية لالتقاط الإحداثيات، وسجل التدقيق الأمني.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="switchSection('events')" class="px-3 py-1.5 rounded bg-kinetic hover:bg-red-500 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>إدراج ضربة / حدث ميداني</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 relative overflow-hidden">
+                        <div class="absolute top-0 start-0 w-1 h-full bg-kinetic"></div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>إجمالي الأحداث النشطة</span>
+                            <i data-lucide="flame" class="w-4 h-4 text-kinetic"></i>
+                        </div>
+                        <div id="kpi-active-events" class="font-mono text-2xl font-bold text-white">0</div>
+                        <div class="font-mono text-[10px] text-slate-400 mt-1">PUBLISHED ON LIVE MAP</div>
+                    </div>
+
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 relative overflow-hidden">
+                        <div class="absolute top-0 start-0 w-1 h-full bg-warning"></div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>بلاغات بانتظار التحقق</span>
+                            <i data-lucide="clock" class="w-4 h-4 text-warning"></i>
+                        </div>
+                        <div id="kpi-pending-osint" class="font-mono text-2xl font-bold text-warning">0</div>
+                        <div class="font-mono text-[10px] text-slate-400 mt-1">PENDING OSINT VERIFICATION</div>
+                    </div>
+
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 relative overflow-hidden">
+                        <div class="absolute top-0 start-0 w-1 h-full bg-uav"></div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>أهداف جوية / صاروخية نشطة</span>
+                            <i data-lucide="navigation" class="w-4 h-4 text-uav"></i>
+                        </div>
+                        <div id="kpi-active-vectors" class="font-mono text-2xl font-bold text-white">0</div>
+                        <div class="font-mono text-[10px] text-slate-400 mt-1">BALLISTIC & UAV TRAJECTORIES</div>
+                    </div>
+
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 relative overflow-hidden">
+                        <div class="absolute top-0 start-0 w-1 h-full bg-verified"></div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                            <span>حالة مزودات البيانات الحية</span>
+                            <i data-lucide="server" class="w-4 h-4 text-verified"></i>
+                        </div>
+                        <div class="font-mono text-xl font-bold text-verified">4 / 4 ONLINE</div>
+                        <div class="font-mono text-[10px] text-slate-400 mt-1">LATENCY: 42ms // SYNCED</div>
+                    </div>
+                </div>
+
+                <!-- Map Coordinate Picker & Live Audit Log Grid -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                    <!-- Interactive Tactical Map (2 Columns) -->
+                    <div class="xl:col-span-2 bg-slatepanel border border-borderline rounded-lg overflow-hidden flex flex-col">
+                        <div class="px-3.5 py-2.5 bg-obsidian border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-radar animate-ping"></span>
+                                <span class="text-xs font-bold text-white">الخريطة التكتيكية المصغرة (انقر لالتقاط الإحداثيات فوراً)</span>
+                            </div>
+                            <div class="flex items-center gap-2 font-mono text-[11px]">
+                                <span id="picked-coords-display" class="px-2 py-0.5 rounded bg-slatepanel border border-borderline text-radar">
+                                    LAT: 15.3694 | LON: 44.1910
+                                </span>
+                                <button onclick="sendPickedCoordsToEventForm()" class="px-2 py-0.5 rounded bg-radar text-obsidian font-bold hover:bg-cyan-400 transition">
+                                    استخدام في حدث جديد
+                                </button>
+                            </div>
+                        </div>
+                        <div id="overview-map" class="h-80 w-full z-10"></div>
+                    </div>
+
+                    <!-- System & Operator Audit Log (1 Column) -->
+                    <div class="bg-slatepanel border border-borderline rounded-lg flex flex-col overflow-hidden">
+                        <div class="px-3.5 py-2.5 bg-obsidian border-b border-borderline flex items-center justify-between">
+                            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+                                <i data-lucide="file-terminal" class="w-3.5 h-3.5 text-verified"></i>
+                                <span>سجل التدقيق الأمني المباشر</span>
+                            </span>
+                            <span class="font-mono text-[10px] text-slate-500">AUDIT LOG</span>
+                        </div>
+                        <div id="audit-log-list" class="p-3 space-y-2 overflow-y-auto max-h-80 font-mono text-[11px]">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- SECTION 2: EVENTS & INCIDENTS MANAGER (إدارة الأحداث والضربات)       -->
+            <!-- ===================================================================== -->
+            <section id="sec-events" class="c2-section hidden space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="crosshair" class="w-4 h-4 text-kinetic"></i>
+                            <span>إدارة الأحداث والضربات العسكرية (Events & Incidents Manager)</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">إضافة، تعديل، تثبيت كتنبيه عاجل، أو حذف الأحداث الميدانية المنشورة على الخريطة.</p>
+                    </div>
+                </div>
+
+                <!-- Event Creation / Editing Form Card -->
+                <div class="bg-slatepanel border border-borderline rounded-lg p-4">
+                    <div class="flex items-center justify-between border-b border-borderline pb-2.5 mb-3">
+                        <h3 id="event-form-title" class="text-xs font-bold text-radar flex items-center gap-1.5">
+                            <i data-lucide="plus-square" class="w-4 h-4"></i>
+                            <span>إضافة حدث ميداني / عسكري جديد</span>
+                        </h3>
+                        <button type="button" id="btn-cancel-edit" onclick="resetEventForm()" class="hidden text-xs text-slate-400 hover:text-white underline">
+                            إلغاء التعديل
+                        </button>
+                    </div>
+
+                    <form onsubmit="saveIncidentEvent(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <input type="hidden" id="ev-edit-id" value="">
+
+                        <div class="md:col-span-2">
+                            <label class="block text-slate-400 mb-1">عنوان الحدث الميداني *</label>
+                            <input type="text" id="ev-title" required placeholder="مثال: غارة جوية تستهدف موقع رادار جنوب الحديدة"
+                                class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 text-white outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">تصنيف الحدث *</label>
+                            <select id="ev-category" class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 text-white outline-none">
+                                <option value="BALLISTIC">إطلاق صاروخ باليستي (BALLISTIC)</option>
+                                <option value="UAV">هجوم بطائرة مسيّرة (UAV)</option>
+                                <option value="AIRSTRIKE">غارة جوية (AIRSTRIKE)</option>
+                                <option value="MARITIME">حادث بحري / سفينة (MARITIME)</option>
+                                <option value="CLASH">اشتباك بري / قصف مدفعي (CLASH)</option>
+                                <option value="RADAR">نشاط راداري / اعتراض (RADAR)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">الموقع الجغرافي / القطاع *</label>
+                            <input type="text" id="ev-location" required placeholder="مثال: الحديدة، الساحل الغربي"
+                                class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 text-white outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">خط العرض (Latitude) *</label>
+                            <input type="number" step="0.0001" id="ev-lat" required value="14.7978"
+                                class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 font-mono text-white outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">خط الطول (Longitude) *</label>
+                            <input type="number" step="0.0001" id="ev-lon" required value="42.9545"
+                                class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 font-mono text-white outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">مستوى الدقة الجغرافية</label>
+                            <select id="ev-precision" class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 font-mono text-white outline-none">
+                                <option value="SITE">SITE // موقع محدد بدقة</option>
+                                <option value="CITY">CITY // نطاق مدينة</option>
+                                <option value="AT SEA">AT SEA // عرض البحر</option>
+                                <option value="REGION">REGION // محافظة / إقليم</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">درجة الموثوقية</label>
+                            <select id="ev-reliability" class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 font-mono text-white outline-none">
+                                <option value="CONFIRMED">CONFIRMED // مؤكد متعدد المصادر</option>
+                                <option value="PROBABLE">PROBABLE // مرجح ميدانياً</option>
+                                <option value="UNVERIFIED">UNVERIFIED // بلاغ أولي غير مؤكد</option>
+                            </select>
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="block text-slate-400 mb-1">رابط أو نص المصدر الأولي (Source Trail & Telemetry)</label>
+                            <input type="text" id="ev-source" required placeholder="مثال: UKMTO Advisory #148 / رصد حراري SBIRS / مراسل ميداني"
+                                class="w-full bg-obsidian border border-borderline focus:border-radar rounded p-2 text-white outline-none">
+                        </div>
+
+                        <div class="flex items-end gap-2">
+                            <label class="flex items-center gap-2 bg-obsidian border border-borderline rounded px-3 py-2 cursor-pointer w-full">
+                                <input type="checkbox" id="ev-breaking" class="accent-kinetic">
+                                <span class="text-kinetic font-bold">تثبيت كـ تنبيه عاجل</span>
+                            </label>
+                        </div>
+
+                        <div class="md:col-span-4 flex justify-end gap-2 pt-2 border-t border-borderline">
+                            <button type="button" onclick="switchSection('overview')" class="px-3 py-2 rounded bg-obsidian hover:bg-slate-800 text-slate-300 border border-borderline">
+                                التقاط الإحداثيات من الخريطة
+                            </button>
+                            <button type="submit" id="btn-submit-event" class="px-5 py-2 rounded bg-verified hover:bg-emerald-500 text-obsidian font-bold transition">
+                                اعتماد ونشر الحدث على المرصد
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Interactive Events Management Table -->
+                <div class="bg-slatepanel border border-borderline rounded-lg overflow-hidden">
+                    <div class="p-3 bg-obsidian border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-500"></i>
+                            <input type="text" id="admin-event-search" oninput="renderEventsTable()" placeholder="بحث في الأحداث بالعنوان، الموقع، أو المعرّف..."
+                                class="bg-slatepanel border border-borderline rounded px-3 py-1.5 text-xs text-white w-full max-w-sm outline-none focus:border-radar">
+                        </div>
+                        <select id="admin-event-filter" onchange="renderEventsTable()" class="bg-slatepanel border border-borderline rounded px-2.5 py-1.5 text-xs text-slate-300 outline-none">
+                            <option value="ALL">جميع التصنيفات</option>
+                            <option value="BALLISTIC">صاروخ باليستي</option>
+                            <option value="UAV">طائرة مسيّرة</option>
+                            <option value="AIRSTRIKE">غارة جوية</option>
+                            <option value="MARITIME">حادث بحري</option>
+                            <option value="CLASH">اشتباك بري</option>
+                            <option value="RADAR">نشاط راداري</option>
+                        </select>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-start border-collapse text-xs">
+                            <thead class="bg-obsidian/90 text-slate-400 font-mono text-[11px] border-b border-borderline">
+                                <tr>
+                                    <th class="p-3 text-start">ID / TIME</th>
+                                    <th class="p-3 text-start">الحدث والموقع</th>
+                                    <th class="p-3 text-start">التصنيف</th>
+                                    <th class="p-3 text-start">الإحداثيات والدقة</th>
+                                    <th class="p-3 text-start">الموثوقية</th>
+                                    <th class="p-3 text-start">عاجل</th>
+                                    <th class="p-3 text-end">إجراءات التحكم</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-events-tbody" class="divide-y divide-borderline/60">
+                                <!-- Rows populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- SECTION 3: TRAJECTORY & VECTOR BUILDER (رسم مسارات الصواريخ والمسيّرات) -->
+            <!-- ===================================================================== -->
+            <section id="sec-trajectories" class="c2-section hidden space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="navigation" class="w-4 h-4 text-warning"></i>
+                            <span>رسم مسارات الصواريخ والمسيّرات (Trajectory & Vector Builder)</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">تحديد نقطة الإطلاق ونقطة الهدف/الاعتراض ومعاينة القوس الباليستي المتحرك على الخريطة قبل النشر.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                    <!-- Trajectory Builder Form (5 Cols) -->
+                    <form onsubmit="publishTrajectory(event)" class="xl:col-span-5 bg-slatepanel border border-borderline rounded-lg p-4 space-y-3 text-xs">
+                        <div class="font-bold text-warning border-b border-borderline pb-2">
+                            إعدادات المسار الجوي / الباليستي
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-400 mb-1">اسم / وصف المسار التكتيكي</label>
+                            <input type="text" id="trj-name" required value="إطلاق باليستي من صعدة باتجاه شمال البحر الأحمر"
+                                class="w-full bg-obsidian border border-borderline rounded p-2 text-white outline-none focus:border-warning">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-slate-400 mb-1">نوع السلاح</label>
+                                <select id="trj-weapon" onchange="previewTrajectoryOnMap()" class="w-full bg-obsidian border border-borderline rounded p-2 text-white outline-none">
+                                    <option value="BALLISTIC">صاروخ باليستي (Ballistic)</option>
+                                    <option value="CRUISE">صاروخ كروز (Cruise Missile)</option>
+                                    <option value="UAV">مسيّرة انقضاضية (One-Way UAV)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 mb-1">الحالة العملياتية</label>
+                                <select id="trj-status" class="w-full bg-obsidian border border-borderline rounded p-2 text-white outline-none">
+                                    <option value="IN_FLIGHT">في الجو (IN FLIGHT)</option>
+                                    <option value="INTERCEPTED">تم الاعتراض (INTERCEPTED)</option>
+                                    <option value="IMPACTED">أصاب الهدف (IMPACTED)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Origin Coordinates -->
+                        <div class="p-2.5 rounded bg-obsidian border border-borderline space-y-2">
+                            <div class="font-mono text-[10px] text-kinetic font-bold">01. ORIGIN // نقطة الإطلاق</div>
+                            <input type="text" id="trj-origin-name" value="صعدة، شمال اليمن" placeholder="اسم منطقة الإطلاق"
+                                class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white">
+                            <div class="grid grid-cols-2 gap-2 font-mono">
+                                <input type="number" step="0.0001" id="trj-origin-lat" value="16.9402" oninput="previewTrajectoryOnMap()"
+                                    class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white" placeholder="Origin Lat">
+                                <input type="number" step="0.0001" id="trj-origin-lon" value="43.7636" oninput="previewTrajectoryOnMap()"
+                                    class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white" placeholder="Origin Lon">
+                            </div>
+                        </div>
+
+                        <!-- Target Coordinates -->
+                        <div class="p-2.5 rounded bg-obsidian border border-borderline space-y-2">
+                            <div class="font-mono text-[10px] text-radar font-bold">02. TARGET / INTERCEPT // نقطة الهدف أو الاعتراض</div>
+                            <input type="text" id="trj-target-name" value="قطاع شمال البحر الأحمر" placeholder="اسم منطقة الهدف"
+                                class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white">
+                            <div class="grid grid-cols-2 gap-2 font-mono">
+                                <input type="number" step="0.0001" id="trj-target-lat" value="19.5000" oninput="previewTrajectoryOnMap()"
+                                    class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white" placeholder="Target Lat">
+                                <input type="number" step="0.0001" id="trj-target-lon" value="39.2000" oninput="previewTrajectoryOnMap()"
+                                    class="w-full bg-slatepanel border border-borderline rounded p-1.5 text-white" placeholder="Target Lon">
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-1">
+                            <button type="button" onclick="previewTrajectoryOnMap()" class="flex-1 py-2 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-medium">
+                                معاينة المسار
+                            </button>
+                            <button type="submit" class="flex-1 py-2 rounded bg-warning hover:bg-amber-400 text-obsidian font-bold">
+                                نشر المسار للمستخدمين
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Trajectory Interactive Preview Map & Active Vectors List (7 Cols) -->
+                    <div class="xl:col-span-7 space-y-4">
+                        <div class="bg-slatepanel border border-borderline rounded-lg overflow-hidden">
+                            <div class="px-3.5 py-2 bg-obsidian border-b border-borderline flex items-center justify-between font-mono text-[11px]">
+                                <span class="text-warning">LIVE TRAJECTORY VECTOR PREVIEW</span>
+                                <span class="text-slate-400">ANIMATE: ACTIVE</span>
+                            </div>
+                            <div id="trajectory-map" class="h-72 w-full z-10"></div>
+                        </div>
+
+                        <!-- Active Published Trajectories List -->
+                        <div class="bg-slatepanel border border-borderline rounded-lg p-3">
+                            <div class="text-xs font-bold text-white mb-2.5">المسارات المنشورة حالياً على المرصد</div>
+                            <div id="active-trajectories-list" class="space-y-2">
+                                <!-- Injected dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- SECTION 4: OSINT CORROBORATION & FEEDS (سلسلة التحقق والمصادر)        -->
+            <!-- ===================================================================== -->
+            <section id="sec-osint" class="c2-section hidden space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="radar" class="w-4 h-4 text-verified"></i>
+                            <span>سلسلة التحقق والمصادر (OSINT Corroboration & Feeds)</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">مراجعة البلاغات الأولية الواردة من Telegram و X/Twitter و AIS و ADS-B لاعتمادها أو دمجها أو رفضها.</p>
+                    </div>
+                    <button onclick="simulateIncomingOsintFeed()" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-radar border border-radar/40 text-xs font-medium flex items-center gap-1.5">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>جلب دفعة رصد جديدة (Poll Feeds)</span>
+                    </button>
+                </div>
+
+                <div id="osint-queue-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- OSINT Pending Cards injected dynamically -->
+                </div>
+            </section>
+
+            <!-- ===================================================================== -->
+            <!-- SECTION 5: LAYERS & TELEMETRY CONFIG (إعدادات الطبقات و API)          -->
+            <!-- ===================================================================== -->
+            <section id="sec-settings" class="c2-section hidden space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-borderline pb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-white flex items-center gap-2">
+                            <i data-lucide="sliders" class="w-4 h-4 text-uav"></i>
+                            <span>إعدادات الطبقات ومفاتيح API (Layers & Telemetry Config)</span>
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">مفاتيح التحكم الفوري (Kill Switches) لطبقات الخريطة العامة، وضع الطوارئ، وتصدير قاعدة البيانات.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Kill Switches Card -->
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 space-y-3">
+                        <div class="font-bold text-xs text-white border-b border-borderline pb-2 flex items-center justify-between">
+                            <span>مفاتيح التشغيل/الإيقاف الفورية (Frontend Layer Kill Switches)</span>
+                            <span class="font-mono text-[10px] text-radar">REALTIME SYNC</span>
+                        </div>
+
+                        <div class="space-y-2.5 text-xs">
+                            <label class="flex items-center justify-between p-2.5 rounded bg-obsidian border border-borderline cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-200">طبقة الطيران الحي (OpenSky ADS-B Aviation)</div>
+                                    <div class="text-[11px] text-slate-500">عرض الطائرات العسكرية والاستطلاعية والمدنية على الخريطة</div>
+                                </div>
+                                <input type="checkbox" id="cfg-flights" checked onchange="saveSystemConfig()" class="w-4 h-4 accent-radar">
+                            </label>
+
+                            <label class="flex items-center justify-between p-2.5 rounded bg-obsidian border border-borderline cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-200">طبقة الملاحة البحرية والمضائق (AIS Naval & Straits)</div>
+                                    <div class="text-[11px] text-slate-500">تتبع السفن التجارية والقطع البحرية في باب المندب وهرمز</div>
+                                </div>
+                                <input type="checkbox" id="cfg-maritime" checked onchange="saveSystemConfig()" class="w-4 h-4 accent-radar">
+                            </label>
+
+                            <label class="flex items-center justify-between p-2.5 rounded bg-obsidian border border-borderline cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-200">طبقة الصواريخ والمسيّرات (Ballistic & UAV Vectors)</div>
+                                    <div class="text-[11px] text-slate-500">إظهار الأقواس المتحركة لمسارات الصواريخ والاعتراض</div>
+                                </div>
+                                <input type="checkbox" id="cfg-missiles" checked onchange="saveSystemConfig()" class="w-4 h-4 accent-radar">
+                            </label>
+
+                            <label class="flex items-center justify-between p-2.5 rounded bg-obsidian border border-borderline cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-slate-200">شريط الأخبار والتنبيهات العاجلة (Breaking Alert Ticker)</div>
+                                    <div class="text-[11px] text-slate-500">عرض الأحداث المثبتة كتنبيه عاجل أعلى واجهة المستخدمين</div>
+                                </div>
+                                <input type="checkbox" id="cfg-ticker" checked onchange="saveSystemConfig()" class="w-4 h-4 accent-radar">
+                            </label>
+
+                            <label class="flex items-center justify-between p-2.5 rounded bg-red-950/30 border border-red-800/60 cursor-pointer">
+                                <div>
+                                    <div class="font-bold text-kinetic">وضع الطوارئ القصوى (DEFCON / HIGH ALERT MODE)</div>
+                                    <div class="text-[11px] text-red-300/80">تفعيل التنبيه الأحمر العام وزيادة وتيرة التحديث إلى 5 ثوانٍ</div>
+                                </div>
+                                <input type="checkbox" id="cfg-defcon" checked onchange="saveSystemConfig()" class="w-4 h-4 accent-kinetic">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- API Endpoints & Database Backup Card -->
+                    <div class="bg-slatepanel border border-borderline rounded-lg p-4 space-y-4">
+                        <div class="font-bold text-xs text-white border-b border-borderline pb-2">
+                            مفاتيح الاتصال ومزامنة البيانات (API Endpoints & JSON Sync)
+                        </div>
+
+                        <div class="space-y-2.5 text-xs font-mono">
+                            <div>
+                                <label class="block text-slate-400 text-[11px] mb-1">OPENSKY ADS-B ENDPOINT</label>
+                                <input type="text" id="api-opensky" value="https://opensky-network.org/api/states/all"
+                                    class="w-full bg-obsidian border border-borderline rounded p-2 text-[11px] text-radar">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 text-[11px] mb-1">USGS SEISMIC GEOJSON FEED</label>
+                                <input type="text" id="api-usgs" value="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
+                                    class="w-full bg-obsidian border border-borderline rounded p-2 text-[11px] text-verified">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400 text-[11px] mb-1">TELEMETRY POLLING INTERVAL (SECONDS)</label>
+                                <input type="number" id="api-interval" value="15" min="5" max="120"
+                                    class="w-full bg-obsidian border border-borderline rounded p-2 text-[11px] text-white">
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-borderline space-y-2">
+                            <div class="text-xs font-bold text-slate-300">تصدير / استيراد قاعدة البيانات الكاملة (radar-data.json)</div>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="exportRadarJSON()" class="flex-1 py-2 px-3 rounded bg-radar hover:bg-cyan-400 text-obsidian font-bold text-xs flex items-center justify-center gap-1.5">
+                                    <i data-lucide="download" class="w-4 h-4"></i>
+                                    <span>تصدير radar-data.json</span>
+                                </button>
+                                <label class="flex-1 py-2 px-3 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <i data-lucide="upload" class="w-4 h-4"></i>
+                                    <span>استيراد ملف JSON</span>
+                                    <input type="file" accept=".json" onchange="importRadarJSON(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== 4. JAVASCRIPT C2 ENGINE ==================== -->
+    <script>
+        const STORAGE_KEY = 'yemen_radar_c2_state_v1';
+
+        // Default Initial Dataset (100% compatible with main front-end)
+        const DEFAULT_STATE = {
+            config: {
+                flights: true,
+                maritime: true,
+                missiles: true,
+                ticker: true,
+                defcon: true,
+                refreshInterval: 15
+            },
+            events: [
+                {
+                    id: 'EVT-9041',
+                    title: 'رصد اقتراب زوارق مسيّرة من سفينة تجارية شمال غرب باب المندب',
+                    category: 'MARITIME',
+                    location: 'مضيق باب المندب، البحر الأحمر',
+                    lat: 12.8840,
+                    lon: 43.1820,
+                    precision: 'AT SEA',
+                    reliability: 'CONFIRMED',
+                    source: 'UKMTO Advisory #142 / Sentinel-1 SAR',
+                    breaking: true,
+                    timestamp: new Date(Date.now() - 14 * 60000).toISOString()
+                },
+                {
+                    id: 'EVT-9040',
+                    title: 'إطلاق صاروخ باليستي متوسط المدى من شمال محافظة صعدة',
+                    category: 'BALLISTIC',
+                    location: 'صعدة، شمال اليمن',
+                    lat: 16.9402,
+                    lon: 43.7636,
+                    precision: 'SITE',
+                    reliability: 'CONFIRMED',
+                    source: 'SBIRS Thermal Anomaly / Air Defense Telemetry',
+                    breaking: true,
+                    timestamp: new Date(Date.now() - 32 * 60000).toISOString()
+                },
+                {
+                    id: 'EVT-9039',
+                    title: 'اعتراض طائرتين مسيّرتين هجوميتين فوق جنوب البحر الأحمر',
+                    category: 'RADAR',
+                    location: 'غرب الحديدة بـ 60 ميل بحري',
+                    lat: 14.8510,
+                    lon: 41.9200,
+                    precision: 'AT SEA',
+                    reliability: 'CONFIRMED',
+                    source: 'E-2D Hawkeye Radar Link / Destroyer DDG-108',
+                    breaking: false,
+                    timestamp: new Date(Date.now() - 55 * 60000).toISOString()
+                },
+                {
+                    id: 'EVT-9038',
+                    title: 'غارات جوية تستهدف مواقع رادار ومنصات إطلاق في محيط مطار الحديدة',
+                    category: 'AIRSTRIKE',
+                    location: 'الحديدة، الساحل الغربي',
+                    lat: 14.7530,
+                    lon: 42.9760,
+                    precision: 'SITE',
+                    reliability: 'CONFIRMED',
+                    source: 'NASA FIRMS Hotspot / OSINT Geolocation',
+                    breaking: false,
+                    timestamp: new Date(Date.now() - 80 * 60000).toISOString()
+                },
+                {
+                    id: 'EVT-9037',
+                    title: 'تحليق مكثف لطائرات استطلاع مسيّرة على ارتفاع متوسط فوق مأرب',
+                    category: 'UAV',
+                    location: 'مأرب، وسط اليمن',
+                    lat: 15.4620,
+                    lon: 45.3260,
+                    precision: 'CITY',
+                    reliability: 'PROBABLE',
+                    source: 'RF Spectrum Monitor / Field Spotter Network',
+                    breaking: false,
+                    timestamp: new Date(Date.now() - 120 * 60000).toISOString()
+                }
+            ],
+            trajectories: [
+                {
+                    id: 'TRJ-101',
+                    name: 'مسار صاروخ باليستي (صعدة -> شمال البحر الأحمر)',
+                    weapon: 'BALLISTIC',
+                    status: 'INTERCEPTED',
+                    originName: 'صعدة، اليمن',
+                    originLat: 16.9402,
+                    originLon: 43.7636,
+                    targetName: 'شمال البحر الأحمر',
+                    targetLat: 19.5000,
+                    targetLon: 39.2000
+                },
+                {
+                    id: 'TRJ-102',
+                    name: 'مسار مسيّرة انقضاضية (الحديدة -> باب المندب)',
+                    weapon: 'UAV',
+                    status: 'INTERCEPTED',
+                    originName: 'الحديدة، اليمن',
+                    originLat: 14.7978,
+                    originLon: 42.9545,
+                    targetName: 'مضيق باب المندب',
+                    targetLat: 12.8840,
+                    targetLon: 43.1820
+                }
+            ],
+            pendingOsint: [
+                {
+                    id: 'OSINT-501',
+                    platform: 'Telegram OSINT Channel',
+                    handle: '@RedSea_Intel_Watch',
+                    text: 'عاجل: سماع دوي انفجار عنيف في عرض البحر قبالة سواحل المخا قبل قليل مع تحليق مكثف للمروحيات البحرية.',
+                    suggestedCategory: 'MARITIME',
+                    location: 'المخا، تعز',
+                    lat: 13.3150,
+                    lon: 43.2490,
+                    confidence: '78%',
+                    time: 'منذ 4 دقائق'
+                },
+                {
+                    id: 'OSINT-502',
+                    platform: 'ADS-B / X Telemetry',
+                    handle: '@MilRadar_ME',
+                    text: 'طائرة استطلاع بدون طيار من طراز MQ-9 تغير مسارها بشكل حاد غرب جزيرة كمران في البحر الأحمر.',
+                    suggestedCategory: 'UAV',
+                    location: 'جزيرة كمران، البحر الأحمر',
+                    lat: 15.3500,
+                    lon: 42.5800,
+                    confidence: '86%',
+                    time: 'منذ 11 دقيقة'
+                },
+                {
+                    id: 'OSINT-503',
+                    platform: 'X / Twitter Field Report',
+                    handle: '@YemenMonitor24',
+                    text: 'أنباء غير مؤكدة عن قصف مدفعي متبادل في جبهة الضالع الشمالية فجر اليوم.',
+                    suggestedCategory: 'CLASH',
+                    location: 'الضالع، جنوب اليمن',
+                    lat: 13.6957,
+                    lon: 44.7314,
+                    confidence: '45%',
+                    time: 'منذ 19 دقيقة'
+                }
+            ],
+            auditLogs: [
+                { time: new Date().toISOString().substr(11, 8), actor: 'SYSTEM', action: 'C2 Command Terminal initialized & synced with local storage.' },
+                { time: new Date(Date.now() - 180000).toISOString().substr(11, 8), actor: 'OP-SANAA-01', action: 'Corroborated EVT-9041 (Bab al-Mandab USV Incident) with UKMTO feed.' },
+                { time: new Date(Date.now() - 600000).toISOString().substr(11, 8), actor: 'AUTO-INGEST', action: 'Received 3 new raw OSINT reports from Telegram & ADS-B watchers.' }
+            ]
+        };
+
+        let c2State = loadState();
+        let overviewMap, trajectoryMap;
+        let overviewMarkersLayer = L.layerGroup();
+        let pickedMarker = null;
+        let lastPickedCoords = { lat: 15.3694, lon: 44.1910 };
+        let trajectoryLayerGroup = L.layerGroup();
+
+        // Category Styling Dictionary
+        const CAT_BADGES = {
+            BALLISTIC: { label: 'صاروخ باليستي', color: '#EF4444', cls: 'bg-red-500/15 text-red-400 border-red-500/40' },
+            UAV:       { label: 'طائرة مسيّرة', color: '#F59E0B', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/40' },
+            AIRSTRIKE: { label: 'غارة جوية', color: '#EF4444', cls: 'bg-red-500/15 text-red-400 border-red-500/40' },
+            MARITIME:  { label: 'حادث بحري', color: '#06B6D4', cls: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/40' },
+            CLASH:     { label: 'اشتباك بري', color: '#F97316', cls: 'bg-orange-500/15 text-orange-400 border-orange-500/40' },
+            RADAR:     { label: 'نشاط راداري', color: '#3B82F6', cls: 'bg-blue-500/15 text-blue-400 border-blue-500/40' }
+        };
+
+        // 1. STATE MANAGEMENT (localStorage)
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function persistState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(c2State));
+            refreshAllUI();
+        }
+
+        function addAuditLog(actor, action) {
+            c2State.auditLogs.unshift({
+                time: new Date().toISOString().substr(11, 8),
+                actor,
+                action
+            });
+            if (c2State.auditLogs.length > 30) c2State.auditLogs.pop();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('c2-toast');
+            document.getElementById('c2-toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        // 2. INITIALIZATION ON WINDOW LOAD
+        window.onload = function() {
+            lucide.createIcons();
+            initClocks();
+            initOverviewMap();
+            initTrajectoryMap();
+            applyConfigCheckboxes();
+            refreshAllUI();
+        };
+
+        // 3. AUTHENTICATION HANDLERS
+        function handleLogin(e) {
+            e.preventDefault();
+            const id = document.getElementById('login-id').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
+            if (id && pass === 'INTELINK2026') {
+                document.getElementById('active-operator-label').textContent = id;
+                document.getElementById('auth-overlay').classList.add('hidden');
+                addAuditLog(id, 'Operator authenticated into C2 Command Terminal.');
+                persistState();
+                setTimeout(() => {
+                    overviewMap.invalidateSize();
+                    trajectoryMap.invalidateSize();
+                }, 200);
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function quickDemoLogin() {
+            document.getElementById('login-id').value = 'LEAD-ANALYST-01';
+            document.getElementById('login-pass').value = 'INTELINK2026';
+            document.getElementById('active-operator-label').textContent = 'LEAD-ANALYST-01';
+            document.getElementById('auth-overlay').classList.add('hidden');
+            addAuditLog('LEAD-ANALYST-01', 'Quick-access Lead Analyst session started.');
+            persistState();
+            setTimeout(() => {
+                overviewMap.invalidateSize();
+                trajectoryMap.invalidateSize();
+            }, 200);
+        }
+
+        function lockSession() {
+            addAuditLog(document.getElementById('active-operator-label').textContent, 'Session locked by operator.');
+            persistState();
+            document.getElementById('auth-overlay').classList.remove('hidden');
+        }
+
+        // 4. CLOCKS
+        function initClocks() {
+            function tick() {
+                const now = new Date();
+                document.getElementById('clock-utc').textContent = now.toISOString().substr(11, 8);
+                document.getElementById('clock-sanaa').textContent = new Date(now.getTime() + 3 * 3600000).toISOString().substr(11, 8);
+                document.getElementById('clock-tehran').textContent = new Date(now.getTime() + 3.5 * 3600000).toISOString().substr(11, 8);
+            }
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        // 5. NAVIGATION
+        function switchSection(secId) {
+            document.querySelectorAll('.c2-section').forEach(s => s.classList.add('hidden'));
+            document.getElementById(`sec-${secId}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-radar/15', 'text-radar', 'border-radar/40', 'font-bold');
+                btn.classList.add('text-slate-300', 'border-transparent', 'font-medium');
+            });
+
+            const activeNav = document.getElementById(`nav-${secId}`);
+            activeNav.classList.remove('text-slate-300', 'border-transparent', 'font-medium');
+            activeNav.classList.add('bg-radar/15', 'text-radar', 'border-radar/40', 'font-bold');
+
+            if (secId === 'overview' && overviewMap) {
+                setTimeout(() => overviewMap.invalidateSize(), 150);
+            }
+            if (secId === 'trajectories' && trajectoryMap) {
+                setTimeout(() => {
+                    trajectoryMap.invalidateSize();
+                    previewTrajectoryOnMap();
+                }, 150);
+            }
+        }
+
+        function toggleMobileSidebar() {
+            const sb = document.getElementById('admin-sidebar');
+            sb.classList.toggle('hidden');
+            sb.classList.toggle('fixed');
+            sb.classList.toggle('inset-y-14');
+            sb.classList.toggle('start-0');
+        }
+
+        // 6. OVERVIEW TACTICAL MAP & COORDINATE PICKER
+        function initOverviewMap() {
+            overviewMap = L.map('overview-map', {
+                center: [15.5, 44.0],
+                zoom: 6
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CARTO | C2 TACTICAL',
+                subdomains: 'abcd'
+            }).addTo(overviewMap);
+
+            overviewMarkersLayer.addTo(overviewMap);
+
+            // Click on map to pick Lat/Lon
+            overviewMap.on('click', function(e) {
+                const lat = parseFloat(e.latlng.lat.toFixed(4));
+                const lon = parseFloat(e.latlng.lng.toFixed(4));
+                lastPickedCoords = { lat, lon };
+                document.getElementById('picked-coords-display').textContent = `LAT: ${lat} | LON: ${lon}`;
+
+                if (pickedMarker) overviewMap.removeLayer(pickedMarker);
+                pickedMarker = L.circleMarker([lat, lon], {
+                    radius: 8,
+                    color: '#06B6D4',
+                    fillColor: '#06B6D4',
+                    fillOpacity: 0.4,
+                    weight: 2
+                }).addTo(overviewMap).bindTooltip(`نقطة ملتقطة: ${lat}, ${lon}`, { permanent: true }).openTooltip();
+            });
+        }
+
+        function renderOverviewMarkers() {
+            if (!overviewMarkersLayer) return;
+            overviewMarkersLayer.clearLayers();
+            c2State.events.forEach(ev => {
+                const meta = CAT_BADGES[ev.category] || CAT_BADGES.AIRSTRIKE;
+                L.circleMarker([ev.lat, ev.lon], {
+                    radius: 6,
+                    color: '#FFF',
+                    fillColor: meta.color,
+                    fillOpacity: 0.9,
+                    weight: 1.5
+                }).bindTooltip(`[${ev.id}] ${ev.title}`).addTo(overviewMarkersLayer);
+            });
+        }
+
+        function sendPickedCoordsToEventForm() {
+            document.getElementById('ev-lat').value = lastPickedCoords.lat;
+            document.getElementById('ev-lon').value = lastPickedCoords.lon;
+            switchSection('events');
+            showToast(`تم نقل الإحداثيات (${lastPickedCoords.lat}, ${lastPickedCoords.lon}) إلى نموذج الحدث`);
+        }
+
+        // 7. EVENTS & INCIDENTS MANAGER
+        function saveIncidentEvent(e) {
+            e.preventDefault();
+            const editId = document.getElementById('ev-edit-id').value;
+            const title = document.getElementById('ev-title').value.trim();
+            const category = document.getElementById('ev-category').value;
+            const location = document.getElementById('ev-location').value.trim();
+            const lat = parseFloat(document.getElementById('ev-lat').value);
+            const lon = parseFloat(document.getElementById('ev-lon').value);
+            const precision = document.getElementById('ev-precision').value;
+            const reliability = document.getElementById('ev-reliability').value;
+            const source = document.getElementById('ev-source').value.trim();
+            const breaking = document.getElementById('ev-breaking').checked;
+
+            const operator = document.getElementById('active-operator-label').textContent;
+
+            if (editId) {
+                const idx = c2State.events.findIndex(item => item.id === editId);
+                if (idx !== -1) {
+                    c2State.events[idx] = {
+                        ...c2State.events[idx],
+                        title, category, location, lat, lon, precision, reliability, source, breaking
+                    };
+                    addAuditLog(operator, `Updated incident ${editId}: ${title}`);
+                    showToast(`تم تحديث الحدث ${editId} بنجاح`);
+                }
+            } else {
+                const newId = 'EVT-' + Math.floor(9042 + Math.random() * 950);
+                c2State.events.unshift({
+                    id: newId,
+                    title, category, location, lat, lon, precision, reliability, source, breaking,
+                    timestamp: new Date().toISOString()
+                });
+                addAuditLog(operator, `Published new ${category} incident ${newId} at ${location}`);
+                showToast(`تم اعتماد ونشر الحدث ${newId} على الخريطة`);
+            }
+
+            resetEventForm();
+            persistState();
+        }
+
+        function editIncident(id) {
+            const ev = c2State.events.find(item => item.id === id);
+            if (!ev) return;
+            document.getElementById('ev-edit-id').value = ev.id;
+            document.getElementById('ev-title').value = ev.title;
+            document.getElementById('ev-category').value = ev.category;
+            document.getElementById('ev-location').value = ev.location;
+            document.getElementById('ev-lat').value = ev.lat;
+            document.getElementById('ev-lon').value = ev.lon;
+            document.getElementById('ev-precision').value = ev.precision;
+            document.getElementById('ev-reliability').value = ev.reliability;
+            document.getElementById('ev-source').value = ev.source;
+            document.getElementById('ev-breaking').checked = ev.breaking;
+
+            document.getElementById('event-form-title').innerHTML = `<i data-lucide="edit-3" class="w-4 h-4"></i> <span>تعديل الحدث الميداني: ${ev.id}</span>`;
+            document.getElementById('btn-submit-event').textContent = 'حفظ التعديلات';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            lucide.createIcons();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function resetEventForm() {
+            document.getElementById('ev-edit-id').value = '';
+            document.getElementById('ev-title').value = '';
+            document.getElementById('ev-source').value = '';
+            document.getElementById('ev-breaking').checked = false;
+            document.getElementById('event-form-title').innerHTML = `<i data-lucide="plus-square" class="w-4 h-4"></i> <span>إضافة حدث ميداني / عسكري جديد</span>`;
+            document.getElementById('btn-submit-event').textContent = 'اعتماد ونشر الحدث على المرصد';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        function toggleBreakingStatus(id) {
+            const ev = c2State.events.find(item => item.id === id);
+            if (!ev) return;
+            ev.breaking = !ev.breaking;
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Toggled Breaking Alert for ${id} -> ${ev.breaking}`);
+            persistState();
+            showToast(ev.breaking ? `تم تثبيت ${id} كتنبيه عاجل` : `تم إلغاء تثبيت ${id} من الشريط العاجل`);
+        }
+
+        function deleteIncident(id) {
+            c2State.events = c2State.events.filter(item => item.id !== id);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Deleted incident ${id} from live feed.`);
+            persistState();
+            showToast(`تم حذف الحدث ${id}`);
+        }
+
+        function renderEventsTable() {
+            const tbody = document.getElementById('admin-events-tbody');
+            const q = (document.getElementById('admin-event-search').value || '').toLowerCase();
+            const catFilter = document.getElementById('admin-event-filter').value;
+
+            const filtered = c2State.events.filter(ev => {
+                if (catFilter !== 'ALL' && ev.category !== catFilter) return false;
+                if (q && !`${ev.id} ${ev.title} ${ev.location} ${ev.source}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+
+            tbody.innerHTML = filtered.map(ev => {
+                const meta = CAT_BADGES[ev.category] || CAT_BADGES.AIRSTRIKE;
+                const relBadge = ev.reliability === 'CONFIRMED'
+                    ? '<span class="text-verified font-mono text-[10px] bg-verified/10 border border-verified/30 px-1.5 py-0.5 rounded">CONFIRMED</span>'
+                    : (ev.reliability === 'PROBABLE'
+                        ? '<span class="text-warning font-mono text-[10px] bg-warning/10 border border-warning/30 px-1.5 py-0.5 rounded">PROBABLE</span>'
+                        : '<span class="text-slate-400 font-mono text-[10px] bg-slate-800 px-1.5 py-0.5 rounded">UNVERIFIED</span>');
+
+                return `
+                    <tr class="hover:bg-slatehover/70 transition">
+                        <td class="p-3 font-mono text-[11px]">
+                            <div class="font-bold text-white">${ev.id}</div>
+                            <div class="text-[10px] text-slate-500">${new Date(ev.timestamp).toISOString().substr(11, 5)} UTC</div>
+                        </td>
+                        <td class="p-3 max-w-xs">
+                            <div class="font-bold text-slate-100 leading-snug">${ev.title}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">📍 ${ev.location}</div>
+                        </td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded border text-[11px] font-medium ${meta.cls}">${meta.label}</span>
+                        </td>
+                        <td class="p-3 font-mono text-[11px] text-slate-300">
+                            <div>${ev.lat.toFixed(4)}, ${ev.lon.toFixed(4)}</div>
+                            <span class="text-[10px] text-radar">${ev.precision}</span>
+                        </td>
+                        <td class="p-3">${relBadge}</td>
+                        <td class="p-3">
+                            <button onclick="toggleBreakingStatus('${ev.id}')" class="px-2 py-0.5 rounded font-mono text-[10px] border transition ${ev.breaking ? 'bg-kinetic/20 text-kinetic border-kinetic/50 font-bold' : 'bg-obsidian text-slate-500 border-borderline'}">
+                                ${ev.breaking ? 'BREAKING ON' : 'NORMAL'}
+                            </button>
+                        </td>
+                        <td class="p-3 text-end space-x-1 space-x-reverse">
+                            <button onclick="editIncident('${ev.id}')" class="p-1.5 rounded bg-obsidian hover:bg-slate-700 text-radar border border-borderline" title="تعديل">
+                                <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteIncident('${ev.id}')" class="p-1.5 rounded bg-obsidian hover:bg-red-950 text-kinetic border border-borderline" title="حذف">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // 8. TRAJECTORY & VECTOR BUILDER
+        function initTrajectoryMap() {
+            trajectoryMap = L.map('trajectory-map', {
+                center: [16.5, 42.5],
+                zoom: 6
+            });
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CARTO | VECTOR BUILDER',
+                subdomains: 'abcd'
+            }).addTo(trajectoryMap);
+
+            trajectoryLayerGroup.addTo(trajectoryMap);
+        }
+
+        function computeCurvedArc(start, end, segments = 32) {
+            const midLat = (start[0] + end[0]) / 2 + Math.abs(start[1] - end[1]) * 0.25;
+            const midLon = (start[1] + end[1]) / 2 - Math.abs(start[0] - end[0]) * 0.22;
+            const pts = [];
+            for (let i = 0; i <= segments; i++) {
+                const t = i / segments;
+                const lat = (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * midLat + t * t * end[0];
+                const lon = (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * midLon + t * t * end[1];
+                pts.push([lat, lon]);
+            }
+            return pts;
+        }
+
+        function previewTrajectoryOnMap() {
+            if (!trajectoryMap) return;
+            trajectoryLayerGroup.clearLayers();
+
+            // Render existing published trajectories subtly
+            c2State.trajectories.forEach(trj => {
+                const pts = computeCurvedArc([trj.originLat, trj.originLon], [trj.targetLat, trj.targetLon]);
+                L.polyline(pts, { color: '#64748B', weight: 1.5, dashArray: '4, 6' }).addTo(trajectoryLayerGroup);
+            });
+
+            // Render current form preview trajectory
+            const oLat = parseFloat(document.getElementById('trj-origin-lat').value);
+            const oLon = parseFloat(document.getElementById('trj-origin-lon').value);
+            const tLat = parseFloat(document.getElementById('trj-target-lat').value);
+            const tLon = parseFloat(document.getElementById('trj-target-lon').value);
+            const weapon = document.getElementById('trj-weapon').value;
+
+            if (!isNaN(oLat) && !isNaN(oLon) && !isNaN(tLat) && !isNaN(tLon)) {
+                const color = weapon === 'BALLISTIC' ? '#EF4444' : (weapon === 'UAV' ? '#A855F7' : '#F59E0B');
+                const arc = computeCurvedArc([oLat, oLon], [tLat, tLon]);
+
+                L.polyline(arc, {
+                    color: color,
+                    weight: 3,
+                    dashArray: '8, 8',
+                    className: 'animated-trajectory'
+                }).addTo(trajectoryLayerGroup);
+
+                L.circleMarker([oLat, oLon], { radius: 6, color: '#FFF', fillColor: color, fillOpacity: 1 })
+                    .bindTooltip('ORIGIN // نقطة الإطلاق').addTo(trajectoryLayerGroup);
+
+                L.circleMarker([tLat, tLon], { radius: 7, color: color, fillColor: '#070B12', fillOpacity: 1, weight: 2 })
+                    .bindTooltip('TARGET // نقطة الهدف').addTo(trajectoryLayerGroup);
+
+                trajectoryMap.fitBounds(L.latLngBounds(arc).pad(0.25));
+            }
+        }
+
+        function publishTrajectory(e) {
+            e.preventDefault();
+            const newTrj = {
+                id: 'TRJ-' + Math.floor(103 + Math.random() * 890),
+                name: document.getElementById('trj-name').value.trim(),
+                weapon: document.getElementById('trj-weapon').value,
+                status: document.getElementById('trj-status').value,
+                originName: document.getElementById('trj-origin-name').value.trim(),
+                originLat: parseFloat(document.getElementById('trj-origin-lat').value),
+                originLon: parseFloat(document.getElementById('trj-origin-lon').value),
+                targetName: document.getElementById('trj-target-name').value.trim(),
+                targetLat: parseFloat(document.getElementById('trj-target-lat').value),
+                targetLon: parseFloat(document.getElementById('trj-target-lon').value)
+            };
+
+            c2State.trajectories.unshift(newTrj);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Published trajectory ${newTrj.id}: ${newTrj.name}`);
+            persistState();
+            previewTrajectoryOnMap();
+            showToast(`تم نشر المسار الجوي ${newTrj.id} للمستخدمين`);
+        }
+
+        function deleteTrajectory(id) {
+            c2State.trajectories = c2State.trajectories.filter(t => t.id !== id);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Removed trajectory vector ${id}`);
+            persistState();
+            previewTrajectoryOnMap();
+            showToast(`تم حذف المسار ${id}`);
+        }
+
+        function renderTrajectoriesList() {
+            const box = document.getElementById('active-trajectories-list');
+            box.innerHTML = c2State.trajectories.map(trj => `
+                <div class="flex items-center justify-between p-2.5 rounded bg-obsidian border border-borderline text-xs">
+                    <div>
+                        <div class="font-bold text-slate-100">${trj.name}</div>
+                        <div class="font-mono text-[10px] text-slate-400 mt-0.5">
+                            ${trj.id} • ${trj.weapon} • <span class="text-warning">${trj.status}</span>
+                        </div>
+                    </div>
+                    <button onclick="deleteTrajectory('${trj.id}')" class="p-1.5 rounded bg-slatepanel hover:bg-red-950 text-kinetic border border-borderline">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // 9. OSINT CORROBORATION & FEEDS
+        function renderOsintQueue() {
+            const container = document.getElementById('osint-queue-container');
+            if (c2State.pendingOsint.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 bg-slatepanel border border-borderline rounded-lg p-8 text-center text-xs text-slate-400 font-mono">
+                        ALL INCOMING OSINT FEEDS PROCESSED // لا توجد بلاغات معلقة حالياً
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = c2State.pendingOsint.map(item => `
+                <div class="bg-slatepanel border border-borderline rounded-lg p-4 flex flex-col justify-between space-y-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between font-mono text-[10px]">
+                            <span class="px-2 py-0.5 rounded bg-radar/15 text-radar border border-radar/40">${item.platform}</span>
+                            <span class="text-slate-400">${item.id} • ${item.time}</span>
+                        </div>
+                        <div class="font-mono text-[11px] text-slate-400">${item.handle} • Confidence: <strong class="text-verified">${item.confidence}</strong></div>
+                        <p class="text-xs text-slate-100 leading-relaxed bg-obsidian p-2.5 rounded border border-borderline">
+                            "${item.text}"
+                        </p>
+                        <div class="font-mono text-[10px] text-slate-400">
+                            📍 ${item.location} (${item.lat}, ${item.lon})
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 pt-2 border-t border-borderline text-xs">
+                        <button onclick="approveOsintItem('${item.id}')" class="flex-1 py-1.5 px-2.5 rounded bg-verified hover:bg-emerald-400 text-obsidian font-bold transition">
+                            اعتماد ونشر (Approve)
+                        </button>
+                        <button onclick="corroborateOsintItem('${item.id}')" class="flex-1 py-1.5 px-2.5 rounded bg-radar/20 hover:bg-radar/30 text-radar border border-radar/40 font-medium transition">
+                            دمج مع حدث قائم
+                        </button>
+                        <button onclick="rejectOsintItem('${item.id}')" class="py-1.5 px-3 rounded bg-red-950/60 hover:bg-red-900/70 text-kinetic border border-red-800/60 font-medium transition">
+                            رفض كشائعة
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function approveOsintItem(id) {
+            const item = c2State.pendingOsint.find(o => o.id === id);
+            if (!item) return;
+
+            const newEvtId = 'EVT-' + Math.floor(9042 + Math.random() * 900);
+            c2State.events.unshift({
+                id: newEvtId,
+                title: item.text,
+                category: item.suggestedCategory,
+                location: item.location,
+                lat: item.lat,
+                lon: item.lon,
+                precision: 'CITY',
+                reliability: 'CONFIRMED',
+                source: `${item.platform} (${item.handle})`,
+                breaking: false,
+                timestamp: new Date().toISOString()
+            });
+
+            c2State.pendingOsint = c2State.pendingOsint.filter(o => o.id !== id);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Approved OSINT ${id} -> Published as ${newEvtId}`);
+            persistState();
+            showToast(`تم اعتماد البلاغ ونشره كحدث مؤكد (${newEvtId})`);
+        }
+
+        function corroborateOsintItem(id) {
+            const item = c2State.pendingOsint.find(o => o.id === id);
+            if (!item) return;
+            if (c2State.events.length > 0) {
+                c2State.events[0].source += ` + ${item.handle}`;
+                c2State.events[0].reliability = 'CONFIRMED';
+            }
+            c2State.pendingOsint = c2State.pendingOsint.filter(o => o.id !== id);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Corroborated OSINT ${id} with latest active incident.`);
+            persistState();
+            showToast(`تم دمج البلاغ ${id} لتعزيز موثوقية الحدث القائم`);
+        }
+
+        function rejectOsintItem(id) {
+            c2State.pendingOsint = c2State.pendingOsint.filter(o => o.id !== id);
+            addAuditLog(document.getElementById('active-operator-label').textContent, `Rejected OSINT ${id} as unsubstantiated rumor.`);
+            persistState();
+            showToast(`تم رفض البلاغ ${id} وحذفه من قائمة الانتظار`);
+        }
+
+        function simulateIncomingOsintFeed() {
+            const sample = {
+                id: 'OSINT-' + Math.floor(504 + Math.random() * 400),
+                platform: 'Telegram / Maritime VHF',
+                handle: '@BabAlMandab_Radar',
+                text: 'رصد إشارات رادارية كثيفة وتحليق طائرات دورية بحرية جنوب غرب جزيرة ميون.',
+                suggestedCategory: 'RADAR',
+                location: 'جزيرة ميون، باب المندب',
+                lat: 12.6550,
+                lon: 43.4150,
+                confidence: '82%',
+                time: 'الآن'
+            };
+            c2State.pendingOsint.unshift(sample);
+            addAuditLog('AUTO-INGEST', `Polled new incoming OSINT item ${sample.id}`);
+            persistState();
+            showToast('تم استلام بلاغ رصد جديد في قائمة المراجعة');
+        }
+
+        // 10. SETTINGS, KILL SWITCHES & JSON EXPORT/IMPORT
+        function applyConfigCheckboxes() {
+            document.getElementById('cfg-flights').checked = c2State.config.flights;
+            document.getElementById('cfg-maritime').checked = c2State.config.maritime;
+            document.getElementById('cfg-missiles').checked = c2State.config.missiles;
+            document.getElementById('cfg-ticker').checked = c2State.config.ticker;
+            document.getElementById('cfg-defcon').checked = c2State.config.defcon;
+            document.getElementById('api-interval').value = c2State.config.refreshInterval || 15;
+            updateDefconBadge();
+        }
+
+        function saveSystemConfig() {
+            c2State.config.flights = document.getElementById('cfg-flights').checked;
+            c2State.config.maritime = document.getElementById('cfg-maritime').checked;
+            c2State.config.missiles = document.getElementById('cfg-missiles').checked;
+            c2State.config.ticker = document.getElementById('cfg-ticker').checked;
+            c2State.config.defcon = document.getElementById('cfg-defcon').checked;
+            c2State.config.refreshInterval = parseInt(document.getElementById('api-interval').value) || 15;
+
+            updateDefconBadge();
+            addAuditLog(document.getElementById('active-operator-label').textContent, 'Updated C2 Layer Kill Switches & Telemetry Config.');
+            persistState();
+            showToast('تم تطبيق إعدادات الطبقات ووضع الطوارئ فوراً');
+        }
+
+        function updateDefconBadge() {
+            const badge = document.getElementById('sidebar-defcon-badge');
+            if (c2State.config.defcon) {
+                badge.textContent = 'HIGH ALERT';
+                badge.className = 'px-1.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-800';
+            } else {
+                badge.textContent = 'NORMAL OPS';
+                badge.className = 'px-1.5 py-0.5 rounded bg-emerald-950 text-verified border border-emerald-800';
+            }
+        }
+
+        function exportRadarJSON() {
+            const payload = {
+                generatedAt: new Date().toISOString(),
+                platform: 'YEMEN & MIDDLE EAST RADAR | INTELINK-ME C2',
+                config: c2State.config,
+                events: c2State.events,
+                trajectories: c2State.trajectories
+            };
+
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'radar-data.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            addAuditLog(document.getElementById('active-operator-label').textContent, 'Exported full database to radar-data.json');
+            persistState();
+            showToast('تم تصدير ملف radar-data.json بنجاح');
+        }
+
+        function importRadarJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.events) c2State.events = data.events;
+                    if (data.trajectories) c2State.trajectories = data.trajectories;
+                    if (data.config) c2State.config = { ...c2State.config, ...data.config };
+                    applyConfigCheckboxes();
+                    addAuditLog(document.getElementById('active-operator-label').textContent, `Imported database from ${file.name}`);
+                    persistState();
+                    showToast('تم استيراد قاعدة البيانات ومزامنتها بنجاح');
+                } catch (err) {
+                    showToast('خطأ في قراءة ملف JSON');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetFactoryData() {
+            c2State = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            applyConfigCheckboxes();
+            persistState();
+            showToast('تمت إعادة ضبط البيانات الافتراضية للمرصد');
+        }
+
+        // 11. MASTER UI REFRESH
+        function refreshAllUI() {
+            document.getElementById('kpi-active-events').textContent = c2State.events.length;
+            document.getElementById('kpi-pending-osint').textContent = c2State.pendingOsint.length;
+            document.getElementById('kpi-active-vectors').textContent = c2State.trajectories.length;
+
+            document.getElementById('badge-events-count').textContent = c2State.events.length;
+            document.getElementById('badge-traj-count').textContent = c2State.trajectories.length;
+            document.getElementById('badge-pending-count').textContent = c2State.pendingOsint.length;
+
+            renderOverviewMarkers();
+            renderEventsTable();
+            renderTrajectoriesList();
+            renderOsintQueue();
+
+            // Render Audit Logs
+            document.getElementById('audit-log-list').innerHTML = c2State.auditLogs.map(log => `
+                <div class="p-2 rounded bg-obsidian border border-borderline/80 space-y-0.5">
+                    <div class="flex items-center justify-between text-[10px]">
+                        <span class="text-radar font-bold">${log.actor}</span>
+                        <span class="text-slate-500">${log.time} UTC</span>
+                    </div>
+                    <div class="text-slate-300 text-[11px] leading-snug">${log.action}</div>
+                </div>
+            `).join('');
+        }
+    </script>
 </body>
 </html>
