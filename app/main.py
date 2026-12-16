@@ -9,6 +9,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from itsdangerous import URLSafeSerializer
 from dotenv import load_dotenv
 import httpx
+import websockets
 import time
 import feedparser
 from html import unescape
