@@ -482,6 +482,117 @@ async def live_ais_openwaters_snapshot():
         raise HTTPException(502, "تعذر جلب لقطة السفن من Open Waters: " + str(exc)[:250])
 
 
+# ===== Open Waters AIS snapshots across Yemen Radar maritime regions =====
+# Every REST tile stays below the provider's 100 square-degree anonymous query limit.
+OPENWATERS_REGION_TILES = {
+    "gulf_aden": {"name":"خليج عدن", "boxes":[[8,42,16,54]]},
+    "bab_mandeb": {"name":"باب المندب", "boxes":[[12,42,14.5,45]]},
+    "red_sea": {"name":"البحر الأحمر", "boxes":[[12,32,30,36],[12,36,30,40],[12,40,30,44.5]]},
+    "arabian_sea": {"name":"بحر العرب", "boxes":[[8,48,25,53],[8,53,25,58],[8,58,25,62]]},
+    "oman_gulf": {"name":"خليج عُمان", "boxes":[[22,56,27.5,62.5]]}
+}
+
+@app.get("/api/live/ais/openwaters/regions")
+async def live_ais_openwaters_regions(area: str = "all"):
+    selected = list(OPENWATERS_REGION_TILES) if area == "all" else [area.strip().lower()]
+    if any(key not in OPENWATERS_REGION_TILES for key in selected):
+        raise HTTPException(400, "نطاق بحري غير معروف")
+    headers = {
+        "Accept": "application/geo+json, application/json",
+        "User-Agent": "Yemen-Radar/1.0 (https://yemen-radar.onrender.com)"
+    }
+
+    async def fetch_tile(region_id, region, bbox, client):
+        params = {"bbox": ",".join(str(value) for value in bbox)}
+        try:
+            response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
+            response.raise_for_status()
+            payload = response.json()
+            rows = []
+            for feature in payload.get("features", []) if isinstance(payload, dict) else []:
+                geometry = feature.get("geometry") or {}
+                props = feature.get("properties") or {}
+                coords = geometry.get("coordinates") or []
+                if geometry.get("type") != "Point" or len(coords) < 2:
+                    continue
+                try:
+                    lon, lat = float(coords[0]), float(coords[1])
+                except (TypeError, ValueError):
+                    continue
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    continue
+                rows.append({
+                    "mmsi": str(props.get("mmsi") or feature.get("id") or ""),
+                    "name": props.get("name") or props.get("vessel_name"),
+                    "latitude": lat, "longitude": lon,
+                    "observed_at": props.get("seen") or props.get("time"),
+                    "source": "Open Waters AIS",
+                    "source_detail": props.get("source"),
+                    "station": props.get("station"),
+                    "speed_knots": props.get("sog"),
+                    "course_degrees": props.get("cog"),
+                    "kind": props.get("kind"),
+                    "region": region, "region_id": region_id
+                })
+            return {"ok": True, "region_id": region_id, "count": len(rows),
+                    "vessels": rows, "truncated": bool(payload.get("truncated", False))}
+        except Exception as exc:
+            print("OPENWATERS REGION TILE ERROR:", region_id, bbox, repr(exc))
+            return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                    "error": str(exc)[:220]}
+
+    async with httpx.AsyncClient(timeout=18, follow_redirects=True) as client:
+        jobs = [
+            fetch_tile(region_id, OPENWATERS_REGION_TILES[region_id]["name"], bbox, client)
+            for region_id in selected
+            for bbox in OPENWATERS_REGION_TILES[region_id]["boxes"]
+        ]
+        results = await asyncio.gather(*jobs)
+
+    successful = [item for item in results if item["ok"]]
+    if not successful:
+        raise HTTPException(502, "تعذر جلب لقطات AIS من جميع مربعات الرصد")
+
+    by_mmsi = {}
+    for result in successful:
+        for vessel in result["vessels"]:
+            key = vessel["mmsi"] or ("coord:" + str(vessel["latitude"]) + ":" + str(vessel["longitude"]))
+            previous = by_mmsi.get(key)
+            stamp = lambda item: str(item.get("observed_at") or "")
+            if previous is None or stamp(vessel) >= stamp(previous):
+                by_mmsi[key] = vessel
+
+    vessels = sorted(by_mmsi.values(), key=lambda item: str(item.get("observed_at") or ""), reverse=True)
+    fetched = datetime.now(timezone.utc).isoformat()
+    region_summary = []
+    for region_id in selected:
+        matching = [item for item in results if item["region_id"] == region_id]
+        region_summary.append({
+            "id": region_id, "name": OPENWATERS_REGION_TILES[region_id]["name"],
+            "tiles_ok": sum(1 for item in matching if item["ok"]),
+            "tiles_total": len(matching),
+            "count": len({v["mmsi"] or (str(v["latitude"])+":"+str(v["longitude"]))
+                          for item in matching if item["ok"] for v in item["vessels"]}),
+            "status": "online" if all(item["ok"] for item in matching) else ("partial" if any(item["ok"] for item in matching) else "offline")
+        })
+    errors = [item for item in results if not item["ok"]]
+    return {
+        "provider": "openwaters", "source": "Open Waters AIS",
+        "source_url": "https://openwaters.io/api/ais/",
+        "mode": "regional_http_snapshots",
+        "status": "partial" if errors else ("online" if vessels else "connected_no_positions"),
+        "coverage": "خليج عدن · باب المندب · البحر الأحمر · بحر العرب · خليج عُمان",
+        "regions": region_summary, "count": len(vessels), "vessels": vessels,
+        "observed_at": max((str(v.get("observed_at")) for v in vessels if v.get("observed_at")), default=None),
+        "fetched_at": fetched, "tile_queries": len(results),
+        "successful_tiles": len(successful), "failed_tiles": len(errors),
+        "errors": [{"region_id": item["region_id"], "error": item["error"]} for item in errors],
+        "truncated": any(item.get("truncated") for item in successful),
+        "cached": False,
+        "notice": "النتائج تشمل المواقع التي التقطتها شبكة AIS ضمن مربعات الاستعلام فقط؛ لا تمثل ضماناً لرصد جميع السفن."
+    }
+
+
 @app.get("/api/live/ais/providers")
 def live_ais_providers():
     return {"providers":[{"id":key,"name":cfg["name"],"coverage":cfg["coverage"],"coverage_region":cfg.get("coverage_region",""),"source_url":cfg["url"],"license":cfg["license"],"attribution":cfg["attribution"],"adapter":cfg["adapter"],"status":"registered"} for key,cfg in AIS_PROVIDERS.items()]}
