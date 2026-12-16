@@ -95,9 +95,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
  <button class="mapTool" id="homeBtn" title="إعادة ضبط العرض">⌂</button>
  <button class="mapTool" id="layersBtn" title="الطبقات">▤</button>
 </div>
-<div id="mapLegend">
- <span><i class="legendDot" style="background:#ffbd55"></i>أحداث</span>
- <span><i class="legendDot" style="background:#45d9ee"></i>AIS</span>
+<div id="mapLegend" aria-label="دليل ألوان الأحداث">
+ <span><i class="legendDot" style="background:#ff6570"></i>أمني</span>
+ <span><i class="legendDot" style="background:#ff9a55"></i>زلازل</span>
+ <span><i class="legendDot" style="background:#45d9ee"></i>أخبار</span>
+ <span><i class="legendDot" style="background:#bd91ff"></i>سياسي</span>
+ <span><i class="legendDot" style="background:#42d6a0"></i>إنساني</span>
+ <span><i class="legendDot" style="background:#ffca68"></i>اقتصادي</span>
+ <span><i class="legendDot" style="background:#168acb"></i>سفن AIS</span>
 </div>
 <section id="sheet" aria-label="لوحة أدوات الخريطة">
  <div id="handle"></div>
