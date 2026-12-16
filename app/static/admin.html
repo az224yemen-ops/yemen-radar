@@ -169,7 +169,7 @@
             </button>
             <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-hudGreen animate-pulse"></span>
-                <span class="font-bold text-xs sm:text-sm text-white">رادار اليمن | YOSIN Ar</span>
+                <span id="header-brand-title" class="font-bold text-xs sm:text-sm text-white">رادار اليمن | YOSIN Ar</span>
                 <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-hudGreen/15 text-hudGreen border border-hudGreen/40 font-bold">
                     ADMIN C2 v3.4
                 </span>
@@ -189,8 +189,13 @@
             <span class="px-2 py-1 rounded bg-hudBg border border-hudGreen/40 text-hudGreen text-[10px]">● OpenSky + USGS + GDELT</span>
         </div>
 
-        <!-- Right/End: Operator Badge, Open Live Map, Export JSON, Lock Session -->
+        <!-- Right/End: Language Switcher AR/EN, Operator Badge, Open Live Map, Export JSON, Lock Session -->
         <div class="flex items-center gap-1.5">
+            <button type="button" onclick="toggleAdminLanguage()" id="lang-toggle-btn"
+                class="px-2.5 py-1 rounded bg-hudCyan/15 hover:bg-hudCyan/25 text-hudCyan border border-hudCyan/40 font-mono text-[11px] font-bold transition cursor-pointer">
+                EN
+            </button>
+
             <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-hudBg border border-hudBorder font-mono text-[11px] text-gray-300">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-hudGreen"></i>
                 <span id="active-operator-label">OP-SANAA-01</span>
@@ -198,7 +203,7 @@
 
             <a href="/" target="_blank" class="hidden md:flex items-center gap-1 px-2.5 py-1 rounded bg-hudBg hover:bg-hudPanelAlt text-hudCyan border border-hudBorder font-mono text-[11px] transition">
                 <i data-lucide="external-link" class="w-3 h-3"></i>
-                <span>الواجهة الحية</span>
+                <span id="btn-live-view-label">الواجهة الحية</span>
             </a>
 
             <button onclick="exportRadarJSON()" class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-hudGreen/20 hover:bg-hudGreen/30 text-hudGreen border border-hudGreen/50 font-mono text-[11px] font-bold transition cursor-pointer">
@@ -208,7 +213,7 @@
 
             <button onclick="lockSession()" class="flex items-center gap-1 px-2.5 py-1 rounded bg-red-950/60 hover:bg-red-900/70 text-red-400 border border-red-800/60 text-xs font-medium transition cursor-pointer">
                 <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-                <span class="hidden sm:inline">قفل</span>
+                <span id="btn-lock-label" class="hidden sm:inline">قفل</span>
             </button>
         </div>
     </header>
@@ -226,7 +231,7 @@
                 <button onclick="switchSection('overview')" id="nav-overview" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded bg-hudGreen/15 text-hudGreen border border-hudGreen/40 text-xs font-bold transition cursor-pointer">
                     <span class="flex items-center gap-2">
                         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                        <span>مركز القيادة والخريطة الحية</span>
+                        <span id="nav-overview-text">مركز القيادة والخريطة الحية</span>
                     </span>
                     <span class="font-mono text-[10px]">01</span>
                 </button>
@@ -234,7 +239,7 @@
                 <button onclick="switchSection('events')" id="nav-events" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded text-gray-300 hover:bg-hudPanelAlt border border-transparent text-xs font-medium transition cursor-pointer">
                     <span class="flex items-center gap-2">
                         <i data-lucide="crosshair" class="w-4 h-4 text-hudRed"></i>
-                        <span>إدارة الأحداث والضربات</span>
+                        <span id="nav-events-text">إدارة الأحداث والضربات</span>
                     </span>
                     <span id="badge-events-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-hudBg text-gray-400">0</span>
                 </button>
@@ -242,7 +247,7 @@
                 <button onclick="switchSection('trajectories')" id="nav-trajectories" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded text-gray-300 hover:bg-hudPanelAlt border border-transparent text-xs font-medium transition cursor-pointer">
                     <span class="flex items-center gap-2">
                         <i data-lucide="navigation" class="w-4 h-4 text-hudAmber"></i>
-                        <span>رسم مسارات الصواريخ والمسيّرات</span>
+                        <span id="nav-traj-text">رسم مسارات الصواريخ والمسيّرات</span>
                     </span>
                     <span id="badge-traj-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-hudBg text-gray-400">0</span>
                 </button>
@@ -250,7 +255,7 @@
                 <button onclick="switchSection('osint')" id="nav-osint" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded text-gray-300 hover:bg-hudPanelAlt border border-transparent text-xs font-medium transition cursor-pointer">
                     <span class="flex items-center gap-2">
                         <i data-lucide="radio" class="w-4 h-4 text-hudCyan"></i>
-                        <span>بث الأخبار وكاميرات القطاعات</span>
+                        <span id="nav-osint-text">بث الأخبار وكاميرات القطاعات</span>
                     </span>
                     <span id="badge-pending-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800/60">0</span>
                 </button>
@@ -258,7 +263,7 @@
                 <button onclick="switchSection('settings')" id="nav-settings" class="nav-btn w-full flex items-center justify-between px-3 py-2 rounded text-gray-300 hover:bg-hudPanelAlt border border-transparent text-xs font-medium transition cursor-pointer">
                     <span class="flex items-center gap-2">
                         <i data-lucide="layers" class="w-4 h-4 text-hudPurple"></i>
-                        <span>طبقات الخريطة (10 LAYERS)</span>
+                        <span id="nav-settings-text">طبقات الخريطة (10 LAYERS)</span>
                     </span>
                     <span class="font-mono text-[10px]">10</span>
                 </button>
@@ -842,27 +847,75 @@
         };
 
         let c2State = loadState();
+        let adminLang = c2State.lang || 'ar';
         let overviewMap, trajectoryMap;
         let overviewMarkersLayer = null;
         let pickedMarker = null;
         let lastPickedCoords = { lat: 15.3694, lon: 44.1910 };
         let trajectoryLayerGroup = null;
 
-        const CAT_BADGES = {
-            strikes:   { label: 'STRIKES',   color: '#EF4444', cls: 'bg-red-500/15 text-red-400 border-red-500/40' },
-            hotspots:  { label: 'HOTSPOTS',  color: '#F59E0B', cls: 'bg-amber-500/15 text-amber-400 border-amber-500/40' },
-            conflicts: { label: 'CONFLICTS', color: '#DC2626', cls: 'bg-red-500/15 text-red-400 border-red-500/40' },
-            maritime:  { label: 'MARITIME',  color: '#22C55E', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40' },
-            radars:    { label: 'RADARS',    color: '#38BDF8', cls: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/40' },
-            bases:     { label: 'BASES',     color: '#3B82F6', cls: 'bg-blue-500/15 text-blue-400 border-blue-500/40' }
+        const ADMIN_I18N = {
+            ar: {
+                dir: 'rtl',
+                lang: 'ar',
+                toggleBtn: 'EN',
+                brand: 'رادار اليمن | YOSIN Ar',
+                liveView: 'الواجهة الحية',
+                lock: 'قفل',
+                navOverview: 'مركز القيادة والخريطة الحية',
+                navEvents: 'إدارة الأحداث والضربات',
+                navTraj: 'رسم مسارات الصواريخ والمسيّرات',
+                navOsint: 'بث الأخبار وكاميرات القطاعات',
+                navSettings: 'طبقات الخريطة (10 LAYERS)',
+                overviewTitle: 'مركز القيادة والخريطة الحية (MONITOR C2 OVERVIEW)',
+                overviewSub: 'التحكم بالخريطة التكتيكية، التقدير الاستخباراتي AI Strategic Posture، وسجل العمليات.',
+                addEventBtn: 'إدراج ضربة / حدث جديد'
+            },
+            en: {
+                dir: 'ltr',
+                lang: 'en',
+                toggleBtn: 'AR',
+                brand: 'Yemen Radar | YOSIN Ar',
+                liveView: 'Live Observatory',
+                lock: 'Lock',
+                navOverview: 'Command & Live Map',
+                navEvents: 'Events & Strikes Manager',
+                navTraj: 'Trajectory & Arc Builder',
+                navOsint: 'OSINT & Live Feeds Queue',
+                navSettings: 'Map Layers (10 LAYERS)',
+                overviewTitle: 'COMMAND & LIVE TACTICAL MAP (MONITOR C2 OVERVIEW)',
+                overviewSub: 'Manage tactical map markers, trajectory arcs, OSINT queue, and radar-data.json export.',
+                addEventBtn: 'Add Strike / Incident'
+            }
         };
 
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) return JSON.parse(raw);
-            } catch (e) {}
-            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        function applyAdminLanguage() {
+            const t = ADMIN_I18N[adminLang] || ADMIN_I18N.ar;
+            document.documentElement.lang = t.lang;
+            document.documentElement.dir = t.dir;
+            document.getElementById('lang-toggle-btn').textContent = t.toggleBtn;
+            document.getElementById('header-brand-title').textContent = t.brand;
+            document.getElementById('btn-live-view-label').textContent = t.liveView;
+            document.getElementById('btn-lock-label').textContent = t.lock;
+            document.getElementById('nav-overview-text').textContent = t.navOverview;
+            document.getElementById('nav-events-text').textContent = t.navEvents;
+            document.getElementById('nav-traj-text').textContent = t.navTraj;
+            document.getElementById('nav-osint-text').textContent = t.navOsint;
+            document.getElementById('nav-settings-text').textContent = t.navSettings;
+            const secTitle = document.querySelector('#sec-overview h2 span');
+            const secSub = document.querySelector('#sec-overview p');
+            const addBtn = document.querySelector('#sec-overview button span');
+            if (secTitle) secTitle.textContent = t.overviewTitle;
+            if (secSub) secSub.textContent = t.overviewSub;
+            if (addBtn) addBtn.textContent = t.addEventBtn;
+        }
+
+        function toggleAdminLanguage() {
+            adminLang = adminLang === 'ar' ? 'en' : 'ar';
+            c2State.lang = adminLang;
+            applyAdminLanguage();
+            persistState();
+            showToast(adminLang === 'en' ? 'SWITCHED TO ENGLISH (LTR)' : 'تم التبديل إلى العربية (RTL)');
         }
 
         function persistState() {
@@ -889,6 +942,7 @@
         window.onload = function() {
             try {
                 if (window.lucide) lucide.createIcons();
+                applyAdminLanguage();
                 initClocks();
                 initOverviewMap();
                 initTrajectoryMap();
