@@ -159,8 +159,8 @@ osmStreet.on('tileerror',()=>{streetTileErrors++;if(streetTileErrors>=4&&!street
 const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — World Imagery'});
 const labels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri Reference'});
 const roads=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri Transportation'});
-let baseMode='street',eventRows=[],marineLayer=L.layerGroup(),eventLayer=L.layerGroup(),marinePayload=null;
-street.addTo(map);
+let baseMode='street',eventRows=[],marineLayer=L.layerGroup(),eventLayer=L.layerGroup(),cameraLayer=L.layerGroup(),marinePayload=null,cameraItems=[];
+street.addTo(map);cameraLayer.addTo(map);
 function setBase(mode){baseMode=mode;[esriStreet,osmStreet,satellite,roads,labels].forEach(x=>{if(map.hasLayer(x))map.removeLayer(x)});if(mode==='street'){street.addTo(map);}else if(mode==='satellite'){satellite.addTo(map);if($('labelsToggle').checked)labels.addTo(map);}else{satellite.addTo(map);roads.addTo(map);labels.addTo(map);}document.querySelectorAll('[data-base]').forEach(b=>b.classList.toggle('active',b.dataset.base===mode));}
 function setSheet(title,section){$('sheetTitle').textContent=title;$('sheet').classList.add('open');if(section){setTimeout(()=>$(section).scrollIntoView({behavior:'smooth',block:'start'}),80)}}
 function closeSheet(){$('sheet').classList.remove('open')}
@@ -211,7 +211,45 @@ async function loadMarine(){const area=$('marineArea').value;$('marineStatus').t
 async function loadSources(){try{const r=await fetch('/api/sources/health',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();$('sourceStatus').textContent=(d.sources||[]).map(s=>(s.source||'مصدر')+' : '+({online:'متصل',stale:'بيانات متأخرة',offline:'غير متصل',unconfigured:'غير مهيأ'}[s.status]||s.status||'غير معروف')+(s.updated_at?' · '+s.updated_at:'')).join('  |  ')||'لا توجد معلومات صحة مصادر.';}catch(e){$('sourceStatus').textContent='تعذر قراءة حالة المصادر حالياً.';}}
 async function loadIngestStatus(){try{const r=await fetch('/api/ingest/status',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();const rows=Object.entries(d.sources||{}).map(([k,v])=>k+': '+(v.last_success?formatDate(v.last_success):'لم يسجل نجاح بعد'));$('sourceStatus').textContent='تحديث الاستيراد كل 5 دقائق · '+rows.join(' | ');}catch(e){$('sourceStatus').textContent='تعذر جلب سجل آخر استيراد.';}}
 async function loadBroadcasts(){const box=$('broadcastCards');try{const r=await fetch('/api/live/broadcasts',{cache:'no-store'});if(!r.ok)throw Error();const p=await r.json();$('broadcastStatus').textContent=(p.live_count||0)+' قناة متاحة · '+formatDate(p.updated_at);box.innerHTML='';(p.channels||[]).forEach(ch=>{const card=document.createElement('article');card.className='mediaCard';const title=document.createElement('strong');title.textContent=ch.name+(ch.live?' · مباشر':' · غير متاح حالياً');const desc=document.createElement('small');desc.textContent=ch.title||ch.channel_title||'قناة عامة؛ التوفر حسب الناشر والمنطقة.';card.append(title,desc);if(ch.live&&ch.video_id){const frame=document.createElement('iframe');frame.loading='lazy';frame.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture';frame.allowFullscreen=true;frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(ch.video_id);card.append(frame);}box.append(card);});}catch(e){$('broadcastStatus').textContent='غير متاح';box.textContent='تعذر جلب دليل البث حالياً.';}}
-async function loadCameras(){const box=$('cameraCards');try{const b=map.getBounds(),p=b.getSouthWest(),q=b.getNorthEast(),url='/api/live/cameras?west='+p.lng+'&south='+p.lat+'&east='+q.lng+'&north='+q.lat+'&zoom='+map.getZoom();const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();$('cameraStatus').textContent=(d.total??(d.items||[]).length)+' نتيجة · '+formatDate(d.updated_at);box.innerHTML='';(d.items||[]).slice(0,40).forEach(cam=>{const card=document.createElement('article');card.className='mediaCard';const title=document.createElement('strong');title.textContent=cam.title||'كاميرا عامة';const desc=document.createElement('small');desc.textContent=(cam.city||cam.country||'موقع عام')+' · '+(cam.kind==='cluster'?(cam.count+' كاميرا في مجموعة'):'فهرس عام');card.append(title,desc);const go=document.createElement('a');go.href='#';go.textContent='عرض الموقع على الخريطة';go.onclick=ev=>{ev.preventDefault();closeSheet();map.setView([cam.lat,cam.lon],Math.max(map.getZoom(),9));};card.append(go);box.append(card);});if(!box.children.length)box.textContent='لا توجد كاميرات مفهرسة في النطاق الحالي.';}catch(e){$('cameraStatus').textContent='غير متاح';box.textContent='تعذر الاتصال بفهرس الكاميرات العامة.';}}
+function cameraIcon(cam){
+ const cluster=cam.kind==='cluster';
+ const count=Number(cam.count||0);
+ const label=cluster?(count>99?'99+':String(count)):'◉';
+ return L.divIcon({className:'yr-camera-pin',html:'<span style="display:flex;align-items:center;justify-content:center;width:'+(cluster?'34px':'27px')+';height:'+(cluster?'34px':'27px')+';border:2px solid #071827;border-radius:50%;background:'+(cluster?'#ffbd55':'#20c9e8')+';box-shadow:0 0 0 2px '+(cluster?'#ffbd5580':'#20c9e880')+',0 0 15px #20c9e899;color:#071827;font-weight:900;font-size:11px">'+label+'</span>',iconSize:cluster?[34,34]:[27,27],iconAnchor:cluster?[17,17]:[13,13]});
+}
+function showCameraOnMap(cam){
+ const lat=Number(cam.lat),lon=Number(cam.lon);
+ if(!Number.isFinite(lat)||!Number.isFinite(lon))return;
+ closeSheet();
+ map.setView([lat,lon],Math.max(map.getZoom(),10),{animate:true});
+ const marker=cameraItems.find(x=>String(x.id)===String(cam.id)&&x.marker);
+ if(marker)setTimeout(()=>marker.marker.openPopup(),350);
+}
+async function loadCameras(){
+ const box=$('cameraCards');
+ try{
+  const b=map.getBounds(),p=b.getSouthWest(),q=b.getNorthEast();
+  const url='/api/live/cameras?west='+p.lng+'&south='+p.lat+'&east='+q.lng+'&north='+q.lat+'&zoom='+map.getZoom();
+  const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('camera api '+r.status);
+  const d=await r.json();cameraLayer.clearLayers();cameraItems=[];
+  const items=(d.items||[]).filter(cam=>Number.isFinite(Number(cam.lat))&&Number.isFinite(Number(cam.lon)));
+  $('cameraStatus').textContent=items.length+' موقع على الخريطة · '+formatDate(d.updated_at)+(d.cached?' · مخزنة مؤقتاً':'');
+  box.innerHTML='';
+  items.forEach(cam=>{
+   const marker=L.marker([Number(cam.lat),Number(cam.lon)],{icon:cameraIcon(cam),title:cam.title||'كاميرا عامة',keyboard:true});
+   const detail=(cam.kind==='cluster'?'مجموعة تضم '+Number(cam.count||0)+' كاميرا':'كاميرا عامة')+' · المصدر: '+(cam.source||'OpenEye');
+   marker.bindPopup(popup(cam.title||'كاميرا عامة',detail,formatDate(d.updated_at)));
+   marker.addTo(cameraLayer);cameraItems.push({id:cam.id,lat:Number(cam.lat),lon:Number(cam.lon),marker,cam});
+   const card=document.createElement('article');card.className='mediaCard';
+   const title=document.createElement('strong');title.textContent=cam.title||'كاميرا عامة';
+   const desc=document.createElement('small');desc.textContent=(cam.city||cam.country||'موقع عام')+' · '+(cam.kind==='cluster'?(Number(cam.count||0)+' كاميرا في مجموعة'):'كاميرا مفهرسة');
+   card.append(title,desc);
+   const go=document.createElement('a');go.href='#';go.textContent='عرض العلامة على الخريطة';go.onclick=ev=>{ev.preventDefault();showCameraOnMap(cam);};
+   card.append(go);box.append(card);
+  });
+  if(!items.length)box.textContent='لا توجد كاميرات ذات إحداثيات في نطاق الخريطة الحالي.';
+ }catch(e){$('cameraStatus').textContent='غير متاح';box.textContent='تعذر الاتصال بفهرس الكاميرات العامة؛ لم نعرض مواقع تقديرية.';}
+}
 
 $('eventsToggle').addEventListener('change',e=>e.target.checked?eventLayer.addTo(map):map.removeLayer(eventLayer));
 $('marineToggle').addEventListener('change',e=>{if(e.target.checked){marineLayer.addTo(map);if(!marinePayload)loadMarine();}else map.removeLayer(marineLayer);});
