@@ -508,7 +508,14 @@ async function load(){
  map.on('zoomend moveend',()=>{if(vessels.length)draw();});
  window.yrRefreshMarine=load;
  $('marineAreaSelect').addEventListener('change',load);
- $('marineShowMap').addEventListener('click',()=>{enabled=true;$('layerMarine').checked=true;layer.addTo(map);if(vessels.length){const b=L.latLngBounds(vessels.slice(0,500).map(v=>[v.latitude,v.longitude]));if(b.isValid())map.fitBounds(b.pad(.15),{maxZoom:8});}});
+ window.yrShowShipsOnMap=function(){
+  const valid=vessels.filter(v=>Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))&&Math.abs(Number(v.latitude))<=90&&Math.abs(Number(v.longitude))<=180);
+  enabled=true;$('layerMarine').checked=true;
+  draw();layer.addTo(map);
+  if(valid.length){const bounds=L.latLngBounds(valid.slice(0,500).map(v=>[Number(v.latitude),Number(v.longitude)]));if(bounds.isValid())map.fitBounds(bounds.pad(.15),{maxZoom:8});$('marinePanelStatus').textContent='تم إظهار '+valid.length+' سفينة على الخريطة.';}
+  else{$('marinePanelStatus').textContent='لا توجد إحداثيات سفن صالحة في نتيجة النطاق الحالي لإظهارها على الخريطة.';}
+ };
+ $('marineShowMap').addEventListener('click',window.yrShowShipsOnMap);
  load();setInterval(load,300000);
 })();
 </script>
