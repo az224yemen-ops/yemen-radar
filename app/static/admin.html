@@ -1095,9 +1095,10 @@
                 zoom: 6
             });
 
-            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                attribution: '&copy; CARTO | C2 TACTICAL',
-                subdomains: 'abcd'
+         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+         maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors | C2 TACTICAL'
+                subdomains: 'abc',
             }).addTo(overviewMap);
 
             overviewMarkersLayer.addTo(overviewMap);
