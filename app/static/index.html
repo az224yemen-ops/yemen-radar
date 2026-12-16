@@ -471,9 +471,9 @@ async function sourceJson(url){const r=await fetch(url,{cache:'no-store',signal:
 let marineLoadBusy=false;
 async function load(){
  const refreshButton=$('marineRefresh');
- if(marineLoadBusy)return;
+ if(marineLoadBusy){const status=$('marinePanelStatus');if(status)status.textContent='التحديث جارٍ بالفعل؛ انتظر اكتماله.';return;}
  marineLoadBusy=true;
- if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='جارٍ التحديث…';}
+ if(refreshButton){refreshButton.disabled=false;refreshButton.removeAttribute('disabled');refreshButton.setAttribute('aria-busy','true');refreshButton.textContent='جارٍ التحديث…';}
  try{
   const area=$('marineAreaSelect')?.value||'gulf_aden';
   const center=map.getCenter();
@@ -501,14 +501,45 @@ async function load(){
   const status=$('marinePanelStatus');if(status)status.textContent='تعذر إكمال التحديث: '+(err.message||'خطأ غير معروف');
  }finally{
   marineLoadBusy=false;
-  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='تحديث AIS الآن';}
+  if(refreshButton){refreshButton.disabled=false;refreshButton.removeAttribute('disabled');refreshButton.removeAttribute('aria-busy');refreshButton.textContent='تحديث AIS الآن';}
  }
 }
  $('layerMarine').addEventListener('change',e=>{enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
  map.on('zoomend moveend',()=>{if(vessels.length)draw();});
- $('marineRefresh').addEventListener('click',load);$('marineAreaSelect').addEventListener('change',load);
+ window.yrRefreshMarine=load;
+ $('marineAreaSelect').addEventListener('change',load);
  $('marineShowMap').addEventListener('click',()=>{enabled=true;$('layerMarine').checked=true;layer.addTo(map);if(vessels.length){const b=L.latLngBounds(vessels.slice(0,500).map(v=>[v.latitude,v.longitude]));if(b.isValid())map.fitBounds(b.pad(.15),{maxZoom:8});}});
  load();setInterval(load,300000);
+})();
+</script>
+<script>
+(()=>{
+ const button=document.getElementById('marineRefresh'),area=document.getElementById('marineAreaSelect');
+ const status=document.getElementById('marinePanelStatus'),stats=document.getElementById('marinePanelStats'),feed=document.getElementById('marinePanelFeed'),count=document.getElementById('marineCount');
+ if(!button||!area||!status)return;
+ let busy=false;let fallbackLayer=null;
+ const safe=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ async function fallbackRefresh(){
+  if(busy)return;busy=true;button.disabled=false;button.removeAttribute('disabled');button.textContent='جارٍ التحديث…';status.textContent='جارٍ طلب بيانات MyShipTracking…';
+  try{
+   const response=await fetch('/api/ships?area='+encodeURIComponent(area.value),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   const data=await response.json();if(!response.ok)throw Error(data.detail||data.error||'HTTP '+response.status);
+   const ships=Array.isArray(data.vessels)?data.vessels:[];
+   status.textContent=(data.status==='online'?'متصل':data.status==='stale'?'بيانات مخزنة/متأخرة':data.status==='unconfigured'?'المفتاح غير مضبوط':'غير متاح')+' · '+safe(data.source||'MyShipTracking')+' · '+ships.length+' سفينة · '+safe(data.coverage||'');
+   stats.innerHTML='<article class="monitorCard"><b>'+ships.length+'</b><p>مواقع سفن مستلمة</p></article><article class="monitorCard"><b>'+safe(data.observed_at||'غير متاح')+'</b><p>آخر استقبال AIS</p></article><article class="monitorCard"><b>'+safe(data.fetched_at||'غير متاح')+'</b><p>وقت جلب البيانات</p></article>';
+   feed.innerHTML=ships.slice(0,40).map(v=>'<article class="feedItem"><b>'+safe(v.name)+' · MMSI '+safe(v.mmsi)+'</b><small>'+safe(v.latitude)+', '+safe(v.longitude)+' · '+safe(v.speed_knots)+' عقدة · '+safe(v.observed_at)+'</small></article>').join('')||'<p>لم تُرجع الخدمة مواقع سفن لهذا النطاق في فترة الاستعلام. لا يعني ذلك خلو المنطقة من السفن.</p>';
+   if(count)count.textContent=ships.length+' سفينة';
+   if(window.L&&window.map){
+    if(!fallbackLayer)fallbackLayer=L.layerGroup().addTo(map);else fallbackLayer.clearLayers();
+    ships.forEach(v=>{const lat=Number(v.latitude),lon=Number(v.longitude);if(Number.isFinite(lat)&&Number.isFinite(lon))L.circleMarker([lat,lon],{radius:5,color:'#45c8ff',fillColor:'#087da5',fillOpacity:.9,weight:2}).bindPopup('<b>'+safe(v.name)+'</b><br>MMSI '+safe(v.mmsi)+'<br>'+safe(v.speed_knots)+' عقدة<br>'+safe(v.observed_at)).addTo(fallbackLayer);});
+    const toggle=document.getElementById('layerMarine');if(toggle&&!toggle.checked)map.removeLayer(fallbackLayer);
+   }
+  }catch(error){status.textContent='فشل تحديث MyShipTracking: '+(error.message||'خطأ اتصال');}
+  finally{busy=false;button.disabled=false;button.removeAttribute('disabled');button.textContent='تحديث AIS الآن';}
+ }
+ button.addEventListener('click',()=>{if(typeof window.yrRefreshMarine==='function')window.yrRefreshMarine();else fallbackRefresh();});
+ area.addEventListener('change',()=>{if(typeof window.yrRefreshMarine==='function')window.yrRefreshMarine();else fallbackRefresh();});
+ if(typeof window.yrRefreshMarine!=='function')fallbackRefresh();
 })();
 </script>
 </body>
