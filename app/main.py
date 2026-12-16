@@ -315,7 +315,7 @@ OPENWATERS_MAX_VESSELS = 5000
 OPENWATERS_STALE_SECONDS = 120
 OPENWATERS_STATE = {
     "connected": False, "connecting": False, "last_message_at": None,
-    "last_error": None, "vessels": {}
+    "last_error": None, "limits": {}, "role": None, "vessels": {}
 }
 
 def normalize_openwaters_event(event):
@@ -347,7 +347,7 @@ async def openwaters_ais_loop():
                 OPENWATERS_URL, ping_interval=20, ping_timeout=20,
                 open_timeout=15, close_timeout=5, max_size=2 * 1024 * 1024
             ) as ws:
-                await ws.send(json.dumps({"type": "subscribe", "bbox": OPENWATERS_BBOX}))
+                await ws.send(json.dumps({"type": "subscribe", "bbox": OPENWATERS_BBOX, "snapshot": True}))
                 OPENWATERS_STATE["connected"] = True
                 OPENWATERS_STATE["connecting"] = False
                 OPENWATERS_STATE["last_error"] = None
@@ -359,8 +359,19 @@ async def openwaters_ais_loop():
                         continue
                     if not isinstance(event, dict):
                         continue
+                    if event.get("type") == "welcome":
+                        OPENWATERS_STATE["limits"] = event.get("limits") or {}
+                        OPENWATERS_STATE["role"] = event.get("role")
+                        print("OPENWATERS AIS WELCOME:", json.dumps({
+                            "role": OPENWATERS_STATE["role"],
+                            "limits": OPENWATERS_STATE["limits"]
+                        }))
+                        continue
+                    if event.get("type") == "ack":
+                        print("OPENWATERS AIS SUBSCRIPTION ACK:", json.dumps(event)[:500])
+                        continue
                     if event.get("type") == "error":
-                        OPENWATERS_STATE["last_error"] = str(event.get("message") or event)[:300]
+                        OPENWATERS_STATE["last_error"] = str(event.get("error") or event.get("message") or event)[:300]
                         print("OPENWATERS AIS PROVIDER ERROR:", OPENWATERS_STATE["last_error"])
                         continue
                     vessel = normalize_openwaters_event(event)
