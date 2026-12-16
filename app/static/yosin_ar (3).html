@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>رادار اليمن | YOSIN Ar — نسخة الجوال</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: IBM Plex Sans Arabic & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans Arabic', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#06090F',
+            panel: '#0D131F',
+            panelAlt: '#121A2A',
+            borderline: '#1E293B',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+      background-color: #06090F;
+      color: #E2E8F0;
+      overflow-x: hidden;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .leaflet-container {
+      background: #05080E !important;
+      z-index: 1;
+    }
+    .custom-map-icon {
+      background: transparent !important;
+      border: none !important;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-slate-100 min-h-screen flex flex-col pb-16">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-borderline px-3 py-2.5 flex items-center justify-between gap-2">
+    <div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <h1 class="font-bold text-sm text-white">رادار اليمن | YOSIN Ar</h1>
+        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">v2026.12</span>
+      </div>
+      <p class="text-[11px] text-slate-400">مرصد جغرافي واستخباراتي • yemen-radar.onrender.com</p>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button type="button" onclick="refreshMobileFeed(true)"
+        class="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 text-xs font-semibold cursor-pointer">
+        تحديث
+      </button>
+      <a href="/" class="px-2.5 py-1.5 rounded-xl bg-panelAlt text-slate-200 border border-borderline text-xs font-semibold">
+        الكاملة
+      </a>
+    </div>
+  </header>
+
+  <!-- KPI Strip -->
+  <section class="px-3 pt-3 grid grid-cols-3 gap-2">
+    <div class="bg-panel border border-borderline rounded-xl p-2.5">
+      <div class="text-[10px] text-slate-400">طيران</div>
+      <div id="m-kpi-flights" class="text-base font-bold font-mono text-cyan-300">--</div>
+    </div>
+    <div class="bg-panel border border-borderline rounded-xl p-2.5">
+      <div class="text-[10px] text-slate-400">مسيرات/صواريخ</div>
+      <div id="m-kpi-threats" class="text-base font-bold font-mono text-rose-400">--</div>
+    </div>
+    <div class="bg-panel border border-borderline rounded-xl p-2.5">
+      <div class="text-[10px] text-slate-400">ملاحة/زلازل</div>
+      <div id="m-kpi-maritime" class="text-base font-bold font-mono text-emerald-300">--</div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="px-3 py-3 space-y-3 flex-1">
+    <div id="m-tab-map" class="m-tab space-y-3">
+      <div class="bg-panel border border-borderline rounded-2xl overflow-hidden">
+        <div class="px-3 py-2 bg-panelAlt border-b border-borderline flex items-center justify-between text-xs">
+          <span class="font-bold text-white">خريطة رادار اليمن | YOSIN Ar</span>
+          <span id="m-updated" class="font-mono text-[10px] text-cyan-300">--:--:--</span>
+        </div>
+        <div id="mobile-map" class="w-full h-72"></div>
+      </div>
+
+      <div id="m-brief" class="bg-panel border border-borderline rounded-2xl p-3 text-xs space-y-1.5">
+        <div class="font-bold text-cyan-300">إحاطة الهدف المحدد</div>
+        <div id="m-brief-body" class="text-slate-300">اختر نقطة أو بلاغاً من القائمة أدناه لعرض التفاصيل.</div>
+      </div>
+
+      <div class="bg-panel border border-borderline rounded-2xl p-3 space-y-2">
+        <div class="font-bold text-xs text-white">أحدث الرصد والتنبيهات</div>
+        <div id="m-events-list" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+
+    <div id="m-tab-yosinar" class="m-tab hidden bg-panel border border-borderline rounded-2xl p-3.5 space-y-2.5 text-xs">
+      <h2 class="font-bold text-sm text-cyan-300">مرصد YOSIN Ar — التحليلي</h2>
+      <p class="text-slate-300 leading-relaxed">
+        متابعة تحليلية لليمن والبحر الأحمر ومضيق باب المندب وعدن ومأرب وصنعاء عبر <span class="font-mono text-cyan-300">https://yemen-radar.onrender.com/</span>.
+      </p>
+      <div class="p-2.5 rounded-xl bg-obsidian border border-borderline">
+        <div class="font-bold text-amber-300 mb-1">مؤشر التقديرات (24–72 ساعة)</div>
+        <div class="text-slate-300">أمن الملاحة في باب المندب: 74% • نشاط المسيرات: 81%</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Mobile Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-panel/95 backdrop-blur border-t border-borderline px-2 py-1.5 flex items-center justify-around text-xs">
+    <button type="button" onclick="switchMobileTab('map')" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 font-bold cursor-pointer">الخريطة والأحداث</button>
+    <button type="button" onclick="switchMobileTab('yosinar')" class="px-3 py-1.5 rounded-xl text-slate-300 font-semibold cursor-pointer">مرصد YOSIN Ar</button>
+  </nav>
+
+  <script>
+    let mMap = null;
+    let mMarkers = null;
+    let mItems = [];
+
+    const fallbackItems = [
+      { id: 'FLT-YEM-101', name: 'رحلة استطلاع ومراقبة جوية (RECCE-04)', category: 'flight', lat: 13.42, lon: 42.65, status: 'تحليق نشط', desc: 'رصد جوي فوق جنوب البحر الأحمر غربي الحديدة والمخا.' },
+      { id: 'UAV-YS-51', name: 'طائرة مسيرة استطلاعية (UAV-SANA-51)', category: 'uav', lat: 15.48, lon: 45.32, status: 'مرصودة بالرادار', desc: 'نشاط مسيرة في القطاع الشرقي لمأرب.' },
+      { id: 'MSL-TRJ-01', name: 'مسار صاروخ / دفاع جوي (VECTOR-BM-01)', category: 'missile', lat: 14.95, lon: 42.75, status: 'مسار متابع', desc: 'متابعة مسار جوي غرب اليمن باتجاه البحر الأحمر.' },
+      { id: 'MAR-BAM-01', name: 'ممر مضيق باب المندب', category: 'maritime', lat: 12.5833, lon: 43.3333, status: 'مراقبة مشددة', desc: 'متابعة حركة السفن والملاحة في باب المندب.' }
+    ];
+
+    function switchMobileTab(tab) {
+      document.querySelectorAll('.m-tab').forEach((el) => el.classList.add('hidden'));
+      document.getElementById(`m-tab-${tab}`)?.classList.remove('hidden');
+      if (tab === 'map' && mMap) setTimeout(() => mMap.invalidateSize(), 120);
+    }
+
+    function selectMobileItem(id) {
+      const item = mItems.find((x) => x.id === id);
+      if (!item) return;
+      document.getElementById('m-brief-body').innerHTML = `
+        <div class="font-bold text-white">${item.name}</div>
+        <div class="text-cyan-300 font-mono text-[11px]">${item.id} • ${item.lat.toFixed(3)}, ${item.lon.toFixed(3)}</div>
+        <p class="text-slate-300 mt-1">${item.desc}</p>`;
+      if (mMap) mMap.setView([item.lat, item.lon], 7, { animate: true });
+    }
+
+    async function refreshMobileFeed(showAlert = false) {
+      mItems = [...fallbackItems];
+      try {
+        const res = await fetch('https://opensky-network.org/api/states/all?lamin=11.0&lomin=34.0&lamax=36.0&lomax=59.0', { signal: AbortSignal.timeout(5000) });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.states)) {
+            const flights = data.states.slice(0, 8).map((s, i) => ({
+              id: `OSK-${i + 1}`,
+              name: `${(s[1] || 'AIR').trim()} (${s[2] || 'دولي'})`,
+              category: 'flight',
+              lat: s[6],
+              lon: s[5],
+              status: 'بث ADS-B حي',
+              desc: `رحلة مرصودة فوق ${s[2] || 'المنطقة'}.`
+            })).filter((f) => typeof f.lat === 'number' && typeof f.lon === 'number');
+            mItems = [...flights, ...fallbackItems];
+          }
+        }
+      } catch (e) {}
+
+      document.getElementById('m-kpi-flights').textContent = mItems.filter((i) => i.category === 'flight').length;
+      document.getElementById('m-kpi-threats').textContent = mItems.filter((i) => i.category === 'uav' || i.category === 'missile').length;
+      document.getElementById('m-kpi-maritime').textContent = mItems.filter((i) => i.category === 'maritime').length;
+      document.getElementById('m-updated').textContent = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+
+      if (mMarkers) {
+        mMarkers.clearLayers();
+        mItems.forEach((item) => {
+          const color = item.category === 'flight' ? '#22D3EE' : (item.category === 'maritime' ? '#34D399' : '#F43F5E');
+          L.circleMarker([item.lat, item.lon], { radius: 6, color: '#06090F', weight: 2, fillColor: color, fillOpacity: 0.95 })
+            .on('click', () => selectMobileItem(item.id))
+            .addTo(mMarkers);
+        });
+      }
+
+      document.getElementById('m-events-list').innerHTML = mItems.slice(0, 10).map((item) => `
+        <div onclick="selectMobileItem('${item.id}')" class="p-2.5 rounded-xl bg-obsidian border border-borderline active:border-cyan-500/50 cursor-pointer">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${item.name}</span>
+            <span class="text-[10px] font-mono text-cyan-300">${item.status}</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">${item.desc}</p>
+        </div>`).join('');
+
+      if (showAlert && mItems[0]) selectMobileItem(mItems[0].id);
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch (e) {}
+
+      mMap = L.map('mobile-map', { center: [15.0, 44.0], zoom: 6 });
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 16 }).addTo(mMap);
+      mMarkers = L.layerGroup().addTo(mMap);
+      await refreshMobileFeed(false);
+      if (mItems[0]) selectMobileItem(mItems[0].id);
+    });
+  </script>
+</body>
+</html>
