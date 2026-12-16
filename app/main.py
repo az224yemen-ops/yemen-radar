@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, select, func
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, select, func, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from itsdangerous import URLSafeSerializer
 from dotenv import load_dotenv
@@ -49,7 +49,8 @@ class Event(Base):
     category = Column(String(80), default="عام"); country = Column(String(120), default="")
     location = Column(String(250), default=""); latitude = Column(String(40), default=""); longitude = Column(String(40), default="")
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
-    published_at = Column(String(80), default=""); confidence = Column(String(40), default="غير محدد")
+    published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
+    confidence = Column(String(40), default="غير محدد")
     status = Column(String(60), default="قيد المراجعة"); created_at = Column(DateTime, default=datetime.utcnow)
 
 class Source(Base):
@@ -83,6 +84,13 @@ class Audit(Base):
     id = Column(Integer, primary_key=True); action = Column(String(120)); details = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
 
 Base.metadata.create_all(engine)
+# Additive migration preserves all existing events.
+with engine.begin() as conn:
+    cols = {col['name'] for col in inspect(engine).get_columns('events')}
+    for name in ('event_at', 'ingested_at'):
+        if name not in cols:
+            conn.execute(text(f'ALTER TABLE events ADD COLUMN {name} VARCHAR(80) DEFAULT \'\''))
+
 
 def get_db():
     s = SessionLocal()
@@ -103,7 +111,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","confidence","status"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -157,6 +165,16 @@ def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
+
+@app.get("/api/ingest/status")
+def ingest_status(s: Session = Depends(get_db)):
+    names = {"RSS": "استيراد RSS", "GDELT": "استيراد GDELT", "USGS": "استيراد زلازل USGS"}
+    result = {}
+    for key, action in names.items():
+        row = s.scalars(select(Audit).where(Audit.action == action).order_by(Audit.id.desc()).limit(1)).first()
+        result[key] = {"last_success": row.created_at.replace(tzinfo=timezone.utc).isoformat() if row and row.created_at else None,
+                       "details": row.details if row else "", "status": "متصل سابقاً" if row else "لم يسجل نجاح بعد"}
+    return {"interval_seconds": 300, "sources": result, "server_time": utc_stamp()}
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
@@ -908,6 +926,23 @@ def detect_city(text):
             return coords
     return None
 
+def classify_event(title="", summary="", fallback="أخبار"):
+    value = ((title or "") + " " + (summary or "")).lower()
+    rules = [
+        ("زلازل", ("زلزال","هزة أرضية","هزة ارضية","earthquake","seismic")),
+        ("أمن", ("اشتباك","قصف","غارة","هجوم","انفجار","مقتل","قتلى","إصابة","اصابة","صاروخ","مسيّرة","مسيرة","طائرة بدون طيار","أمني","أمنية","clash","airstrike","attack","explosion","missile","drone","killed","military")),
+        ("سياسة", ("رئيس","حكومة","وزير","برلمان","انتخابات","مفاوضات","اتفاق","دبلوماسي","سياسي","president","government","minister","parliament","election","talks","diplomatic")),
+        ("إنساني", ("نازح","نزوح","لاجئ","لاجئون","مساعدات","إغاثة","مجاعة","غذاء","إنساني","humanitarian","displaced","refugee","aid","famine")),
+        ("اقتصاد", ("نفط","غاز","اقتصاد","عملة","سعر الصرف","ميناء","تجارة","شحن","أسعار","oil","economy","currency","trade","shipping","market")),
+    ]
+    for category, terms in rules:
+        if any(term in value for term in terms):
+            return category
+    return fallback or "أخبار"
+
+def utc_stamp():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
 @app.post("/api/ingest/gdelt")
 async def ingest(s: Session = Depends(get_db), u=Depends(admin)):
     global GDELT_LAST_REQUEST
@@ -929,11 +964,11 @@ async def ingest(s: Session = Depends(get_db), u=Depends(admin)):
         if not url or not title: continue
         if s.scalar(select(Event.id).where(Event.source_url == url)): continue
         coords = detect_city(title)
-        s.add(Event(title=title[:500], summary="", category="أخبار", country=a.get("sourceCountry",""),
+        s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), confidence="غير متحقق", status="قيد المراجعة"))
+                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
@@ -965,17 +1000,19 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         existing_event.title = title[:500]; existing_event.summary = summary
                         existing_event.source_name = a.get("source", {}).get("title", source_name)
                         existing_event.published_at = a.get("published", a.get("updated", ""))
+                        existing_event.category = classify_event(title, summary, "أخبار")
+                        if not existing_event.ingested_at: existing_event.ingested_at = utc_stamp()
                         if coords:
                             existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
                             existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
                         continue
-                    s.add(Event(title=title[:500], summary=summary, category="أخبار",
+                    s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=a.get("source", {}).get("title", source_name),
-                                published_at=a.get("published", a.get("updated","")),
-                                confidence="غير متحقق", status="قيد المراجعة"))
+                                published_at=a.get("published", a.get("updated","")), event_at="",
+                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
@@ -1003,13 +1040,14 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         source_url = props.get("url") or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
         if s.scalar(select(Event.id).where(Event.source_url == source_url)): continue
         event_time = props.get("time")
-        published = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
+        event_time_iso = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
+        published = datetime.fromtimestamp(props.get("updated", event_time)/1000, timezone.utc).isoformat() if props.get("updated", event_time) else ""
         title = props.get("title") or "حدث زلزالي"
         summary = f"المصدر: USGS | القوة: {props.get('mag')} | العمق: {coords[2]} كم | الموقع: {props.get('place') or 'غير محدد'}"
         s.add(Event(title=title[:500], summary=summary, category="زلازل", country="",
                     location=(props.get("place") or "موقع غير محدد")[:250],
                     latitude=str(coords[1]), longitude=str(coords[0]), source_url=source_url,
-                    source_name="USGS", published_at=published, confidence="مصدر علمي", status="قيد المراجعة"))
+                    source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة"))
         added += 1
     s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
@@ -1128,7 +1166,7 @@ async def auto_ingest_loop():
                 print(f"AUTO-INGEST {name} ERROR:", repr(e))
             finally:
                 db.close()
-        await asyncio.sleep(1200)
+        await asyncio.sleep(300)
 
 @app.on_event("startup")
 async def on_startup():
