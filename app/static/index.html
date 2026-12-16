@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>رادار اليمن | YOSIN Ar — منصة استخبارات جيوسياسية ومرصد جغرافي</title>
 
   <!-- Tailwind CSS -->
@@ -206,6 +209,9 @@
             </span>
             <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-panelAlt text-slate-300 border border-borderline hidden md:inline-block">
               yemen-radar.onrender.com
+            </span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              v2026.12
             </span>
           </div>
           <p class="text-xs text-slate-400">
@@ -1977,7 +1983,23 @@
     // =========================================================================
     // 9. BOOTSTRAP APPLICATION
     // =========================================================================
+    async function clearLegacyCacheAndWorkers() {
+      try {
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(registrations.map((reg) => reg.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((key) => caches.delete(key)));
+        }
+      } catch (err) {
+        // Ignore storage/worker cleanup errors in restricted contexts
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      clearLegacyCacheAndWorkers();
       document.querySelectorAll('.section-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => switchToSection(btn.dataset.sectionTab));
       });
