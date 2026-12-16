@@ -198,11 +198,24 @@
   select.addEventListener("change",refresh);
   if(showButton)showButton.addEventListener("click",function(){
     if(!lastPayload){refresh();return;}
-    if(vesselLayer&&typeof map!=="undefined"){
+    if(typeof map==="undefined"||!map){statusEl.textContent="تعذر العثور على الخريطة الرئيسية.";return;}
+    if(vesselLayer){
       vesselLayer.addTo(map);
       var view=areaViews[select.value]||areaViews.gulf_aden;
+      var tab=document.querySelector('#tabs button[data-panel="mapPanel"]');
+      if(tab)tab.click();
       map.setView(view.center,view.zoom);
-      setTimeout(function(){map.invalidateSize();},150);
+      setTimeout(function(){
+        map.invalidateSize(true);
+        if(vesselLayer.getLayers().length)map.fitBounds(vesselLayer.getBounds().pad(0.18),{maxZoom:8});
+        statusEl.textContent="تم عرض "+vesselLayer.getLayers().length+" موقع سفينة على الخريطة.";
+      },220);
+      showButton.textContent="إخفاء السفن من الخريطة";
+      showButton.onclick=function(){
+        map.removeLayer(vesselLayer);
+        showButton.textContent="إظهار السفن على الخريطة";
+        showButton.onclick=null;
+      };
     }
   });
   refresh();
