@@ -214,6 +214,7 @@ def aircraft_stale_payload(key, radius, reason=""):
     }
 
 @app.get("/api/live/aircraft")
+@app.get("/api/flights")
 async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
     global AIRCRAFT_BACKOFF_UNTIL
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
@@ -230,7 +231,7 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
         return payload
     url = f"https://api.adsb.lol/v2/lat/{lat:.3f}/lon/{lon:.3f}/dist/{radius}"
     try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
             response = await client.get(url, headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"})
             if response.status_code == 429:
                 retry_after = response.headers.get("Retry-After")
@@ -316,7 +317,7 @@ async def live_ais(provider: str="digitraffic"):
         cached=dict(AIS_CACHE["payload"]); cached["cached"]=True; return cached
     try:
         headers={"Accept":"application/geo+json, application/json","Accept-Encoding":"gzip","Digitraffic-User":"YOSIN-Ar Yemen Radar/1.0 (open data monitor)","User-Agent":"YOSIN-Ar Yemen Radar/1.0"}
-        async with httpx.AsyncClient(timeout=25,follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=10,follow_redirects=True) as client:
             response=await client.get(config["url"],headers=headers); response.raise_for_status(); data=response.json()
         adapter=AIS_ADAPTERS[config["adapter"]]; vessels=[]
         for feature in data.get("features",[]):
@@ -347,6 +348,7 @@ MYSHIPTRACKING_AREAS = {
 }
 
 @app.get("/api/live/ais/myshiptracking")
+@app.get("/api/ships")
 async def live_ais_myshiptracking(area: str = "gulf_aden"):
     api_key = os.getenv("MYSHIPTRACKING_API_KEY", "").strip()
     if not api_key:
@@ -368,7 +370,7 @@ async def live_ais_myshiptracking(area: str = "gulf_aden"):
         "response": "simple", "minutesBack": 60
     }
     try:
-        async with httpx.AsyncClient(timeout=25, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=True) as client:
             response = await client.get(
                 "https://api.myshiptracking.com/api/v2/vessel/zone",
                 params=params,
@@ -1069,7 +1071,8 @@ async def cron_ingest(key: str = ""):
     return results
 
 @app.get("/health")
-def health(): return {"status": "ok", "service": "Yemen Radar", "version": "2.0"}
+@app.get("/healthz")
+def health(): return {"ok": True, "status": "ok", "service": "Yemen Radar", "version": "2.0"}
 
 # ===== البذر الأولي + الاستيراد التلقائي =====
 SEED_EVENTS = [
