@@ -395,7 +395,38 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
  const $=id=>document.getElementById(id), layer=L.layerGroup(); let vessels=[],enabled=!!$('layerMarine')?.checked,lastPayload=null;
  const areaNames={gulf_aden:'خليج عدن وباب المندب',red_sea:'البحر الأحمر',arabian_sea:'بحر العرب',oman_gulf:'خليج عُمان'};
  function popup(v,p){return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(v.mmsi||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small></div>';}
- function draw(){layer.clearLayers();vessels.forEach(v=>L.circleMarker([v.latitude,v.longitude],{radius:5,color:'#45c8ff',fillColor:'#168acb',fillOpacity:.88,weight:1}).bindPopup(popup(v,lastPayload)).addTo(layer));if(enabled&&!map.hasLayer(layer))layer.addTo(map);$('marineCount').textContent=vessels.length+' سفينة · '+(lastPayload?.coverage||'AIS');}
+ function draw(){
+  layer.clearLayers();
+  const valid=vessels.filter(v=>Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))&&Math.abs(Number(v.latitude))<=90&&Math.abs(Number(v.longitude))<=180);
+  const cellSize=58, groups=new Map();
+  valid.forEach(v=>{
+   const point=map.latLngToLayerPoint([Number(v.latitude),Number(v.longitude)]);
+   const key=Math.floor(point.x/cellSize)+':'+Math.floor(point.y/cellSize);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push(v);
+  });
+  groups.forEach(group=>{
+   if(group.length===1){
+    const v=group[0];
+    L.circleMarker([Number(v.latitude),Number(v.longitude)],{radius:6,color:'#45c8ff',fillColor:'#087da5',fillOpacity:.95,weight:2})
+     .bindPopup(popup(v,lastPayload)).addTo(layer);
+    return;
+   }
+   const bounds=L.latLngBounds(group.map(v=>[Number(v.latitude),Number(v.longitude)]));
+   const center=bounds.getCenter();
+   const icon=L.divIcon({
+    className:'yr-ais-cluster',
+    html:'<div style="width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,190,235,.92);border:2px solid #b8f5ff;color:#031521;font-weight:900;font-size:13px;box-shadow:0 0 0 6px rgba(0,190,235,.20),0 0 16px rgba(0,190,235,.7)">'+group.length+'</div>',
+    iconSize:[38,38],iconAnchor:[19,19]
+   });
+   const details=group.slice(0,12).map(v=>'<div style="padding:3px 0;border-bottom:1px solid #29445a"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br><small>MMSI '+safeText(v.mmsi||'—')+' · '+safeText(v.speed_knots??'—')+' عقدة</small></div>').join('');
+   L.marker(center,{icon}).bindPopup('<div class="popup-card"><b>'+group.length+' سفن متقاربة</b><p>قرّب الخريطة لعرض المواقع منفصلة.</p>'+details+(group.length>12?'<small>يعرض أول 12 سفينة من المجموعة.</small>':'')+'</div>')
+    .on('click',function(){if(map.getZoom()<9)map.setView(center,map.getZoom()+2);})
+    .addTo(layer);
+  });
+  if(enabled&&!map.hasLayer(layer))layer.addTo(map);
+  $('marineCount').textContent=valid.length+' سفينة · '+groups.size+' علامة/مجموعة · '+(lastPayload?.coverage||'AIS');
+ }
  function updateShipsLayer(p){
  lastPayload=p;vessels=p.vessels||[];
  if(p.requires_key){$('marinePanelStatus').textContent=p.message;$('marinePanelStats').innerHTML='';$('marinePanelFeed').innerHTML='<p>لم يتم تهيئة مفتاح API.</p>';$('deskAis').textContent='MyShipTracking غير مضبوط.';$('deskAisStatus').textContent='غير مضبوط';$('marineCount').textContent='غير مضبوط';return;}
@@ -421,6 +452,7 @@ async function load(){
  if(flights.status==='rejected'&&ships.status==='rejected')$('marinePanelStatus').textContent='مصدر الطيران ومصدر السفن غير متاحين حالياً.';
 }
  $('layerMarine').addEventListener('change',e=>{enabled=e.target.checked;if(enabled)layer.addTo(map);else map.removeLayer(layer);});
+ map.on('zoomend moveend',()=>{if(vessels.length)draw();});
  $('marineRefresh').addEventListener('click',load);$('marineAreaSelect').addEventListener('change',load);
  $('marineShowMap').addEventListener('click',()=>{enabled=true;$('layerMarine').checked=true;layer.addTo(map);if(vessels.length){const b=L.latLngBounds(vessels.slice(0,500).map(v=>[v.latitude,v.longitude]));if(b.isValid())map.fitBounds(b.pad(.15),{maxZoom:8});}});
  load();setInterval(load,300000);
