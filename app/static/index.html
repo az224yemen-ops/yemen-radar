@@ -392,7 +392,7 @@ refreshSourceHealth();setInterval(refreshSourceHealth,15000);
 
 <script>
 (()=> {
- const $=id=>document.getElementById(id), layer=L.layerGroup(); let vessels=[],enabled=false,lastPayload=null;
+ const $=id=>document.getElementById(id), layer=L.layerGroup(); let vessels=[],enabled=!!$('layerMarine')?.checked,lastPayload=null;
  const areaNames={gulf_aden:'خليج عدن وباب المندب',red_sea:'البحر الأحمر',arabian_sea:'بحر العرب',oman_gulf:'خليج عُمان'};
  function popup(v,p){return '<div class="popup-card"><b>'+safeText(v.name||'سفينة غير معروفة')+'</b><br>MMSI: '+safeText(v.mmsi||'—')+'<br>النوع: '+safeText(v.vessel_type??'—')+'<br>المصدر: '+safeText(p.source)+'<br>السرعة: '+(v.speed_knots??'—')+' عقدة<br>الاتجاه: '+(v.course_degrees??'—')+'°<br>وقت استقبال AIS: '+safeText(v.observed_at||'غير متاح')+'<br><small>'+safeText(p.coverage)+'</small></div>';}
  function draw(){layer.clearLayers();vessels.forEach(v=>L.circleMarker([v.latitude,v.longitude],{radius:5,color:'#45c8ff',fillColor:'#168acb',fillOpacity:.88,weight:1}).bindPopup(popup(v,lastPayload)).addTo(layer));if(enabled&&!map.hasLayer(layer))layer.addTo(map);$('marineCount').textContent=vessels.length+' سفينة · '+(lastPayload?.coverage||'AIS');}
