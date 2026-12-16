@@ -505,6 +505,7 @@ def source_health():
         else: row["age_seconds"] = None
         row["max_age_seconds"] = ttl
         result.append(row)
+    result.append({"source":"Satellite imagery","source_url":"","observed_at":None,"fetched_at":None,"status":"unconfigured","confidence":"none","count":None,"detail":"لا يوجد مزود صور أقمار صناعية موصول حالياً","age_seconds":None,"max_age_seconds":None})
     return {"sources":result,"fetched_at":now.isoformat()}
 
 @app.get("/api/live/aircraft/stream")
