@@ -1476,8 +1476,11 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
 @app.get("/api/cron/ingest")
 async def cron_ingest(key: str = ""):
     """نقطة استيراد آمنة لوظائف Render Cron — أبقِ CRON_KEY في متغيرات البيئة."""
-    ck = os.getenv("CRON_KEY", "")
-    if ck and key != ck: raise HTTPException(403, "مفتاح غير صالح")
+    ck = os.getenv("CRON_KEY", "").strip()
+    if not ck:
+        raise HTTPException(503, "خدمة الاستيراد المجدول غير مفعلة؛ اضبط CRON_KEY أولاً")
+    if not secrets.compare_digest(key, ck):
+        raise HTTPException(403, "مفتاح غير صالح")
     results = {}
     for fn, name in ((ingest_rss, "RSS"), (ingest_usgs, "USGS"), (ingest_gdelt, "GDELT")):
         db = SessionLocal()
