@@ -1,41 +1,272 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>إدارة مرصد اليمن | YR Admin</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#08121d;--panel:#111f2d;--line:#263b4e;--text:#e8f0f7;--muted:#91a5b7;--green:#62d2b2}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic",Arial,sans-serif}button,input,textarea,select{font:inherit}.shell{display:grid;grid-template-columns:235px 1fr;min-height:100vh}.side{background:#0c1925;border-left:1px solid var(--line);padding:22px 15px}.brand{padding:8px 10px 22px;border-bottom:1px solid var(--line)}.brand b{font-size:20px}.brand small{display:block;color:var(--muted);margin-top:5px}.nav{display:grid;gap:6px;margin-top:20px}.nav button{border:0;text-align:right;padding:11px 13px;border-radius:8px;color:#b9c9d6;background:transparent;cursor:pointer}.nav button.active,.nav button:hover{background:#193247;color:var(--green)}.main{min-width:0;padding:26px clamp(14px,3vw,36px)}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:24px}.top h1{margin:0;font-size:24px}.top p,.muted{color:var(--muted);font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#172b3d;color:var(--text);padding:8px 13px;border-radius:8px;cursor:pointer;text-decoration:none}.btn.primary{background:var(--green);color:#08221d;border-color:var(--green);font-weight:700}.btn.danger{color:#ffaaaa}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}.stat{padding:16px}.stat span{color:var(--muted);font-size:13px}.stat strong{display:block;font-size:28px;margin-top:5px}.panel{padding:17px;margin-bottom:17px}.panel h2{font-size:17px;margin:0 0 13px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}table{width:100%;border-collapse:collapse;min-width:600px}th,td{padding:10px;border-bottom:1px solid #223547;text-align:right;font-size:13px;vertical-align:top}th{color:var(--muted)}.table-wrap{overflow:auto}.field{display:grid;gap:6px}.field label{font-size:13px;color:#b7c7d4}.field input,.field textarea,.field select{width:100%;background:#091724;border:1px solid #354b60;border-radius:8px;color:var(--text);padding:10px}.field textarea{min-height:70px}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.full{grid-column:1/-1}.status{font-size:12px;color:var(--green);margin-top:8px;min-height:20px}.notice{padding:12px;background:#142c3c;border-radius:8px;margin-bottom:15px}.hidden{display:none!important}.empty{text-align:center;color:var(--muted);padding:20px}.tag{color:#aee8d8;background:#203b4d;padding:3px 8px;border-radius:20px;font-size:11px}
-@media(max-width:800px){.shell{grid-template-columns:1fr}.side{border:0;border-bottom:1px solid var(--line);padding:12px}.brand{padding:4px 6px 10px}.nav{display:flex;overflow:auto;margin-top:9px}.nav button{white-space:nowrap}.main{padding:16px 12px}.top{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:1fr}}
-</style></head><body>
-<div class="shell"><aside class="side"><div class="brand"><b>مرصد اليمن</b><small>YEMEN RADAR · ADMIN</small></div>
-<nav class="nav"><button class="active" data-view="overview">نظرة عامة</button><button data-view="events">إدارة الأحداث</button><button data-view="sources">المصادر</button><button data-view="verify">التحقق</button><button data-view="alerts">التنبيهات</button><button data-view="audit">سجل النشاط</button></nav>
-</aside><main class="main"><header class="top"><div><h1 id="pageTitle">نظرة عامة</h1><p class="muted">لوحة الإدارة والتحكم في مرصد اليمن</p></div><div class="actions"><a class="btn" href="/">عرض المنصة</a><button class="btn" id="refresh">تحديث البيانات</button><form method="post" action="/api/logout"><button class="btn danger">تسجيل الخروج</button></form></div></header>
-<div id="global" class="notice hidden"></div>
-<section id="view-overview" class="view"><div class="stats"><div class="stat"><span>الأحداث المسجلة</span><strong id="nEvents">—</strong></div><div class="stat"><span>المصادر</span><strong id="nSources">—</strong></div><div class="stat"><span>عمليات التحقق</span><strong id="nVerify">—</strong></div><div class="stat"><span>التنبيهات المفتوحة</span><strong id="nAlerts">—</strong></div></div>
-<div class="panel"><div class="panel-head"><h2>أحدث الأحداث</h2><button class="btn" data-go="events">إدارة الأحداث</button></div><div class="table-wrap"><table><thead><tr><th>العنوان</th><th>التصنيف</th><th>الموقع</th><th>الحالة</th></tr></thead><tbody id="latest"></tbody></table></div></div>
-<div class="panel"><h2>استيراد البيانات</h2><p class="muted">استيراد الأخبار والبيانات من المصادر المفتوحة.</p><div class="actions"><button class="btn primary" data-ingest="gdelt">استيراد GDELT</button><button class="btn" data-ingest="rss">استيراد RSS</button><button class="btn" data-ingest="usgs">استيراد USGS</button></div><div id="ingestStatus" class="status"></div></div></section>
-<section id="view-events" class="view hidden"><div class="panel"><h2>إضافة حدث جديد</h2><form id="eventForm" class="formgrid"><div class="field full"><label>عنوان الحدث *</label><input name="title" required minlength="3"></div><div class="field full"><label>الملخص</label><textarea name="summary"></textarea></div><div class="field"><label>التصنيف</label><input name="category" value="أخبار"></div><div class="field"><label>الدولة</label><input name="country"></div><div class="field"><label>الموقع</label><input name="location"></div><div class="field"><label>اسم المصدر</label><input name="source_name"></div><div class="field"><label>رابط المصدر</label><input name="source_url" type="url"></div><div class="field"><label>وقت النشر</label><input name="published_at"></div><div class="field"><label>خط العرض</label><input name="latitude"></div><div class="field"><label>خط الطول</label><input name="longitude"></div><div class="field"><label>الثقة</label><select name="confidence"><option>غير متحقق</option><option>غير محدد</option><option>متوسط</option><option>مرتفع</option></select></div><div class="field"><label>الحالة</label><select name="status"><option>قيد المراجعة</option><option>مؤكد</option><option>مرفوض</option></select></div><div class="field full"><button class="btn primary">حفظ الحدث</button><div id="eventStatus" class="status"></div></div></form></div>
-<div class="panel"><div class="panel-head"><h2>سجل الأحداث</h2><div class="actions"><input id="searchEvents" placeholder="بحث..." style="background:#091724;border:1px solid #354b60;border-radius:8px;color:white;padding:8px"><a class="btn" href="/api/export.csv">تصدير CSV</a></div></div><div class="table-wrap"><table><thead><tr><th>المعرف</th><th>العنوان</th><th>التصنيف</th><th>الموقع</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="eventRows"></tbody></table></div></div></section>
-<section id="view-sources" class="view hidden"><div class="panel"><h2>المصادر المسجلة</h2><div class="table-wrap"><table><thead><tr><th>المصدر</th><th>النوع</th><th>الموثوقية</th><th>الرابط</th><th>إجراء</th></tr></thead><tbody id="sourceRows"></tbody></table></div></div></section>
-<section id="view-verify" class="view hidden"><div class="panel"><h2>تسجيل عملية تحقق</h2><form id="verifyForm" class="formgrid"><div class="field full"><label>الادعاء *</label><textarea name="claim" required></textarea></div><div class="field"><label>الحكم</label><select name="verdict"><option>غير محسوم</option><option>صحيح</option><option>مضلل</option><option>خاطئ</option><option>غير قابل للتحقق</option></select></div><div class="field"><label>الأدلة</label><textarea name="evidence"></textarea></div><div class="field full"><button class="btn primary">حفظ التحقق</button><div id="verifyStatus" class="status"></div></div></form></div><div class="panel"><h2>سجل التحقق</h2><div class="table-wrap"><table><thead><tr><th>الادعاء</th><th>الحكم</th><th>المحلل</th><th>الأدلة</th></tr></thead><tbody id="verifyRows"></tbody></table></div></div></section>
-<section id="view-alerts" class="view hidden"><div class="panel"><h2>إنشاء تنبيه</h2><form id="alertForm" class="formgrid"><div class="field"><label>العنوان *</label><input name="title" required></div><div class="field"><label>الخطورة</label><select name="severity"><option>متوسطة</option><option>منخفضة</option><option>مرتفعة</option><option>حرجة</option></select></div><div class="field full"><label>التفاصيل</label><textarea name="details"></textarea></div><div class="field full"><button class="btn primary">إنشاء التنبيه</button><div id="alertStatus" class="status"></div></div></form></div><div class="panel"><h2>التنبيهات</h2><div class="table-wrap"><table><thead><tr><th>التنبيه</th><th>الخطورة</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="alertRows"></tbody></table></div></div></section>
-<section id="view-audit" class="view hidden"><div class="panel"><h2>سجل النشاط الإداري</h2><div class="table-wrap"><table><thead><tr><th>الوقت</th><th>العملية</th><th>التفاصيل</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section>
-</main></div>
-<script>
-const $=id=>document.getElementById(id),data={events:[],sources:[],verifications:[],alerts:[]};
-function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-async function api(url,opt){opt=opt||{};opt.credentials="same-origin";opt.headers=Object.assign({"Content-Type":"application/json"},opt.headers||{});const r=await fetch(url,opt);const ct=r.headers.get("content-type")||"";const d=ct.includes("json")?await r.json():await r.text();if(r.status===401||r.status===403){location.href="/admin";throw Error("انتهت الجلسة أو لا توجد صلاحية.");}if(!r.ok)throw Error(d.detail||"تعذر تنفيذ الطلب");return d;}
-function status(id,msg,bad){$(id).textContent=msg;$(id).style.color=bad?"#ff9999":"#62d2b2";}
-function rows(id,html){$(id).innerHTML=html||'<tr><td colspan="8" class="empty">لا توجد بيانات</td></tr>';}
-function render(){rows("latest",data.events.slice(0,8).map(x=>"<tr><td>"+esc(x.title)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.location||x.country)+"</td><td>"+esc(x.status)+"</td></tr>").join(""));const q=($("searchEvents").value||"").toLowerCase();rows("eventRows",data.events.filter(x=>(x.title+" "+x.location+" "+x.category).toLowerCase().includes(q)).map(x=>"<tr><td>"+x.id+"</td><td>"+esc(x.title)+"</td><td>"+esc(x.category)+"</td><td>"+esc(x.location||x.country)+"</td><td>"+esc(x.status)+"</td><td><button class='btn danger' data-del-event='"+x.id+"'>حذف</button></td></tr>").join(""));rows("sourceRows",data.sources.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+esc(x.source_type)+"</td><td>"+esc(x.reliability)+"</td><td>"+(x.url?"<a target='_blank' rel='noopener' href='"+esc(x.url)+"'>فتح</a>":"—")+"</td><td><button class='btn danger' data-del-source='"+x.id+"'>حذف</button></td></tr>").join(""));rows("verifyRows",data.verifications.map(x=>"<tr><td>"+esc(x.claim)+"</td><td>"+esc(x.verdict)+"</td><td>"+esc(x.analyst)+"</td><td>"+esc(x.evidence)+"</td></tr>").join(""));rows("alertRows",data.alerts.map(x=>"<tr><td>"+esc(x.title)+"<br>"+esc(x.details)+"</td><td>"+esc(x.severity)+"</td><td>"+(x.acknowledged?"مغلق":"مفتوح")+"</td><td>"+(x.acknowledged?"—":"<button class='btn' data-ack='"+x.id+"'>إغلاق</button>")+"</td></tr>").join(""));}
-async function refresh(){try{const z=await Promise.all([api("/api/dashboard"),api("/api/events"),api("/api/sources"),api("/api/verifications"),api("/api/alerts")]);$("nEvents").textContent=z[0].events;$("nSources").textContent=z[0].sources;$("nVerify").textContent=z[0].verifications;$("nAlerts").textContent=z[0].alerts;data.events=z[1];data.sources=z[2];data.verifications=z[3];data.alerts=z[4];render();$("global").classList.add("hidden");}catch(e){$("global").textContent=e.message;$("global").classList.remove("hidden");}}
-function go(v){document.querySelectorAll(".view").forEach(x=>x.classList.add("hidden"));$("view-"+v).classList.remove("hidden");document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===v));const n={overview:"نظرة عامة",events:"إدارة الأحداث",sources:"المصادر",verify:"التحقق",alerts:"التنبيهات",audit:"سجل النشاط"};$("pageTitle").textContent=n[v];if(v==="audit")loadAudit();}
-async function loadAudit(){try{const a=await api("/api/audit");rows("auditRows",a.map(x=>"<tr><td>"+esc(x.created_at)+"</td><td>"+esc(x.action)+"</td><td>"+esc(x.details)+"</td></tr>").join(""));}catch(e){$("global").textContent=e.message;$("global").classList.remove("hidden");}}
-document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>go(b.dataset.view));document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));$("refresh").onclick=refresh;$("searchEvents").oninput=render;
-$("eventForm").onsubmit=async e=>{e.preventDefault();try{const d=Object.fromEntries(new FormData(e.target));await api("/api/events",{method:"POST",body:JSON.stringify(d)});e.target.reset();status("eventStatus","تم حفظ الحدث.");await refresh();}catch(x){status("eventStatus",x.message,true);}};
-$("verifyForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/verifications",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();status("verifyStatus","تم تسجيل التحقق.");await refresh();}catch(x){status("verifyStatus",x.message,true);}};
-$("alertForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/alerts",{method:"POST",body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();status("alertStatus","تم إنشاء التنبيه.");await refresh();}catch(x){status("alertStatus",x.message,true);}};
-document.addEventListener("click",async e=>{const a=e.target.closest("[data-del-event]"),b=e.target.closest("[data-del-source]"),c=e.target.closest("[data-ack]");try{if(a&&confirm("تأكيد حذف الحدث؟"))await api("/api/events/"+a.dataset.delEvent,{method:"DELETE"});if(b&&confirm("تأكيد حذف المصدر؟"))await api("/api/sources/"+b.dataset.delSource,{method:"DELETE"});if(c)await api("/api/alerts/"+c.dataset.ack+"/ack",{method:"POST"});if(a||b||c)await refresh();}catch(x){$("global").textContent=x.message;$("global").classList.remove("hidden");}});
-document.querySelectorAll("[data-ingest]").forEach(b=>b.onclick=async()=>{b.disabled=true;status("ingestStatus","جارٍ الاستيراد…");try{const r=await api("/api/ingest/"+b.dataset.ingest,{method:"POST"});status("ingestStatus",r.message||"اكتملت العملية.");await refresh();}catch(x){status("ingestStatus",x.message,true);}finally{b.disabled=false;}});
-(async()=>{try{await api("/api/me");await refresh();}catch(e){$("global").textContent="تعذر التحقق من جلسة الإدارة: "+e.message;$("global").classList.remove("hidden");}})();
-</script></body></html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091522">
+  <title>إدارة مرصد اليمن | YR Admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    .guest .admin-only{display:none!important}
+    .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
+    #login{position:fixed;inset:0;z-index:9999;background:#091522;display:flex;align-items:center;justify-content:center}
+    .login-box{background:#0e1528;border:1px solid #26345a;border-radius:12px;padding:28px;width:320px}
+    .login-box label{display:block;margin-bottom:10px;font-size:12px}
+    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #26345a;background:#0b1122;color:#dbe4f5}
+    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#f5b942;color:#0a0f1c;font-weight:800;cursor:pointer}
+  </style>
+</head>
+<body>
+
+<div id="login">
+  <form id="loginForm" class="login-box">
+    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">YR · مرصد اليمن</div>
+    <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">لوحة الإدارة — YEMEN RADAR ADMIN</div>
+    <label>اسم المستخدم
+      <input name="username" required autocomplete="username">
+    </label>
+    <label>كلمة المرور
+      <input name="password" type="password" required autocomplete="current-password">
+    </label>
+    <button type="submit">دخول إلى لوحة الإدارة</button>
+    <small id="loginError" style="color:#ff4d5e"></small>
+  </form>
+</div>
+
+<div id="app" class="hide">
+
+  <header class="topbar">
+    <div class="brand">
+      <b class="logo">YR</b>
+      <div>
+        <strong>مرصد اليمن — الإدارة</strong>
+        <small>YEMEN RADAR ADMIN PANEL</small>
+      </div>
+    </div>
+    <div class="top-status">
+      <span class="status-dot"></span>
+      <span>لوحة التحرير</span>
+      <a href="/" style="color:#3dd6e0;font-size:12px;margin:0 8px">← العودة للمنصة العامة</a>
+      <button id="logout" class="out">خروج</button>
+    </div>
+  </header>
+
+  <div class="ticker">
+    <span>YR MONITOR · ADMIN</span>
+    المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="sidebar-heading">مساحة العمل</div>
+      <button data-view="home" class="sel">◫ نظرة عامة</button>
+      <button data-view="events">◈ قاعدة الأحداث</button>
+      <button data-view="verify">✓ مركز التحقق</button>
+      <button data-view="sources">▤ المصادر</button>
+      <button data-view="alerts">♢ التنبيهات</button>
+      <button data-view="analysis">⌁ مركز التحليل</button>
+      <button data-view="admin">⚙ الإدارة</button>
+      <div class="sidebar-note">
+        <small>منهجية المرصد</small>
+        <p>افصل الوقائع عن الادعاءات، ودوّن فجوات المعلومات، ولا تعتمد على مصدر منفرد.</p>
+      </div>
+      <div class="sidebar-footer">YR · OPEN SOURCE INTELLIGENCE</div>
+    </aside>
+
+    <main class="workspace">
+
+      <section id="home" class="view">
+        <div class="page-heading">
+          <div>
+            <small class="eyebrow">INTELLIGENCE OVERVIEW</small>
+            <h1>صورة المشهد</h1>
+            <p>لوحة الرصد الجغرافي ومتابعة التطورات</p>
+          </div>
+          <div class="actions">
+            <button id="ingestRss">استيراد RSS</button>
+            <button id="ingestUSGS">استيراد زلازل USGS</button>
+            <button id="ingest">استيراد GDELT</button>
+          </div>
+        </div>
+
+        <div class="stats">
+          <article><span>إجمالي الأحداث</span><strong id="nEvents">0</strong></article>
+          <article><span>المصادر المسجلة</span><strong id="nSources">0</strong></article>
+          <article><span>عمليات التحقق</span><strong id="nVerify">0</strong></article>
+          <article><span>التنبيهات المفتوحة</span><strong id="nAlerts">0</strong></article>
+        </div>
+
+        <div class="section-heading">
+          <div>
+            <small class="eyebrow">GEOSPATIAL INTELLIGENCE</small>
+            <h2>الخريطة الجغرافية</h2>
+          </div>
+          <span class="tag">الرصد الإقليمي</span>
+        </div>
+
+        <div class="map-panel"><div id="map"></div></div>
+
+        <div class="section-heading">
+          <div><small class="eyebrow">LATEST REPORTS</small><h2>أحدث الأحداث</h2></div>
+        </div>
+        <div id="latest" class="cards"></div>
+      </section>
+
+      <section id="events" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">EVENT DATABASE</small><h1>قاعدة الأحداث</h1><p>إدارة ومراجعة الأحداث المسجلة</p></div>
+          <button id="newEvent">＋ إضافة حدث</button>
+        </div>
+        <div class="toolbar">
+          <input id="search" placeholder="ابحث في الأحداث...">
+          <a href="/api/export.csv">تصدير CSV</a>
+        </div>
+        <div id="eventTable" class="table"></div>
+
+        <form id="eventForm" class="form hide">
+          <h3>بيانات الحدث</h3>
+          <input type="hidden" name="id">
+          <label>العنوان<input name="title" required></label>
+          <label>الملخص<textarea name="summary"></textarea></label>
+          <div class="cols">
+            <label>التصنيف
+              <select name="category">
+                <option>عام</option><option>أخبار</option><option>سياسة</option>
+                <option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option>
+              </select>
+            </label>
+            <label>الدولة<input name="country"></label>
+            <label>الموقع النصي<input name="location"></label>
+            <label>خط العرض<input name="latitude"></label>
+            <label>خط الطول<input name="longitude"></label>
+            <label>اسم المصدر<input name="source_name"></label>
+            <label>رابط المصدر<input name="source_url" type="url"></label>
+            <label>تاريخ النشر<input name="published_at"></label>
+            <label>الثقة
+              <select name="confidence">
+                <option>غير محدد</option><option>منخفضة</option><option>متوسطة</option>
+                <option>مرتفعة</option><option>غير متحقق</option>
+              </select>
+            </label>
+            <label>الحالة
+              <select name="status">
+                <option>قيد المراجعة</option><option>مؤكد جزئياً</option>
+                <option>مؤكد من مصادر متعددة</option><option>مرفوض</option><option>مؤرشف</option>
+              </select>
+            </label>
+          </div>
+          <div>
+            <button type="submit">حفظ الحدث</button>
+            <button type="button" id="cancel" class="muted">إلغاء</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="verify" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
+        </div>
+        <form id="verifyForm" class="form">
+          <label>الادعاء<textarea name="claim" required></textarea></label>
+          <label>الحكم
+            <select name="verdict">
+              <option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option>
+              <option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option>
+            </select>
+          </label>
+          <label>الأدلة والملاحظات<textarea name="evidence"></textarea></label>
+          <button type="submit">حفظ التحقق</button>
+        </form>
+        <div id="verifyList" class="cards"></div>
+      </section>
+
+      <section id="sources" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">SOURCE DIRECTORY</small><h1>إدارة المصادر</h1><p>دليل المصادر وتصنيف موثوقيتها</p></div>
+        </div>
+        <form id="sourceForm" class="form">
+          <label>اسم المصدر<input name="name" required></label>
+          <label>الرابط<input name="url" type="url"></label>
+          <div class="cols">
+            <label>النوع
+              <select name="source_type">
+                <option>إعلام</option><option>حكومي</option><option>منظمة دولية</option>
+                <option>بحثي</option><option>بيانات مفتوحة</option>
+              </select>
+            </label>
+            <label>الموثوقية
+              <select name="reliability">
+                <option>غير مصنف</option><option>مرتفع</option><option>متوسط</option><option>منخفض</option>
+              </select>
+            </label>
+          </div>
+          <label>ملاحظات<textarea name="notes"></textarea></label>
+          <button type="submit">إضافة المصدر</button>
+        </form>
+        <div id="sourceList" class="cards"></div>
+      </section>
+
+      <section id="alerts" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ALERT CENTER</small><h1>التنبيهات</h1><p>إدارة الإشعارات ومستويات الأهمية</p></div>
+        </div>
+        <form id="alertForm" class="form">
+          <label>العنوان<input name="title" required></label>
+          <label>التفاصيل<textarea name="details"></textarea></label>
+          <label>الأهمية
+            <select name="severity">
+              <option>منخفضة</option><option selected>متوسطة</option><option>مرتفعة</option>
+            </select>
+          </label>
+          <button type="submit">إنشاء تنبيه</button>
+        </form>
+        <div id="alertList" class="cards"></div>
+      </section>
+
+      <section id="analysis" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ANALYSIS ROOM</small><h1>مركز التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div>
+        </div>
+        <div class="panel">
+          <h3>إطار التحليل</h3>
+          <ol>
+            <li>الوقائع المؤكدة ومصادرها.</li>
+            <li>الادعاءات التي لم تُحسم.</li>
+            <li>التفسيرات والفرضيات البديلة.</li>
+            <li>فجوات المعلومات والقيود.</li>
+            <li>الاستنتاج ومستوى الثقة ومبرراته.</li>
+          </ol>
+        </div>
+        <div class="form">
+          <label>مذكرة التحليل
+            <textarea id="memo" rows="14" placeholder="اكتب مذكرة التحليل هنا..."></textarea>
+          </label>
+          <button id="copyMemo" type="button">نسخ المذكرة</button>
+        </div>
+        <p class="note">اربط كل استنتاج بمصدر قابل للفحص، ولا تعامل المعلومات الأولية باعتبارها حقائق مؤكدة.</p>
+      </section>
+
+      <section id="admin" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">SYSTEM ADMINISTRATION</small><h1>الإدارة وسجل النشاط</h1><p>توثيق عمليات النظام ومراجعة النشاط</p></div>
+        </div>
+        <div class="panel">
+          توثيق API: <a href="/docs" target="_blank" rel="noopener">/docs</a> |
+          فحص الخدمة: <a href="/health" target="_blank" rel="noopener">/health</a> |
+          المنصة العامة: <a href="/" target="_blank" rel="noopener">/</a>
+        </div>
+        <div id="auditList" class="cards"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+
+</body>
+</html>
