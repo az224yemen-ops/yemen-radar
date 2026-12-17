@@ -122,7 +122,28 @@ MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile"
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
-    f = "app/static/mobile.html" if any(k in ua for k in MOBILE_AGENTS) else "app/static/index.html"
+    
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    ua = (request.headers.get("user-agent") or "").lower()
+
+    mobile_path = Path("app/static/mobile.html")
+    desktop_path = Path("app/static/index.html")
+
+    is_mobile = any(k in ua for k in MOBILE_AGENTS)
+
+    # استخدام نسخة الهاتف إن كانت موجودة، وإلا استخدام الصفحة الرئيسية
+    page = mobile_path if is_mobile and mobile_path.exists() else desktop_path
+
+    return HTMLResponse(
+        content=page.read_text(encoding="utf8"),
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0"
+        }
+    )
+
     # Always revalidate the HTML shell so map provider fixes are not hidden by stale browser/CDN cache.
     return HTMLResponse(
         content=Path(f).read_text(encoding="utf8"),
