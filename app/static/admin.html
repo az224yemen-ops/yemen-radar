@@ -20,15 +20,27 @@
 <body>
 
 <div id="login">
-  <form id="loginForm" class="login-box">
-    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">YR · مرصد اليمن</div>
-    <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">لوحة الإدارة — YEMEN RADAR ADMIN</div>
+  <form id="loginForm" class="login-box"
+        method="post"
+        action="/api/login"
+        autocomplete="on">
+
+    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">
+      YR · مرصد اليمن
+    </div>
+
+    <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">
+      لوحة الإدارة — YEMEN RADAR ADMIN
+    </div>
+
     <label>اسم المستخدم
       <input name="username" required autocomplete="username">
     </label>
+
     <label>كلمة المرور
       <input name="password" type="password" required autocomplete="current-password">
     </label>
+
     <button type="submit">دخول إلى لوحة الإدارة</button>
     <small id="loginError" style="color:#ff4d5e"></small>
   </form>
