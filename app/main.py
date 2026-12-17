@@ -182,12 +182,27 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
         raise HTTPException(401, "بيانات الدخول غير صحيحة")
     tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
     r = RedirectResponse("/admin", 303)
-    r.set_cookie("yr_session", tok, httponly=True, secure=request.url.scheme == "https", samesite="lax", max_age=43200)
+    # حذف الكوكي القديم الذي كان محصوراً في /api
+r.delete_cookie("yr_session", path="/api")
+
+# إنشاء جلسة صالحة لجميع صفحات المنصة
+r.set_cookie(
+    "yr_session",
+    tok,
+    httponly=True,
+    secure=request.url.scheme == "https",
+    samesite="lax",
+    max_age=43200,
+    path="/"
+)
     return r
 
 @app.post("/api/logout")
 def logout():
-    r = RedirectResponse("/admin", 303); r.delete_cookie("yr_session"); return r
+    r = RedirectResponse("/admin", 303)
+    r.delete_cookie("yr_session", path="/")
+    r.delete_cookie("yr_session", path="/api")
+    return r
 
 @app.get("/api/me")
 def me(u=Depends(admin)): return {"user": u}
