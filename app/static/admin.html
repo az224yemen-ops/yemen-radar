@@ -5,12 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>لوحة الإدارة /admin | رادار اليمن — YOSIN Ar V4 ML</title>
 
-  <!-- الخطوط العربية والتقنية -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
 
-  <!-- مكتبة Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -39,7 +37,6 @@
     };
   </script>
 
-  <!-- مكتبة Leaflet للخرائط التفاعلية -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
@@ -157,9 +154,85 @@
 </head>
 <body class="bg-radar-bg text-slate-100">
 
+
+  <!-- Admin Login Gate Overlay -->
+  <div id="admin-login-gate" class="fixed inset-0 z-[999] hidden items-center justify-center bg-slate-950/90 backdrop-blur-md p-4">
+    <div class="w-full max-w-md rounded-2xl bg-slate-900 border border-violet-500/40 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <span class="px-2 py-0.5 rounded-lg bg-violet-600/25 border border-violet-400/40 text-violet-200 text-[10px] font-mono-num font-bold">
+            ADMIN AUTH • #/admin
+          </span>
+          <h2 class="text-base font-extrabold text-white mt-1.5">تسجيل دخول الأدمن</h2>
+          <p class="text-[11px] text-slate-400">أدخل بيانات الدخول للوصول إلى أدوات الإدارة والمراقبة</p>
+        </div>
+        <span class="text-2xl">🔐</span>
+      </div>
+
+      <form id="admin-login-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">اسم المستخدم</label>
+          <input id="admin-login-user" type="text" required autocomplete="username"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+            placeholder="admin" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">كلمة المرور</label>
+          <input id="admin-login-pass" type="password" required autocomplete="current-password"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-violet-400 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+            placeholder="••••••••" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input id="admin-remember-session" type="checkbox" checked class="w-4 h-4 accent-violet-500 rounded cursor-pointer" />
+          <span>تذكر جلسة الدخول في هذا المتصفح</span>
+        </label>
+
+        <div id="admin-login-error" class="hidden text-xs font-bold text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-xl px-3 py-2">
+          اسم المستخدم أو كلمة المرور غير صحيحة.
+        </div>
+
+        <button type="submit"
+          class="w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold transition cursor-pointer">
+          دخول إلى لوحة الإدارة
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="text-slate-400">تعديل بيانات الدخول الافتراضية:</span>
+          <button id="admin-toggle-creds-editor" type="button" class="text-cyan-300 hover:underline font-bold cursor-pointer">
+            تعديل الاسم / كلمة المرور
+          </button>
+        </div>
+        <div id="admin-creds-editor" class="hidden p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">اسم الأدمن الجديد</label>
+              <input id="admin-new-user" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-1">كلمة المرور الجديدة</label>
+              <input id="admin-new-pass" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="admin-save-creds-btn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold cursor-pointer">
+              حفظ البيانات
+            </button>
+            <span id="admin-creds-status" class="text-[11px] text-emerald-300 font-bold"></span>
+          </div>
+        </div>
+        <div class="text-[10px] font-mono-num text-slate-500 flex items-center justify-between">
+          <span id="admin-default-hint">DEFAULT: admin / INTELAMERI2026</span>
+          <a href="./radar-yemen-public.html" class="text-emerald-400 hover:underline">العودة للعرض العام</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="admin-app-root" class="min-h-screen flex flex-col c4-grid-bg">
 
-    <!-- 0. الأشرطة العلوية الثلاثة: عاجل، الأسواق، التنبؤات -->
+    <!-- 0. Three Stacked Top Strips Above Header: Breaking (عاجل), Markets (الأسواق), Forecasts (التنبؤات) -->
     <div id="top-tri-strips" class="z-50 flex flex-col divide-y divide-slate-800/90 border-b border-slate-800 bg-slate-950 shrink-0">
       <div class="h-7 flex items-center overflow-hidden bg-rose-950/35">
         <div class="flex items-center gap-1.5 px-2.5 h-full bg-rose-600 text-white text-[10px] font-extrabold shrink-0 z-10">
@@ -192,7 +265,7 @@
       </div>
     </div>
 
-    <!-- الشريط العلوي للوحة الإدارة -->
+    <!-- Top Admin Bar -->
     <header class="sticky top-0 z-40 flex items-center justify-between gap-2 px-3 sm:px-5 py-2 bg-slate-950/95 border-b border-violet-500/30 backdrop-blur-md overflow-x-auto">
       <div class="flex items-center gap-2.5 shrink-0">
         <span class="px-2.5 py-1 rounded-xl bg-violet-600/25 border border-violet-400/50 text-violet-200 text-xs font-extrabold font-mono-num">
@@ -210,17 +283,21 @@
         <span id="admin-sync-badge" class="px-2.5 py-1 rounded-xl text-[10px] font-mono-num bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
           SYNC: BROADCAST + STORAGE
         </span>
-        <button id="admin-force-sync-btn" type="button"
-          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition whitespace-nowrap cursor-pointer">
-          ⚡ مزامنة حية الآن
+        <button id="admin-lock-logout-btn" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40 transition whitespace-nowrap cursor-pointer">
+          🔒 قفل / تسجيل خروج
         </button>
+        <a href="./radar-yemen-public.html"
+          class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition whitespace-nowrap">
+          ← واجهة العرض العامة (/)
+        </a>
       </div>
     </header>
 
-    <!-- مساحة العمل الرئيسية -->
+    <!-- Main Admin Workspace -->
     <main class="flex-1 p-3 sm:p-5 space-y-4 max-w-7xl w-full mx-auto">
 
-      <!-- صف مؤشرات الأداء KPIs -->
+      <!-- KPIs Row -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono-num">
         <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800">
           <div class="text-[10px] text-slate-400">الأخبار المنشورة</div>
@@ -248,7 +325,7 @@
         </div>
       </div>
 
-      <!-- تبويبات الإدارة -->
+      <!-- Admin Sub-Tabs -->
       <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
         <button data-admtab="pipeline" type="button" class="adm-tab-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-violet-600 text-white cursor-pointer">
           ⚡ الجلب والفلترة والتحقق والنشر الفوري
@@ -267,17 +344,17 @@
         </button>
       </div>
 
-      <!-- محتوى التبويب الديناميكي -->
+      <!-- Dynamic Tab Body -->
       <div id="admin-tab-body" class="space-y-4"></div>
 
-      <!-- خريطة المعاينة الحية والنسخ الاحتياطي JSON -->
+      <!-- Live Admin Preview Map & Backup Bar -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div class="lg:col-span-8 p-4 rounded-2xl bg-slate-900/95 border border-slate-800 space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <h2 class="text-sm font-extrabold text-emerald-300">🗺️ خريطة الرقابة والمواقع المضافة في الإدارة</h2>
             <span class="text-[10px] font-mono-num text-cyan-300">LIVE SYNC WITH DISPLAY (/)</span>
           </div>
-          <div id="admin-preview-map" class="w-full h-[310px] rounded-xl overflow-hidden border border-slate-800"></div>
+          <div id="admin-preview-map" class="w-full h-[290px] rounded-xl overflow-hidden border border-slate-800"></div>
         </div>
 
         <div class="lg:col-span-4 p-4 rounded-2xl bg-slate-900/95 border border-slate-800 flex flex-col justify-between space-y-3">
@@ -286,7 +363,6 @@
             <p class="text-xs text-slate-400 leading-relaxed">
               تصدير واستيراد حالة المنصة بصيغة JSON أو استعادة الإعدادات الافتراضية.
             </p>
-            <div id="admin-status-toast" class="text-[11px] text-emerald-300 font-mono-num min-h-[18px]"></div>
           </div>
           <div class="space-y-2">
             <button id="admin-export-json-btn" type="button"
@@ -305,11 +381,13 @@
         </div>
       </div>
 
-      <!-- الوحدات المضافة (03 - 07 + رسم المسارات + كاميرات LIVE + 10 طبقات) -->
+
+      <!-- Added Live Command Modules (03 - 07 + LIVE Cams + 10 Map Layers) -->
       <section id="added-c4-modules" class="space-y-4 pt-1">
 
-        <!-- الصف 1: 03 مركز التحليل التلقائي (AI) و 04 مركز التحقق الآلي -->
+        <!-- Row 1: 03 AI Analysis Center & 04 Automated Verification Center -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 03: مركز التحليل التلقائي (AI) -->
           <div id="mod-ai-center" class="p-4 rounded-2xl bg-slate-900/95 border border-violet-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -335,6 +413,7 @@
             <div id="ai-insights-feed" class="space-y-1.5 max-h-[190px] overflow-y-auto text-xs"></div>
           </div>
 
+          <!-- 04: مركز التحقق الآلي -->
           <div id="mod-verify-center" class="p-4 rounded-2xl bg-slate-900/95 border border-emerald-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -361,8 +440,9 @@
           </div>
         </div>
 
-        <!-- الصف 2: 05 مصادر البيانات والربط (APIs) و 06 محرر الأخبار ومساعد الأدمن -->
+        <!-- Row 2: 05 Data Sources & APIs (6) & 06 News Editor & Admin Assistant (5) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 05: مصادر البيانات والربط (APIs) - 6 -->
           <div id="mod-apis-6" class="p-4 rounded-2xl bg-slate-900/95 border border-cyan-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -374,6 +454,7 @@
             <div id="apis-6-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
           </div>
 
+          <!-- 06: محرر الأخبار ومساعد الأدمن - 5 -->
           <div id="mod-editor-assistant-5" class="p-4 rounded-2xl bg-slate-900/95 border border-amber-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -399,8 +480,9 @@
           </div>
         </div>
 
-        <!-- الصف 3: 07 إدارة الأحداث والضربات و رسم مسارات الصواريخ والمسيّرات -->
+        <!-- Row 3: 07 Events & Strikes Manager (8) & Missile/UAV Trajectory Drawer -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- 07: إدارة الأحداث والضربات - 8 -->
           <div id="mod-events-strikes-8" class="p-4 rounded-2xl bg-slate-900/95 border border-rose-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
@@ -422,6 +504,7 @@
             <div id="events-strikes-list" class="space-y-1.5 max-h-[165px] overflow-y-auto text-xs"></div>
           </div>
 
+          <!-- رسم مسارات الصواريخ والمسيّرات -->
           <div id="mod-trajectories" class="p-4 rounded-2xl bg-slate-900/95 border border-fuchsia-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h2 class="text-sm font-extrabold text-fuchsia-300">🚀 رسم مسارات الصواريخ والمسيّرات</h2>
@@ -451,15 +534,16 @@
           </div>
         </div>
 
-        <!-- الصف 4: بث الأخبار وكاميرات القطاعات LIVE و طبقات الخريطة (10 Layers) -->
+        <!-- Row 4: بث الأخبار وكاميرات القطاعات LIVE & طبقات الخريطة (10 Layers) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- بث الأخبار وكاميرات القطاعات LIVE -->
           <div id="mod-live-cams" class="p-4 rounded-2xl bg-slate-900/95 border border-red-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-2">
                 <h2 class="text-sm font-extrabold text-red-300">📹 بث الأخبار وكاميرات القطاعات</h2>
                 <span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold font-mono-num animate-pulse">LIVE</span>
               </div>
-              <div class="flex flex-wrap gap-1 text-[10px] font-mono-num">
+              <div class="flex gap-1 text-[10px] font-mono-num">
                 <button type="button" data-cam="bab_al_mandab" class="cam-sel-btn px-2 py-0.5 rounded bg-red-600/30 border border-red-400/50 text-red-200 cursor-pointer">باب المندب</button>
                 <button type="button" data-cam="aden_port" class="cam-sel-btn px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">ميناء عدن</button>
                 <button type="button" data-cam="hodeidah_coast" class="cam-sel-btn px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 cursor-pointer">ساحل الحديدة</button>
@@ -467,7 +551,7 @@
               </div>
             </div>
             <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-              <div class="flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono-num">
+              <div class="flex items-center justify-between text-[11px] font-mono-num">
                 <span id="cam-active-title" class="text-emerald-300 font-bold">CAM-01 • قطاع باب المندب البحري</span>
                 <span id="cam-telemetry-line" class="text-cyan-300">FPS: 30 | VIS: 94% | SEA: 2.1m</span>
               </div>
@@ -476,12 +560,13 @@
             </div>
           </div>
 
+          <!-- طبقات الخريطة (10 Layers) -->
           <div id="mod-10-layers" class="p-4 rounded-2xl bg-slate-900/95 border border-indigo-500/35 space-y-3">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h2 class="text-sm font-extrabold text-indigo-300">🗺️ طبقات الخريطة (10 Layers)</h2>
               <span id="layers-active-count" class="px-2 py-0.5 rounded-full text-[10px] font-mono-num prov-ref">10 / 10 ACTIVE</span>
             </div>
-            <div id="map-10-layers-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs"></div>
+            <div id="map-10-layers-grid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
           </div>
         </div>
 
@@ -576,13 +661,6 @@
     let syncChannel = null;
     try { syncChannel = new BroadcastChannel(CHANNEL_NAME); } catch (_) {}
 
-    function showToast(msg) {
-      const el = document.getElementById('admin-status-toast');
-      if (!el) return;
-      el.textContent = msg;
-      setTimeout(() => { if (el && el.textContent === msg) el.textContent = ''; }, 3000);
-    }
-
     function recordAudit(action, detail) {
       AppState.auditLog.unshift({
         id: 'aud-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 5),
@@ -608,8 +686,6 @@
       if (Array.isArray(snapshot.factCheckLog)) AppState.factCheckLog = snapshot.factCheckLog;
       if (Array.isArray(snapshot.auditLog)) AppState.auditLog = snapshot.auditLog;
       if (snapshot.features) AppState.features = { ...AppState.features, ...snapshot.features };
-      if (Array.isArray(snapshot.trajectories)) AppState.trajectories = snapshot.trajectories;
-      if (Array.isArray(snapshot.aiInsights)) AppState.aiInsights = snapshot.aiInsights;
     }
 
     function persistAndBroadcast() {
@@ -628,9 +704,7 @@
           autoEvents: AppState.autoEvents,
           factCheckLog: AppState.factCheckLog,
           auditLog: AppState.auditLog,
-          features: AppState.features,
-          trajectories: AppState.trajectories,
-          aiInsights: AppState.aiInsights
+          features: AppState.features
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
         if (syncChannel) syncChannel.postMessage({ type: 'STATE_UPDATE', payload: snapshot });
@@ -797,6 +871,7 @@
 
       pushBreakingAlert(
         `${ev.urgent ? '🚨 عاجل وهام ' : ''}${ev.icon} [${classified.category}] ${classified.filteredText} • إحداثيات (${ev.coords[0]}, ${ev.coords[1]}) • تحقق ${fc.confidence}%`,
+        `${ev.urgent ? '🚨 URGENT ' : ''}${ev.icon} [${classified.category}] ${classified.filteredText}`,
         ev.urgent ? 'live' : 'ref',
         ev.urgent
       );
@@ -886,7 +961,6 @@
           .bindPopup(`<div class="text-xs text-slate-900"><strong>${ev.urgent ? '🚨 عاجل وهام ' : ''}${ev.icon} ${ev.typeLabelAr}</strong><div>${ev.arTitle}</div><div class="font-mono text-[10px]">${ev.coords[0]}, ${ev.coords[1]}</div></div>`)
           .addTo(adminMarkersLayer);
       });
-      drawTrajectoriesOnMap();
     }
 
     function renderAdminConsole() {
@@ -1253,12 +1327,6 @@
         });
       });
 
-      document.getElementById('admin-force-sync-btn')?.addEventListener('click', () => {
-        persistAndBroadcast();
-        pollLiveApisAutomatically();
-        showToast('تمت المزامنة وتحديث البيانات الحية بنجاح.');
-      });
-
       document.getElementById('admin-export-json-btn')?.addEventListener('click', () => {
         const blob = new Blob([JSON.stringify({
           exportedAt: new Date().toISOString(),
@@ -1268,8 +1336,7 @@
           autoEvents: AppState.autoEvents,
           breakingItems: AppState.breakingItems,
           factCheckLog: AppState.factCheckLog,
-          auditLog: AppState.auditLog,
-          trajectories: AppState.trajectories
+          auditLog: AppState.auditLog
         }, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1277,7 +1344,6 @@
         a.download = 'yosin-ar-v4-ml-admin-backup.json';
         a.click();
         URL.revokeObjectURL(url);
-        showToast('تم تصدير ملف النسخة الاحتياطية JSON.');
       });
 
       document.getElementById('admin-import-json-input')?.addEventListener('change', (e) => {
@@ -1290,10 +1356,7 @@
             renderAdminConsole();
             rebuildAdminMap();
             persistAndBroadcast();
-            showToast('تم استيراد حالة المنصة من JSON.');
-          } catch (_) {
-            showToast('تعذر قراءة ملف JSON.');
-          }
+          } catch (_) {}
         };
         reader.readAsText(file);
       });
@@ -1304,12 +1367,9 @@
         AppState.autoEvents = [];
         AppState.breakingItems = [...INITIAL_BREAKING];
         AppState.factCheckLog = [];
-        AppState.trajectories = [];
-        ensureExtendedState();
         renderAdminConsole();
         rebuildAdminMap();
         persistAndBroadcast();
-        showToast('تمت استعادة الإعدادات الافتراضية.');
       });
 
       if (syncChannel) {
@@ -1324,10 +1384,26 @@
       }
     }
 
-    // === الوحدات المضافة (03 - 07 + رسم المسارات + كاميرات LIVE + 10 طبقات) ===
+    document.addEventListener('DOMContentLoaded', () => {
+      if (!window.location.hash) {
+        try { window.location.hash = '#/admin'; } catch (_) {}
+      }
+      loadSnapshot();
+      syncMarketsFromModel();
+      renderTriStrips();
+      bindAdminEvents();
+      renderAdminConsole();
+      initAdminMap();
+      setInterval(() => {
+        const el = document.getElementById('admin-utc-clock');
+        if (el) el.textContent = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+      }, 1000);
+    });
+
+    // === Extended Live Modules (03-07, Trajectories, LIVE Cams, 10 Map Layers) ===
     const SIX_APIS = [
-      { id: 'usgs', name: 'USGS Seismic API', role: 'الزلازل والنشاط التكتوني', endpoint: 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3', status: 'LIVE', latency: '142ms', lastVal: 'جاري الجلب الحي...' },
-      { id: 'marine', name: 'Open-Meteo Marine API', role: 'حالة البحر والأمواج', endpoint: 'https://marine-api.open-meteo.com/v1/marine?latitude=12.58&longitude=43.33', status: 'LIVE', latency: '168ms', lastVal: 'جاري الجلب الحي...' },
+      { id: 'usgs', name: 'USGS Seismic API', role: 'الزلازل والنشاط التكتوني', endpoint: 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=5', status: 'LIVE', latency: '142ms', lastVal: 'جاهز للمزامنة' },
+      { id: 'marine', name: 'Open-Meteo Marine API', role: 'حالة البحر والأمواج', endpoint: 'https://marine-api.open-meteo.com/v1/marine?latitude=12.6&longitude=43.3&current=wave_height,wind_wave_direction', status: 'LIVE', latency: '168ms', lastVal: '2.1m NW' },
       { id: 'ais', name: 'Red Sea AIS Stream', role: 'تتبع السفن والممرات', endpoint: 'local://ais-red-sea-stream', status: 'LIVE', latency: '84ms', lastVal: '18 سفينة نشطة' },
       { id: 'uav_rf', name: 'RF & UAV Telemetry', role: 'رصد المسيّرات والإشارات', endpoint: 'local://rf-uav-telemetry', status: 'LIVE', latency: '96ms', lastVal: '3 مسارات مرصودة' },
       { id: 'markets', name: 'Energy & Freight Feed', role: 'الطاقة والشحن والتأمين', endpoint: 'local://markets-freight-feed', status: 'LIVE', latency: '110ms', lastVal: 'BRENT $76.4' },
@@ -1467,6 +1543,7 @@
     }
 
     async function pollLiveApisAutomatically() {
+      // 1. Poll USGS real seismic feed around Red Sea / Arabian Peninsula / Indian Ocean
       try {
         const res = await fetch('https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&limit=3&minmagnitude=2.5');
         if (res.ok) {
@@ -1497,6 +1574,7 @@
         if (usgsApi) usgsApi.lastVal = 'بث مرجعي نشط (Fallback)';
       }
 
+      // 2. Poll Open-Meteo Marine real wave data for Bab al-Mandab
       try {
         const mRes = await fetch('https://marine-api.open-meteo.com/v1/marine?latitude=12.58&longitude=43.33&current=wave_height,wind_wave_direction');
         if (mRes.ok) {
@@ -1507,7 +1585,8 @@
           if (marApi && typeof wh === 'number') {
             marApi.lastVal = `موج ${wh.toFixed(1)}m • اتجاه ${dir ?? '--'}°`;
             marApi.latency = 'LIVE-API';
-            CAM_SECTORS.bab_al_mandab.tel = `FPS: 30 | VIS: 94% | SEA: ${wh.toFixed(1)}m (${dir ?? '--'}°)`;
+            const cam = CAM_SECTORS.bab_al_mandab;
+            cam.tel = `FPS: 30 | VIS: 94% | SEA: ${wh.toFixed(1)}m (${dir ?? '--'}°)`;
           }
         }
       } catch (_) {}
@@ -1776,31 +1855,162 @@
       renderTenMapLayers();
     };
 
+    const _origRebuildAdminMap = rebuildAdminMap;
+    rebuildAdminMap = function() {
+      _origRebuildAdminMap();
+      drawTrajectoriesOnMap();
+    };
+
     document.addEventListener('DOMContentLoaded', () => {
-      if (!window.location.hash) {
-        try { window.location.hash = '#/admin'; } catch (_) {}
-      }
-      loadSnapshot();
       ensureExtendedState();
-      syncMarketsFromModel();
-      renderTriStrips();
-      bindAdminEvents();
       bindExtendedModules();
       renderAdminConsole();
-      initAdminMap();
       drawTrajectoriesOnMap();
       pollLiveApisAutomatically();
-
-      setInterval(() => {
-        const el = document.getElementById('admin-utc-clock');
-        if (el) el.textContent = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-      }, 1000);
       setInterval(pollLiveApisAutomatically, 45000);
       setInterval(() => {
         runAutomaticAiAnalysis();
         renderLiveCamsAndNews();
       }, 15000);
     });
+
+
+    // === Admin Authentication Gate & Editable Credentials ===
+    const ADMIN_CREDS_KEY = 'YOSIN_AR_ADMIN_CREDS_V1';
+    const ADMIN_SESSION_KEY = 'YOSIN_AR_ADMIN_SESSION_V1';
+    const DEFAULT_ADMIN_CREDS = { username: 'admin', password: 'INTELAMERI2026' };
+
+    function getAdminCreds() {
+      try {
+        const raw = localStorage.getItem(ADMIN_CREDS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.username && parsed?.password) {
+            return { username: String(parsed.username), password: String(parsed.password) };
+          }
+        }
+      } catch (_) {}
+      return { ...DEFAULT_ADMIN_CREDS };
+    }
+
+    function saveAdminCreds(username, password) {
+      const cleanUser = (username || '').trim();
+      const cleanPass = (password || '').trim();
+      if (!cleanUser || !cleanPass) return false;
+      try {
+        localStorage.setItem(ADMIN_CREDS_KEY, JSON.stringify({ username: cleanUser, password: cleanPass }));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function isAdminAuthenticated() {
+      try {
+        return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1' || localStorage.getItem(ADMIN_SESSION_KEY) === '1';
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function setAdminAuthenticated(authed, remember = true) {
+      try {
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+        localStorage.removeItem(ADMIN_SESSION_KEY);
+        if (authed) {
+          sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+          if (remember) localStorage.setItem(ADMIN_SESSION_KEY, '1');
+        }
+      } catch (_) {}
+    }
+
+    function updateLoginGateUI() {
+      const gate = document.getElementById('admin-login-gate');
+      const root = document.getElementById('admin-app-root');
+      const creds = getAdminCreds();
+      const hint = document.getElementById('admin-default-hint');
+      const newUserInp = document.getElementById('admin-new-user');
+      const newPassInp = document.getElementById('admin-new-pass');
+      if (hint) hint.textContent = `ACTIVE: ${creds.username} / ${creds.password}`;
+      if (newUserInp && !newUserInp.value) newUserInp.value = creds.username;
+      if (newPassInp && !newPassInp.value) newPassInp.value = creds.password;
+
+      const authed = isAdminAuthenticated();
+      if (gate) {
+        if (!authed) {
+          gate.classList.remove('hidden');
+          gate.classList.add('flex');
+        } else {
+          gate.classList.add('hidden');
+          gate.classList.remove('flex');
+        }
+      }
+      if (root) {
+        root.classList.toggle('blur-sm', !authed);
+        root.classList.toggle('pointer-events-none', !authed);
+      }
+      if (authed && typeof adminMap !== 'undefined' && adminMap) {
+        setTimeout(() => adminMap.invalidateSize(), 120);
+      }
+    }
+
+    function bindAdminAuth() {
+      const form = document.getElementById('admin-login-form');
+      const errEl = document.getElementById('admin-login-error');
+      const toggleEditorBtn = document.getElementById('admin-toggle-creds-editor');
+      const editorBox = document.getElementById('admin-creds-editor');
+      const saveCredsBtn = document.getElementById('admin-save-creds-btn');
+      const credsStatus = document.getElementById('admin-creds-status');
+      const logoutBtn = document.getElementById('admin-lock-logout-btn');
+
+      form?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const u = (document.getElementById('admin-login-user')?.value || '').trim();
+        const p = (document.getElementById('admin-login-pass')?.value || '').trim();
+        const rem = Boolean(document.getElementById('admin-remember-session')?.checked);
+        const creds = getAdminCreds();
+        if (u === creds.username && p === creds.password) {
+          if (errEl) errEl.classList.add('hidden');
+          setAdminAuthenticated(true, rem);
+          if (typeof recordAudit === 'function') recordAudit('ADMIN_LOGIN', `تسجيل دخول ناجح للمستخدم: ${u}`);
+          updateLoginGateUI();
+        } else if (errEl) {
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      toggleEditorBtn?.addEventListener('click', () => {
+        editorBox?.classList.toggle('hidden');
+      });
+
+      saveCredsBtn?.addEventListener('click', () => {
+        const nu = (document.getElementById('admin-new-user')?.value || '').trim();
+        const np = (document.getElementById('admin-new-pass')?.value || '').trim();
+        if (saveAdminCreds(nu, np)) {
+          if (credsStatus) credsStatus.textContent = 'تم الحفظ بنجاح';
+          if (typeof recordAudit === 'function') recordAudit('ADMIN_CREDS_UPDATED', `تحديث بيانات الدخول للمستخدم: ${nu}`);
+          updateLoginGateUI();
+        } else if (credsStatus) {
+          credsStatus.textContent = 'أدخل اسماً وكلمة مرور';
+        }
+      });
+
+      logoutBtn?.addEventListener('click', () => {
+        setAdminAuthenticated(false, false);
+        if (typeof recordAudit === 'function') recordAudit('ADMIN_LOGOUT', 'تم قفل لوحة الإدارة وتسجيل الخروج');
+        const uInp = document.getElementById('admin-login-user');
+        const pInp = document.getElementById('admin-login-pass');
+        if (uInp) uInp.value = '';
+        if (pInp) pInp.value = '';
+        updateLoginGateUI();
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      bindAdminAuth();
+      updateLoginGateUI();
+    });
+
   </script>
 </body>
 </html>
