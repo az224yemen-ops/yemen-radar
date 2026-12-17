@@ -130,7 +130,7 @@ def home(request: Request):
     )
 
 @app.get("/admin", response_class=HTMLResponse)
-def admin_page():
+def login.html():
     return HTMLResponse(
         content=Path("app/static/admin.html").read_text(encoding="utf8"),
         headers={"Cache-Control":"no-store, no-cache, must-revalidate, max-age=0","Pragma":"no-cache","Expires":"0"}
