@@ -57,11 +57,13 @@
     }
     .font-mono { font-family: 'JetBrains Mono', monospace; }
 
+    /* Tactical Scrollbar */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: #080A0D; }
     ::-webkit-scrollbar-thumb { background: #222A35; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #374151; }
 
+    /* Leaflet Dark Satellite/Radar Container */
     .leaflet-container {
       background: #070A0F !important;
       font-family: 'IBM Plex Sans Arabic', sans-serif !important;
@@ -97,6 +99,7 @@
       font-family: 'JetBrains Mono', monospace !important;
     }
 
+    /* Animations */
     @keyframes trajectoryFlow {
       to { stroke-dashoffset: -36; }
     }
@@ -132,13 +135,10 @@
       border: none !important;
     }
 
-    .coord-pick-cursor { cursor: crosshair !important; }
-
     @media (max-width: 767px) {
       #layers-floating-panel.mobile-collapsed #layers-list-body {
         display: none;
       }
-      body { padding-bottom: 58px; }
     }
   </style>
 </head>
@@ -197,21 +197,7 @@
 
     <!-- Right Controls -->
     <div class="flex items-center gap-1.5 flex-wrap">
-      <!-- AI Assistant Button -->
-      <button type="button" onclick="openAiModal()"
-        class="px-2.5 py-1 rounded bg-hudPurple/20 hover:bg-hudPurple/30 border border-hudPurple/50 text-hudPurple font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer transition">
-        <span>✨</span>
-        <span>مساعد الذكاء</span>
-      </button>
-
-      <!-- Admin Operations Room Button -->
-      <button type="button" onclick="openAdminModal()"
-        class="px-2.5 py-1 rounded bg-hudAmber/20 hover:bg-hudAmber/30 border border-hudAmber/50 text-hudAmber font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer transition">
-        <span>🛡</span>
-        <span>غرفة العمليات</span>
-      </button>
-
-      <!-- Instant Language Switcher (AR / EN) -->
+      <!-- Instant Language Switcher (AR / EN) inside Web View -->
       <button type="button" onclick="toggleWebLanguage()" id="web-lang-toggle-btn"
         class="px-2.5 py-1 rounded bg-hudCyan/15 hover:bg-hudCyan/25 border border-hudCyan/40 text-hudCyan font-mono text-[11px] font-bold flex items-center gap-1 cursor-pointer transition">
         <span>EN</span>
@@ -221,7 +207,7 @@
       <button type="button" onclick="openHelpDeskModal()"
         class="px-2.5 py-1 rounded bg-hudBg hover:bg-hudPanelAlt border border-hudBorder text-hudCyan font-mono text-[11px] flex items-center gap-1 cursor-pointer transition">
         <span>ℹ</span>
-        <span class="hidden md:inline">مكتب المعلومات</span>
+        <span>مكتب المعلومات</span>
       </button>
 
       <!-- Alerts Counter -->
@@ -242,7 +228,7 @@
       <button type="button" onclick="openSearchModal()"
         class="px-2.5 py-1 rounded bg-hudBg hover:bg-hudPanelAlt border border-hudBorder text-gray-300 hover:text-white font-mono text-[11px] flex items-center gap-1 cursor-pointer transition">
         <span>⌘K</span>
-        <span class="hidden sm:inline">بحث</span>
+        <span>بحث</span>
       </button>
 
       <!-- Fullscreen Map -->
@@ -253,7 +239,7 @@
     </div>
   </header>
 
-  <!-- ==================== 2. BREAKING NEWS TICKER ==================== -->
+  <!-- ==================== 2. BREAKING NEWS TICKER (شريط الأخبار العاجل المتحرك) ==================== -->
   <div class="bg-red-950/90 border-b border-red-800/70 flex items-center overflow-hidden text-xs">
     <div class="bg-red-600 text-white font-mono font-bold text-[10px] sm:text-[11px] px-2.5 py-1 shrink-0 flex items-center gap-1.5 z-10">
       <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
@@ -272,6 +258,7 @@
 
   <!-- ==================== 3. ENERGY MARKETS & PREDICTION MARKETS MOVING TICKERS ==================== -->
   <div class="bg-[#0B0E13] border-b border-hudBorder divide-y divide-hudBorder/60 text-[11px] font-mono">
+    <!-- Energy & Commodities Ticker -->
     <div class="flex items-center overflow-hidden">
       <span class="bg-amber-500/15 text-amber-400 border-l border-hudBorder px-2.5 py-1 text-[10px] font-bold shrink-0">
         ⚡ أسواق الطاقة والسلع
@@ -283,6 +270,7 @@
       </div>
     </div>
 
+    <!-- Prediction Markets Ticker -->
     <div class="flex items-center overflow-hidden">
       <span class="bg-purple-500/15 text-purple-300 border-l border-hudBorder px-2.5 py-1 text-[10px] font-bold shrink-0">
         📊 أسواق التنبؤ (PREDICTION)
@@ -295,10 +283,11 @@
     </div>
   </div>
 
-  <!-- ==================== 4. GLOBAL SITUATION SUB-BAR ==================== -->
+  <!-- ==================== 4. GLOBAL SITUATION SUB-BAR (BASEMAP + UTC + 2D/3D) ==================== -->
   <div class="bg-[#0C0F14] border-b border-hudBorder px-3 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
     <div class="flex items-center gap-2 flex-wrap">
       <span class="text-gray-300 font-bold">GLOBAL RADAR // رصد عالمي حي</span>
+      <!-- Basemap Switcher: Satellite Imagery / Dark Tactical / Streets -->
       <div class="flex items-center bg-hudBg border border-hudBorder rounded p-0.5 text-[10px]" dir="ltr">
         <button type="button" onclick="setBasemapStyle('satellite')" id="bm-satellite"
           class="px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold cursor-pointer">SATELLITE</button>
@@ -307,33 +296,23 @@
         <button type="button" onclick="setBasemapStyle('street')" id="bm-street"
           class="px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer">STREET</button>
       </div>
-      <!-- Quick Import RSS Button -->
-      <button type="button" onclick="importLiveRssFeeds(true)"
-        class="px-2 py-0.5 rounded bg-hudCyan/15 hover:bg-hudCyan/25 border border-hudCyan/40 text-hudCyan font-bold text-[10px] cursor-pointer">
-        ↓ استيراد RSS حي
-      </button>
     </div>
 
     <div id="utc-live-clock" class="text-gray-200 font-semibold">LOADING UTC...</div>
 
-    <div class="flex items-center gap-2">
-      <span id="pick-coord-banner" class="hidden text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
-        انقر على الخريطة لالتقاط الإحداثي...
-      </span>
-      <div class="flex items-center bg-hudBg border border-hudBorder rounded p-0.5" dir="ltr">
-        <button type="button" id="btn-view-2d" onclick="setMapPerspective('2d')"
-          class="px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer">2D</button>
-        <button type="button" id="btn-view-3d" onclick="setMapPerspective('3d')"
-          class="px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer">3D</button>
-      </div>
+    <div class="flex items-center bg-hudBg border border-hudBorder rounded p-0.5" dir="ltr">
+      <button type="button" id="btn-view-2d" onclick="setMapPerspective('2d')"
+        class="px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer">2D</button>
+      <button type="button" id="btn-view-3d" onclick="setMapPerspective('3d')"
+        class="px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer">3D</button>
     </div>
   </div>
 
-  <!-- ==================== 5. MAIN GLOBAL MAP ==================== -->
+  <!-- ==================== 5. MAIN GLOBAL MAP WITH FLOATING LAYERS & SATELLITE VIEW ==================== -->
   <section id="map-section-wrapper" class="relative w-full h-[56vh] min-h-[420px] sm:h-[62vh] border-b border-hudBorder bg-[#070A0F] overflow-hidden">
     <div id="yosin-radar-map" class="w-full h-full"></div>
 
-    <!-- Floating Left Panel: Time Filter + Layers -->
+    <!-- Floating Left Panel: Time Filter + 10 Real-Time Layers -->
     <aside id="layers-floating-panel"
       class="absolute top-2.5 left-2.5 z-[500] w-56 sm:w-64 bg-[#0B0E13]/95 backdrop-blur-md border border-hudBorder rounded-lg shadow-2xl overflow-hidden text-[11px]"
       dir="ltr">
@@ -367,10 +346,10 @@
       <span class="text-gray-400 font-bold">LEGEND</span>
       <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-red-500 inline-block"></i> Military/Strike</span>
       <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i> Hotspot/Alert</span>
-      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-purple-400 inline-block"></i> Live Aircraft (ADS-B)</span>
-      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i> Vessels/AIS</span>
+      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-purple-400 inline-block"></i> Live Aircraft/UAV</span>
+      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i> Maritime/Naval</span>
       <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-yellow-300 inline-block"></i> Seismic/USGS</span>
-      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></i> Sensor/Radar</span>
+      <span class="flex items-center gap-1 text-gray-200"><i class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></i> Satellite/Sensor</span>
     </div>
 
     <!-- Selected Target Inspector Popover -->
@@ -381,23 +360,15 @@
       </div>
       <div id="inspector-title" class="font-bold text-white leading-snug mb-1"></div>
       <p id="inspector-desc" class="text-[11px] text-gray-300 leading-relaxed mb-2"></p>
-      <div id="inspector-meta" class="font-mono text-[10px] text-hudCyan bg-hudBg p-1.5 rounded border border-hudBorder mb-2" dir="ltr"></div>
-      <div class="flex items-center gap-1.5 font-mono text-[10px]">
-        <button type="button" onclick="copyInspectedCoords()" class="flex-1 py-1 rounded bg-hudBg hover:bg-hudPanelAlt border border-hudBorder text-hudCyan cursor-pointer">
-          نسخ الإحداثيات
-        </button>
-        <button type="button" onclick="editInspectedPoint()" class="flex-1 py-1 rounded bg-hudAmber/20 hover:bg-hudAmber/30 border border-hudAmber/40 text-hudAmber cursor-pointer">
-          تعديل في غرفة العمليات
-        </button>
-      </div>
+      <div id="inspector-meta" class="font-mono text-[10px] text-hudCyan bg-hudBg p-1.5 rounded border border-hudBorder"></div>
     </div>
   </section>
 
-  <!-- ==================== 6. LIVE WEBCAMS + LIVE NEWS BRIEF + AI POSTURE ==================== -->
+  <!-- ==================== 6. LIVE WEBCAMS & LIVE PREVIEWS + LIVE NEWS BRIEF + AI POSTURE ==================== -->
   <section class="grid grid-cols-1 lg:grid-cols-12 border-b border-hudBorder bg-hudBg flex-1">
 
-    <!-- COL 1: LIVE WEBCAMS -->
-    <div id="section-webcams" class="lg:col-span-5 border-b lg:border-b-0 lg:border-l border-hudBorder flex flex-col bg-hudPanel">
+    <!-- COL 1: LIVE WEBCAMS & LIVE PREVIEWS (كاميرات المراقبة والمعاينات المباشرة) -->
+    <div class="lg:col-span-5 border-b lg:border-b-0 lg:border-l border-hudBorder flex flex-col bg-hudPanel">
       <div class="px-3 py-2 border-b border-hudBorder flex items-center justify-between bg-[#12171E]">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
@@ -406,6 +377,7 @@
         <span class="font-mono text-[10px] text-hudGreen">OPTICAL & SATELLITE</span>
       </div>
 
+      <!-- Sector Filter Pills -->
       <div class="px-2 py-1.5 border-b border-hudBorder bg-hudBg flex items-center gap-1 overflow-x-auto font-mono text-[10px]" dir="ltr">
         <button type="button" onclick="filterWebcams('ALL')" data-cam="ALL" class="cam-tab px-2 py-0.5 rounded bg-red-600 text-white font-bold cursor-pointer shrink-0">ALL FEEDS</button>
         <button type="button" onclick="filterWebcams('YEMEN_REDSEA')" data-cam="YEMEN_REDSEA" class="cam-tab px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">YEMEN & RED SEA</button>
@@ -415,7 +387,9 @@
         <button type="button" onclick="filterWebcams('ASIA')" data-cam="ASIA" class="cam-tab px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">ASIA</button>
       </div>
 
+      <!-- Active Live Preview Stage + 4 Sector Cams -->
       <div class="p-2.5 space-y-2.5 flex-1">
+        <!-- Active Preview Banner -->
         <div id="active-cam-preview" class="rounded-lg border border-hudBorder bg-gradient-to-r from-[#0C1624] via-[#11151E] to-[#1A0E14] p-2.5 flex items-center justify-between gap-2">
           <div>
             <div class="flex items-center gap-1.5 font-mono text-[10px]">
@@ -435,33 +409,35 @@
           </div>
         </div>
 
+        <!-- 4 Quadrant Camera Cards -->
         <div id="webcams-quadrant-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
       </div>
     </div>
 
-    <!-- COL 2: LIVE NEWS BRIEF -->
-    <div id="section-news" class="lg:col-span-4 border-b lg:border-b-0 lg:border-l border-hudBorder flex flex-col bg-hudPanel">
+    <!-- COL 2: LIVE NEWS BRIEF (موجز الأخبار المباشر) -->
+    <div class="lg:col-span-4 border-b lg:border-b-0 lg:border-l border-hudBorder flex flex-col bg-hudPanel">
       <div class="px-3 py-2 border-b border-hudBorder flex items-center justify-between bg-[#12171E]">
         <span class="font-mono font-bold text-xs text-white">LIVE NEWS BRIEF • موجز الأخبار المباشر</span>
         <span id="news-count-badge" class="font-mono text-[10px] text-hudGreen">0 ITEMS</span>
       </div>
 
+      <!-- Source Filter Strip -->
       <div class="px-2 py-1.5 border-b border-hudBorder bg-hudBg flex items-center gap-1 overflow-x-auto font-mono text-[10px]" dir="ltr">
         <button type="button" onclick="selectNewsChannel('ALL')" data-ch="ALL" class="news-ch-btn px-2 py-0.5 rounded bg-hudGreen text-black font-bold cursor-pointer shrink-0">ALL</button>
         <button type="button" onclick="selectNewsChannel('YOSIN')" data-ch="YOSIN" class="news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">YOSIN Ar</button>
-        <button type="button" onclick="selectNewsChannel('RSS')" data-ch="RSS" class="news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">LIVE RSS</button>
         <button type="button" onclick="selectNewsChannel('GDELT')" data-ch="GDELT" class="news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">GLOBAL WIRE</button>
         <button type="button" onclick="selectNewsChannel('MARITIME')" data-ch="MARITIME" class="news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">MARITIME</button>
         <button type="button" onclick="selectNewsChannel('SEISMIC')" data-ch="SEISMIC" class="news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0">SEISMIC/AIR</button>
       </div>
 
+      <!-- Live Brief List -->
       <div id="live-news-brief-list" class="p-2.5 space-y-2 overflow-y-auto max-h-[340px] flex-1 text-xs">
         <div class="text-gray-400 font-mono text-[11px] p-3">جاري تحميل الموجز المباشر...</div>
       </div>
     </div>
 
     <!-- COL 3: AI INTELLIGENCE BRIEF & STRATEGIC POSTURE -->
-    <div id="section-ai" class="lg:col-span-3 flex flex-col bg-hudPanel divide-y divide-hudBorder">
+    <div class="lg:col-span-3 flex flex-col bg-hudPanel divide-y divide-hudBorder">
       <div class="p-3 flex-1 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-2">
@@ -472,14 +448,13 @@
             جاري تحليل البيانات العالمية والمحلية الفورية لمنصة رادار اليمن | YOSIN Ar...
           </p>
         </div>
-        <div class="mt-2 pt-2 border-t border-hudBorder/60 flex items-center justify-between gap-2">
-          <button type="button" onclick="openAiModal()" class="flex-1 py-1 rounded bg-hudPurple/20 hover:bg-hudPurple/30 border border-hudPurple/50 text-hudPurple font-mono text-[10px] font-bold cursor-pointer">
-            ✨ مساعد الذكاء الاستخباري
-          </button>
-          <span id="telemetry-total-label" class="font-mono text-[10px] text-hudCyan shrink-0">0 LIVE</span>
+        <div class="mt-2 pt-2 border-t border-hudBorder/60 flex items-center justify-between font-mono text-[10px] text-gray-400">
+          <span>YOSIN-GEOINT-ENGINE</span>
+          <span id="telemetry-total-label" class="text-hudCyan">0 LIVE SIGNALS</span>
         </div>
       </div>
 
+      <!-- Strategic Posture Counters -->
       <div class="p-3 bg-[#0B0E13]">
         <div class="flex items-center justify-between mb-2 font-mono text-xs">
           <span class="font-bold text-white">STRATEGIC POSTURE</span>
@@ -503,181 +478,7 @@
     </div>
   </section>
 
-  <!-- ==================== 7. MOBILE BOTTOM NAV BAR ==================== -->
-  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-hudPanel/95 backdrop-blur-md border-t border-hudBorder grid grid-cols-5 text-[10px] font-mono">
-    <button type="button" onclick="scrollToSection('map-section-wrapper')" class="py-2 flex flex-col items-center gap-0.5 text-hudGreen">
-      <span class="text-sm">🗺</span><span>الخريطة</span>
-    </button>
-    <button type="button" onclick="scrollToSection('section-news')" class="py-2 flex flex-col items-center gap-0.5 text-gray-300">
-      <span class="text-sm">📰</span><span>الأخبار</span>
-    </button>
-    <button type="button" onclick="toggleLayersDrawerMobile(); scrollToSection('map-section-wrapper')" class="py-2 flex flex-col items-center gap-0.5 text-gray-300">
-      <span class="text-sm">🗂</span><span>الطبقات</span>
-    </button>
-    <button type="button" onclick="openAiModal()" class="py-2 flex flex-col items-center gap-0.5 text-hudPurple">
-      <span class="text-sm">✨</span><span>الذكاء</span>
-    </button>
-    <button type="button" onclick="openAdminModal()" class="py-2 flex flex-col items-center gap-0.5 text-hudAmber">
-      <span class="text-sm">🛡</span><span>الأدمن</span>
-    </button>
-  </nav>
-
-  <!-- ==================== 8. ADMIN OPERATIONS ROOM MODAL (غرفة العمليات) ==================== -->
-  <div id="admin-modal" class="fixed inset-0 z-[1000] hidden bg-black/80 backdrop-blur-sm items-center justify-center p-3 sm:p-4">
-    <div class="bg-hudPanel border border-hudBorder rounded-lg max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl text-xs">
-      <div class="px-4 py-3 bg-hudBg border-b border-hudBorder flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-hudAmber font-mono font-bold">🛡 OPERATIONS ROOM</span>
-          <span class="font-bold text-white">غرفة العمليات والتحكم الاستخباري — إدارة الأحداث والبيانات</span>
-        </div>
-        <button type="button" onclick="closeAdminModal()" class="text-gray-400 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
-      </div>
-
-      <!-- KPIs Row -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-[#0B0E13] border-b border-hudBorder font-mono">
-        <div class="bg-hudPanel border border-hudBorder rounded p-2">
-          <div class="text-[10px] text-gray-400">إجمالي الأحداث بالخريطة</div>
-          <div id="kpi-total-events" class="text-lg font-bold text-white">0</div>
-        </div>
-        <div class="bg-hudPanel border border-hudBorder rounded p-2">
-          <div class="text-[10px] text-gray-400">أحداث عالية الخطورة</div>
-          <div id="kpi-high-events" class="text-lg font-bold text-hudRed">0</div>
-        </div>
-        <div class="bg-hudPanel border border-hudBorder rounded p-2">
-          <div class="text-[10px] text-gray-400">الطائرات / السفن النشطة</div>
-          <div id="kpi-air-sea" class="text-lg font-bold text-hudCyan">0 / 0</div>
-        </div>
-        <div class="bg-hudPanel border border-hudBorder rounded p-2">
-          <div class="text-[10px] text-gray-400">سجل العمليات (Audit)</div>
-          <div id="kpi-audit-count" class="text-lg font-bold text-hudGreen">0</div>
-        </div>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <!-- Event Form -->
-        <div class="lg:col-span-5 bg-hudBg border border-hudBorder rounded-lg p-3 space-y-2">
-          <div class="font-bold text-hudGreen font-mono text-[11px] flex items-center justify-between">
-            <span id="admin-form-title">+ إضافة حدث جديد ونشره فوراً</span>
-            <button type="button" onclick="resetAdminForm()" class="text-[10px] text-gray-400 hover:text-white cursor-pointer">تفريغ</button>
-          </div>
-          <input type="hidden" id="ev-id" />
-          <input id="ev-title" type="text" placeholder="عنوان الحدث / الخبر العاجل..."
-            class="w-full bg-hudPanel border border-hudBorder rounded px-2.5 py-1.5 text-white outline-none focus:border-hudGreen" />
-          <textarea id="ev-desc" rows="2" placeholder="التفاصيل الميدانية والملخص..."
-            class="w-full bg-hudPanel border border-hudBorder rounded px-2.5 py-1.5 text-white outline-none focus:border-hudGreen"></textarea>
-
-          <div class="grid grid-cols-2 gap-2">
-            <select id="ev-layer" class="bg-hudPanel border border-hudBorder rounded px-2 py-1.5 text-white outline-none">
-              <option value="strikes">عسكري / ضربة (strikes)</option>
-              <option value="hotspots">أمني / بؤرة (hotspots)</option>
-              <option value="maritime">بحري / ملاحة (maritime)</option>
-              <option value="aircraft">جوي (aircraft)</option>
-              <option value="conflicts">سياسي / نزاع (conflicts)</option>
-              <option value="radars">إنساني / رصد (radars)</option>
-            </select>
-            <select id="ev-severity" class="bg-hudPanel border border-hudBorder rounded px-2 py-1.5 text-white outline-none">
-              <option value="HIGH">عاجل / مرتفع (HIGH)</option>
-              <option value="ELEVATED">متوسط (ELEVATED)</option>
-              <option value="MONITOR">مراقبة (MONITOR)</option>
-            </select>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2" dir="ltr">
-            <input id="ev-lat" type="number" step="0.0001" placeholder="Lat (15.3694)"
-              class="bg-hudPanel border border-hudBorder rounded px-2 py-1.5 text-white font-mono outline-none" />
-            <input id="ev-lon" type="number" step="0.0001" placeholder="Lon (44.1910)"
-              class="bg-hudPanel border border-hudBorder rounded px-2 py-1.5 text-white font-mono outline-none" />
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="startCoordPicking()" class="flex-1 py-1.5 rounded bg-hudCyan/20 hover:bg-hudCyan/30 border border-hudCyan/40 text-hudCyan font-mono text-[10px] font-bold cursor-pointer">
-              📍 التقاط من الخريطة
-            </button>
-            <input id="ev-source" type="text" placeholder="المصدر (مثال: مراسل خاص)" value="غرفة العمليات"
-              class="flex-1 bg-hudPanel border border-hudBorder rounded px-2 py-1.5 text-white outline-none" />
-          </div>
-
-          <label class="flex items-center gap-2 text-[11px] text-amber-300 cursor-pointer">
-            <input id="ev-urgent" type="checkbox" checked class="accent-red-500" />
-            <span>دفع فوري إلى شريط الأخبار العاجلة (Breaking Ticker)</span>
-          </label>
-
-          <button type="button" onclick="saveAdminEvent()" class="w-full py-2 rounded bg-hudGreen text-black font-bold font-mono cursor-pointer hover:bg-emerald-400 transition">
-            حفظ ونشر على الخريطة والشريط العاجل
-          </button>
-
-          <!-- Manual Breaking Ticker & JSON Export/Import -->
-          <div class="pt-2 mt-2 border-t border-hudBorder space-y-2">
-            <div class="font-mono text-[10px] text-gray-400">تحكم يدوي بالشريط العاجل:</div>
-            <div class="flex gap-1.5">
-              <input id="manual-ticker-input" type="text" placeholder="أدخل نصاً عاجلاً..."
-                class="flex-1 bg-hudPanel border border-hudBorder rounded px-2 py-1 text-white outline-none" />
-              <button type="button" onclick="pushManualTicker()" class="px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[10px] cursor-pointer">نشر</button>
-            </div>
-            <div class="flex gap-1.5 pt-1">
-              <button type="button" onclick="exportEventsJson()" class="flex-1 py-1.5 rounded bg-hudPanel border border-hudBorder hover:border-hudCyan text-hudCyan font-mono text-[10px] cursor-pointer">
-                ⬇ تصدير JSON
-              </button>
-              <label class="flex-1 py-1.5 rounded bg-hudPanel border border-hudBorder hover:border-hudGreen text-hudGreen font-mono text-[10px] text-center cursor-pointer">
-                ⬆ استيراد JSON
-                <input type="file" accept=".json" onchange="importEventsJson(event)" class="hidden" />
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Events Table + Audit Trail -->
-        <div class="lg:col-span-7 flex flex-col gap-3">
-          <div class="bg-hudBg border border-hudBorder rounded-lg p-2.5 flex-1">
-            <div class="flex items-center justify-between mb-2 font-mono text-[11px]">
-              <span class="font-bold text-white">الأحداث المخصصة والمنشورة (إدارة / تعديل / حذف)</span>
-              <button type="button" onclick="importLiveRssFeeds(true)" class="text-hudCyan hover:underline cursor-pointer">استيراد RSS الآن</button>
-            </div>
-            <div id="admin-events-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1"></div>
-          </div>
-
-          <div class="bg-hudBg border border-hudBorder rounded-lg p-2.5">
-            <div class="font-mono text-[11px] font-bold text-hudPurple mb-1.5">سجل نشاط النظام (Audit Trail)</div>
-            <div id="admin-audit-log" class="space-y-1 max-h-36 overflow-y-auto font-mono text-[10px] text-gray-300"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 9. AI INTELLIGENCE ASSISTANT MODAL ==================== -->
-  <div id="ai-modal" class="fixed inset-0 z-[1000] hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-hudPanel border border-hudBorder rounded-lg max-w-xl w-full overflow-hidden shadow-2xl text-xs">
-      <div class="px-4 py-3 bg-hudBg border-b border-hudBorder flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-hudPurple font-mono font-bold">✨ AI INTEL ASSISTANT</span>
-          <span class="font-bold text-white">مساعد الذكاء الاصطناعي الاستخباري</span>
-        </div>
-        <button type="button" onclick="closeAiModal()" class="text-gray-400 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
-      </div>
-      <div class="p-4 space-y-3">
-        <div class="bg-hudBg border border-hudBorder rounded p-2.5 space-y-1.5">
-          <label class="font-mono text-[10px] text-gray-400">مفتاح Gemini API (اختياري — يُحفظ محلياً في المتصفح للربط المباشر):</label>
-          <input id="gemini-api-key" type="password" placeholder="AIzaSy... (اتركه فارغاً للتوليد الاستخباري التلقائي من RSS)"
-            class="w-full bg-hudPanel border border-hudBorder rounded px-2.5 py-1.5 text-white font-mono outline-none focus:border-hudPurple" />
-        </div>
-        <div id="ai-chat-output" class="bg-hudBg border border-hudBorder rounded p-3 max-h-56 overflow-y-auto space-y-2 leading-relaxed text-gray-200">
-          <div class="text-hudPurple font-mono text-[11px]">جاهز لجلب آخر الأخبار من المصادر الحية وتحليلها وتحديد إحداثياتها ونشرها تلقائياً على الخريطة والشريط العاجل.</div>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <button type="button" onclick="aiFetchAnalyzePublish()" id="ai-publish-btn"
-            class="flex-1 py-2 rounded bg-hudPurple hover:bg-purple-500 text-white font-bold font-mono cursor-pointer transition">
-            ⚡ جلب وتحليل ونشر الآن
-          </button>
-          <button type="button" onclick="closeAiModal()" class="px-4 py-2 rounded bg-hudBg border border-hudBorder text-gray-300 cursor-pointer">
-            إغلاق
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 10. INFORMATION & HELP DESK MODAL ==================== -->
+  <!-- ==================== 7. INFORMATION & HELP DESK MODAL (مكتب المعلومات والمساعدة) ==================== -->
   <div id="help-desk-modal" class="fixed inset-0 z-[1000] hidden bg-black/80 backdrop-blur-sm items-center justify-center p-4">
     <div class="bg-hudPanel border border-hudBorder rounded-lg max-w-2xl w-full overflow-hidden shadow-2xl text-xs">
       <div class="px-4 py-3 bg-hudBg border-b border-hudBorder flex items-center justify-between">
@@ -687,27 +488,42 @@
         </div>
         <button type="button" onclick="closeHelpDeskModal()" class="text-gray-400 hover:text-white text-lg leading-none cursor-pointer">&times;</button>
       </div>
+
       <div class="p-4 space-y-3 max-h-[75vh] overflow-y-auto leading-relaxed text-gray-300">
         <div class="p-3 rounded bg-hudBg border border-hudBorder">
           <div class="font-bold text-hudGreen mb-1">1. مصادر البيانات الحية في الوقت الفعلي</div>
           <ul class="list-disc pr-4 space-y-1 text-[11px]">
-            <li><strong>الخرائط والأقمار الصناعية:</strong> Esri World Imagery و Esri Dark Gray و OpenStreetMap بدون علامات مائية.</li>
-            <li><strong>الطيران المباشر (ADS-B) والسفن (AIS):</strong> أيقونات SVG دوارة حسب زاوية المسار وحركة دورية مستمرة.</li>
-            <li><strong>الأخبار وموجزات RSS:</strong> تحديث تلقائي كل 60 ثانية مع دفع العاجل إلى الشريط العلوي والخريطة.</li>
-            <li><strong>غرفة العمليات ومساعد الذكاء:</strong> إضافة وتعديل وحذف الأحداث مع التقاط الإحداثيات من الخريطة وتصدير/استيراد JSON.</li>
+            <li><strong>الخرائط والأقمار الصناعية:</strong> صور أقمار صناعية عالمية (Esri World Imagery) وخرائط OpenStreetMap / Carto مع طبقات حدود الدول والممرات البحرية والكابلات.</li>
+            <li><strong>الطيران المباشر:</strong> بث حركة الطيران عبر OpenSky Network (ADS-B) مع تتبع الرحلات المدنية والاستطلاعية.</li>
+            <li><strong>الزلازل والأحداث الجغرافية:</strong> تحديث مباشر من هيئة المسح الجيولوجي الأمريكية (USGS) وناسا (NASA EONET).</li>
+            <li><strong>الأخبار والأسواق:</strong> موجز أخبار مباشر وأشرطة متحركة للأخبار العاجلة وأسواق الطاقة والسلع وأسواق التنبؤ.</li>
           </ul>
+        </div>
+
+        <div class="p-3 rounded bg-hudBg border border-hudBorder">
+          <div class="font-bold text-hudCyan mb-1">2. دليل استخدام الخريطة والأقسام</div>
+          <ul class="list-disc pr-4 space-y-1 text-[11px]">
+            <li>استخدم أزرار <strong>SATELLITE / DARK RADAR / STREET</strong> لتغيير نمط الخريطة، و<strong>2D / 3D</strong> لتغيير زاوية العرض.</li>
+            <li>تحكم في الطبقات العشر والنطاق الزمني (<code>1h</code> إلى <code>All</code>) من لوحة <strong>LAYERS</strong> على يسار الخريطة.</li>
+            <li>انقر على أي نقطة على الخريطة أو أي كاميرا في قسم <strong>LIVE WEBCAMS</strong> للانتقال المباشر إلى إحداثياتها.</li>
+          </ul>
+        </div>
+
+        <div class="p-3 rounded bg-hudBg border border-hudBorder flex items-center justify-between font-mono text-[11px]">
+          <span>اختصار البحث السريع: <strong class="text-white">Ctrl/Cmd + K</strong></span>
+          <span>إغلاق النوافذ: <strong class="text-white">ESC</strong></span>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 11. SEARCH MODAL & ALERTS DRAWER ==================== -->
+  <!-- ==================== 8. SEARCH MODAL & ALERTS DRAWER ==================== -->
   <div id="search-modal" class="fixed inset-0 z-[1000] hidden bg-black/80 backdrop-blur-sm items-start justify-center pt-16 p-4">
     <div class="bg-hudPanel border border-hudBorder rounded-lg max-w-lg w-full overflow-hidden shadow-2xl">
       <div class="p-3 border-b border-hudBorder flex items-center gap-2 bg-hudBg">
         <span class="font-mono text-xs text-hudGreen">SEARCH</span>
         <input id="global-search-input" type="text" oninput="runGlobalSearch(this.value)"
-          placeholder="ابحث عالمياً في الرحلات الجوية، السفن، الزلازل، السواحل، أو الأحداث..."
+          placeholder="ابحث عالمياً في الرحلات الجوية، الزلازل، السواحل، المضايق، أو الأحداث..."
           class="flex-1 bg-transparent text-xs text-white placeholder-gray-500 outline-none" />
         <button type="button" onclick="closeSearchModal()" class="text-gray-400 hover:text-white text-base cursor-pointer">&times;</button>
       </div>
@@ -725,9 +541,9 @@
     </div>
   </div>
 
-  <div id="hud-toast" class="hidden fixed bottom-16 md:bottom-3 left-3 z-[1100] bg-hudPanel border border-hudGreen text-white px-3 py-2 rounded shadow-xl font-mono text-[11px]"></div>
+  <div id="hud-toast" class="hidden fixed bottom-3 left-3 z-[1100] bg-hudPanel border border-hudGreen text-white px-3 py-2 rounded shadow-xl font-mono text-[11px]"></div>
 
-  <!-- ==================== 12. REAL-TIME ENGINE ==================== -->
+  <!-- ==================== 9. REAL-TIME ENGINE ==================== -->
   <script>
     const LAYER_DEFS = [
       { id: 'strikes',   label: 'MILITARY & STRIKE EVENTS', icon: '🚀', color: '#EF4444', enabled: true },
@@ -735,32 +551,26 @@
       { id: 'conflicts', label: 'CONFLICT & TENSION ZONES', icon: '⚔️', color: '#DC2626', enabled: true },
       { id: 'bases',     label: 'MILITARY & NAVAL BASES',   icon: '🏛️', color: '#3B82F6', enabled: true },
       { id: 'seismic',   label: 'SEISMIC & NUCLEAR (USGS)', icon: '☢️', color: '#EAB308', enabled: true },
-      { id: 'aircraft',  label: 'LIVE AIRCRAFT (ADS-B)',    icon: '✈️', color: '#A855F7', enabled: true },
-      { id: 'maritime',  label: 'VESSELS & AIS MARITIME',   icon: '⚓', color: '#22C55E', enabled: true },
+      { id: 'aircraft',  label: 'LIVE AIRCRAFT & UAVs',     icon: '✈️', color: '#A855F7', enabled: true },
+      { id: 'maritime',  label: 'MARITIME & CHOKEPOINTS',   icon: '⚓', color: '#22C55E', enabled: true },
       { id: 'cables',    label: 'UNDERSEA CABLES',          icon: '🔌', color: '#38BDF8', enabled: true },
       { id: 'pipelines', label: 'ENERGY PIPELINES',         icon: '🛢️', color: '#F97316', enabled: true },
       { id: 'radars',    label: 'RADARS & SENSORS',         icon: '📡', color: '#EC4899', enabled: true },
     ];
 
     const GLOBAL_STRATEGIC_NODES = [
+      // Yemen & Red Sea Core
       { id: 'YEM-01', layer: 'strikes',   severity: 'HIGH',     title: 'رصد نشاط جوي وصاروخي — قطاع البحر الأحمر والحديدة', desc: 'متابعة المسارات الجوية والبحرية قبالة الساحل الغربي لليمن.', lat: 14.85, lon: 42.35, origin: [15.37, 44.19], target: [14.15, 41.45], timeAgoHours: 1, source: 'YOSIN Ar Radar' },
-      { id: 'YEM-02', layer: 'maritime',  severity: 'HIGH',     title: 'مضيق باب المندب — ممر الملاحة الدولي', desc: 'مراقبة كثافة السفن التجارية والقطع البحرية في مضيق باب المندب.', lat: 12.5833, lon: 43.3333, heading: 320, vesselType: 'CHOKEPOINT', timeAgoHours: 0.5, source: 'Maritime AIS / YOSIN Ar' },
+      { id: 'YEM-02', layer: 'maritime',  severity: 'HIGH',     title: 'مضيق باب المندب — ممر الملاحة الدولي', desc: 'مراقبة كثافة السفن التجارية والقطع البحرية في مضيق باب المندب.', lat: 12.5833, lon: 43.3333, timeAgoHours: 0.5, source: 'Maritime AIS / YOSIN Ar' },
       { id: 'YEM-03', layer: 'hotspots',  severity: 'ELEVATED', title: 'خليج عدن وميناء عدن', desc: 'رصد الملاحة والحركة الجوية جنوب اليمن.', lat: 12.7855, lon: 45.0187, timeAgoHours: 2, source: 'YOSIN Ar GEOINT' },
       { id: 'YEM-04', layer: 'radars',    severity: 'ELEVATED', title: 'محطة رصد ساحلية — المخا', desc: 'متابعة القطاع الجنوبي للبحر الأحمر.', lat: 13.315, lon: 43.249, timeAgoHours: 1, source: 'YOSIN Ar Sensor' },
       { id: 'YEM-05', layer: 'bases',     severity: 'BASE',     title: 'نقطة ارتكاز بحرية — القرن الأفريقي / جيبوتي', desc: 'مراقبة الممر البحري المقابل لباب المندب.', lat: 11.55, lon: 43.15, timeAgoHours: 6, source: 'Naval Registry' },
-      { id: 'GLB-01', layer: 'maritime',  severity: 'HIGH',     title: 'مضيق هرمز — الخليج العربي', desc: 'متابعة أمن الطاقة وحركة ناقلات النفط في مضيق هرمز.', lat: 26.5667, lon: 56.2500, heading: 110, vesselType: 'CHOKEPOINT', timeAgoHours: 1, source: 'Global Maritime Feed' },
+      // Global Theatres
+      { id: 'GLB-01', layer: 'maritime',  severity: 'HIGH',     title: 'مضيق هرمز — الخليج العربي', desc: 'متابعة أمن الطاقة وحركة ناقلات النفط في مضيق هرمز.', lat: 26.5667, lon: 56.2500, timeAgoHours: 1, source: 'Global Maritime Feed' },
       { id: 'GLB-02', layer: 'conflicts', severity: 'HIGH',     title: 'شرق المتوسط والمنطقة', desc: 'رصد التطورات الجيوسياسية والتحليق الجوي في شرق المتوسط.', lat: 33.89, lon: 35.50, timeAgoHours: 2, source: 'Regional Wire' },
       { id: 'GLB-03', layer: 'conflicts', severity: 'HIGH',     title: 'البحر الأسود وأوروبا الشرقية', desc: 'متابعة النشاط الجوي والبحري في قطاع البحر الأسود.', lat: 44.60, lon: 33.50, timeAgoHours: 3, source: 'Global Wire' },
       { id: 'GLB-04', layer: 'hotspots',  severity: 'ELEVATED', title: 'بحر الصين الجنوبي ومضيق ملقا', desc: 'مراقبة خطوط التجارة العالمية والملاحة في المحيط الهادئ.', lat: 14.50, lon: 114.00, timeAgoHours: 2, source: 'Indo-Pacific Feed' },
       { id: 'GLB-05', layer: 'bases',     severity: 'BASE',     title: 'قناة السويس — المدخل الجنوبي', desc: 'نقطة ربط حيوية بين البحر الأحمر والبحر المتوسط.', lat: 29.93, lon: 32.56, timeAgoHours: 4, source: 'Canal & Maritime Feed' },
-    ];
-
-    const DEFAULT_AIS_VESSELS = [
-      { id: 'AIS-101', layer: 'maritime', severity: 'MONITOR',  title: 'MV RED SEA TRADER (Cargo)', desc: 'MMSI: 636018421 • السرعة: 14.2 عقدة • الوجهة: جدة', lat: 13.80, lon: 42.65, heading: 335, isVessel: true, speed: 14.2, timeAgoHours: 0.2, source: 'AIS Live' },
-      { id: 'AIS-102', layer: 'maritime', severity: 'ELEVATED', title: 'MT GULF PIONEER (Tanker)', desc: 'MMSI: 538007119 • السرعة: 11.8 عقدة • الوجهة: قناة السويس', lat: 12.40, lon: 43.95, heading: 285, isVessel: true, speed: 11.8, timeAgoHours: 0.2, source: 'AIS Live' },
-      { id: 'AIS-103', layer: 'maritime', severity: 'MONITOR',  title: 'MV ADEN HORIZON (Container)', desc: 'MMSI: 470211005 • السرعة: 16.5 عقدة • الوجهة: صلالة', lat: 12.60, lon: 45.80, heading: 72, isVessel: true, speed: 16.5, timeAgoHours: 0.2, source: 'AIS Live' },
-      { id: 'AIS-104', layer: 'maritime', severity: 'MONITOR',  title: 'HORMUZ VANGUARD (LNG)', desc: 'MMSI: 355198002 • السرعة: 15.0 عقدة • الوجهة: شرق آسيا', lat: 25.85, lon: 57.10, heading: 125, isVessel: true, speed: 15.0, timeAgoHours: 0.2, source: 'AIS Live' },
-      { id: 'AIS-105', layer: 'maritime', severity: 'MONITOR',  title: 'SUEZ EXPRESS (Bulk)', desc: 'MMSI: 249112883 • السرعة: 13.1 عقدة • الوجهة: بورسعيد', lat: 21.40, lon: 38.20, heading: 330, isVessel: true, speed: 13.1, timeAgoHours: 0.2, source: 'AIS Live' }
     ];
 
     const GLOBAL_CABLES = [
@@ -797,45 +607,51 @@
       selectedCamFilter: 'ALL',
       activeCamIndex: 0,
       points: [],
-      customEvents: JSON.parse(localStorage.getItem('yosin_custom_events') || '[]'),
-      auditLog: JSON.parse(localStorage.getItem('yosin_audit_log') || '[]'),
       news: [],
       tickerPaused: false,
-      pickingCoords: false,
-      inspectedPoint: null,
       lang: localStorage.getItem('yosin_web_lang') || 'ar',
     };
 
-    function addAuditLog(msg) {
-      const time = new Date().toLocaleTimeString('ar-EG', { hour12: false });
-      state.auditLog.unshift(`[${time}] ${msg}`);
-      if (state.auditLog.length > 50) state.auditLog.pop();
-      localStorage.setItem('yosin_audit_log', JSON.stringify(state.auditLog));
-      renderAdminPanelData();
-    }
-
     const WEB_I18N = {
       ar: {
-        dir: 'rtl', lang: 'ar',
+        dir: 'rtl',
+        lang: 'ar',
         title: 'رادار اليمن | YOSIN Ar — مرصد استخباراتي جغرافي عالمي مباشر',
         brand: 'رادار اليمن | YOSIN Ar',
-        langBtn: 'EN', syncBtn: 'تحديث حي', breakingBadge: 'عاجل // BREAKING',
-        energyBadge: '⚡ أسواق الطاقة والسلع', predBadge: '📊 أسواق التنبؤ (PREDICTION)',
+        langBtn: 'EN',
+        helpBtn: 'ℹ مكتب المعلومات',
+        syncBtn: 'تحديث حي',
+        searchBtn: 'بحث',
+        breakingBadge: 'عاجل // BREAKING',
+        energyBadge: '⚡ أسواق الطاقة والسلع',
+        predBadge: '📊 أسواق التنبؤ (PREDICTION)',
         globalRadarLabel: 'GLOBAL RADAR // رصد عالمي حي',
         camsHeader: 'LIVE WEBCAMS & PREVIEWS • كاميرات المراقبة',
-        locateCam: 'تتبع على الخريطة', nextCam: 'الكاميرا التالية ↻',
-        newsHeader: 'LIVE NEWS BRIEF • موجز الأخبار المباشر'
+        locateCam: 'تتبع على الخريطة',
+        nextCam: 'الكاميرا التالية ↻',
+        newsHeader: 'LIVE NEWS BRIEF • موجز الأخبار المباشر',
+        aiHeader: 'AI SITUATION BRIEF',
+        postureHeader: 'STRATEGIC POSTURE'
       },
       en: {
-        dir: 'ltr', lang: 'en',
+        dir: 'ltr',
+        lang: 'en',
         title: 'Yemen Radar | YOSIN Ar — Real-Time Global GEOINT Observatory',
         brand: 'Yemen Radar | YOSIN Ar',
-        langBtn: 'AR', syncBtn: 'Live Sync', breakingBadge: 'BREAKING NEWS',
-        energyBadge: '⚡ ENERGY MARKETS', predBadge: '📊 PREDICTION MARKETS',
+        langBtn: 'AR',
+        helpBtn: 'ℹ Help & Info',
+        syncBtn: 'Live Sync',
+        searchBtn: 'Search',
+        breakingBadge: 'BREAKING NEWS',
+        energyBadge: '⚡ ENERGY MARKETS',
+        predBadge: '📊 PREDICTION MARKETS',
         globalRadarLabel: 'GLOBAL SITUATION // LIVE GEOINT',
         camsHeader: 'LIVE WEBCAMS & PREVIEWS',
-        locateCam: 'Locate on Map', nextCam: 'Next Cam ↻',
-        newsHeader: 'LIVE NEWS BRIEF'
+        locateCam: 'Locate on Map',
+        nextCam: 'Next Cam ↻',
+        newsHeader: 'LIVE NEWS BRIEF',
+        aiHeader: 'AI SITUATION BRIEF',
+        postureHeader: 'STRATEGIC POSTURE'
       }
     };
 
@@ -847,11 +663,27 @@
       document.getElementById('web-lang-toggle-btn').innerHTML = `<span>${t.langBtn}</span>`;
       const brandEl = document.querySelector('header .font-bold.text-xs');
       if (brandEl) brandEl.textContent = t.brand;
+      document.querySelector('button[onclick="openHelpDeskModal()"]').innerHTML = `<span>${t.helpBtn.split(' ')[0]}</span><span>${t.helpBtn.split(' ').slice(1).join(' ')}</span>`;
       document.getElementById('sync-btn').innerHTML = `<span id="sync-spinner">↻</span><span>${t.syncBtn}</span>`;
+      document.querySelector('button[onclick="openSearchModal()"]').innerHTML = `<span>⌘K</span><span>${t.searchBtn}</span>`;
       document.querySelector('.bg-red-600.text-white.font-mono.font-bold').lastElementChild.textContent = t.breakingBadge;
       document.getElementById('energy-ticker-track').parentElement.previousElementSibling.textContent = t.energyBadge;
       document.getElementById('prediction-ticker-track').parentElement.previousElementSibling.textContent = t.predBadge;
+      const radarLbl = document.querySelector('.bg-\\[\\#0C0F14\\] .text-gray-300.font-bold');
+      if (radarLbl) radarLbl.textContent = t.globalRadarLabel;
+      const camsTitle = document.querySelector('section.grid .lg\\:col-span-5 .font-mono.font-bold.text-xs');
+      if (camsTitle) camsTitle.textContent = t.camsHeader;
+      const camActionBtns = document.querySelectorAll('#active-cam-preview button');
+      if (camActionBtns[0]) camActionBtns[0].textContent = t.locateCam;
+      if (camActionBtns[1]) camActionBtns[1].textContent = t.nextCam;
+      const newsTitle = document.querySelector('section.grid .lg\\:col-span-4 .font-mono.font-bold.text-xs');
+      if (newsTitle) newsTitle.textContent = t.newsHeader;
       updateActiveWebcamPreview();
+      if (state.points.length) {
+        const airC = state.points.filter(p => p.layer === 'aircraft').length;
+        const quakeC = state.points.filter(p => p.layer === 'seismic').length;
+        updateDashboardMetrics(airC, quakeC);
+      }
     }
 
     function toggleWebLanguage() {
@@ -862,6 +694,17 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
+
       startUtcClock();
       applyWebLanguage();
       initGlobalMap();
@@ -870,50 +713,38 @@
       updateActiveWebcamPreview();
       loadMarketsTickers();
       await refreshAllLiveFeeds(false);
-      await importLiveRssFeeds(false);
 
-      // Periodic updates: live feeds every 60s, smooth aircraft/vessel motion every 4s
-      setInterval(() => refreshAllLiveFeeds(false), 60000);
-      setInterval(() => importLiveRssFeeds(false), 60000);
+      setInterval(() => refreshAllLiveFeeds(false), 45000);
       setInterval(loadMarketsTickers, 60000);
-      setInterval(animateMovingEntities, 4000);
-      addAuditLog('تم تشغيل منصة رادار اليمن وتفعيل التحديث التلقائي (60 ثانية)');
     });
 
     function startUtcClock() {
       const el = document.getElementById('utc-live-clock');
-      const tick = () => { el.textContent = new Date().toUTCString().toUpperCase(); };
+      const tick = () => {
+        const now = new Date();
+        el.textContent = now.toUTCString().toUpperCase();
+      };
       tick();
       setInterval(tick, 1000);
     }
 
-    // ==================== MAP & SATELLITE TILES ====================
+    // ==================== MAP & SATELLITE TILES (NO API KEY WATERMARK) ====================
     function initGlobalMap() {
       state.map = L.map('yosin-radar-map', {
-        center: [18.0, 44.0],
-        zoom: 4,
+        center: [20.0, 42.0],
+        zoom: 3,
         minZoom: 2,
         maxZoom: 17,
         zoomControl: false,
         worldCopyJump: true
       });
+
       L.control.zoom({ position: 'topright' }).addTo(state.map);
 
       state.layersConfig.forEach(cfg => {
         const grp = L.layerGroup();
         state.layerGroups[cfg.id] = grp;
         if (cfg.enabled) grp.addTo(state.map);
-      });
-
-      state.map.on('click', (e) => {
-        if (!state.pickingCoords) return;
-        document.getElementById('ev-lat').value = e.latlng.lat.toFixed(4);
-        document.getElementById('ev-lon').value = e.latlng.lng.toFixed(4);
-        state.pickingCoords = false;
-        document.getElementById('yosin-radar-map').classList.remove('coord-pick-cursor');
-        document.getElementById('pick-coord-banner').classList.add('hidden');
-        openAdminModal();
-        showToast(`تم التقاط الإحداثي: ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`);
       });
 
       setBasemapStyle('satellite');
@@ -923,21 +754,29 @@
 
     function setBasemapStyle(style) {
       state.basemap = style;
-      if (state.tileLayer && state.map.hasLayer(state.tileLayer)) state.map.removeLayer(state.tileLayer);
+      if (state.tileLayer && state.map.hasLayer(state.tileLayer)) {
+        state.map.removeLayer(state.tileLayer);
+      }
 
+      // Reliable free tile endpoints without API-key watermarks
       if (style === 'satellite') {
         state.tileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 17, attribution: 'Tiles &copy; Esri World Imagery | رادار اليمن YOSIN Ar'
+          maxZoom: 17,
+          attribution: 'Tiles &copy; Esri World Imagery | رادار اليمن YOSIN Ar'
         });
       } else if (style === 'street') {
         state.tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18, attribution: '&copy; OpenStreetMap | رادار اليمن YOSIN Ar'
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap | رادار اليمن YOSIN Ar'
         });
       } else {
+        // Dark radar / street reference without API key watermark
         state.tileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 16, attribution: 'Tiles &copy; Esri Dark Radar | رادار اليمن YOSIN Ar'
+          maxZoom: 16,
+          attribution: 'Tiles &copy; Esri Dark Radar | رادار اليمن YOSIN Ar'
         });
       }
+
       state.tileLayer.addTo(state.map);
 
       ['satellite', 'dark', 'street'].forEach(k => {
@@ -949,39 +788,54 @@
       });
     }
 
+    // Loads lightweight world country boundaries GeoJSON so continents/countries are always crisp on the map
     async function loadWorldBordersFallback() {
       try {
-        const res = await fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json', { signal: AbortSignal.timeout(5000) });
+        const res = await fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json', {
+          signal: AbortSignal.timeout(5000)
+        });
         if (!res.ok) return;
         const geo = await res.json();
         if (state.worldVectorLayer) state.map.removeLayer(state.worldVectorLayer);
         state.worldVectorLayer = L.geoJSON(geo, {
           interactive: false,
-          style: f => ({
-            color: (f.id === 'YEM' || f.properties?.name === 'Yemen') ? '#22C55E' : '#38BDF8',
-            weight: (f.id === 'YEM' || f.properties?.name === 'Yemen') ? 2 : 0.7,
-            opacity: (f.id === 'YEM' || f.properties?.name === 'Yemen') ? 0.85 : 0.35,
-            fillColor: (f.id === 'YEM' || f.properties?.name === 'Yemen') ? '#22C55E' : '#1E293B',
-            fillOpacity: (f.id === 'YEM' || f.properties?.name === 'Yemen') ? 0.08 : 0.04
-          })
+          style: feature => {
+            const isYemen = feature.id === 'YEM' || feature.properties?.name === 'Yemen';
+            return {
+              color: isYemen ? '#22C55E' : '#38BDF8',
+              weight: isYemen ? 2 : 0.7,
+              opacity: isYemen ? 0.85 : 0.35,
+              fillColor: isYemen ? '#22C55E' : '#1E293B',
+              fillOpacity: isYemen ? 0.08 : 0.04
+            };
+          }
         }).addTo(state.map);
       } catch (e) {}
     }
 
     function drawInfrastructure() {
-      const cGrp = state.layerGroups.cables;
-      if (cGrp) {
-        cGrp.clearLayers();
-        GLOBAL_CABLES.forEach(c => L.polyline(c.coords, { color: '#38BDF8', weight: 1.6, dashArray: '5, 6', opacity: 0.75 }).bindPopup(`<div class="font-mono text-xs"><strong>UNDERSEA CABLE</strong><br/>${c.name}</div>`).addTo(cGrp));
+      const cablesGrp = state.layerGroups.cables;
+      if (cablesGrp) {
+        cablesGrp.clearLayers();
+        GLOBAL_CABLES.forEach(c => {
+          L.polyline(c.coords, { color: '#38BDF8', weight: 1.6, dashArray: '5, 6', opacity: 0.75 })
+            .bindPopup(`<div class="font-mono text-xs"><strong>UNDERSEA CABLE</strong><br/>${c.name}</div>`)
+            .addTo(cablesGrp);
+        });
       }
-      const pGrp = state.layerGroups.pipelines;
-      if (pGrp) {
-        pGrp.clearLayers();
-        GLOBAL_PIPELINES.forEach(p => L.polyline(p.coords, { color: '#F97316', weight: 2, opacity: 0.8 }).bindPopup(`<div class="font-mono text-xs"><strong>ENERGY PIPELINE</strong><br/>${p.name}</div>`).addTo(pGrp));
+
+      const pipeGrp = state.layerGroups.pipelines;
+      if (pipeGrp) {
+        pipeGrp.clearLayers();
+        GLOBAL_PIPELINES.forEach(p => {
+          L.polyline(p.coords, { color: '#F97316', weight: 2, opacity: 0.8 })
+            .bindPopup(`<div class="font-mono text-xs"><strong>ENERGY PIPELINE</strong><br/>${p.name}</div>`)
+            .addTo(pipeGrp);
+        });
       }
     }
 
-    // ==================== REAL-TIME FEEDS + MOVING AIRCRAFT/AIS ====================
+    // ==================== REAL-TIME FEEDS (OPENSKY + USGS + NASA EONET + GDELT) ====================
     async function refreshAllLiveFeeds(userTriggered = false) {
       const spinner = document.getElementById('sync-spinner');
       if (spinner) spinner.classList.add('animate-spin');
@@ -990,20 +844,32 @@
       const liveQuakes = [];
       const liveEonet = [];
 
+      // 1) Live Global/Regional Flights (OpenSky)
       try {
-        const res = await fetch('https://opensky-network.org/api/states/all?lamin=8.0&lomin=28.0&lamax=46.0&lomax=65.0', { signal: AbortSignal.timeout(6500) });
+        const res = await fetch('https://opensky-network.org/api/states/all?lamin=8.0&lomin=28.0&lamax=46.0&lomax=65.0', {
+          signal: AbortSignal.timeout(6500)
+        });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.states)) {
             data.states.slice(0, 45).forEach((s, idx) => {
               const callsign = (s[1] || `FLT-${idx + 1}`).trim();
-              const lat = s[6], lon = s[5], heading = s[10] || Math.floor(Math.random() * 360);
+              const country = s[2] || 'INTL';
+              const lon = s[5];
+              const lat = s[6];
+              const alt = s[7];
+              const vel = s[9];
               if (typeof lat === 'number' && typeof lon === 'number') {
                 liveFlights.push({
-                  id: `FLT-${s[0] || idx}`, layer: 'aircraft', severity: 'MONITOR', isAircraft: true, heading,
-                  title: `رحلة جوية: ${callsign} (${s[2] || 'INTL'})`,
-                  desc: `بث ADS-B مباشر • الارتفاع: ${typeof s[7] === 'number' ? Math.round(s[7] * 3.28084).toLocaleString() + ' قدم' : 'N/A'} • السرعة: ${typeof s[9] === 'number' ? Math.round(s[9] * 1.94384) + ' عقدة' : 'N/A'}`,
-                  lat, lon, timeAgoHours: 0.2, source: 'OpenSky Live ADS-B'
+                  id: `FLT-${s[0] || idx}`,
+                  layer: 'aircraft',
+                  severity: 'MONITOR',
+                  title: `رحلة جوية: ${callsign} (${country})`,
+                  desc: `بث ADS-B مباشر • الارتفاع: ${typeof alt === 'number' ? Math.round(alt * 3.28084).toLocaleString() + ' قدم' : 'N/A'} • السرعة: ${typeof vel === 'number' ? Math.round(vel * 1.94384) + ' عقدة' : 'N/A'}`,
+                  lat,
+                  lon,
+                  timeAgoHours: 0.2,
+                  source: 'OpenSky Live ADS-B'
                 });
               }
             });
@@ -1013,111 +879,168 @@
 
       if (liveFlights.length === 0) {
         liveFlights.push(
-          { id: 'FLT-YEM-1', layer: 'aircraft', severity: 'ELEVATED', isAircraft: true, heading: 315, title: 'RECCE-04 — دورية جوية (البحر الأحمر)', desc: 'رصد جوي نشط فوق البحر الأحمر غربي الحديدة.', lat: 14.10, lon: 42.15, timeAgoHours: 0.4, source: 'ADS-B Live' },
-          { id: 'FLT-YEM-2', layer: 'aircraft', severity: 'MONITOR',  isAircraft: true, heading: 45,  title: 'IY-604 — ممر عدن / المنطقة', desc: 'رحلة جوية متابعة عبر الرادار.', lat: 13.45, lon: 45.20, timeAgoHours: 0.4, source: 'ADS-B Live' },
-          { id: 'FLT-GLB-3', layer: 'aircraft', severity: 'MONITOR',  isAircraft: true, heading: 130, title: 'INTL-412 — ممر الخليج والشرق الأوسط', desc: 'رحلة عابرة للمجال الجوي الإقليمي.', lat: 25.20, lon: 55.30, timeAgoHours: 0.4, source: 'ADS-B Live' },
-          { id: 'FLT-GLB-4', layer: 'aircraft', severity: 'MONITOR',  isAircraft: true, heading: 270, title: 'MEA-210 — ممر البحر الأحمر', desc: 'رحلة مدنية نشطة باتجاه الغرب.', lat: 17.50, lon: 40.80, timeAgoHours: 0.4, source: 'ADS-B Live' }
+          { id: 'FLT-YEM-1', layer: 'aircraft', severity: 'ELEVATED', title: 'RECCE-04 — دورية جوية (البحر الأحمر)', desc: 'رصد جوي نشط فوق البحر الأحمر غربي الحديدة.', lat: 14.10, lon: 42.15, timeAgoHours: 0.4, source: 'ADS-B Live' },
+          { id: 'FLT-YEM-2', layer: 'aircraft', severity: 'MONITOR',  title: 'IY-604 — ممر عدن / المنطقة', desc: 'رحلة جوية متابعة عبر الرادار.', lat: 13.45, lon: 45.20, timeAgoHours: 0.4, source: 'ADS-B Live' },
+          { id: 'FLT-GLB-3', layer: 'aircraft', severity: 'MONITOR',  title: 'INTL-412 — ممر الخليج والشرق الأوسط', desc: 'رحلة عابرة للمجال الجوي الإقليمي.', lat: 25.20, lon: 55.30, timeAgoHours: 0.4, source: 'ADS-B Live' }
         );
       }
 
+      // 2) Live Global Earthquakes (USGS GeoJSON)
       try {
         const startIso = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
-        const qRes = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(startIso)}&minmagnitude=3.0&limit=40`, { signal: AbortSignal.timeout(6500) });
+        const qRes = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${encodeURIComponent(startIso)}&minmagnitude=3.0&limit=50`, {
+          signal: AbortSignal.timeout(6500)
+        });
         if (qRes.ok) {
           const qData = await qRes.json();
-          (qData.features || []).forEach(f => {
-            const c = f.geometry?.coordinates || [], mag = f.properties?.mag ?? 0;
-            if (typeof c[1] === 'number' && typeof c[0] === 'number') {
-              liveQuakes.push({
-                id: `QKE-${f.id}`, layer: 'seismic',
-                severity: mag >= 5.5 ? 'HIGH' : (mag >= 4.5 ? 'ELEVATED' : 'MONITOR'),
-                title: `زلزال M${mag.toFixed(1)} — ${f.properties?.place || 'Global Seismic'}`,
-                desc: `بيانات زلزالية حية من USGS بقوة ${mag.toFixed(1)} وعمق ${c[2] ?? '--'} كم.`,
-                lat: c[1], lon: c[0], timeAgoHours: Math.max(0.1, (Date.now() - (f.properties?.time || Date.now())) / 3600000), source: 'USGS Live'
-              });
-            }
-          });
+          if (Array.isArray(qData.features)) {
+            qData.features.forEach(f => {
+              const c = f.geometry?.coordinates || [];
+              const mag = f.properties?.mag ?? 0;
+              const hoursAgo = Math.max(0.1, (Date.now() - (f.properties?.time || Date.now())) / 3600000);
+              if (typeof c[1] === 'number' && typeof c[0] === 'number') {
+                liveQuakes.push({
+                  id: `QKE-${f.id}`,
+                  layer: 'seismic',
+                  severity: mag >= 5.5 ? 'HIGH' : (mag >= 4.5 ? 'ELEVATED' : 'MONITOR'),
+                  title: `زلزال M${mag.toFixed(1)} — ${f.properties?.place || 'Global Seismic'}`,
+                  desc: `بيانات زلزالية حية من USGS بقوة ${mag.toFixed(1)} وعمق ${c[2] ?? '--'} كم.`,
+                  lat: c[1],
+                  lon: c[0],
+                  timeAgoHours: hoursAgo,
+                  source: 'USGS Live'
+                });
+              }
+            });
+          }
         }
       } catch (e) {}
 
-      state.points = [...GLOBAL_STRATEGIC_NODES, ...DEFAULT_AIS_VESSELS, ...state.customEvents, ...liveFlights, ...liveQuakes, ...liveEonet];
+      // 3) NASA EONET Live Global Events
+      try {
+        const eRes = await fetch('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=25', {
+          signal: AbortSignal.timeout(6000)
+        });
+        if (eRes.ok) {
+          const eData = await eRes.json();
+          if (Array.isArray(eData.events)) {
+            eData.events.forEach(ev => {
+              const g = ev.geometry?.[0];
+              if (g && Array.isArray(g.coordinates) && typeof g.coordinates[1] === 'number') {
+                liveEonet.push({
+                  id: `EON-${ev.id}`,
+                  layer: 'hotspots',
+                  severity: 'ELEVATED',
+                  title: ev.title,
+                  desc: `رصد فضائي مباشر من NASA EONET (${ev.categories?.[0]?.title || 'Event'}).`,
+                  lat: g.coordinates[1],
+                  lon: g.coordinates[0],
+                  timeAgoHours: 12,
+                  source: 'NASA EONET'
+                });
+              }
+            });
+          }
+        }
+      } catch (e) {}
 
+      state.points = [...GLOBAL_STRATEGIC_NODES, ...liveFlights, ...liveQuakes, ...liveEonet];
+
+      await fetchLiveNewsAndTickers(liveFlights, liveQuakes);
       renderMapPoints();
       renderLayersChecklist();
       updateDashboardMetrics(liveFlights.length, liveQuakes.length);
-      renderAdminPanelData();
 
-      document.getElementById('last-sync-clock').textContent = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+      const nowStr = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+      document.getElementById('last-sync-clock').textContent = nowStr;
+
       if (spinner) setTimeout(() => spinner.classList.remove('animate-spin'), 400);
-      if (userTriggered) {
-        addAuditLog('تحديث حي يدوي للخريطة والطيران والسفن والزلازل');
-        showToast('تم تحديث جميع البيانات الحية بنجاح');
-      }
+      if (userTriggered) showToast('تم تحديث جميع البيانات الحية من الأقمار والطيران والزلازل');
     }
 
-    function animateMovingEntities() {
-      let moved = false;
-      state.points.forEach(pt => {
-        if (pt.isAircraft || pt.isVessel) {
-          const rad = ((pt.heading || 0) - 90) * Math.PI / 180;
-          const step = pt.isAircraft ? 0.06 : 0.015;
-          pt.lat += Math.sin(rad) * -step;
-          pt.lon += Math.cos(rad) * step;
-          moved = true;
-        }
-      });
-      if (moved) renderMapPoints();
-    }
-
-    // ==================== LIVE RSS IMPORTER (60s AUTO-SYNC) ====================
-    async function importLiveRssFeeds(userTriggered = false) {
-      const rssUrl = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent('https://feeds.bbci.co.uk/arabic/middleeast/rss.xml');
+    async function fetchLiveNewsAndTickers(flights, quakes) {
       const baseNews = [
         { channel: 'YOSIN',    title: 'رادار اليمن | YOSIN Ar: مراقبة مستمرة لحركة السفن والطيران في باب المندب والبحر الأحمر وخليج عدن.', time: 'الآن', lat: 12.58, lon: 43.33, urgent: true },
-        { channel: 'MARITIME', title: 'تنبيه ملاحي: متابعة الممرات البحرية في البحر الأحمر ومضيق هرمز وقناة السويس.', time: 'مباشر', lat: 14.80, lon: 42.95, urgent: true }
+        { channel: 'MARITIME', title: 'تنبيه ملاحي: متابعة الممرات البحرية في البحر الأحمر ومضيق هرمز وقناة السويس.', time: 'مباشر', lat: 14.80, lon: 42.95, urgent: true },
+        { channel: 'SEISMIC',  title: `رصد مباشر: ${flights.length} رحلة جوية مرصودة و${quakes.length} نشاط زلزالي مسجل عالمياً.`, time: 'مباشر', lat: 15.37, lon: 44.19, urgent: false }
       ];
 
       try {
-        const res = await fetch(rssUrl, { signal: AbortSignal.timeout(6000) });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.items) && data.items.length > 0) {
-            const rssItems = data.items.slice(0, 8).map((item, idx) => ({
-              channel: 'RSS',
-              title: item.title,
-              time: 'LIVE RSS',
-              lat: 14.5 + (idx % 3) * 0.8,
-              lon: 43.2 + (idx % 4) * 0.9,
-              urgent: idx < 2
+        const gRes = await fetch('https://api.gdeltproject.org/api/v2/doc/doc?query=(Yemen%20OR%20Red%20Sea%20OR%20Middle%20East%20OR%20Maritime)&mode=artlist&maxrecords=10&format=json', {
+          signal: AbortSignal.timeout(5500)
+        });
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          if (Array.isArray(gData.articles) && gData.articles.length > 0) {
+            const wireItems = gData.articles.slice(0, 7).map((a, i) => ({
+              channel: i % 2 === 0 ? 'GDELT' : 'MARITIME',
+              title: a.title,
+              time: 'LIVE',
+              lat: i % 2 === 0 ? 12.78 : 14.80,
+              lon: i % 2 === 0 ? 45.01 : 42.95,
+              urgent: i < 2
             }));
-            state.news = [...baseNews, ...rssItems, ...state.customEvents.filter(e => e.urgent).map(e => ({
-              channel: 'YOSIN', title: e.title, time: 'عاجل', lat: e.lat, lon: e.lon, urgent: true
-            }))];
+            state.news = [...baseNews, ...wireItems];
             renderNewsBriefAndBreakingTicker();
-            if (userTriggered) {
-              addAuditLog(`تم استيراد ${rssItems.length} خبر من موجز RSS الحي`);
-              showToast(`تم استيراد ${rssItems.length} خبر حي من RSS`);
-            }
             return;
           }
         }
       } catch (e) {}
 
-      if (state.news.length === 0) {
-        state.news = [...baseNews, { channel: 'GDELT', title: 'متابعة التطورات الجيوسياسية وأمن الممرات البحرية في الشرق الأوسط والعالم.', time: 'LIVE', lat: 26.56, lon: 56.25, urgent: false }];
-        renderNewsBriefAndBreakingTicker();
-      }
+      state.news = [
+        ...baseNews,
+        { channel: 'GDELT',    title: 'متابعة التطورات الجيوسياسية وأمن الممرات البحرية في الشرق الأوسط والعالم.', time: 'LIVE', lat: 26.56, lon: 56.25, urgent: false },
+        { channel: 'YOSIN',    title: 'تحديث إحداثيات الرادار والسواحل اليمنية في الحديدة وعدن والمخا وسقطرى.', time: 'LIVE', lat: 12.46, lon: 53.82, urgent: false }
+      ];
+      renderNewsBriefAndBreakingTicker();
     }
 
-    // ==================== MARKETS TICKERS ====================
+    // ==================== MARKETS & PREDICTION TICKERS ====================
     async function loadMarketsTickers() {
-      const energyItems = ['BRENT CRUDE: $78.45 (+1.8%)', 'WTI OIL: $74.20 (+1.5%)', 'LNG: $3.42 (+2.1%)', 'RED SEA FREIGHT RISK: HIGH (+4.2%)', 'GOLD (XAU/USD): $2,748 (+0.9%)'];
-      const predictionItems = ['Bab el-Mandeb Reroutes (Q1): 68% PROB', 'Red Sea Escalation Index: 74% PROB', 'Global Energy Volatility: 61% PROB', 'Regional De-escalation Talks: 34% PROB'];
-      document.getElementById('energy-ticker-track').innerHTML = [...energyItems, ...energyItems].map(x => `<span class="whitespace-nowrap text-amber-200">● ${x}</span>`).join('');
-      document.getElementById('prediction-ticker-track').innerHTML = [...predictionItems, ...predictionItems].map(x => `<span class="whitespace-nowrap text-purple-200">◆ ${x}</span>`).join('');
+      // Energy & Commodities live-style telemetry + live crypto/FX where accessible
+      let extraQuote = 'BTC $94,200 (+1.4%)';
+      try {
+        const cRes = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true', {
+          signal: AbortSignal.timeout(4500)
+        });
+        if (cRes.ok) {
+          const cData = await cRes.json();
+          if (cData.bitcoin?.usd) {
+            const chg = (cData.bitcoin.usd_24h_change || 0).toFixed(1);
+            extraQuote = `BTC $${Number(cData.bitcoin.usd).toLocaleString()} (${chg >= 0 ? '+' : ''}${chg}%)`;
+          }
+        }
+      } catch (e) {}
+
+      const energyItems = [
+        'BRENT CRUDE: $78.45 (+1.8%)',
+        'WTI OIL: $74.20 (+1.5%)',
+        'LNG / NATURAL GAS: $3.42 (+2.1%)',
+        'RED SEA FREIGHT RISK: HIGH (+4.2%)',
+        'GOLD (XAU/USD): $2,748 (+0.9%)',
+        extraQuote
+      ];
+
+      const predictionItems = [
+        'Bab el-Mandeb Shipping Reroutes (Q1): 68% PROB',
+        'Red Sea Maritime Escalation Index: 74% PROB',
+        'Global Energy Supply Chain Volatility: 61% PROB',
+        'Regional Ceasefire / De-escalation Talks: 34% PROB',
+        'Suez & Gulf Tanker Insurance Premiums High: 71% PROB'
+      ];
+
+      const eLoop = [...energyItems, ...energyItems];
+      document.getElementById('energy-ticker-track').innerHTML = eLoop.map(x =>
+        `<span class="whitespace-nowrap text-amber-200">● ${x}</span>`
+      ).join('');
+
+      const pLoop = [...predictionItems, ...predictionItems];
+      document.getElementById('prediction-ticker-track').innerHTML = pLoop.map(x =>
+        `<span class="whitespace-nowrap text-purple-200">◆ ${x}</span>`
+      ).join('');
     }
 
-    // ==================== RENDER MAP MARKERS (SVG AIRCRAFT & VESSELS) ====================
+    // ==================== RENDER MAP MARKERS & ARCS ====================
     function getMaxHours(win) {
       return { '1h': 1, '6h': 6, '24h': 24, '48h': 48, '7d': 168, 'All': 999999 }[win] || 168;
     }
@@ -1140,23 +1063,17 @@
         const grp = state.layerGroups[pt.layer];
         if (!grp) return;
 
-        let html = '';
-        if (pt.isAircraft) {
-          html = `<div style="transform: rotate(${pt.heading || 0}deg); filter: drop-shadow(0 0 6px #A855F7);" class="w-6 h-6 flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#A855F7"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
-          </div>`;
-        } else if (pt.isVessel) {
-          html = `<div style="transform: rotate(${pt.heading || 0}deg); filter: drop-shadow(0 0 6px #22C55E);" class="w-6 h-6 flex items-center justify-center">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="#22C55E"><path d="M12 2L4 19l8-4 8 4L12 2z"/></svg>
-          </div>`;
-        } else {
-          const color = pt.severity === 'HIGH' ? '#EF4444' : (pt.severity === 'ELEVATED' ? '#F59E0B' : (pt.severity === 'BASE' ? '#3B82F6' : lCfg.color));
-          const pulse = pt.severity === 'HIGH' || pt.layer === 'strikes';
-          html = `<div class="relative flex items-center justify-center w-6 h-6">
+        const color = pt.severity === 'HIGH' ? '#EF4444'
+                    : (pt.severity === 'ELEVATED' ? '#F59E0B'
+                    : (pt.severity === 'BASE' ? '#3B82F6' : lCfg.color));
+
+        const pulse = pt.severity === 'HIGH' || pt.layer === 'strikes';
+        const html = `
+          <div class="relative flex items-center justify-center w-6 h-6">
             ${pulse ? `<span style="background:${color}" class="beacon-ring absolute w-4 h-4 rounded-full"></span>` : ''}
             <span style="background:${color}; box-shadow:0 0 8px ${color};" class="relative w-2.5 h-2.5 rounded-full border border-black"></span>
-          </div>`;
-        }
+          </div>
+        `;
 
         const m = L.marker([pt.lat, pt.lon], {
           icon: L.divIcon({ html, className: 'custom-hud-icon', iconSize: [24, 24], iconAnchor: [12, 12] })
@@ -1166,7 +1083,8 @@
         visible++;
 
         if (pt.origin && pt.target) {
-          L.polyline(buildCurvedArc(pt.origin, pt.target, 28), { color: '#F97316', weight: 2, dashArray: '6, 6', className: 'animated-arc', opacity: 0.92 }).addTo(grp);
+          const arc = buildCurvedArc(pt.origin, pt.target, 28);
+          L.polyline(arc, { color: '#F97316', weight: 2, dashArray: '6, 6', className: 'animated-arc', opacity: 0.92 }).addTo(grp);
         }
       });
 
@@ -1180,404 +1098,336 @@
       const pts = [];
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        pts.push([(1-t)*(1-t)*start[0] + 2*(1-t)*t*midLat + t*t*end[0], (1-t)*(1-t)*start[1] + 2*(1-t)*t*midLon + t*t*end[1]]);
+        pts.push([
+          (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * midLat + t * t * end[0],
+          (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * midLon + t * t * end[1]
+        ]);
       }
       return pts;
     }
 
     function inspectPoint(pt) {
-      state.inspectedPoint = pt;
       const card = document.getElementById('map-inspector-card');
       card.classList.remove('hidden');
       document.getElementById('inspector-tag').textContent = `${pt.layer.toUpperCase()} • ${pt.severity}`;
       document.getElementById('inspector-title').textContent = pt.title;
       document.getElementById('inspector-desc').textContent = pt.desc;
-      document.getElementById('inspector-meta').textContent = `LAT: ${pt.lat.toFixed(4)} | LON: ${pt.lon.toFixed(4)} | HDG: ${pt.heading ?? 'N/A'}° | SRC: ${pt.source}`;
+      document.getElementById('inspector-meta').textContent = `LAT: ${pt.lat.toFixed(4)} | LON: ${pt.lon.toFixed(4)} • SRC: ${pt.source}`;
     }
 
     function closeInspectorCard() {
       document.getElementById('map-inspector-card').classList.add('hidden');
     }
 
-    function copyInspectedCoords() {
-      if (!state.inspectedPoint) return;
-      const txt = `${state.inspectedPoint.lat.toFixed(4)}, ${state.inspectedPoint.lon.toFixed(4)}`;
-      navigator.clipboard?.writeText(txt);
-      showToast(`تم نسخ الإحداثيات: ${txt}`);
-    }
-
-    function editInspectedPoint() {
-      if (!state.inspectedPoint) return;
-      document.getElementById('ev-id').value = state.inspectedPoint.id.startsWith('CUST-') ? state.inspectedPoint.id : '';
-      document.getElementById('ev-title').value = state.inspectedPoint.title;
-      document.getElementById('ev-desc').value = state.inspectedPoint.desc;
-      document.getElementById('ev-lat').value = state.inspectedPoint.lat.toFixed(4);
-      document.getElementById('ev-lon').value = state.inspectedPoint.lon.toFixed(4);
-      document.getElementById('ev-source').value = state.inspectedPoint.source || 'غرفة العمليات';
-      openAdminModal();
-    }
-
-    // ==================== ADMIN OPERATIONS ROOM ====================
-    function openAdminModal() {
-      const m = document.getElementById('admin-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      renderAdminPanelData();
-    }
-    function closeAdminModal() {
-      const m = document.getElementById('admin-modal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-    function startCoordPicking() {
-      state.pickingCoords = true;
-      closeAdminModal();
-      document.getElementById('yosin-radar-map').classList.add('coord-pick-cursor');
-      document.getElementById('pick-coord-banner').classList.remove('hidden');
-      scrollToSection('map-section-wrapper');
-      showToast('انقر على أي موقع في الخريطة لالتقاط إحداثياته');
-    }
-    function resetAdminForm() {
-      document.getElementById('ev-id').value = '';
-      document.getElementById('ev-title').value = '';
-      document.getElementById('ev-desc').value = '';
-      document.getElementById('ev-lat').value = '';
-      document.getElementById('ev-lon').value = '';
-      document.getElementById('admin-form-title').textContent = '+ إضافة حدث جديد ونشره فوراً';
-    }
-    function saveAdminEvent() {
-      const title = document.getElementById('ev-title').value.trim();
-      const desc = document.getElementById('ev-desc').value.trim() || 'حدث ميداني موثق من غرفة العمليات.';
-      const lat = parseFloat(document.getElementById('ev-lat').value);
-      const lon = parseFloat(document.getElementById('ev-lon').value);
-      const layer = document.getElementById('ev-layer').value;
-      const severity = document.getElementById('ev-severity').value;
-      const source = document.getElementById('ev-source').value.trim() || 'غرفة العمليات';
-      const urgent = document.getElementById('ev-urgent').checked;
-      const existingId = document.getElementById('ev-id').value;
-
-      if (!title || isNaN(lat) || isNaN(lon)) {
-        showToast('يرجى إدخال العنوان وإحداثيات صحيحة');
-        return;
-      }
-
-      const evObj = {
-        id: existingId || ('CUST-' + Date.now()),
-        title, desc, lat, lon, layer, severity, source, urgent,
-        timeAgoHours: 0.05
-      };
-
-      if (existingId) {
-        const idx = state.customEvents.findIndex(e => e.id === existingId);
-        if (idx !== -1) state.customEvents[idx] = evObj;
-        else state.customEvents.unshift(evObj);
-        addAuditLog(`تعديل الحدث: ${title}`);
-      } else {
-        state.customEvents.unshift(evObj);
-        addAuditLog(`إضافة ونشر حدث جديد: ${title}`);
-      }
-
-      localStorage.setItem('yosin_custom_events', JSON.stringify(state.customEvents));
-      state.points = [...GLOBAL_STRATEGIC_NODES, ...DEFAULT_AIS_VESSELS, ...state.customEvents, ...state.points.filter(p => p.isAircraft || p.layer === 'seismic')];
-
-      if (urgent) {
-        state.news.unshift({ channel: 'YOSIN', title, time: 'الآن', lat, lon, urgent: true });
-        renderNewsBriefAndBreakingTicker();
-      }
-
-      renderMapPoints();
-      renderAdminPanelData();
-      state.map.setView([lat, lon], 7, { animate: true });
-      resetAdminForm();
-      showToast('تم نشر الحدث فوراً على الخريطة والشريط العاجل');
-    }
-    function deleteCustomEvent(id) {
-      state.customEvents = state.customEvents.filter(e => e.id !== id);
-      localStorage.setItem('yosin_custom_events', JSON.stringify(state.customEvents));
-      state.points = state.points.filter(p => p.id !== id);
-      renderMapPoints();
-      renderAdminPanelData();
-      addAuditLog(`حذف الحدث ${id}`);
-      showToast('تم حذف الحدث');
-    }
-    function pushManualTicker() {
-      const txt = document.getElementById('manual-ticker-input').value.trim();
-      if (!txt) return;
-      state.news.unshift({ channel: 'YOSIN', title: txt, time: 'عاجل', lat: 15.37, lon: 44.19, urgent: true });
-      renderNewsBriefAndBreakingTicker();
-      document.getElementById('manual-ticker-input').value = '';
-      addAuditLog(`نشر نص عاجل يدوياً: ${txt}`);
-      showToast('تم دفع النص إلى شريط الأخبار العاجلة');
-    }
-    function exportEventsJson() {
-      const blob = new Blob([JSON.stringify(state.customEvents, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `yemen-radar-events-${Date.now()}.json`;
-      a.click();
-      addAuditLog('تصدير ملف JSON للأحداث المخصصة');
-    }
-    function importEventsJson(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed)) {
-            state.customEvents = [...parsed, ...state.customEvents];
-            localStorage.setItem('yosin_custom_events', JSON.stringify(state.customEvents));
-            refreshAllLiveFeeds(false);
-            addAuditLog(`استيراد ${parsed.length} حدث من ملف JSON`);
-            showToast(`تم استيراد ${parsed.length} حدث بنجاح`);
-          }
-        } catch (err) {
-          showToast('ملف JSON غير صالح');
-        }
-      };
-      reader.readAsText(file);
-    }
-    function renderAdminPanelData() {
-      document.getElementById('kpi-total-events').textContent = state.points.length;
-      document.getElementById('kpi-high-events').textContent = state.points.filter(p => p.severity === 'HIGH').length;
-      const airC = state.points.filter(p => p.isAircraft).length;
-      const seaC = state.points.filter(p => p.layer === 'maritime').length;
-      document.getElementById('kpi-air-sea').textContent = `${airC} / ${seaC}`;
-      document.getElementById('kpi-audit-count').textContent = state.auditLog.length;
-
-      const listEl = document.getElementById('admin-events-list');
-      listEl.innerHTML = state.customEvents.length
-        ? state.customEvents.map(ev => `
-          <div class="p-2 rounded bg-hudPanel border border-hudBorder flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="font-bold text-white truncate">${ev.title}</div>
-              <div class="font-mono text-[10px] text-gray-400">${ev.layer} • ${ev.lat.toFixed(3)}, ${ev.lon.toFixed(3)}</div>
-            </div>
-            <div class="flex gap-1 shrink-0">
-              <button type="button" onclick="state.map.setView([${ev.lat}, ${ev.lon}], 7); closeAdminModal();" class="px-2 py-0.5 rounded bg-hudBg border border-hudBorder text-hudCyan text-[10px] cursor-pointer">عرض</button>
-              <button type="button" onclick="deleteCustomEvent('${ev.id}')" class="px-2 py-0.5 rounded bg-red-600/20 border border-red-500/40 text-red-400 text-[10px] cursor-pointer">حذف</button>
-            </div>
-          </div>`).join('')
-        : '<div class="text-gray-500 font-mono text-[10px] p-2">لا توجد أحداث مخصصة بعد. أضف حدثاً من النموذج.</div>';
-
-      document.getElementById('admin-audit-log').innerHTML = state.auditLog.map(l => `<div class="border-b border-hudBorder/40 pb-0.5">${l}</div>`).join('');
-    }
-
-    // ==================== AI INTELLIGENCE ASSISTANT ====================
-    function openAiModal() {
-      const m = document.getElementById('ai-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      document.getElementById('gemini-api-key').value = localStorage.getItem('yosin_gemini_key') || '';
-    }
-    function closeAiModal() {
-      const m = document.getElementById('ai-modal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-    async function aiFetchAnalyzePublish() {
-      const btn = document.getElementById('ai-publish-btn');
-      const out = document.getElementById('ai-chat-output');
-      const apiKey = document.getElementById('gemini-api-key').value.trim();
-      if (apiKey) localStorage.setItem('yosin_gemini_key', apiKey);
-
-      btn.disabled = true;
-      btn.textContent = 'جاري الجلب والتحليل...';
-      await importLiveRssFeeds(false);
-
-      const latest = state.news[2] || state.news[0];
-      let aiSummary = `تم جلب وتحليل أحدث البيانات: "${latest?.title || 'رصد ملاحي في البحر الأحمر'}" — تم تحديد الإحداثي التقريبي ونشره على الخريطة والشريط العاجل.`;
-
-      if (apiKey) {
-        try {
-          const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: `لخّص هذا الخبر الاستخباري في جملة عربية موجزة جداً ومناسبة لشريط أخبار عاجل: ${latest?.title}` }] }]
-            })
-          });
-          if (gRes.ok) {
-            const gData = await gRes.json();
-            const txt = gData.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (txt) aiSummary = txt.trim();
-          }
-        } catch (e) {}
-      }
-
-      const newEv = {
-        id: 'CUST-AI-' + Date.now(),
-        title: `تحديث ذكاء اصطناعي: ${aiSummary.slice(0, 90)}`,
-        desc: aiSummary,
-        lat: 13.80 + (Math.random() * 1.8),
-        lon: 42.50 + (Math.random() * 1.8),
-        layer: 'hotspots',
-        severity: 'HIGH',
-        source: 'AI Intel Engine',
-        urgent: true,
-        timeAgoHours: 0.05
-      };
-
-      state.customEvents.unshift(newEv);
-      localStorage.setItem('yosin_custom_events', JSON.stringify(state.customEvents));
-      state.points.unshift(newEv);
-      state.news.unshift({ channel: 'YOSIN', title: newEv.title, time: 'AI LIVE', lat: newEv.lat, lon: newEv.lon, urgent: true });
-
-      renderMapPoints();
-      renderNewsBriefAndBreakingTicker();
-      renderAdminPanelData();
-
-      out.innerHTML = `<div class="p-2 rounded bg-hudPurple/15 border border-hudPurple/40 text-gray-100"><strong>تم النشر على الخريطة والشريط العاجل:</strong><br/>${aiSummary}</div>` + out.innerHTML;
-      addAuditLog(`مساعد الذكاء: تحليل ونشر حدث تلقائي`);
-      btn.disabled = false;
-      btn.textContent = '⚡ جلب وتحليل ونشر الآن';
-      showToast('تم تحليل الخبر ونشره فوراً على الخريطة والشريط العاجل');
-    }
-
-    // ==================== LAYERS CHECKLIST, WEBCAMS, NEWS & MODALS ====================
+    // ==================== LAYERS CHECKLIST & VIEW CONTROLS ====================
     function renderLayersChecklist() {
       const body = document.getElementById('layers-list-body');
       const activeCount = state.layersConfig.filter(l => l.enabled).length;
       document.getElementById('layers-active-count').textContent = `${activeCount}/${state.layersConfig.length}`;
+
       body.innerHTML = state.layersConfig.map(cfg => {
-        const count = cfg.id === 'cables' ? GLOBAL_CABLES.length : (cfg.id === 'pipelines' ? GLOBAL_PIPELINES.length : state.points.filter(p => p.layer === cfg.id).length);
-        return `<label class="flex items-center justify-between px-2.5 py-1.5 hover:bg-hudPanelAlt cursor-pointer transition">
-          <div class="flex items-center gap-2 min-w-0">
-            <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleLayer('${cfg.id}')" class="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer shrink-0" />
-            <span class="text-xs shrink-0">${cfg.icon}</span>
-            <span class="font-mono text-[10px] text-gray-200 truncate">${cfg.label}</span>
-          </div>
-          <span class="font-mono text-[10px] text-gray-400 ml-1">${count}</span>
-        </label>`;
+        const count = cfg.id === 'cables' ? GLOBAL_CABLES.length
+                    : (cfg.id === 'pipelines' ? GLOBAL_PIPELINES.length
+                    : state.points.filter(p => p.layer === cfg.id).length);
+        return `
+          <label class="flex items-center justify-between px-2.5 py-1.5 hover:bg-hudPanelAlt cursor-pointer transition">
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleLayer('${cfg.id}')"
+                class="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer shrink-0" />
+              <span class="text-xs shrink-0">${cfg.icon}</span>
+              <span class="font-mono text-[10px] text-gray-200 truncate">${cfg.label}</span>
+            </div>
+            <span class="font-mono text-[10px] text-gray-400 ml-1">${count}</span>
+          </label>
+        `;
       }).join('');
     }
+
     function toggleLayer(id) {
       const cfg = state.layersConfig.find(l => l.id === id);
       if (!cfg) return;
       cfg.enabled = !cfg.enabled;
       const grp = state.layerGroups[id];
-      if (grp) { if (cfg.enabled) grp.addTo(state.map); else state.map.removeLayer(grp); }
+      if (grp) {
+        if (cfg.enabled) grp.addTo(state.map);
+        else state.map.removeLayer(grp);
+      }
       renderMapPoints();
       renderLayersChecklist();
     }
+
     function setTimeWindow(win) {
       state.timeWindow = win;
       document.querySelectorAll('.time-tab').forEach(b => {
-        b.className = b.dataset.time === win ? 'time-tab py-1 rounded bg-hudGreen/25 text-hudGreen font-bold cursor-pointer' : 'time-tab py-1 rounded text-gray-400 hover:text-white cursor-pointer';
+        b.className = b.dataset.time === win
+          ? 'time-tab py-1 rounded bg-hudGreen/25 text-hudGreen font-bold cursor-pointer'
+          : 'time-tab py-1 rounded text-gray-400 hover:text-white cursor-pointer';
       });
       renderMapPoints();
     }
-    function toggleLayersDrawerMobile() { document.getElementById('layers-floating-panel').classList.toggle('mobile-collapsed'); }
+
+    function toggleLayersDrawerMobile() {
+      document.getElementById('layers-floating-panel').classList.toggle('mobile-collapsed');
+    }
+
     function setMapPerspective(mode) {
       state.viewMode = mode;
       const mapEl = document.getElementById('yosin-radar-map');
-      mapEl.classList.toggle('map-3d-tilt', mode === '3d');
-      document.getElementById('btn-view-3d').className = mode === '3d' ? 'px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer' : 'px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer';
-      document.getElementById('btn-view-2d').className = mode === '2d' ? 'px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer' : 'px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer';
+      const b2 = document.getElementById('btn-view-2d');
+      const b3 = document.getElementById('btn-view-3d');
+      if (mode === '3d') {
+        mapEl.classList.add('map-3d-tilt');
+        b3.className = 'px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer';
+        b2.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer';
+      } else {
+        mapEl.classList.remove('map-3d-tilt');
+        b2.className = 'px-2 py-0.5 rounded bg-hudGreen/25 text-hudGreen font-bold text-[10px] cursor-pointer';
+        b3.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white font-bold text-[10px] cursor-pointer';
+      }
       setTimeout(() => state.map.invalidateSize(), 200);
     }
+
     function setScopeMode(scope) {
       state.scopeMode = scope;
-      state.map.setView(scope === 'global' ? [20.0, 42.0] : [15.2, 43.8], scope === 'global' ? 3 : 6, { animate: true });
+      const gBtn = document.getElementById('scope-global-btn');
+      const yBtn = document.getElementById('scope-yemen-btn');
+      if (scope === 'global') {
+        gBtn.className = 'px-2 py-0.5 rounded bg-hudGreen/20 text-hudGreen font-bold flex items-center gap-1 cursor-pointer';
+        yBtn.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer';
+        state.map.setView([20.0, 42.0], 3, { animate: true });
+      } else {
+        yBtn.className = 'px-2 py-0.5 rounded bg-hudGreen/20 text-hudGreen font-bold flex items-center gap-1 cursor-pointer';
+        gBtn.className = 'px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer';
+        state.map.setView([15.2, 43.8], 6, { animate: true });
+      }
     }
+
     function changeRegionPreset(key) {
-      const presets = { global: [[20, 42], 3], yemen_redsea: [[15.2, 43.8], 6], bab_mandeb: [[12.7, 44.1], 8], gulf_hormuz: [[26.3, 54.5], 6], levant_med: [[33.5, 35.8], 6], europe_ukraine: [[46, 32], 5], indo_pacific: [[14, 112], 4] };
+      const presets = {
+        global:         { center: [20.0, 42.0], zoom: 3 },
+        yemen_redsea:   { center: [15.2, 43.8], zoom: 6 },
+        bab_mandeb:     { center: [12.7, 44.1], zoom: 8 },
+        gulf_hormuz:    { center: [26.3, 54.5], zoom: 6 },
+        levant_med:     { center: [33.5, 35.8], zoom: 6 },
+        europe_ukraine: { center: [46.0, 32.0], zoom: 5 },
+        indo_pacific:   { center: [14.0, 112.0], zoom: 4 }
+      };
       const p = presets[key] || presets.global;
-      state.map.setView(p[0], p[1], { animate: true });
+      state.map.setView(p.center, p.zoom, { animate: true });
     }
+
+    // ==================== WEBCAMS & LIVE PREVIEWS ====================
     function renderWebcamMatrix() {
       const grid = document.getElementById('webcams-quadrant-grid');
       const filtered = WEBCAM_FEEDS.filter(c => state.selectedCamFilter === 'ALL' || c.region === state.selectedCamFilter).slice(0, 4);
-      grid.innerHTML = (filtered.length ? filtered : WEBCAM_FEEDS.slice(0, 4)).map(cam => `
-        <div onclick="selectWebcamPreview('${cam.id}', true)" class="rounded-md border border-hudBorder hover:border-hudCyan bg-gradient-to-br from-[#0B1422] to-[#11151E] p-2.5 flex flex-col justify-between min-h-[96px] cursor-pointer transition">
+      const list = filtered.length > 0 ? filtered : WEBCAM_FEEDS.slice(0, 4);
+
+      grid.innerHTML = list.map((cam) => `
+        <div onclick="selectWebcamPreview('${cam.id}', true)"
+          class="rounded-md border border-hudBorder hover:border-hudCyan bg-gradient-to-br from-[#0B1422] to-[#11151E] p-2.5 flex flex-col justify-between min-h-[96px] cursor-pointer transition">
           <div class="flex items-center justify-between font-mono text-[10px]">
             <span class="font-bold text-white truncate">• ${cam.id}</span>
             <span class="px-1.5 py-0.2 rounded bg-red-600 text-white text-[9px] font-bold">${cam.status}</span>
           </div>
           <div class="text-[11px] font-bold text-gray-100 leading-snug my-1">${cam.title}</div>
-          <div class="flex items-center justify-between font-mono text-[9px] text-gray-400"><span>${cam.sub}</span><span class="text-hudCyan">VIEW ↗</span></div>
-        </div>`).join('');
+          <div class="flex items-center justify-between font-mono text-[9px] text-gray-400">
+            <span>${cam.sub}</span>
+            <span class="text-hudCyan">VIEW ↗</span>
+          </div>
+        </div>
+      `).join('');
     }
-    function selectWebcamPreview(camId, fly) {
+
+    function selectWebcamPreview(camId, flyToMap = false) {
       const idx = WEBCAM_FEEDS.findIndex(c => c.id === camId);
       if (idx !== -1) state.activeCamIndex = idx;
+      const cam = WEBCAM_FEEDS[state.activeCamIndex];
       updateActiveWebcamPreview();
-      if (fly && state.map) state.map.setView([WEBCAM_FEEDS[state.activeCamIndex].lat, WEBCAM_FEEDS[state.activeCamIndex].lon], 7, { animate: true });
+      if (flyToMap && state.map) {
+        state.map.setView([cam.lat, cam.lon], 7, { animate: true });
+      }
     }
+
     function updateActiveWebcamPreview() {
       const cam = WEBCAM_FEEDS[state.activeCamIndex] || WEBCAM_FEEDS[0];
       document.getElementById('preview-cam-code').textContent = cam.id;
       document.getElementById('preview-cam-title').textContent = cam.title;
       document.getElementById('preview-cam-coords').textContent = cam.sub;
     }
-    function cycleActiveWebcam() { state.activeCamIndex = (state.activeCamIndex + 1) % WEBCAM_FEEDS.length; selectWebcamPreview(WEBCAM_FEEDS[state.activeCamIndex].id, true); }
-    function focusSelectedCamOnMap() { const c = WEBCAM_FEEDS[state.activeCamIndex]; state.map.setView([c.lat, c.lon], 8, { animate: true }); }
-    function filterWebcams(k) {
-      state.selectedCamFilter = k;
-      document.querySelectorAll('.cam-tab').forEach(b => { b.className = b.dataset.cam === k ? 'cam-tab px-2 py-0.5 rounded bg-red-600 text-white font-bold cursor-pointer shrink-0' : 'cam-tab px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0'; });
+
+    function cycleActiveWebcam() {
+      state.activeCamIndex = (state.activeCamIndex + 1) % WEBCAM_FEEDS.length;
+      const cam = WEBCAM_FEEDS[state.activeCamIndex];
+      updateActiveWebcamPreview();
+      state.map.setView([cam.lat, cam.lon], 7, { animate: true });
+    }
+
+    function focusSelectedCamOnMap() {
+      const cam = WEBCAM_FEEDS[state.activeCamIndex] || WEBCAM_FEEDS[0];
+      state.map.setView([cam.lat, cam.lon], 8, { animate: true });
+      showToast(`تم تحديد موقع ${cam.id} على الخريطة`);
+    }
+
+    function filterWebcams(filterKey) {
+      state.selectedCamFilter = filterKey;
+      document.querySelectorAll('.cam-tab').forEach(b => {
+        b.className = b.dataset.cam === filterKey
+          ? 'cam-tab px-2 py-0.5 rounded bg-red-600 text-white font-bold cursor-pointer shrink-0'
+          : 'cam-tab px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0';
+      });
       renderWebcamMatrix();
     }
+
+    // ==================== LIVE NEWS BRIEF & BREAKING TICKER ====================
     function renderNewsBriefAndBreakingTicker() {
       const briefEl = document.getElementById('live-news-brief-list');
       const filtered = state.news.filter(n => state.selectedChannel === 'ALL' || n.channel === state.selectedChannel);
+
       document.getElementById('news-count-badge').textContent = `${filtered.length} ITEMS`;
+
       briefEl.innerHTML = filtered.map(item => `
-        <div onclick="state.map.setView([${item.lat}, ${item.lon}], 7, { animate: true });" class="p-2 rounded bg-hudBg hover:bg-hudPanelAlt border border-hudBorder/80 cursor-pointer transition">
-          <div class="flex items-center justify-between font-mono text-[10px] mb-0.5"><span class="text-hudCyan font-bold">[${item.channel}]</span><span class="text-gray-400">${item.time}</span></div>
+        <div onclick="state.map.setView([${item.lat}, ${item.lon}], 7, { animate: true });"
+          class="p-2 rounded bg-hudBg hover:bg-hudPanelAlt border border-hudBorder/80 cursor-pointer transition">
+          <div class="flex items-center justify-between font-mono text-[10px] mb-0.5">
+            <span class="text-hudCyan font-bold">[${item.channel}]</span>
+            <span class="text-gray-400">${item.time}</span>
+          </div>
           <div class="text-xs text-gray-100 leading-snug">${item.title}</div>
-        </div>`).join('');
-      const brk = state.news.filter(n => n.urgent || n.channel === 'YOSIN');
-      const src = brk.length ? brk : state.news;
-      document.getElementById('breaking-ticker-track').innerHTML = [...src, ...src].map(n => `<span class="whitespace-nowrap">■ ${n.title}</span>`).join('');
+        </div>
+      `).join('');
+
+      const breakingList = state.news.filter(n => n.urgent || n.channel === 'YOSIN');
+      const tickerSource = breakingList.length > 0 ? breakingList : state.news;
+      const doubled = [...tickerSource, ...tickerSource];
+      document.getElementById('breaking-ticker-track').innerHTML = doubled.map(n =>
+        `<span class="whitespace-nowrap">■ ${n.title}</span>`
+      ).join('');
     }
+
     function selectNewsChannel(ch) {
       state.selectedChannel = ch;
-      document.querySelectorAll('.news-ch-btn').forEach(b => { b.className = b.dataset.ch === ch ? 'news-ch-btn px-2 py-0.5 rounded bg-hudGreen text-black font-bold cursor-pointer shrink-0' : 'news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0'; });
+      document.querySelectorAll('.news-ch-btn').forEach(b => {
+        b.className = b.dataset.ch === ch
+          ? 'news-ch-btn px-2 py-0.5 rounded bg-hudGreen text-black font-bold cursor-pointer shrink-0'
+          : 'news-ch-btn px-2 py-0.5 rounded text-gray-400 hover:text-white cursor-pointer shrink-0';
+      });
       renderNewsBriefAndBreakingTicker();
     }
+
     function toggleTickerPause() {
       state.tickerPaused = !state.tickerPaused;
       document.querySelectorAll('.marquee-track').forEach(el => el.classList.toggle('paused', state.tickerPaused));
       document.getElementById('ticker-pause-btn').textContent = state.tickerPaused ? '▶' : '❚❚';
     }
-    function updateDashboardMetrics(airC, quakeC) {
-      const seaC = state.points.filter(p => p.layer === 'maritime').length;
-      document.getElementById('posture-air-count').textContent = airC;
-      document.getElementById('posture-sea-count').textContent = seaC;
-      document.getElementById('posture-quake-count').textContent = quakeC;
-      document.getElementById('telemetry-total-label').textContent = `${state.points.length} LIVE`;
-      document.getElementById('ai-world-brief-text').textContent = `يرصد مرصد رادار اليمن | YOSIN Ar الآن ${airC} رحلة جوية (ADS-B)، و${seaC} سفينة وممر ملاحي (AIS)، و${quakeC} نشاط زلزالي (USGS) مع تحديث تلقائي كل 60 ثانية.`;
+
+    // ==================== AI BRIEF & METRICS ====================
+    function updateDashboardMetrics(airCount, quakeCount) {
+      const seaCount = state.points.filter(p => p.layer === 'maritime').length;
+      document.getElementById('posture-air-count').textContent = airCount;
+      document.getElementById('posture-sea-count').textContent = seaCount;
+      document.getElementById('posture-quake-count').textContent = quakeCount;
+      document.getElementById('telemetry-total-label').textContent = `${state.points.length} LIVE SIGNALS`;
+
+      document.getElementById('ai-world-brief-text').textContent = state.lang === 'en'
+        ? `Yemen Radar | YOSIN Ar is currently tracking ${airCount} live flights, ${seaCount} maritime corridors & chokepoints (led by Bab el-Mandeb and the Red Sea), and ${quakeCount} USGS seismic events alongside live news and market feeds.`
+        : `يرصد مرصد رادار اليمن | YOSIN Ar عالمياً الآن ${airCount} رحلة جوية مباشرة، و${seaCount} قطاعاً وممراً ملاحياً نشطاً (يتصدرها مضيق باب المندب والبحر الأحمر)، و${quakeCount} نشاطاً زلزالياً مسجلاً من USGS مع مراقبة مستمرة لأخبار الملاحة وأسواق الطاقة والتنبؤ.`;
     }
-    function scrollToSection(id) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
-    function openHelpDeskModal() { const m = document.getElementById('help-desk-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
-    function closeHelpDeskModal() { const m = document.getElementById('help-desk-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
-    function openSearchModal() { const m = document.getElementById('search-modal'); m.classList.remove('hidden'); m.classList.add('flex'); document.getElementById('global-search-input').focus(); runGlobalSearch(''); }
-    function closeSearchModal() { const m = document.getElementById('search-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+
+    // ==================== MODALS & HELPERS ====================
+    function openHelpDeskModal() {
+      const m = document.getElementById('help-desk-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeHelpDeskModal() {
+      const m = document.getElementById('help-desk-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openSearchModal() {
+      const m = document.getElementById('search-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      const inp = document.getElementById('global-search-input');
+      inp.value = '';
+      inp.focus();
+      runGlobalSearch('');
+    }
+    function closeSearchModal() {
+      const m = document.getElementById('search-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
     function runGlobalSearch(q) {
+      const box = document.getElementById('global-search-results');
       const term = (q || '').trim().toLowerCase();
       const hits = state.points.filter(p => !term || `${p.title} ${p.desc} ${p.layer} ${p.source}`.toLowerCase().includes(term)).slice(0, 18);
-      document.getElementById('global-search-results').innerHTML = hits.length ? hits.map(pt => `<div onclick="state.map.setView([${pt.lat}, ${pt.lon}], 7); inspectPoint(state.points.find(x => x.id === '${pt.id}')); closeSearchModal();" class="p-2.5 hover:bg-hudPanelAlt cursor-pointer flex items-center justify-between gap-2"><div><div class="font-bold text-white">${pt.title}</div><div class="text-[11px] text-gray-400">${pt.desc}</div></div><span class="font-mono text-[10px] text-hudCyan shrink-0">${pt.lat.toFixed(2)}, ${pt.lon.toFixed(2)}</span></div>`).join('') : '<div class="p-4 text-center text-gray-500 font-mono text-[11px]">لا توجد نتائج مطابقة</div>';
+      if (!hits.length) {
+        box.innerHTML = '<div class="p-4 text-center text-gray-500 font-mono text-[11px]">لا توجد نتائج مطابقة</div>';
+        return;
+      }
+      box.innerHTML = hits.map(pt => `
+        <div onclick="state.map.setView([${pt.lat}, ${pt.lon}], 7); inspectPoint(state.points.find(x => x.id === '${pt.id}')); closeSearchModal();"
+          class="p-2.5 hover:bg-hudPanelAlt cursor-pointer flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white">${pt.title}</div>
+            <div class="text-[11px] text-gray-400">${pt.desc}</div>
+          </div>
+          <span class="font-mono text-[10px] text-hudCyan shrink-0">${pt.lat.toFixed(2)}, ${pt.lon.toFixed(2)}</span>
+        </div>
+      `).join('');
     }
+
     function openAlertsDrawer() {
       const m = document.getElementById('alerts-modal');
+      const list = document.getElementById('alerts-modal-list');
       const alerts = state.points.filter(p => p.severity === 'HIGH' || p.severity === 'ELEVATED');
-      document.getElementById('alerts-modal-list').innerHTML = alerts.map(a => `<div onclick="state.map.setView([${a.lat}, ${a.lon}], 7); inspectPoint(state.points.find(x => x.id === '${a.id}')); closeAlertsDrawer();" class="p-2.5 rounded bg-hudBg border border-hudBorder hover:border-amber-500/50 cursor-pointer"><div class="flex items-center justify-between font-mono text-[10px] mb-0.5"><span class="text-amber-400 font-bold">${a.layer.toUpperCase()} • ${a.severity}</span><span class="text-gray-500">${a.source}</span></div><div class="font-bold text-white">${a.title}</div><div class="text-[11px] text-gray-400 mt-0.5">${a.desc}</div></div>`).join('');
-      m.classList.remove('hidden'); m.classList.add('flex');
+      list.innerHTML = alerts.map(a => `
+        <div onclick="state.map.setView([${a.lat}, ${a.lon}], 7); inspectPoint(state.points.find(x => x.id === '${a.id}')); closeAlertsDrawer();"
+          class="p-2.5 rounded bg-hudBg border border-hudBorder hover:border-amber-500/50 cursor-pointer">
+          <div class="flex items-center justify-between font-mono text-[10px] mb-0.5">
+            <span class="text-amber-400 font-bold">${a.layer.toUpperCase()} • ${a.severity}</span>
+            <span class="text-gray-500">${a.source}</span>
+          </div>
+          <div class="font-bold text-white">${a.title}</div>
+          <div class="text-[11px] text-gray-400 mt-0.5">${a.desc}</div>
+        </div>
+      `).join('');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
     }
-    function closeAlertsDrawer() { const m = document.getElementById('alerts-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function closeAlertsDrawer() {
+      const m = document.getElementById('alerts-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
     function toggleFullscreenMap() {
       const sec = document.getElementById('map-section-wrapper');
-      if (!document.fullscreenElement) sec.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.().catch(() => {});
+      if (!document.fullscreenElement) sec.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
       setTimeout(() => state.map.invalidateSize(), 250);
     }
+
     function showToast(msg) {
       const el = document.getElementById('hud-toast');
-      el.textContent = msg; el.classList.remove('hidden');
-      clearTimeout(el._t); el._t = setTimeout(() => el.classList.add('hidden'), 3000);
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3000);
     }
+
     document.addEventListener('keydown', e => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearchModal(); }
-      if (e.key === 'Escape') { closeSearchModal(); closeAlertsDrawer(); closeHelpDeskModal(); closeAdminModal(); closeAiModal(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openSearchModal();
+      }
+      if (e.key === 'Escape') {
+        closeSearchModal();
+        closeAlertsDrawer();
+        closeHelpDeskModal();
+      }
     });
   </script>
 </body>
