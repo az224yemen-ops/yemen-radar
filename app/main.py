@@ -1405,7 +1405,7 @@ def utc_stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 @app.post("/api/ingest/gdelt")
-async def ingest(s: Session = Depends(get_db), u=Depends(admin)):
+async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     global GDELT_LAST_REQUEST
     now = time.time()
     if now - GDELT_LAST_REQUEST < 60:
