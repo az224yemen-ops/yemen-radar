@@ -1,1 +1,0 @@
-# Yemen Radar application package
