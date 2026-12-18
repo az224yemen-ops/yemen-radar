@@ -1151,10 +1151,16 @@ async function loadEvents(){
       }));
     }
   } catch (e) {}
-  // merge: events with coords, else geo features
-  const withCoords = S.events.filter(e => e.latitude && e.longitude && !isNaN(parseFloat(e.latitude))).map(e => Object.assign({}, e, { _lat: parseFloat(e.latitude), _lng: parseFloat(e.longitude) }));
+  // Accept only finite geographic coordinates; reject blank, malformed, or out-of-range values.
+  const withCoords = S.events.map(e => {
+    const lat = String(e.latitude ?? '').trim(), lng = String(e.longitude ?? '').trim();
+    if (!lat || !lng) return null;
+    const y = Number(lat), x = Number(lng);
+    if (!Number.isFinite(y) || !Number.isFinite(x) || y < -90 || y > 90 || x < -180 || x > 180) return null;
+    return Object.assign({}, e, { _lat:y, _lng:x });
+  }).filter(Boolean);
   const seenTitles = new Set(withCoords.map(e => e.title));
-  const extra = S.geo.filter(g => g._lat != null && !seenTitles.has(g.title));
+  const extra = S.geo.filter(g => Number.isFinite(g._lat) && Number.isFinite(g._lng) && !seenTitles.has(g.title));
   S.mapEvents = withCoords.concat(extra);
   renderEvents(); renderFeed(); renderTicker(); renderKpis(); renderLaunchPane();
 }
