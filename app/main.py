@@ -56,6 +56,7 @@ class Event(Base):
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
     publisher_url = Column(Text, default=""); ingestion_source = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
+    source_updated_at = Column(String(80), default=""); published_date_basis = Column(String(30), default="published")
     confidence = Column(String(40), default="غير محدد")
     status = Column(String(60), default="قيد المراجعة")
     workflow_status = Column(String(40), default="review")
@@ -198,6 +199,8 @@ with engine.begin() as conn:
     cols = {col['name'] for col in inspect(engine).get_columns('events')}
     additive_columns = {
         "event_at": "VARCHAR(80) DEFAULT ''",
+        "source_updated_at": "VARCHAR(80) DEFAULT ''",
+        "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
         "ingested_at": "VARCHAR(80) DEFAULT ''",
         "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
         "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
@@ -269,7 +272,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","source_updated_at","published_date_basis","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -489,7 +492,7 @@ def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
              "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
              "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
-             "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
+             "published_at": x.published_at, "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
              "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
 
@@ -2248,14 +2251,25 @@ def parse_news_datetime(value):
         return None
 
 
+def extract_news_dates(entry):
+    # Keep publisher publication and update timestamps separate.
+    published = None
+    for key in ("published_parsed", "published", "created_parsed", "created", "date_parsed", "date"):
+        published = parse_news_datetime(entry.get(key))
+        if published:
+            break
+    updated = None
+    for key in ("updated_parsed", "updated"):
+        updated = parse_news_datetime(entry.get(key))
+        if updated:
+            break
+    return published, updated
+
+
 def extract_news_datetime(entry):
-    # Try every common RSS/Atom date field; one malformed field must not hide another valid one.
-    for key in ("published_parsed", "updated_parsed", "created_parsed", "date_parsed",
-                "published", "updated", "created", "date"):
-        parsed = parse_news_datetime(entry.get(key))
-        if parsed:
-            return parsed
-    return None
+    # Compatibility helper: publication time first, update time only as fallback.
+    published, updated = extract_news_dates(entry)
+    return published or updated
 
 
 def news_age_minutes(published, now=None):
@@ -2514,17 +2528,19 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                 for a in feed.entries:
                     stats["scanned"] += 1
                     source_stat["scanned"] += 1
-                    entry_date = extract_news_datetime(a)
-                    if entry_date and (source_stat["newest_published"] is None or entry_date > parse_news_datetime(source_stat["newest_published"])):
-                        source_stat["newest_published"] = entry_date.isoformat()
-                        source_stat["newest_age_minutes"] = round(news_age_minutes(entry_date), 1)
+                    source_published_dt, source_updated_dt = extract_news_dates(a)
+                    effective_date = source_published_dt or source_updated_dt
+                    if effective_date and (source_stat["newest_published"] is None or effective_date > parse_news_datetime(source_stat["newest_published"])):
+                        source_stat["newest_published"] = effective_date.isoformat()
+                        source_stat["newest_age_minutes"] = round(news_age_minutes(effective_date), 1)
                     url = a.get("link", "")
                     title = clean_html(a.get("title", "")).strip()
-                    published = a.get("published") or a.get("updated") or a.get("created") or a.get("date") or ""
+                    published = source_published_dt.isoformat() if source_published_dt else (source_updated_dt.isoformat() if source_updated_dt else "")
+                    date_basis = "published" if source_published_dt else ("updated_fallback" if source_updated_dt else "unknown")
                     if not url or not title:
                         stats["missing_date_or_link"] += 1
                         continue
-                    published_dt = extract_news_datetime(a)
+                    published_dt = effective_date
                     age_minutes = news_age_minutes(published_dt)
                     if published_dt is None:
                         stats["missing_date"] += 1
@@ -2558,8 +2574,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=original_source_name,
                                 publisher_url=original_source_url, ingestion_source=source_name,
-                                published_at=published_dt.isoformat(),
-                                event_at="", ingested_at=utc_stamp(),
+                                published_at=published_dt.isoformat(), source_updated_at=source_updated_dt.isoformat() if source_updated_dt else "",
+                                published_date_basis=date_basis, event_at="", ingested_at=utc_stamp(),
                                 confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
                                 status="قيد المراجعة", workflow_status="review",
                                 ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
