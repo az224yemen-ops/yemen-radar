@@ -2368,7 +2368,7 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
             r.raise_for_status(); data = r.json()
     except Exception as e:
         print("GDELT ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة GDELT")
-    n = 0
+    n = 0; duplicates = 0
     for a in data.get("articles", []):
         url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
         published = a.get("seendate", "")
@@ -2376,7 +2376,9 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         if not is_yemen_regionally_relevant(title): continue
         source_name = a.get("domain","GDELT")
         if source_is_blocked(s, url, source_name, a.get("domain","")): continue
-        if find_duplicate_event(s, title, url, ""): continue
+        if find_duplicate_event(s, title, url, ""):
+            duplicates += 1
+            continue
         coords = detect_city(title)
         official = is_official_source(url)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
@@ -2388,8 +2390,8 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
                     status="قيد المراجعة", workflow_status="review",
                     ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
         n += 1
-    s.commit(); log(s, "استيراد GDELT", str(n))
-    return {"added": n}
+    s.commit(); log(s, "استيراد GDELT", f"أضيف {n}؛ منع تكرار {duplicates}")
+    return {"added": n, "duplicates_skipped": duplicates}
 
 @app.post("/api/ingest/rss")
 async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
@@ -2402,7 +2404,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
-    added = 0; errors = []
+    added = 0; duplicates = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         for source_name, feed_url in feeds:
             try:
@@ -2426,6 +2428,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
+                        duplicates += 1
                         continue
                     coords = detect_city(title + " " + summary)
                     official = is_official_source(url)
@@ -2443,8 +2446,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
-    s.commit(); log(s, "استيراد RSS", str(added))
-    return {"added": added, "failed_sources": errors}
+    s.commit(); log(s, "استيراد RSS", f"أضيف {added}؛ منع تكرار {duplicates}")
+    return {"added": added, "duplicates_skipped": duplicates, "failed_sources": errors}
 
 @app.post("/api/ingest/usgs")
 async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
