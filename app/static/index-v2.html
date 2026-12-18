@@ -1433,6 +1433,20 @@ async function loadBreakingTicker(){
     if(host) host.innerHTML = '<span>تعذر تحديث شريط الأخبار العاجلة</span>';
   }
 }
+async function applyTickerSettings(){
+  try{
+    const cfg=await fetch('/api/ticker/settings',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});
+    const rows=[['breaking','ticker-breaking'],['energy','ticker-energy'],['prediction','ticker-prediction']];
+    rows.forEach(([key,cls])=>{
+      const el=document.querySelector('.'+cls);if(!el)return;
+      const row=cfg[key]||{enabled:true,speed_seconds:150};
+      el.hidden=!row.enabled;
+      const track=el.querySelector('.ticker-track');
+      if(track)track.style.animationDuration=Math.max(60,Math.min(300,Number(row.speed_seconds)||150))+'s';
+    });
+    document.querySelectorAll('.ticker-stack .ticker[hidden]').forEach(el=>el.style.display='none');
+  }catch(_){}
+}
 async function loadMarketTickers(){
   const setTrack = (id, rows, empty) => {
     const host = document.getElementById(id); if (!host) return;
@@ -1889,7 +1903,7 @@ async function boot(){
 
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
-  await Promise.all([loadBreakingTicker(), loadMarketTickers()]);
+  await Promise.all([loadBreakingTicker(), loadMarketTickers(), applyTickerSettings()]);
   await loadMarketTickers();
   loadSats();
   // Existing database records are baseline context, not newly detected alerts.
@@ -1904,6 +1918,7 @@ async function boot(){
   setInterval(loadEvents, 30000);
   setInterval(loadBreakingTicker, 15000);
   setInterval(loadMarketTickers, 60000);
+  setInterval(applyTickerSettings, 60000);
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
   setInterval(loadHealth, 60000);
