@@ -122,7 +122,7 @@ function eventCard(e){
 const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets")loadMarketTicker();if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -255,6 +255,28 @@ if(marketForm)marketForm.onsubmit=async e=>{
  try{await api("/api/admin/ticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});e.target.reset();toast("تم نشر تحديث السوق");loadMarketTicker();}
  catch(err){toast(err.message||"تعذر نشر التحديث");}
 };
+async function loadTickerSettings(){
+ const cfg=await api("/api/admin/ticker/settings");
+ for(const [key,prefix] of [["breaking","tickBreaking"],["energy","tickEnergy"],["prediction","tickPrediction"]]){
+  const row=cfg[key]||{};
+  const enabled=$("#"+prefix+"Enabled"),speed=$("#"+prefix+"Speed");
+  if(enabled)enabled.checked=!!row.enabled;
+  if(speed)speed.value=row.speed_seconds||150;
+ }
+}
+$("#saveTickerSettings")?.addEventListener("click",async()=>{
+ const payload={
+  breaking:{enabled:$("#tickBreakingEnabled").checked,speed_seconds:Number($("#tickBreakingSpeed").value)},
+  energy:{enabled:$("#tickEnergyEnabled").checked,speed_seconds:Number($("#tickEnergySpeed").value)},
+  prediction:{enabled:$("#tickPredictionEnabled").checked,speed_seconds:Number($("#tickPredictionSpeed").value)}
+ };
+ const status=$("#tickerSettingsStatus");if(status)status.textContent="جارٍ الحفظ…";
+ try{
+  await api("/api/admin/ticker/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  if(status)status.textContent="تم حفظ الإعدادات.";
+  toast("تم حفظ إعدادات الأشرطة");
+ }catch(e){if(status)status.textContent=e.message;toast(e.message||"تعذر حفظ الإعدادات");}
+});
 async function loadMarketTicker(){
  const rows=await api("/api/admin/ticker");
  const host=$("#marketTickerList");if(!host)return;
