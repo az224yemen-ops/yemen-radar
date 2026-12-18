@@ -1757,12 +1757,12 @@ function openDetail(id){
       <div><span>${esc(t('time'))}</span><b>${fmtDT(e.published_at || e.event_at)}</b></div>
       <div><span>${esc(t('confidence'))}</span><b>${esc(e.confidence || '—')}</b></div>
       <div><span>${esc(t('region'))}</span><b>${esc(e.location || '—')}</b></div>
-      <div><span>COORD</span><b>${lat && lng ? lat.toFixed(3) + ', ' + lng.toFixed(3) : t('noGeo')}</b></div>
+      <div><span>COORD</span><b>${Number.isFinite(lat) && Number.isFinite(lng) ? lat.toFixed(6) + ', ' + lng.toFixed(6) : t('noGeo')}</b></div>
     </div>
     <div class="detail-body">${esc(e.summary || '')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
       ${e.source_url && /^https?:\/\//i.test(e.source_url) ? `<a class="btn" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${esc(t('detailOpen'))} ↗</a>` : ''}
-      ${lat && lng ? `<button class="btn" id="focusBtn">${esc(t('detailFocus'))}</button>` : ''}
+      ${Number.isFinite(lat) && Number.isFinite(lng) ? `<button class="btn" id="focusBtn">${esc(t('detailFocus'))}</button>` : ''}
       <button class="btn" id="copyBtn">${esc(t('detailCopy'))}</button>
     </div>`;
   $('#detailModal').classList.add('on');
