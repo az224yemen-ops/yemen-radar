@@ -54,6 +54,7 @@ class Event(Base):
     category = Column(String(80), default="عام"); country = Column(String(120), default="")
     location = Column(String(250), default=""); latitude = Column(String(40), default=""); longitude = Column(String(40), default="")
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
+    publisher_url = Column(Text, default=""); ingestion_source = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
     confidence = Column(String(40), default="غير محدد")
     status = Column(String(60), default="قيد المراجعة")
@@ -190,6 +191,8 @@ with engine.begin() as conn:
         "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
         "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
         "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
+        "publisher_url": "TEXT DEFAULT ''",
+        "ingestion_source": "VARCHAR(250) DEFAULT ''",
         "ticker_published_at": "VARCHAR(80) DEFAULT ''",
         "review_notes": "TEXT DEFAULT ''",
         "reviewed_by": "VARCHAR(120) DEFAULT ''",
@@ -242,7 +245,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -460,6 +463,7 @@ def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
     return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
+             "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
              "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
              "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
@@ -520,7 +524,7 @@ def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
         seen.append(key)
         result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
-            "source_name": x.source_name, "source_url": x.source_url, "published_at": x.published_at,
+            "source_name": x.source_name, "source_url": x.source_url, "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source, "published_at": x.published_at,
             "event_at": x.event_at, "ingested_at": x.ingested_at, "last_updated_at": x.ingested_at or x.ticker_published_at,
             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
             "workflow_status": x.workflow_status, "has_coordinates": valid_event_coordinates(x)})
@@ -1618,7 +1622,7 @@ def list_source_blocks(s: Session = Depends(get_db), u=Depends(admin)):
 def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_db), u=Depends(admin)):
     x = s.get(Event, event_id)
     if not x: raise HTTPException(404, "الخبر غير موجود")
-    domain = source_domain(x.source_url)
+    domain = source_domain(x.publisher_url or x.source_url)
     name = (x.source_name or "").strip()
     # A feed aggregator is not the publisher: never block its shared domain
     # when the editorial action targets one publisher carried by that aggregator.
@@ -1636,7 +1640,7 @@ def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_d
     if purge:
         rows = s.scalars(select(Event)).all()
         for row in rows:
-            row_domain = source_domain(row.source_url)
+            row_domain = source_domain(row.publisher_url or row.source_url)
             row_name = normalized_source_name(row.source_name)
             if (domain and row_domain and (row_domain == domain or row_domain.endswith("." + domain))) or (name and row_name == normalized_source_name(name)):
                 s.delete(row); removed += 1
@@ -2380,7 +2384,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         continue
                     source_info = a.get("source", {}) or {}
                     original_source_name = source_info.get("title") or source_name
-                    original_source_url = source_info.get("href") or url
+                    original_source_url = source_info.get("href") or ""
                     if source_is_blocked(s, original_source_url, original_source_name):
                         continue
                     duplicate = find_duplicate_event(s, title, url)
@@ -2395,6 +2399,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=original_source_name,
+                                publisher_url=original_source_url, ingestion_source=source_name,
                                 published_at=(parse_news_datetime(published_struct or published).isoformat() if parse_news_datetime(published_struct or published) else published),
                                 event_at="", ingested_at=utc_stamp(),
                                 confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
