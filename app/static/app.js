@@ -245,7 +245,16 @@ async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sourc
 window.toggleMonitorSource=async(id,active)=>{await api("/api/admin/monitor-sources/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active})});loadMonitorSources()};
 window.deleteMonitorSource=async id=>{if(confirm("حذف هذا المصدر نهائياً؟")){await api("/api/admin/monitor-sources/"+id,{method:"DELETE"});loadMonitorSources()}};
 $("#sourceForm").onsubmit=async e=>{e.preventDefault();await api("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadSources();dashboard();toast("أُضيف المصدر")};
-async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("")}
+async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("");await loadSourceBlocks()}
+async function loadSourceBlocks(){
+ const host=$("#sourceBlockList");if(!host)return;
+ const rows=await api("/api/admin/source-blocks");
+ host.innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.source_name||x.domain||"مصدر غير مسمى")}</b><p>${esc(x.domain||"لا يوجد نطاق محدد")} · ${esc(x.reason||"بلا سبب مسجل")}</p><small>حظر بواسطة: ${esc(x.created_by||"الأدمن")} · ${esc(x.created_at||"")}</small></div><button class="muted" onclick="unblockNewsSource(${x.id})">رفع الحظر</button></article>`).join("")||"<p>لا توجد مصادر محظورة.</p>";
+}
+window.unblockNewsSource=async id=>{
+ if(!confirm("رفع الحظر عن هذا المصدر؟ قد تعود أخباره للظهور عند الاستيراد التالي."))return;
+ try{await api("/api/admin/source-blocks/"+id,{method:"DELETE"});toast("تم رفع الحظر");await loadSourceBlocks();}catch(e){toast(e.message||"تعذر رفع الحظر");}
+};
 window.removeSource=async id=>{if(confirm("حذف المصدر؟")){await api("/api/sources/"+id,{method:"DELETE"});loadSources();dashboard()}};
 $("#alertForm").onsubmit=async e=>{e.preventDefault();await api("/api/alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadAlerts();dashboard();toast("تم إنشاء التنبيه")};
 async function loadAlerts(){let a=await api("/api/alerts");$("#alertList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.title)}</b><p>${esc(x.details)}</p><span class="tag">${esc(x.severity)} · ${x.acknowledged?"مغلق":"مفتوح"}</span></div>${x.acknowledged?"":`<button onclick="ackAlert(${x.id})">تأكيد الاطلاع</button>`}</article>`).join("")}
@@ -279,18 +288,33 @@ async function loadWorkflow(){
  $("#workflowList").innerHTML=rows.map(x=>{
   const state={review:"بانتظار المراجعة",approved:"مقبول تحريرياً",rejected:"مستبعد",hold:"موقوف"}[x.workflow_status]||"غير محدد";
   const ticker=x.ticker_status==="preliminary"?"رصد أولي":x.ticker_status==="published"?"منشور":"غير منشور";
-  const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر الأصلي ↗</a>':"لا يوجد رابط مصدر";
-  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>'+esc(x.source_name||"مصدر غير محدد")+' · '+esc(x.published_at||"وقت النشر غير متاح")+'</small><p>'+source+'</p><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير محدد")+'</small><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button></div></article>';
+  const selected=Array.isArray(x.ticker_channels)?x.ticker_channels:["breaking"];
+  const channelChecks=[["breaking","عاجل · تطورات فورية"],["field","رصد ميداني · الخريطة"],["political_economic","متابعة سياسية واقتصادية"]].map(([key,label])=>'<label style="display:inline-flex;gap:6px;margin:5px 10px 5px 0"><input type="checkbox" id="wf-channel-'+x.id+'-'+key+'" '+(selected.includes(key)?"checked":"")+' '+(key==="field"&&!(Number(x.latitude)>=-90&&Number(x.latitude)<=90&&Number(x.longitude)>=-180&&Number(x.longitude)<=180)?"title=\"يتطلب إحداثيات صحيحة\"":"")+'>'+label+'</label>').join("");
+  const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح رابط الوصول ↗</a>':"لا يوجد رابط وصول";
+  const publisher=x.publisher_url&&/^https?:\/\//i.test(x.publisher_url)?'<a href="'+esc(x.publisher_url)+'" target="_blank" rel="noopener noreferrer">موقع الناشر ↗</a>':"رابط الناشر الأصلي غير متاح";
+  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>الناشر الأصلي: '+esc(x.source_name||"غير محدد")+'</small><p>'+publisher+'</p><small>بوابة وصول الخبر: '+esc(x.ingestion_source||"غير محددة")+'</small><p>'+source+'</p><small>وقت النشر: '+esc(x.published_at||"غير متاح")+'</small><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير متحقق")+'</small><label>قنوات النشر — اختر شريطاً أو أكثر</label><div>'+channelChecks+'</div><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button><button class="muted" onclick="deleteWorkflowEvent('+x.id+')">حذف الخبر</button><button class="danger" onclick="blockWorkflowSource('+x.id+')">حظر المصدر وحذف أخباره</button></div></article>';
  }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
 }
 window.reviewWorkflow=async(id,decision)=>{
  const notes=$("#wf-note-"+id)?.value||"";
+ const channels=["breaking","field","political_economic"].filter(key=>$("#wf-channel-"+id+"-"+key)?.checked);
  const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
  if(!confirm("تأكيد قرار: "+labels[decision]+"؟"))return;
- try{await api("/api/admin/events/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,notes})});toast("تم تسجيل القرار");await loadWorkflow();}
+ try{await api("/api/admin/events/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,notes,channels})});toast("تم تسجيل القرار");await loadWorkflow();}
  catch(e){toast(e.message||"تعذر تنفيذ القرار");}
 };
 $("#refreshWorkflow")?.addEventListener("click",()=>loadWorkflow().catch(e=>toast(e.message)));
+window.deleteWorkflowEvent=async id=>{
+ if(!confirm("تأكيد حذف هذا الخبر نهائياً من قاعدة بيانات المنصة؟"))return;
+ try{await api("/api/events/"+id,{method:"DELETE"});toast("تم حذف الخبر");await loadWorkflow();await dashboard();}catch(e){toast(e.message||"تعذر حذف الخبر");}
+};
+window.blockWorkflowSource=async id=>{
+ const reason=prompt("سبب حظر المصدر؟ سيتم منع جلبه مستقبلاً وحذف الأخبار الموجودة منه.");
+ if(reason===null)return;
+ if(!confirm("تأكيد حظر المصدر وحذف أخباره الحالية؟"))return;
+ try{const result=await api("/api/admin/source-blocks/from-event/"+id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason,remove_existing:true})});toast("تم حظر المصدر وحذف "+result.removed_events+" خبر");await loadWorkflow();await dashboard();if(typeof loadSourceBlocks==="function")await loadSourceBlocks();}catch(e){toast(e.message||"تعذر حظر المصدر");}
+};
+
 
 const marketForm=$("#marketTickerForm");
 if(marketForm)marketForm.onsubmit=async e=>{
@@ -302,7 +326,7 @@ if(marketForm)marketForm.onsubmit=async e=>{
 };
 async function loadTickerSettings(){
  const cfg=await api("/api/admin/ticker/settings");
- for(const [key,prefix] of [["breaking","tickBreaking"],["energy","tickEnergy"],["prediction","tickPrediction"]]){
+ for(const [key,prefix] of [["breaking","tickBreaking"],["field","tickField"],["political_economic","tickPolitical"]]){
   const row=cfg[key]||{};
   const enabled=$("#"+prefix+"Enabled"),speed=$("#"+prefix+"Speed");
   if(enabled)enabled.checked=!!row.enabled;
@@ -312,8 +336,8 @@ async function loadTickerSettings(){
 $("#saveTickerSettings")?.addEventListener("click",async()=>{
  const payload={
   breaking:{enabled:$("#tickBreakingEnabled").checked,speed_seconds:Number($("#tickBreakingSpeed").value)},
-  energy:{enabled:$("#tickEnergyEnabled").checked,speed_seconds:Number($("#tickEnergySpeed").value)},
-  prediction:{enabled:$("#tickPredictionEnabled").checked,speed_seconds:Number($("#tickPredictionSpeed").value)}
+  field:{enabled:$("#tickFieldEnabled").checked,speed_seconds:Number($("#tickFieldSpeed").value)},
+  political_economic:{enabled:$("#tickPoliticalEnabled").checked,speed_seconds:Number($("#tickPoliticalSpeed").value)}
  };
  const status=$("#tickerSettingsStatus");if(status)status.textContent="جارٍ الحفظ…";
  try{
