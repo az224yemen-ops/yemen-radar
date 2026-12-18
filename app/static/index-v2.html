@@ -1418,7 +1418,9 @@ function renderTicker(){
     const source = e.source_url && /^https?:\/\//i.test(e.source_url)
       ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
       : '';
-    return `<span class="breaking-ticker-item" data-event-id="${esc(e.id)}" title="عرض الحدث على الخريطة"><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · ${source}</span>`;
+    const published = e.published_at ? new Date(e.published_at).toLocaleString('ar-YE', {dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}) : 'وقت النشر غير متاح';
+    const updated = e.last_updated_at ? new Date(e.last_updated_at).toLocaleString('ar-YE', {dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}) : 'غير متاح';
+    return `<span class="breaking-ticker-item" data-event-id="${esc(e.id)}" title="عرض الحدث على الخريطة"><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · <small>نشر: ${esc(published)} | آخر رصد: ${esc(updated)}</small> · ${source}</span>`;
   }).join('');
   host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة مفرج عنها للنشر حالياً</span>';
   host.onclick = ev => {
