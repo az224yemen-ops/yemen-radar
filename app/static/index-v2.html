@@ -775,7 +775,15 @@ function renderEvents(){
   if (!clusterEvents) return;
   clusterEvents.clearLayers();
   const featuredIds = new Set((BREAKING_TICKER_ROWS || []).map(x => String(x.id)));
-  const list = filteredEvents().filter(e => e._lat != null && e._lng != null);
+  const baseList = filteredEvents();
+  const byId = new Map(baseList.map(e => [String(e.id), e]));
+  (S.events || []).filter(e => featuredIds.has(String(e.id))).forEach(e => {
+    const lat = Number(e.latitude), lng = Number(e.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      byId.set(String(e.id), Object.assign({}, e, {_lat:lat, _lng:lng}));
+    }
+  });
+  const list = Array.from(byId.values()).filter(e => e._lat != null && e._lng != null);
   const markers = list.map(e => {
     const featured = featuredIds.has(String(e.id)) && ['preliminary','published'].includes(e.ticker_status);
     const m = L.marker([e._lat, e._lng], { icon: eventIcon(e.category, featured), zIndexOffset: featured ? 1200 : 0 });
