@@ -316,6 +316,14 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 .fab.hide{display:none!important}
 
 </style>
+<style>
+.ais-coverage-box{border:1px solid var(--line2);border-radius:10px;padding:12px;margin:10px 0 14px;background:rgba(8,20,30,.72)}
+.ais-field{display:flex;flex-direction:column;gap:6px;margin:9px 0;color:var(--muted);font-size:12px}
+.ais-select{width:100%;background:var(--panel3);color:var(--txt);border:1px solid var(--line2);border-radius:7px;padding:10px;font:inherit}
+.ais-check{display:flex;align-items:center;gap:8px;margin:9px 0;color:var(--txt);font-size:12px}
+.ais-check input{accent-color:#22d3ee;width:15px;height:15px}
+#aisCoverageStatus{margin-top:9px;color:#9fe9f7}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -1310,7 +1318,7 @@ function toggleLayer(k){
   if (k === 'eonet' && S.layers.eonet) renderEonet();
   if (k === 'cameras' && S.layers.cameras) renderCameras();
   if (k === 'aircraft' || k === 'uav') { renderAircraft(); }
-  if (k === 'ships') renderShips();
+  if (k === 'ships') { if (S.aisCoverageMode === 'global') renderGlobalAisLayers(false); else renderShips(); }
   if (k === 'events') renderEvents();
   if (k === 'quakes') renderQuakes();
   renderRail(); renderLayersPane();
@@ -1400,8 +1408,32 @@ function renderPanes(){
       <div id="osintList"></div>
     </section>
 
-    <section class="pane ${S.tab === 'sources' ? 'on' : ''}" data-pane="sources">
+        <section class="pane ${S.tab === 'sources' ? 'on' : ''}" data-pane="sources">
       <div class="pane-h"><h3>${esc(t('sourcesTitle'))}</h3><span class="meta" id="srcMeta"></span></div>
+      <div class="ais-coverage-box">
+        <div class="pane-h"><h3>نطاق تغطية الملاحة AIS</h3><span class="meta">Open Waters</span></div>
+        <label class="ais-field">نطاق التغطية
+          <select id="aisCoverageMode" class="ais-select">
+            <option value="global">تغطية عالمية</option>
+            <option value="regional">خيارات أخرى · تغطية إقليمية</option>
+          </select>
+        </label>
+        <label id="aisRegionWrap" class="ais-field">اختر المنطقة
+          <select id="aisRegionSelect" class="ais-select">
+            <option value="red_sea">البحر الأحمر</option>
+            <option value="bab_mandeb">باب المندب</option>
+            <option value="gulf_aden">خليج عدن</option>
+            <option value="arabian_sea">بحر العرب</option>
+            <option value="oman_gulf">خليج عُمان</option>
+          </select>
+        </label>
+        <div id="aisGlobalLayers">
+          <label class="ais-check"><input type="checkbox" id="aisGlobalVessels" checked> مواقع السفن على الخريطة العالمية</label>
+          <label class="ais-check"><input type="checkbox" id="aisGlobalCoverage" checked> بصمة استقبال الشبكة (آخر 7 أيام مكتملة)</label>
+        </div>
+        <div class="note" id="aisCoverageStatus">تُحمّل بيانات التغطية حسب النطاق المختار.</div>
+        <div class="note">بصمة الاستقبال تاريخية لآخر 7 أيام مكتملة، وطبقة السفن تعرض التقارير المتاحة لدى المزود؛ لا تعني رصد كل سفينة أو استقبالاً فضائياً شاملاً.</div>
+      </div>
       <div id="srcList"></div>
       <div class="pane-h" style="margin-top:12px"><h3>${esc(t('layers'))}</h3></div>
       <div id="srcMonitor"></div>
@@ -1443,6 +1475,11 @@ function renderPanes(){
   $('#simClear').onclick = clearSim;
   $('#simLayerBtn').onclick = () => toggleLayer('launch');
   renderCatChips(); renderFeed(); renderLaunchPane(); renderSources(); renderCyber(); renderBroadcasts(); renderFx(); renderLayersPane();
+  renderAisCoverageControls();
+  $('#aisCoverageMode').onchange = e => setAisCoverageMode(e.target.value);
+  $('#aisRegionSelect').onchange = e => setAisRegion(e.target.value);
+  $('#aisGlobalVessels').onchange = e => { S.aisGlobalVesselsVisible=e.target.checked; renderGlobalAisLayers(false); };
+  $('#aisGlobalCoverage').onchange = e => { S.aisCoverageVisible=e.target.checked; renderGlobalAisLayers(false); };
 }
 function renderCatChips(){
   const cats = ['all','security','politics','economy','humanitarian','news','earthquake'];
