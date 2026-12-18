@@ -84,7 +84,7 @@ a{color:var(--cyan);text-decoration:none}
 .ticker-energy .ticker-label i{background:var(--amber);box-shadow:0 0 8px var(--amber)}
 .ticker-prediction .ticker-label{color:#c4a7ff;background:linear-gradient(90deg,rgba(139,92,246,.2),transparent)}
 .ticker-prediction .ticker-label i{background:var(--violet);box-shadow:0 0 8px var(--violet)}
-.ticker-stack .ticker-track{font-size:11px;animation-duration:95s}
+.ticker-stack .ticker-track{font-size:11px;animation-duration:150s}
 .ticker-track span{display:inline-flex;align-items:center;gap:5px}
 .ticker-track a{color:var(--cyan);font-size:10px}
 .ticker-stack .ticker-breaking .ticker-label{color:#ffb1b1}
@@ -760,12 +760,13 @@ function dotIcon(color, glyph, size){
     html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${color}22;border:1.5px solid ${color};display:grid;place-items:center;font-size:${s*0.5}px;line-height:1;box-shadow:0 0 10px ${color}66;color:${color}">${glyph || ''}</div>`
   });
 }
-function eventIcon(cat){
-  const c = catColor(cat), s = 20;
+function eventIcon(cat, featured=false){
+  const c = featured ? '#ff304f' : catColor(cat), s = featured ? 34 : 20;
+  const glyph = featured ? '!' : '';
   return L.divIcon({
-    className:'', iconSize:[s,s], iconAnchor:[s/2,s/2],
-    html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c}26;border:1.5px solid ${c};box-shadow:0 0 10px ${c}80;display:grid;place-items:center">
-      <span style="width:6px;height:6px;border-radius:50%;background:${c};display:block"></span></div>`
+    className: featured ? 'yr-featured-event-icon' : '', iconSize:[s,s], iconAnchor:[s/2,s/2],
+    html:`<div style="width:${s}px;height:${s}px;border-radius:50%;background:${c}${featured?'30':'26'};border:${featured?3:1.5}px solid ${c};box-shadow:0 0 ${featured?20:10}px ${c}cc;display:grid;place-items:center;position:relative">
+      <span style="font-size:${featured?20:6}px;font-weight:900;color:#fff;line-height:1">${glyph || '<i style="width:6px;height:6px;border-radius:50%;background:'+c+';display:block"></i>'}</span></div>`
   });
 }
 
@@ -773,22 +774,32 @@ function eventIcon(cat){
 function renderEvents(){
   if (!clusterEvents) return;
   clusterEvents.clearLayers();
-  const list = filteredEvents().filter(e => e._lat != null);
+  const featuredIds = new Set((BREAKING_TICKER_ROWS || []).map(x => String(x.id)));
+  const list = filteredEvents().filter(e => e._lat != null && e._lng != null);
   const markers = list.map(e => {
-    const m = L.marker([e._lat, e._lng], { icon: eventIcon(e.category) });
-    m.bindPopup(eventPopup(e), { maxWidth:320 });
-    m.on('click', () => {});
+    const featured = featuredIds.has(String(e.id)) && ['preliminary','published'].includes(e.ticker_status);
+    const m = L.marker([e._lat, e._lng], { icon: eventIcon(e.category, featured), zIndexOffset: featured ? 1200 : 0 });
+    m.bindPopup(eventPopup(e), { maxWidth:360, autoPan:true });
+    if (featured) m.bindTooltip('عاجل · '+(e.ticker_status==='preliminary'?'رصد أولي':'مراجع'), {direction:'top',offset:[0,-16]});
     return m;
   });
   clusterEvents.addLayers(markers);
   updateCounts();
 }
 function eventPopup(e){
+  const lat = Number(e.latitude ?? e._lat), lng = Number(e.longitude ?? e._lng);
+  const coords = Number.isFinite(lat) && Number.isFinite(lng)
+    ? lat.toFixed(6)+' , '+lng.toFixed(6) : 'غير متوفرة — الموقع غير محدد بدقة';
+  const editorial = e.ticker_status==='preliminary' ? 'رصد أولي · قيد التحقق' : e.ticker_status==='published' ? 'مراجع تحريرياً' : 'غير منشور على العاجل';
   return `<div class="pop-t">${esc(e.title || '—')}</div>
-    <div class="pop-m"><span style="color:${catColor(e.category)}">${esc(catLabel(e.category))}</span>
-    <span>${esc(e.source_name || '')}</span><span>${ago(e.published_at || e.event_at)}</span></div>
-    <div class="pop-s">${esc((e.summary || '').slice(0, 240))}</div>
-    ${e.source_url ? `<a class="pop-a" href="${esc(e.source_url)}" target="_blank" rel="noopener">${t('detailOpen')} ↗</a>` : ''}`;
+    <div class="pop-m"><span style="color:${e.ticker_status==='preliminary'||e.ticker_status==='published'?'#ff304f':catColor(e.category)}">${esc(catLabel(e.category))}</span>
+    <span>${esc(e.source_name || 'مصدر غير محدد')}</span><span>${ago(e.published_at || e.event_at)}</span></div>
+    <div class="pop-s">${esc((e.summary || 'لا يوجد ملخص متاح').slice(0, 900))}</div>
+    <div class="pop-s"><b>حالة التحرير:</b> ${esc(editorial)}</div>
+    <div class="pop-s"><b>الموقع:</b> ${esc(e.location || e.country || 'غير محدد')}</div>
+    <div class="pop-s"><b>الإحداثيات:</b> <code>${esc(coords)}</code></div>
+    <div class="pop-s"><b>الثقة:</b> ${esc(e.confidence || 'غير محددة')} · <b>وقت الرصد:</b> ${esc(e.ingested_at || 'غير متاح')}</div>
+    ${e.source_url ? `<a class="pop-a" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${t('detailOpen')} ↗</a>` : ''}`;
 }
 
 /* ---------------- earthquakes (USGS direct) ---------------- */
@@ -1397,6 +1408,11 @@ async function loadBreakingTicker(){
     const rows = await response.json();
     BREAKING_TICKER_ROWS = Array.isArray(rows) ? rows : [];
     renderTicker();
+    if (Array.isArray(S.events)) {
+      const byId = new Map(S.events.map(e => [String(e.id), e]));
+      BREAKING_TICKER_ROWS.forEach(x => { const e = byId.get(String(x.id)); if (e) Object.assign(e, x); });
+      if (map && clusterEvents) renderEvents();
+    }
   }catch(_){
     const host = $('#tickerTrack');
     if(host) host.innerHTML = '<span>تعذر تحديث شريط الأخبار العاجلة</span>';
