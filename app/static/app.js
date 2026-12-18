@@ -199,7 +199,14 @@ factCheckForm.onsubmit=async e=>{
   f.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="";loadFactChecks();
  }catch(err){toast(err.message||"تعذر حفظ ملف التحقق")}
 };
-$("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة"};
+$("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة";$("#factCheckAudit").textContent=""};
+$("#auditFactCheck").onclick=async()=>{
+ if(!editingFactCheckId){toast("احفظ المسودة أولاً ثم شغّل فحص الاكتمال");return}
+ try{
+  const result=await api("/api/admin/fact-checks/"+editingFactCheckId+"/audit",{method:"POST"});
+  $("#factCheckAudit").innerHTML="<b>فحص اكتمال الملف: "+result.passed+"/"+result.total+"</b><ul>"+result.checks.map(x=>"<li>"+(x.passed?"✓ ":"⚠ ")+esc(x.label)+"</li>").join("")+"</ul><p>"+esc(result.notice)+"</p>";
+ }catch(err){toast(err.message||"تعذر فحص الملف")}
+};
 
 const assessmentForm=$("#assessmentForm");
 if(assessmentForm){
