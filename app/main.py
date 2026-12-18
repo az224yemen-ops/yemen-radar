@@ -1620,6 +1620,10 @@ def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_d
     if not x: raise HTTPException(404, "الخبر غير موجود")
     domain = source_domain(x.source_url)
     name = (x.source_name or "").strip()
+    # A feed aggregator is not the publisher: never block its shared domain
+    # when the editorial action targets one publisher carried by that aggregator.
+    if is_news_aggregator_domain(domain):
+        domain = ""
     if not domain and not name: raise HTTPException(400, "تعذر تحديد هوية المصدر؛ لا يمكن حظره بأمان.")
     existing = s.scalars(select(SourceBlock)).all()
     if any((domain and b.domain == domain) or (name and normalized_source_name(b.source_name) == normalized_source_name(name)) for b in existing):
@@ -2291,6 +2295,12 @@ def source_domain(url):
 
 def normalized_source_name(value):
     return " ".join(str(value or "").casefold().split())
+
+def is_news_aggregator_domain(domain):
+    domain = (domain or "").lower().strip(".")
+    return any(domain == item or domain.endswith("." + item) for item in (
+        "news.google.com", "google.com", "news.yahoo.com", "bing.com"
+    ))
 
 def source_is_blocked(s, url="", source_name="", domain_hint=""):
     domain = source_domain(url) or source_domain("https://" + str(domain_hint or "").strip())
