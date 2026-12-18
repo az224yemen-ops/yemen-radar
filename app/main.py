@@ -70,6 +70,21 @@ class Alert(Base):
     id = Column(Integer, primary_key=True); title = Column(String(300), nullable=False); details = Column(Text, default="")
     severity = Column(String(40), default="متوسطة"); acknowledged = Column(Boolean, default=False); created_at = Column(DateTime, default=datetime.utcnow)
 
+class Assessment(Base):
+    __tablename__ = "assessments"
+    id = Column(Integer, primary_key=True)
+    region = Column(String(160), nullable=False)
+    title = Column(String(300), nullable=False)
+    level = Column(String(40), default="متوسطة")
+    status = Column(String(60), default="أولي")
+    confidence = Column(String(40), default="منخفضة")
+    evidence = Column(Text, nullable=False)
+    source_urls = Column(Text, default="[]")
+    assessed_at = Column(String(80), nullable=False)
+    expires_at = Column(String(80), default="")
+    analyst = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class MonitorSource(Base):
     __tablename__ = "monitor_sources"
     id = Column(Integer, primary_key=True)
@@ -1281,6 +1296,25 @@ def verifications(s: Session = Depends(get_db)):
 def alerts(s: Session = Depends(get_db)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
+@app.get("/api/assessments")
+def assessments(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
+    result = []
+    for row in rows:
+        item = obj(row, ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","analyst","created_at"])
+        try:
+            item["source_urls"] = json.loads(row.source_urls or "[]")
+        except (TypeError, ValueError):
+            item["source_urls"] = []
+        try:
+            expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
+            item["expired"] = bool(expiry and expiry < now)
+        except ValueError:
+            item["expired"] = True
+        result.append(item)
+    return result
+
 # ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
 def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -1321,6 +1355,58 @@ def add_verification(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u)
     s.add(x); s.commit(); s.refresh(x); log(s, "تسجيل تحقق", x.verdict)
     return obj(x, ["id","claim","verdict","evidence","analyst","created_at"])
+
+@app.post("/api/assessments")
+def add_assessment(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    region = str(d.get("region") or "").strip()
+    title = str(d.get("title") or "").strip()
+    evidence = str(d.get("evidence") or "").strip()
+    if len(region) < 2 or len(title) < 5 or len(evidence) < 10:
+        raise HTTPException(400, "المنطقة والعنوان والأدلة مطلوبة؛ يجب ألا يقل نص الأدلة عن 10 أحرف")
+    level = str(d.get("level") or "متوسطة").strip()
+    status = str(d.get("status") or "أولي").strip()
+    confidence = str(d.get("confidence") or "منخفضة").strip()
+    if level not in ("منخفضة", "متوسطة", "مرتفعة", "حرجة"):
+        raise HTTPException(400, "مستوى التقييم غير صالح")
+    if status not in ("أولي", "قيد التحقق", "مدعوم بالأدلة", "متنازع عليه", "منتهي"):
+        raise HTTPException(400, "حالة التقييم غير صالحة")
+    if confidence not in ("منخفضة", "متوسطة", "مرتفعة"):
+        raise HTTPException(400, "درجة الثقة غير صالحة")
+    urls = d.get("source_urls") or []
+    if isinstance(urls, str):
+        urls = [line.strip() for line in urls.splitlines() if line.strip()]
+    if not isinstance(urls, list) or not urls or len(urls) > 10:
+        raise HTTPException(400, "أضف رابط مصدر واحداً على الأقل وبحد أقصى 10 روابط")
+    clean_urls = []
+    for url in urls:
+        value = str(url).strip()
+        if not (value.startswith("https://") or value.startswith("http://")) or len(value) > 2000:
+            raise HTTPException(400, "روابط المصادر يجب أن تبدأ بـ http:// أو https://")
+        clean_urls.append(value)
+    assessed_at = str(d.get("assessed_at") or datetime.now(timezone.utc).isoformat()).strip()
+    expires_at = str(d.get("expires_at") or "").strip()
+    try:
+        assessed_dt = datetime.fromisoformat(assessed_at.replace("Z", "+00:00"))
+        if assessed_dt.tzinfo is None: assessed_dt = assessed_dt.replace(tzinfo=timezone.utc)
+        if expires_at:
+            expires_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if expires_dt.tzinfo is None: expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+            if expires_dt <= assessed_dt: raise ValueError("expiry")
+    except ValueError:
+        raise HTTPException(400, "تاريخ التقييم أو انتهاء الصلاحية غير صالح")
+    row = Assessment(
+        region=region[:160], title=title[:300], level=level, status=status,
+        confidence=confidence, evidence=evidence[:12000],
+        source_urls=json.dumps(clean_urls, ensure_ascii=False),
+        assessed_at=assessed_dt.isoformat(), expires_at=expires_at,
+        analyst=str(u)[:120]
+    )
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "تسجيل تقييم", region + " · " + title[:120])
+    result = obj(row, ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","analyst","created_at"])
+    result["source_urls"] = clean_urls
+    result["expired"] = False
+    return result
 
 @app.post("/api/alerts")
 def add_alert(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
