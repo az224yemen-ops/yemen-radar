@@ -444,29 +444,7 @@ def regional_priority_score(title, summary=""):
 
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).limit(500)).all()
-    eligible = [x for x in rows if is_recent_news(x.published_at, 60)]
-    eligible.sort(key=lambda x: (regional_priority_score(x.title, x.summary),
-                                 parse_news_datetime(x.published_at) or datetime.min.replace(tzinfo=timezone.utc)),
-                  reverse=True)
-    result = []
-    seen = []
-    for x in eligible:
-        key = normalized_headline(x.title)
-        if not key or any(key == prior or SequenceMatcher(None, key, prior).ratio() >= 0.90 for prior in seen):
-            continue
-        seen.append(key)
-        result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
-             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
-             "source_name": x.source_name, "source_url": x.source_url,
-             "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
-             "last_updated_at": x.ingested_at or x.ticker_published_at, "confidence": x.confidence, "status": x.status,
-             "ticker_status": x.ticker_status, "workflow_status": x.workflow_status,
-             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "بيان رسمي · صدور المصدر",
-             "has_coordinates": valid_event_coordinates(x), "ticker_published_at": x.ticker_published_at})
-        if len(result) >= 30:
-            break
-    return result
+    return public_ticker_channel("breaking", s)
 
 @app.get("/api/admin/workflow")
 def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
