@@ -1453,10 +1453,10 @@ async function applyTickerSettings(){
       const el=document.querySelector('.'+cls);if(!el)return;
       const row=cfg[key]||{enabled:true,speed_seconds:150};
       el.hidden=!row.enabled;
+      el.style.display=row.enabled?'':'none';
       const track=el.querySelector('.ticker-track');
       if(track)track.style.animationDuration=Math.max(60,Math.min(300,Number(row.speed_seconds)||150))+'s';
     });
-    document.querySelectorAll('.ticker-stack .ticker[hidden]').forEach(el=>el.style.display='none');
   }catch(_){}
 }
 async function loadMarketTickers(){
