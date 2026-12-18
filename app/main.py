@@ -121,6 +121,13 @@ class TickerItem(Base):
     created_by = Column(String(120), default="admin")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class TickerSetting(Base):
+    __tablename__ = "ticker_settings"
+    channel = Column(String(30), primary_key=True)
+    enabled = Column(Boolean, default=True, nullable=False)
+    speed_seconds = Column(Integer, default=150, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(engine)
 # Additive migration preserves all existing events.
 with engine.begin() as conn:
@@ -255,6 +262,40 @@ def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
+
+@app.get("/api/ticker/settings")
+def public_ticker_settings(s: Session = Depends(get_db)):
+    defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
+                "energy": {"enabled": True, "speed_seconds": 150},
+                "prediction": {"enabled": True, "speed_seconds": 150}}
+    for channel, row in defaults.items():
+        setting = s.get(TickerSetting, channel)
+        if setting:
+            row["enabled"] = setting.enabled
+            row["speed_seconds"] = max(60, min(300, setting.speed_seconds))
+    return defaults
+
+@app.get("/api/admin/ticker/settings")
+def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
+    return public_ticker_settings(s)
+
+@app.put("/api/admin/ticker/settings")
+def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    for channel in ("breaking", "energy", "prediction"):
+        values = d.get(channel)
+        if not isinstance(values, dict): continue
+        speed = values.get("speed_seconds", 150)
+        if not isinstance(speed, int) or speed < 60 or speed > 300:
+            raise HTTPException(400, "سرعة الشريط يجب أن تكون بين 60 و300 ثانية")
+        row = s.get(TickerSetting, channel)
+        if not row:
+            row = TickerSetting(channel=channel); s.add(row)
+        row.enabled = bool(values.get("enabled", True))
+        row.speed_seconds = speed
+        row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    s.commit()
+    log(s, "تحديث إعدادات الأشرطة", str(u))
+    return public_ticker_settings(s)
 
 @app.get("/api/ticker/markets")
 def public_market_ticker(s: Session = Depends(get_db)):
