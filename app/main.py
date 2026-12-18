@@ -2152,14 +2152,24 @@ def is_recent_news(value, window_minutes=60):
     return -300 <= age <= window_minutes * 60
 
 
+# Conservative publisher-domain allowlist. A matching domain confirms publisher
+# identity only; it does not independently verify the claims in an article.
+OFFICIAL_SOURCE_DOMAINS = (
+    "gov", "gov.uk", "mil", "mil.uk",
+    "un.org", "who.int", "imo.org", "europa.eu", "icrc.org",
+)
+
+
 def is_official_source(url):
     try:
-        host = (httpx.URL(url).host or "").lower().split(":")[0]
+        parsed = httpx.URL(str(url))
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            return False
+        host = parsed.host.lower().rstrip(".")
     except Exception:
         return False
-    return (host.endswith(".gov") or ".gov." in host or host.endswith(".gov.uk")
-            or host.endswith(".mil") or host.endswith(".mil.uk")
-            or host in {"un.org", "who.int", "imo.org", "europa.eu", "icrc.org"})
+    return any(host == domain or host.endswith("." + domain)
+               for domain in OFFICIAL_SOURCE_DOMAINS)
 
 
 def normalized_headline(value):
