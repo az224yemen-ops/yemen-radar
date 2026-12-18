@@ -654,7 +654,7 @@ const AIS_REGION_VIEWS = { red_sea:{center:[19,39],zoom:5}, bab_mandeb:{center:[
 
 function initMap(){
   map = L.map('map', { zoomControl:false, attributionControl:true, preferCanvas:true, worldCopyJump:true, minZoom:2, maxZoom:18, zoomSnap:.25 })
-        .setView(REGIONS.yemen.c, REGIONS.yemen.z);
+        .setView(S.aisCoverageMode === 'global' ? REGIONS.global.c : (AIS_REGION_VIEWS[S.aisRegion] || AIS_REGION_VIEWS.red_sea).center, S.aisCoverageMode === 'global' ? REGIONS.global.z : (AIS_REGION_VIEWS[S.aisRegion] || AIS_REGION_VIEWS.red_sea).zoom);
   L.control.zoom({ position:'bottomleft' }).addTo(map);
   L.control.scale({ position:'bottomleft', imperial:false }).addTo(map);
   setBasemap('dark');
