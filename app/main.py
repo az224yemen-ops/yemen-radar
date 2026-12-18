@@ -1758,6 +1758,42 @@ def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db
     return _verification_payload(row)
 
 
+@app.post("/api/admin/fact-checks/{verification_id}/audit")
+def audit_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    domains = set()
+    valid_sources = 0
+    primary_sources = 0
+    for source in sources:
+        url = str(source.get("url") or "")
+        if url.startswith(("https://", "http://")):
+            host = url.split("://", 1)[1].split("/", 1)[0].split("@")[-1].split(":")[0].lower()
+            if host.startswith("www."):
+                host = host[4:]
+            if host:
+                domains.add(host)
+                valid_sources += 1
+        if source.get("source_type") == "primary":
+            primary_sources += 1
+    checks = [
+        {"key":"claim","label":"صياغة الادعاء","passed":len(str(row.claim or "").strip()) >= 12},
+        {"key":"sources","label":"روابط مصادر قابلة للفحص","passed":valid_sources > 0},
+        {"key":"independence","label":"استقلال المصادر أو وجود مصدر أولي","passed":len(domains) >= 2 or primary_sources > 0},
+        {"key":"confirmed","label":"توثيق ما ثبت أو ما لم يثبت","passed":bool(str(row.confirmed_facts or "").strip() or str(row.unverified_claims or "").strip())},
+        {"key":"gaps","label":"توضيح فجوات المعلومات","passed":bool(str(row.missing_evidence or "").strip())},
+        {"key":"report","label":"تقرير تحريري مفصل","passed":len(str(row.report or "").strip()) >= 200},
+    ]
+    passed = sum(1 for item in checks if item["passed"])
+    return {"slug":row.slug,"passed":passed,"total":len(checks),"ready_for_editorial_review":passed == len(checks),"checks":checks,
+            "notice":"هذا فحص اكتمال وتناسق إداري فقط؛ لا يثبت صحة الادعاء ولا يفحص صدق محتوى المصادر."}
+
+
 @app.post("/api/admin/fact-checks/{verification_id}/publish")
 def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
     row = s.get(Verification, verification_id)
