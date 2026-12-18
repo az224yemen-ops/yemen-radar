@@ -1416,7 +1416,7 @@ function renderTicker(){
   const rows = BREAKING_TICKER_ROWS;
   const html = rows.map(e => {
     const label = e.label || (e.ticker_status === 'preliminary' ? 'رصد أولي · قيد التحقق' : 'مراجع تحريرياً');
-    const source = e.source_url && /^https?:\\/\\//i.test(e.source_url)
+    const source = e.source_url && /^https?:\/\//i.test(e.source_url)
       ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
       : '';
     return `<span class="breaking-ticker-item" data-event-id="${esc(e.id)}" title="عرض الحدث على الخريطة"><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · ${source}</span>`;
@@ -1474,7 +1474,7 @@ async function loadMarketTickers(){
   const setTrack = (id, rows, empty) => {
     const host = document.getElementById(id); if (!host) return;
     const html = (rows || []).map(x => {
-      const source = x.source_url && /^https?:\\/\\//i.test(x.source_url)
+      const source = x.source_url && /^https?:\/\//i.test(x.source_url)
         ? `<a href="${esc(x.source_url)}" target="_blank" rel="noopener noreferrer">${esc(x.source_name || 'المصدر')} ↗</a>`
         : esc(x.source_name || 'مصدر غير محدد');
       return `<span><b>${esc(x.headline)}</b> · ${esc(x.value || '')} ${esc(x.change_text || '')} · ${source} · ${esc(x.observed_at || '')}</span>`;
