@@ -1709,6 +1709,8 @@ async function boot(){
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
   loadSats();
+  // Existing database records are baseline context, not newly detected alerts.
+  S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
   S.booted = true;
   scanAlerts();
   $('#updTxt').textContent = t('updated') + ' ' + new Date().toISOString().slice(11, 19) + 'Z';
