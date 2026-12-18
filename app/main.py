@@ -31,8 +31,9 @@ def clean_html(value):
     return " ".join(parser.get_text().split())
 
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME")
-SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
+ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "").strip()
+# A random fallback prevents predictable signing keys; configure SECRET_KEY for stable sessions across restarts.
+SECRET = os.getenv("SECRET_KEY") or secrets.token_urlsafe(48)
 DB = os.getenv("DATABASE_URL", "sqlite:///./data/yemen_radar.db")
 if DB.startswith("postgres://"):
     DB = DB.replace("postgres://", "postgresql://", 1)
@@ -215,6 +216,8 @@ def admin_page(request: Request):
 
 @app.post("/api/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if not ADMIN_PASS:
+        raise HTTPException(503, "إعداد كلمة مرور الإدارة ADMIN_PASSWORD غير مكتمل على الخادم")
     if not secrets.compare_digest(username, ADMIN_USER) or not secrets.compare_digest(password, ADMIN_PASS):
         raise HTTPException(401, "بيانات الدخول غير صحيحة")
     tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
