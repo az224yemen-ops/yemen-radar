@@ -11,6 +11,9 @@ from dotenv import load_dotenv
 import httpx
 import websockets
 import time
+import re
+from difflib import SequenceMatcher
+from email.utils import parsedate_to_datetime
 import feedparser
 from html import unescape, escape
 from html.parser import HTMLParser
@@ -51,11 +54,13 @@ class Event(Base):
     category = Column(String(80), default="عام"); country = Column(String(120), default="")
     location = Column(String(250), default=""); latitude = Column(String(40), default=""); longitude = Column(String(40), default="")
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
+    publisher_url = Column(Text, default=""); ingestion_source = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
     confidence = Column(String(40), default="غير محدد")
     status = Column(String(60), default="قيد المراجعة")
     workflow_status = Column(String(40), default="review")
     ticker_status = Column(String(40), default="hidden")
+    ticker_channels = Column(Text, default='["breaking"]')
     ticker_published_at = Column(String(80), default="")
     review_notes = Column(Text, default="")
     reviewed_by = Column(String(120), default="")
@@ -68,6 +73,26 @@ class Source(Base):
     id = Column(Integer, primary_key=True); name = Column(String(250), nullable=False); url = Column(Text, default="")
     source_type = Column(String(80), default="إعلام"); reliability = Column(String(40), default="غير مصنف")
     notes = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
+
+class EventSource(Base):
+    __tablename__ = "event_sources"
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_name = Column(String(250), default="")
+    source_url = Column(Text, default="")
+    publisher_url = Column(Text, default="")
+    ingestion_source = Column(String(250), default="")
+    published_at = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class SourceBlock(Base):
+    __tablename__ = "source_blocks"
+    id = Column(Integer, primary_key=True)
+    domain = Column(String(255), default="", index=True)
+    source_name = Column(String(250), default="", index=True)
+    reason = Column(Text, default="")
+    created_by = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class Verification(Base):
     __tablename__ = "verifications"
@@ -176,6 +201,9 @@ with engine.begin() as conn:
         "ingested_at": "VARCHAR(80) DEFAULT ''",
         "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
         "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+        "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
+        "publisher_url": "TEXT DEFAULT ''",
+        "ingestion_source": "VARCHAR(250) DEFAULT ''",
         "ticker_published_at": "VARCHAR(80) DEFAULT ''",
         "review_notes": "TEXT DEFAULT ''",
         "reviewed_by": "VARCHAR(120) DEFAULT ''",
@@ -185,6 +213,19 @@ with engine.begin() as conn:
     for name, definition in additive_columns.items():
         if name not in cols:
             conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS event_sources (
+            id INTEGER PRIMARY KEY,
+            event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+            source_name VARCHAR(250) DEFAULT '',
+            source_url TEXT DEFAULT '',
+            publisher_url TEXT DEFAULT '',
+            ingestion_source VARCHAR(250) DEFAULT '',
+            published_at VARCHAR(80) DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
     verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
     verification_additions = {
         "slug": "VARCHAR(180) DEFAULT ''",
@@ -228,7 +269,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -329,8 +370,8 @@ def events(q: str = "", s: Session = Depends(get_db)):
 @app.get("/api/ticker/settings")
 def public_ticker_settings(s: Session = Depends(get_db)):
     defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
-                "energy": {"enabled": True, "speed_seconds": 150},
-                "prediction": {"enabled": True, "speed_seconds": 150}}
+                "field": {"enabled": True, "speed_seconds": 150},
+                "political_economic": {"enabled": True, "speed_seconds": 150}}
     for channel, row in defaults.items():
         setting = s.get(TickerSetting, channel)
         if setting:
@@ -344,7 +385,7 @@ def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.put("/api/admin/ticker/settings")
 def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
-    for channel in ("breaking", "energy", "prediction"):
+    for channel in ("breaking", "field", "political_economic"):
         values = d.get(channel)
         if not isinstance(values, dict): continue
         speed = values.get("speed_seconds", 150)
@@ -424,29 +465,33 @@ def valid_event_coordinates(event):
         return False
 
 
+def regional_priority_score(title, summary=""):
+    value = (str(title or "") + " " + str(summary or "")).casefold()
+    if any(term in value for term in ("yemen", "yemeni", "houthi", "houthis", "اليمن", "الحوث", "صنعاء", "عدن", "الحديدة", "مأرب")):
+        return 5
+    if any(term in value for term in ("red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "البحر الأحمر", "باب المندب", "خليج عدن")):
+        return 4
+    if any(term in value for term in ("persian gulf", "arabian gulf", "strait of hormuz", "الخليج العربي", "الخليج الفارسي", "مضيق هرمز")):
+        return 3
+    if any(term in value for term in ("middle east", "الشرق الأوسط", "السعودية", "إيران", "غزة", "مصر", "السودان", "إريتريا", "جيبوتي", "عمان", "الإمارات")):
+        return 2
+    return 1
+
+
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(100)).all()
-    # Only feature events that can be placed accurately on the public map.
-    rows = [x for x in rows if valid_event_coordinates(x)][:30]
-    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
-             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
-             "source_name": x.source_name, "source_url": x.source_url,
-             "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
-             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
-             "workflow_status": x.workflow_status,
-             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "مراجع تحريرياً",
-             "has_coordinates": bool(x.latitude and x.longitude),
-             "ticker_published_at": x.ticker_published_at} for x in rows]
+    return public_ticker_channel("breaking", s)
 
 @app.get("/api/admin/workflow")
 def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
     return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
+             "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
+             "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
              "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
-             "review_notes": x.review_notes, "risk_level": x.risk_level} for x in rows]
+             "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
 
 @app.post("/api/admin/events/{event_id}/review")
 def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -455,22 +500,62 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     decision = str(d.get("decision", "hold")).strip().lower()
     if decision not in ("approve", "reject", "hold", "preliminary"):
         raise HTTPException(400, "قرار المراجعة غير صالح")
-    if decision in ("approve", "preliminary") and not valid_event_coordinates(x):
-        raise HTTPException(400, "لا يمكن نشر الحدث على الشريط العاجل قبل إضافة إحداثيات جغرافية صحيحة.")
+    channels = d.get("channels", ["breaking"])
+    if not isinstance(channels, list) or any(ch not in ("breaking", "field", "political_economic") for ch in channels):
+        raise HTTPException(400, "قنوات النشر غير صالحة.")
+    channels = list(dict.fromkeys(channels))
+    if decision in ("approve", "preliminary") and not channels:
+        raise HTTPException(400, "يجب اختيار شريط واحد على الأقل قبل النشر.")
+    if decision in ("approve", "preliminary") and "field" in channels and not valid_event_coordinates(x):
+        raise HTTPException(400, "شريط الرصد الميداني يتطلب إحداثيات جغرافية صحيحة؛ احذف هذا الشريط أو أضف الإحداثيات.")
     x.review_notes = str(d.get("notes", "")).strip()[:5000]
     x.reviewed_by = str(u)[:120]
     x.reviewed_at = utc_stamp()
     if decision == "approve":
-        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_published_at = utc_stamp()
+        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
     elif decision == "reject":
-        x.workflow_status = "rejected"; x.ticker_status = "hidden"
+        x.workflow_status = "rejected"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     elif decision == "preliminary":
-        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_published_at = utc_stamp()
+        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
     else:
-        x.workflow_status = "hold"; x.ticker_status = "hidden"
+        x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     s.commit()
     log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
-    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status}
+    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
+
+@app.get("/api/ticker/channel/{channel}")
+def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
+    if channel not in ("breaking", "field", "political_economic"):
+        raise HTTPException(404, "الشريط غير موجود")
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.id.desc()).limit(500)).all()
+    eligible = []
+    for x in rows:
+        try:
+            channels = json.loads(x.ticker_channels or '["breaking"]')
+        except (TypeError, ValueError):
+            channels = ["breaking"]
+        if channel not in channels or (channel == "field" and not valid_event_coordinates(x)):
+            continue
+        if not is_recent_news(x.published_at, 60):
+            continue
+        eligible.append(x)
+    eligible.sort(key=lambda x: (regional_priority_score(x.title, x.summary),
+        parse_news_datetime(x.published_at) or datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
+    result, seen = [], []
+    for x in eligible:
+        key = normalized_headline(x.title)
+        if not key or any(key == prior or SequenceMatcher(None, key, prior).ratio() >= 0.90 for prior in seen):
+            continue
+        seen.append(key)
+        result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
+            "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
+            "source_name": x.source_name, "source_url": x.source_url, "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source, "published_at": x.published_at,
+            "event_at": x.event_at, "ingested_at": x.ingested_at, "last_updated_at": x.ingested_at or x.ticker_published_at,
+            "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
+            "workflow_status": x.workflow_status, "has_coordinates": valid_event_coordinates(x)})
+        if len(result) >= 30:
+            break
+    return result
 
 @app.get("/api/admin/operations")
 def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
@@ -1552,6 +1637,50 @@ def delete_monitor_source(source_id: int, s: Session = Depends(get_db), u=Depend
 def sources(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
 
+@app.get("/api/admin/source-blocks")
+def list_source_blocks(s: Session = Depends(get_db), u=Depends(admin)):
+    return [{"id": x.id, "domain": x.domain, "source_name": x.source_name, "reason": x.reason,
+             "created_by": x.created_by, "created_at": x.created_at.isoformat() if x.created_at else ""}
+            for x in s.scalars(select(SourceBlock).order_by(SourceBlock.id.desc())).all()]
+
+@app.post("/api/admin/source-blocks/from-event/{event_id}")
+def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x: raise HTTPException(404, "الخبر غير موجود")
+    domain = source_domain(x.publisher_url or x.source_url)
+    name = (x.source_name or "").strip()
+    # A feed aggregator is not the publisher: never block its shared domain
+    # when the editorial action targets one publisher carried by that aggregator.
+    if is_news_aggregator_domain(domain):
+        domain = ""
+    if not domain and not name: raise HTTPException(400, "تعذر تحديد هوية المصدر؛ لا يمكن حظره بأمان.")
+    existing = s.scalars(select(SourceBlock)).all()
+    if any((domain and b.domain == domain) or (name and normalized_source_name(b.source_name) == normalized_source_name(name)) for b in existing):
+        raise HTTPException(409, "المصدر محظور بالفعل.")
+    reason = str((d or {}).get("reason", "حظر تحريري بقرار الأدمن")).strip()[:2000]
+    block = SourceBlock(domain=domain, source_name=name, reason=reason, created_by=str(u)[:120])
+    s.add(block)
+    purge = bool((d or {}).get("remove_existing", True))
+    removed = 0
+    if purge:
+        rows = s.scalars(select(Event)).all()
+        for row in rows:
+            row_domain = source_domain(row.publisher_url or row.source_url)
+            row_name = normalized_source_name(row.source_name)
+            if (domain and row_domain and (row_domain == domain or row_domain.endswith("." + domain))) or (name and row_name == normalized_source_name(name)):
+                s.delete(row); removed += 1
+    s.commit()
+    log(s, "حظر مصدر إخباري", (domain or name) + "؛ حذف " + str(removed) + " خبر")
+    return {"ok": True, "domain": domain, "source_name": name, "removed_events": removed}
+
+@app.delete("/api/admin/source-blocks/{block_id}")
+def unblock_source(block_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    block = s.get(SourceBlock, block_id)
+    if not block: raise HTTPException(404, "قاعدة الحظر غير موجودة")
+    label = block.domain or block.source_name
+    s.delete(block); s.commit(); log(s, "رفع حظر مصدر إخباري", label)
+    return {"ok": True}
+
 @app.get("/api/verifications")
 def verifications(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
@@ -2068,19 +2197,155 @@ def detect_city(text):
 
 REGIONAL_RELEVANCE_TERMS = (
     "yemen", "yemeni", "houthi", "houthis", "ansar allah", "ansarullah",
-    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "arabian sea",
-    "socotra", "marib", "maarib", "sanaa", "sana'a", "aden", "hodeidah",
-    "hudaydah", "taiz", "shabwa", "hadramout", "al mahrah", "saada", "al jawf",
+    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "aden gulf",
+    "arabian sea", "western indian ocean", "persian gulf", "arabian gulf",
+    "strait of hormuz", "hormuz", "middle east", "middle-eastern",
+    "saudi arabia", "riyadh", "jeddah", "oman", "muscat", "qatar", "doha",
+    "bahrain", "kuwait", "iraq", "baghdad", "iran", "tehran", "uae",
+    "emirates", "abu dhabi", "dubai", "israel", "palestine", "gaza",
+    "jordan", "syria", "lebanon", "egypt", "suez", "sudan", "eritrea",
+    "djibouti", "somalia", "socotra", "marib", "maarib", "sanaa", "sana'a",
+    "aden", "hodeidah", "hudaydah", "taiz", "shabwa", "hadramout",
+    "al mahrah", "saada", "al jawf",
     "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
-    "باب المندب", "خليج عدن", "بحر العرب", "سقطرى", "مأرب", "صنعاء",
+    "باب المندب", "خليج عدن", "بحر العرب", "المحيط الهندي الغربي",
+    "الخليج العربي", "الخليج الفارسي", "مضيق هرمز", "الشرق الأوسط",
+    "السعودية", "الرياض", "جدة", "عمان", "مسقط", "قطر", "الدوحة",
+    "البحرين", "الكويت", "العراق", "بغداد", "إيران", "طهران",
+    "الإمارات", "أبوظبي", "دبي", "فلسطين", "غزة", "إسرائيل",
+    "الأردن", "سوريا", "لبنان", "مصر", "قناة السويس", "السودان",
+    "إريتريا", "جيبوتي", "الصومال", "سقطرى", "مأرب", "صنعاء",
     "عدن", "الحديدة", "تعز", "شبوة", "حضرموت", "المهرة", "صعدة",
-    "الجوف", "الساحل الغربي", "الملاحة في البحر الأحمر"
+    "الجوف", "الساحل الغربي"
 )
 
 def is_yemen_regionally_relevant(title, summary=""):
-    text = (str(title or "") + " " + str(summary or "")).casefold()
-    return any(term.casefold() in text for term in REGIONAL_RELEVANCE_TERMS)
+    value = (str(title or "") + " " + str(summary or "")).casefold()
+    return any(term.casefold() in value for term in REGIONAL_RELEVANCE_TERMS)
 
+
+def parse_news_datetime(value):
+    if not value:
+        return None
+    try:
+        if hasattr(value, "tm_year"):
+            parsed = datetime(*value[:6], tzinfo=timezone.utc)
+        else:
+            raw = str(value).strip()
+            if re.fullmatch(r"\\d{8}T\\d{6}Z?", raw):
+                parsed = datetime.strptime(raw.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+            else:
+                try:
+                    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                except ValueError:
+                    parsed = parsedate_to_datetime(raw)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def is_recent_news(value, window_minutes=60):
+    published = parse_news_datetime(value)
+    if not published:
+        return False
+    age = (datetime.now(timezone.utc) - published).total_seconds()
+    return -300 <= age <= window_minutes * 60
+
+
+# Conservative publisher-domain allowlist. A matching domain confirms publisher
+# identity only; it does not independently verify the claims in an article.
+OFFICIAL_SOURCE_DOMAINS = (
+    "gov", "gov.uk", "mil", "mil.uk",
+    "un.org", "who.int", "imo.org", "europa.eu", "icrc.org",
+)
+
+
+def is_official_source(url):
+    try:
+        parsed = httpx.URL(str(url))
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            return False
+        host = parsed.host.lower().rstrip(".")
+    except Exception:
+        return False
+    return any(host == domain or host.endswith("." + domain)
+               for domain in OFFICIAL_SOURCE_DOMAINS)
+
+
+ARABIC_NEWS_STOPWORDS = {
+    "في","من","على","الى","إلى","عن","مع","بعد","قبل","هذا","هذه","ذلك","تلك",
+    "الذي","التي","الذين","كما","حيث","انه","أن","إن","قال","تقول","يقول","أكد",
+    "اعلن","أعلن","خلال","بين","ضد","حول","بشأن","بسبب","ضمن","اليوم","امس","أمس",
+    "مصادر","مصدر","اخبار","أخبار","تقرير","تفاصيل","عاجل","جديد","جديدة","بشكل",
+    "the","a","an","and","or","to","of","in","on","for","with","says","said","after"
+}
+
+def normalized_headline(value):
+    value = (value or "").casefold()
+    value = re.sub(r"https?://\S+", " ", value)
+    value = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", value)
+    value = value.translate(str.maketrans({"أ":"ا","إ":"ا","آ":"ا","ى":"ي","ة":"ه"}))
+    value = re.sub(r"[^\w\s]", " ", value)
+    return " ".join(value.split())
+
+def topic_tokens(value):
+    normalized = normalized_headline(value)
+    tokens = {x for x in normalized.split() if len(x) > 2 and x not in ARABIC_NEWS_STOPWORDS and not x.isdigit()}
+    return tokens
+
+def news_duplicate_score(title, summary, row):
+    incoming = topic_tokens((title or "") + " " + (summary or "")[:1200])
+    existing = topic_tokens((row.title or "") + " " + (row.summary or "")[:1200])
+    if len(incoming) < 3 or len(existing) < 3:
+        return 0.0
+    intersection = incoming & existing
+    if len(intersection) < 3:
+        return 0.0
+    union = incoming | existing
+    jaccard = len(intersection) / max(1, len(union))
+    containment = len(intersection) / min(len(incoming), len(existing))
+    title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
+    # Strong title similarity catches paraphrases; topic containment catches different headlines
+    # describing the same incident. Requiring several shared informative tokens avoids broad matches.
+    return max(title_ratio * 0.82, jaccard * 0.72 + containment * 0.28)
+
+def find_duplicate_event(s, title, url, summary=""):
+    if url:
+        exact = s.scalar(select(Event).where(Event.source_url == url))
+        if exact:
+            return exact
+    target = normalized_headline(title)
+    if len(target) < 18:
+        return None
+    cutoff = datetime.utcnow() - timedelta(days=3)
+    recent_rows = s.scalars(select(Event).where(Event.created_at >= cutoff).order_by(Event.id.desc()).limit(1200)).all()
+    best = None
+    best_score = 0.0
+    for row in recent_rows:
+        score = news_duplicate_score(title, summary, row)
+        if score > best_score:
+            best, best_score = row, score
+        if score >= 0.78:
+            return row
+    return best if best_score >= 0.72 else None
+
+
+def record_additional_source(s, event, source_name="", source_url="", publisher_url="", ingestion_source="", published_at=""):
+    if not source_url and not publisher_url:
+        return
+    existing = s.scalar(select(EventSource.id).where(
+        EventSource.event_id == event.id,
+        EventSource.source_url == (source_url or "")
+    ))
+    if existing:
+        return
+    s.add(EventSource(
+        event_id=event.id, source_name=(source_name or "")[:250],
+        source_url=source_url or "", publisher_url=publisher_url or "",
+        ingestion_source=(ingestion_source or "")[:250], published_at=(published_at or "")[:80]
+    ))
 
 def classify_event(title="", summary="", fallback="أخبار"):
     value = ((title or "") + " " + (summary or "")).lower()
@@ -2099,6 +2364,35 @@ def classify_event(title="", summary="", fallback="أخبار"):
 def utc_stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
+def source_domain(url):
+    try:
+        parsed = httpx.URL(str(url or "").strip())
+        host = (parsed.host or "").lower().strip(".")
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+def normalized_source_name(value):
+    return " ".join(str(value or "").casefold().split())
+
+def is_news_aggregator_domain(domain):
+    domain = (domain or "").lower().strip(".")
+    return any(domain == item or domain.endswith("." + item) for item in (
+        "news.google.com", "google.com", "news.yahoo.com", "bing.com"
+    ))
+
+def source_is_blocked(s, url="", source_name="", domain_hint=""):
+    domain = source_domain(url) or source_domain("https://" + str(domain_hint or "").strip())
+    name = normalized_source_name(source_name)
+    for block in s.scalars(select(SourceBlock)).all():
+        blocked_domain = (block.domain or "").lower().strip(".")
+        if domain and blocked_domain and (domain == blocked_domain or domain.endswith("." + blocked_domain)):
+            return True
+        blocked_name = normalized_source_name(block.source_name)
+        if name and blocked_name and name == blocked_name:
+            return True
+    return False
+
 @app.post("/api/ingest/gdelt")
 async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     global GDELT_LAST_REQUEST
@@ -2114,22 +2408,32 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
             r.raise_for_status(); data = r.json()
     except Exception as e:
         print("GDELT ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة GDELT")
-    n = 0
+    n = 0; duplicates = 0
     for a in data.get("articles", []):
         url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
-        if not url or not title: continue
-        if s.scalar(select(Event.id).where(Event.source_url == url)): continue
+        published = a.get("seendate", "")
+        if not url or not title or not is_recent_news(published, 60): continue
+        if not is_yemen_regionally_relevant(title): continue
+        source_name = a.get("domain","GDELT")
+        if source_is_blocked(s, url, source_name, a.get("domain","")): continue
+        duplicate = find_duplicate_event(s, title, url, "")
+        if duplicate:
+            record_additional_source(s, duplicate, source_name, url, "", "GDELT", published)
+            duplicates += 1
+            continue
         coords = detect_city(title)
+        official = is_official_source(url)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
-                    source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
-                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
-        
+                    source_url=url, source_name=source_name,
+                    published_at=published, event_at="", ingested_at=utc_stamp(),
+                    confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
+                    status="قيد المراجعة", workflow_status="review",
+                    ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
         n += 1
-    s.commit(); log(s, "استيراد GDELT", str(n))
-    return {"added": n}
+    s.commit(); log(s, "استيراد GDELT", f"أضيف {n}؛ منع تكرار {duplicates}")
+    return {"added": n, "duplicates_skipped": duplicates}
 
 @app.post("/api/ingest/rss")
 async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
@@ -2142,7 +2446,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
-    added = 0; errors = []
+    added = 0; duplicates = 0; errors = []
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         for source_name, feed_url in feeds:
             try:
@@ -2150,37 +2454,43 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                 feed = feedparser.parse(r.text)
                 for a in feed.entries:
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
-                    if not url or not title: continue
+                    published = a.get("published", a.get("updated", ""))
+                    published_struct = a.get("published_parsed") or a.get("updated_parsed")
+                    if not url or not title or not is_recent_news(published_struct or published, 60):
+                        continue
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
                         continue
-                    existing_event = s.scalar(select(Event).where(Event.source_url == url))
-                    coords = detect_city(title + " " + summary)
-                    if existing_event:
-                        existing_event.title = title[:500]; existing_event.summary = summary
-                        existing_event.source_name = a.get("source", {}).get("title", source_name)
-                        existing_event.published_at = a.get("published", a.get("updated", ""))
-                        existing_event.category = classify_event(title, summary, "أخبار")
-                        if not existing_event.ingested_at: existing_event.ingested_at = utc_stamp()
-                        if existing_event.workflow_status == "review" and existing_event.ticker_status == "hidden":
-                            existing_event.ticker_status = "preliminary"; existing_event.ticker_published_at = utc_stamp()
-                        if coords:
-                            existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
-                            existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
+                    source_info = a.get("source", {}) or {}
+                    original_source_name = source_info.get("title") or source_name
+                    original_source_url = source_info.get("href") or ""
+                    if source_is_blocked(s, original_source_url, original_source_name):
                         continue
+                    duplicate = find_duplicate_event(s, title, url, summary)
+                    if duplicate:
+                        if not duplicate.summary and summary:
+                            duplicate.summary = summary
+                        record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
+                        duplicates += 1
+                        continue
+                    coords = detect_city(title + " " + summary)
+                    official = is_official_source(url)
                     s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
-                                source_url=url, source_name=a.get("source", {}).get("title", source_name),
-                                published_at=a.get("published", a.get("updated","")), event_at="",
-                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
-                                workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
+                                source_url=url, source_name=original_source_name,
+                                publisher_url=original_source_url, ingestion_source=source_name,
+                                published_at=(parse_news_datetime(published_struct or published).isoformat() if parse_news_datetime(published_struct or published) else published),
+                                event_at="", ingested_at=utc_stamp(),
+                                confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
+                                status="قيد المراجعة", workflow_status="review",
+                                ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
-    s.commit(); log(s, "استيراد RSS", str(added))
-    return {"added": added, "failed_sources": errors}
+    s.commit(); log(s, "استيراد RSS", f"أضيف {added}؛ منع تكرار {duplicates}")
+    return {"added": added, "duplicates_skipped": duplicates, "failed_sources": errors}
 
 @app.post("/api/ingest/usgs")
 async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
@@ -2201,6 +2511,7 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         coords = feature.get("geometry", {}).get("coordinates", [])
         if not event_id or len(coords) < 3: continue
         source_url = props.get("url") or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
+        if source_is_blocked(s, source_url, "USGS"): continue
         if s.scalar(select(Event.id).where(Event.source_url == source_url)): continue
         event_time = props.get("time")
         event_time_iso = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
