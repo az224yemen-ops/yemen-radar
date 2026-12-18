@@ -441,7 +441,7 @@ const I18N = {
     brand:'رادار اليمن', brandSub:'YOSIN Ar · منصة استخبارات جيوسياسية عالمية',
     searchPlaceholder:'ابحث في الأحداث، الطبقات، المناطق…', admin:'لوحة الإدارة', liveTicker:'بث مباشر',
     basemap:'الخريطة', layers:'الطبقات', feed:'التغذية', launch:'الإطلاق', sources:'المصادر',
-    cyber:'سيبراني', broadcast:'البث', fx:'الأسواق', events:'الأحداث', aircraft:'الطيران', uav:'المسيّرات',
+    cyber:'سيبراني', broadcast:'البث', assessments:'التقييمات', fx:'الأسواق', events:'الأحداث', aircraft:'الطيران', uav:'المسيّرات',
     ships:'السفن', sats:'الأقمار', quakes:'الزلازل', eonet:'الكوارث', cameras:'الكاميرات',
     all:'الكل', security:'أمن', politics:'سياسة', economy:'اقتصاد', humanitarian:'إنساني', news:'أخبار', earthquake:'زلازل',
     kpiEvents:'حدث 24س', kpiAir:'طائرة', kpiShips:'سفينة', kpiQuakes:'زلزال', kpiCve:'ثغرة', kpiSources:'مصدر',
@@ -475,7 +475,7 @@ const I18N = {
     brand:'Yemen Radar', brandSub:'YOSIN Ar · Global Geopolitical Intelligence Platform',
     searchPlaceholder:'Search events, layers, regions…', admin:'Admin', liveTicker:'LIVE',
     basemap:'Basemap', layers:'Layers', feed:'Feed', launch:'Launch', sources:'Sources',
-    cyber:'Cyber', broadcast:'Broadcast', fx:'Markets', events:'Events', aircraft:'Aircraft', uav:'UAVs',
+    cyber:'Cyber', broadcast:'Broadcast', assessments:'Assessments', fx:'Markets', events:'Events', aircraft:'Aircraft', uav:'UAVs',
     ships:'Vessels', sats:'Satellites', quakes:'Quakes', eonet:'Hazards', cameras:'Cameras',
     all:'All', security:'Security', politics:'Politics', economy:'Economy', humanitarian:'Humanitarian', news:'News', earthquake:'Quakes',
     kpiEvents:'events 24h', kpiAir:'aircraft', kpiShips:'vessels', kpiQuakes:'quakes', kpiCve:'CVEs', kpiSources:'sources',
@@ -510,7 +510,7 @@ const I18N = {
 const S = {
   lang: localStorage.getItem('yr_lang') || 'ar',
   events: [], geo: [], flights: [], ships: [], quakes: [], eonet: [], cyber: [], fx: [],
-  broadcasts: [], cameras: [], health: [], monitor: [], alerts: [], ingest: {}, sats: [],
+  broadcasts: [], cameras: [], health: [], monitor: [], alerts: [], assessments: [], ingest: {}, sats: [],
   layers: { events:true, aircraft:true, uav:false, ships:true, sats:false, quakes:true, eonet:true, cameras:false, launch:false, tracks:true },
   filters: { cat:'all', q:'', win:'all' },
   feedLimit: 60, sound: localStorage.getItem('yr_sound') === '1',
@@ -1125,6 +1125,35 @@ async function loadShips(){
 async function loadEonet(){
   try { const d = await api('/api/live/earth-events'); S.eonet = (d && d.events) || []; renderEonet(); renderKpis(); } catch (e) {}
 }
+async function loadAssessments(){
+  try {
+    const d = await api('/api/assessments');
+    S.assessments = Array.isArray(d) ? d : [];
+    renderAssessments();
+  } catch (e) {
+    const host = $('#publicAssessments');
+    if (host) host.innerHTML = `<div class="empty">تعذر تحميل سجل التقييمات حالياً.</div>`;
+  }
+}
+function renderAssessments(){
+  const host = $('#publicAssessments');
+  if (!host) return;
+  const now = Date.now();
+  const rows = (S.assessments || []).slice().sort((a,b) => (Date.parse(b.assessed_at)||0)-(Date.parse(a.assessed_at)||0));
+  $('#assessmentMeta').textContent = num(rows.filter(x => !x.expired && x.status !== 'منتهي').length) + ' ساري · ' + num(rows.length) + ' إجمالي';
+  host.innerHTML = rows.map(x => {
+    const expiry = x.expires_at ? Date.parse(x.expires_at) : NaN;
+    const expired = !!x.expired || x.status === 'منتهي' || (Number.isFinite(expiry) && expiry < now);
+    const urls = (x.source_urls || []).map(url => /^https?:\\/\\//i.test(url) ? `<a class="pop-a" href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>` : '').filter(Boolean).join(' · ');
+    return `<article class="ev assessment-item ${expired ? 'assessment-expired' : ''}">
+      <div class="ev-t">${esc(x.title || 'تقييم دون عنوان')}</div>
+      <div class="ev-m"><span class="tag">${esc(x.region || 'منطقة غير محددة')}</span><span>${esc(x.level || 'غير محدد')}</span><span>الثقة: ${esc(x.confidence || 'غير محددة')}</span><span>${expired ? 'انتهت الصلاحية' : esc(x.status || 'أولي')}</span></div>
+      <div class="pop-s">${esc(x.evidence || '')}</div>
+      <div class="ev-m"><span>تاريخ التقييم: ${fmtDT(x.assessed_at)}</span><span>انتهاء الصلاحية: ${x.expires_at ? fmtDT(x.expires_at) : 'غير محدد'}</span></div>
+      <div class="assessment-links">${urls}</div>
+    </article>`;
+  }).join('') || `<div class="empty">لا توجد تقييمات مسجلة بعد.</div>`;
+}
 async function loadCyber(){
   try { const d = await api('/api/live/cyber'); S.cyber = (d && d.items) || []; renderCyber(); renderKpis(); } catch (e) {}
 }
@@ -1266,7 +1295,7 @@ function renderTicker(){
 /* ---------------- tabs & panes ---------------- */
 const TABS = [
   { k:'feed', i:'📡' }, { k:'launch', i:'🚀' }, { k:'sources', i:'🛰' },
-  { k:'cyber', i:'🛡' }, { k:'broadcast', i:'📺' }, { k:'fx', i:'💱' }, { k:'layers', i:'🗂' }
+  { k:'cyber', i:'🛡' }, { k:'broadcast', i:'📺' }, { k:'assessments', i:'⚠️' }, { k:'fx', i:'💱' }, { k:'layers', i:'🗂' }
 ];
 function renderTabs(){
   $('#tabs').innerHTML = TABS.map(x => `<button class="tab ${S.tab === x.k ? 'on' : ''}" data-tab="${x.k}">${x.i} ${esc(t(x.k))}</button>`).join('');
@@ -1313,6 +1342,12 @@ function renderPanes(){
       <div id="srcList"></div>
       <div class="pane-h" style="margin-top:12px"><h3>${esc(t('layers'))}</h3></div>
       <div id="srcMonitor"></div>
+    </section>
+
+    <section class="pane ${S.tab === 'assessments' ? 'on' : ''}" data-pane="assessments">
+      <div class="pane-h"><h3>التقييمات والتحذيرات</h3><span class="meta" id="assessmentMeta">—</span></div>
+      <div class="note">تقديرات تحليلية وليست حقائق مؤكدة. راجع الأدلة والمصادر وتاريخ انتهاء الصلاحية قبل الاعتماد عليها.</div>
+      <div id="publicAssessments"></div>
     </section>
 
     <section class="pane ${S.tab === 'cyber' ? 'on' : ''}" data-pane="cyber">
@@ -1662,7 +1697,7 @@ async function boot(){
   window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
 
   // initial load
-  await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
+  await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
   loadSats();
   S.booted = true;
   scanAlerts();
@@ -1675,6 +1710,7 @@ async function boot(){
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
   setInterval(loadHealth, 60000);
+  setInterval(loadAssessments, 300000);
   setInterval(loadEonet, 300000);
   setInterval(loadCyber, 600000);
   setInterval(loadFx, 300000);
