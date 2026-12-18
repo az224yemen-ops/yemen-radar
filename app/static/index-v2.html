@@ -1144,7 +1144,7 @@ function renderAssessments(){
   host.innerHTML = rows.map(x => {
     const expiry = x.expires_at ? Date.parse(x.expires_at) : NaN;
     const expired = !!x.expired || x.status === 'منتهي' || (Number.isFinite(expiry) && expiry < now);
-    const urls = (x.source_urls || []).map(url => /^https?:\\/\\//i.test(url) ? `<a class="pop-a" href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>` : '').filter(Boolean).join(' · ');
+    const urls = (x.source_urls || []).map(url => /^https?:\/\//i.test(url) ? `<a class="pop-a" href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>` : '').filter(Boolean).join(' · ');
     return `<article class="ev assessment-item ${expired ? 'assessment-expired' : ''}">
       <div class="ev-t">${esc(x.title || 'تقييم دون عنوان')}</div>
       <div class="ev-m"><span class="tag">${esc(x.region || 'منطقة غير محددة')}</span><span>${esc(x.level || 'غير محدد')}</span><span>الثقة: ${esc(x.confidence || 'غير محددة')}</span><span>${expired ? 'انتهت الصلاحية' : esc(x.status || 'أولي')}</span></div>
