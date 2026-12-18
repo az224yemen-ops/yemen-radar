@@ -319,7 +319,8 @@ window.checkPublisherDate=async id=>{
   toast(result.message||"اكتمل فحص صفحة الناشر");
   await loadWorkflow();
  }catch(e){toast(e.message||"تعذر فحص صفحة الناشر");}
-};\nwindow.reviewWorkflow=async(id,decision)=>{
+};
+window.reviewWorkflow=async(id,decision)=>{
  const notes=$("#wf-note-"+id)?.value||"";
  const channels=["breaking","field","political_economic"].filter(key=>$("#wf-channel-"+id+"-"+key)?.checked);
  const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
