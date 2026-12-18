@@ -1909,7 +1909,8 @@ async def auto_ingest_loop():
                 print(f"AUTO-INGEST {name} ERROR:", repr(e))
             finally:
                 db.close()
-        await asyncio.sleep(300)
+        # Poll public news feeds on a short cycle; upstream provider limits still apply.
+        await asyncio.sleep(120)
 
 @app.on_event("startup")
 async def on_startup():
