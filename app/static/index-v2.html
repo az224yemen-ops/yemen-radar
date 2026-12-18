@@ -1401,7 +1401,7 @@ function renderSources(){
   const el = $('#srcList'); if (!el) return;
   $('#srcMeta').textContent = S.health.filter(h => h.status === 'online').length + ' / ' + S.health.length;
   el.innerHTML = S.health.map(h => {
-    const sourceLink = h.source_url && /^https?:\\/\\//i.test(h.source_url)
+    const sourceLink = h.source_url && /^https?:\/\//i.test(h.source_url)
       ? `<a class="badge" href="${esc(h.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
       : '';
     return `<div class="src">
