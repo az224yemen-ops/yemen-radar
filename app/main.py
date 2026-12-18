@@ -418,7 +418,7 @@ def ingest_status(s: Session = Depends(get_db)):
         row = s.scalars(select(Audit).where(Audit.action == action).order_by(Audit.id.desc()).limit(1)).first()
         result[key] = {"last_success": row.created_at.replace(tzinfo=timezone.utc).isoformat() if row and row.created_at else None,
                        "details": row.details if row else "", "status": "متصل سابقاً" if row else "لم يسجل نجاح بعد"}
-    return {"interval_seconds": 300, "sources": result, "server_time": utc_stamp()}
+    return {"interval_seconds": 120, "sources": result, "server_time": utc_stamp()}
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
@@ -1662,6 +1662,22 @@ def detect_city(text):
             return coords
     return None
 
+REGIONAL_RELEVANCE_TERMS = (
+    "yemen", "yemeni", "houthi", "houthis", "ansar allah", "ansarullah",
+    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "arabian sea",
+    "socotra", "marib", "maarib", "sanaa", "sana'a", "aden", "hodeidah",
+    "hudaydah", "taiz", "shabwa", "hadramout", "al mahrah", "saada", "al jawf",
+    "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
+    "باب المندب", "خليج عدن", "بحر العرب", "سقطرى", "مأرب", "صنعاء",
+    "عدن", "الحديدة", "تعز", "شبوة", "حضرموت", "المهرة", "صعدة",
+    "الجوف", "الساحل الغربي", "الملاحة في البحر الأحمر"
+)
+
+def is_yemen_regionally_relevant(title, summary=""):
+    text = (str(title or "") + " " + str(summary or "")).casefold()
+    return any(term.casefold() in text for term in REGIONAL_RELEVANCE_TERMS)
+
+
 def classify_event(title="", summary="", fallback="أخبار"):
     value = ((title or "") + " " + (summary or "")).lower()
     rules = [
@@ -1732,6 +1748,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
                     if not url or not title: continue
                     summary = clean_html(a.get("summary", ""))[:5000]
+                    if not is_yemen_regionally_relevant(title, summary):
+                        continue
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
                     if existing_event:
