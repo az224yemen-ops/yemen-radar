@@ -77,9 +77,22 @@ a{color:var(--cyan);text-decoration:none}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 .ticker:hover .ticker-track{animation-play-state:paused}
 .ticker-track b{color:var(--amber);font-weight:600}
+.ticker-stack{position:relative;z-index:1100;display:flex;flex-direction:column;gap:1px;background:var(--line)}
+.ticker-stack .ticker{height:28px;min-height:28px;border-bottom:0}
+.ticker-stack .ticker-label{min-width:142px;justify-content:flex-start;font-size:10px;letter-spacing:0}
+.ticker-energy .ticker-label{color:#f6c66c;background:linear-gradient(90deg,rgba(245,165,36,.18),transparent)}
+.ticker-energy .ticker-label i{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.ticker-prediction .ticker-label{color:#c4a7ff;background:linear-gradient(90deg,rgba(139,92,246,.2),transparent)}
+.ticker-prediction .ticker-label i{background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.ticker-stack .ticker-track{font-size:11px;animation-duration:95s}
+.ticker-track span{display:inline-flex;align-items:center;gap:5px}
+.ticker-track a{color:var(--cyan);font-size:10px}
+.ticker-stack .ticker-breaking .ticker-label{color:#ffb1b1}
+@media(max-width:700px){.ticker-stack .ticker{height:26px;min-height:26px}.ticker-stack .ticker-label{min-width:112px;padding:0 8px;font-size:9px}.ticker-stack .ticker-track{font-size:10px}}
+
 
 /* ---------- LAYOUT ---------- */
-.layout{height:calc(100vh - var(--hdr) - var(--tick));display:grid;grid-template-columns:var(--rail) 1fr var(--side);position:relative}
+.layout{height:calc(100vh - var(--hdr) - (var(--tick) * 3));display:grid;grid-template-columns:var(--rail) 1fr var(--side);position:relative}
 .rail{background:linear-gradient(180deg,#081220,#060c14);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;overflow-y:auto;overflow-x:hidden;z-index:900}
 .rail-btn{width:50px;height:50px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--dim);display:grid;place-items:center;gap:2px;cursor:pointer;position:relative;transition:.18s;font-size:9px;line-height:1}
 .rail-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
