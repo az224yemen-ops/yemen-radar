@@ -88,6 +88,27 @@ class Verification(Base):
     published_at = Column(String(80), default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class FactCheckRevision(Base):
+    __tablename__ = "fact_check_revisions"
+    id = Column(Integer, primary_key=True)
+    verification_id = Column(Integer, nullable=False, index=True)
+    actor = Column(String(120), default="")
+    action = Column(String(80), default="update")
+    snapshot_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+def save_fact_check_revision(s, row, actor, action):
+    snapshot = {
+        "claim": row.claim, "verdict": row.verdict, "confirmed_facts": row.confirmed_facts,
+        "unverified_claims": row.unverified_claims, "missing_evidence": row.missing_evidence,
+        "methodology": row.methodology, "sources_json": row.sources_json, "report": row.report,
+        "publication_status": row.publication_status, "published_at": row.published_at,
+    }
+    s.add(FactCheckRevision(verification_id=row.id, actor=str(actor or ""), action=action,
+                            snapshot_json=json.dumps(snapshot, ensure_ascii=False)))
+
+
 class Alert(Base):
     __tablename__ = "alerts"
     id = Column(Integer, primary_key=True); title = Column(String(300), nullable=False); details = Column(Text, default="")
@@ -1640,6 +1661,17 @@ def fact_check_page(slug: str):
     return HTMLResponse(page.replace("__SLUG__", json.dumps(slug, ensure_ascii=False)))
 
 
+@app.get("/api/fact-checks/{slug}/history")
+def public_fact_check_history(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة")
+    revisions = s.scalars(select(FactCheckRevision).where(
+        FactCheckRevision.verification_id == row.id
+    ).order_by(FactCheckRevision.created_at.asc())).all()
+    return [{"action": item.action, "created_at": item.created_at.isoformat() if item.created_at else ""} for item in revisions]
+
+
 @app.get("/api/fact-checks/{slug}/card.svg")
 def fact_check_card(slug: str, s: Session = Depends(get_db)):
     row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
@@ -1716,6 +1748,7 @@ def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db
                 raise HTTPException(400, "رابط مصدر غير صالح")
             clean_sources.append({"title": str(source.get("title") or "مصدر")[:300], "publisher": str(source.get("publisher") or "")[:200], "url": url[:2000], "published_at": str(source.get("published_at") or "")[:80], "notes": str(source.get("notes") or "")[:2000]})
         row.sources_json = json.dumps(clean_sources, ensure_ascii=False)
+    save_fact_check_revision(s, row, u, "تحديث")
     s.commit(); log(s, "تحديث ملف تحقق", row.slug)
     return _verification_payload(row)
 
@@ -1738,6 +1771,7 @@ def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Dep
     row.publication_status = "published"
     row.reviewed_by = u
     row.published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    save_fact_check_revision(s, row, u, "نشر")
     s.commit(); log(s, "نشر مادة تحقق", row.slug)
     return _verification_payload(row)
 
@@ -1749,6 +1783,7 @@ def unpublish_fact_check(verification_id: int, s: Session = Depends(get_db), u=D
         raise HTTPException(404, "ملف التحقق غير موجود")
     row.publication_status = "draft"
     row.published_at = ""
+    save_fact_check_revision(s, row, u, "إلغاء النشر")
     s.commit(); log(s, "إلغاء نشر مادة تحقق", row.slug)
     return {"ok": True, "slug": row.slug}
 
