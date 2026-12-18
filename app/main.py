@@ -899,7 +899,7 @@ def source_health():
             try:
                 age = (now-datetime.fromisoformat(fetched.replace("Z","+00:00"))).total_seconds()
                 row["age_seconds"] = max(0,int(age))
-                if age > ttl and row["status"]=="online": row["status"]="stale"
+                if age > ttl and row["status"] in ("online", "partial"): row["status"]="stale"
             except Exception: row["age_seconds"] = None
         else: row["age_seconds"] = None
         row["max_age_seconds"] = ttl
