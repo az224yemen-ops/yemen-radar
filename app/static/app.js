@@ -176,7 +176,7 @@ async function loadFactChecks(){
 function factSources(text){
  return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
   const p=line.split("|").map(x=>x.trim());
-  return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p.slice(3).join(" | ")};
+  return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p[3]||"",source_type:(p[4]||"secondary").toLowerCase()==="primary"?"primary":"secondary",comparison:p.slice(5).join(" | ")};
  });
 }
 window.editFactCheck=async id=>{
@@ -185,7 +185,7 @@ window.editFactCheck=async id=>{
  const f=factCheckForm;f.elements.claim.value=x.claim||"";f.elements.verdict.value=x.verdict||"غير محسوم";
  f.elements.confirmed_facts.value=x.confirmed_facts||"";f.elements.unverified_claims.value=x.unverified_claims||"";
  f.elements.missing_evidence.value=x.missing_evidence||"";f.elements.report.value=x.report||"";f.elements.evidence.value=x.evidence||"";
- f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes].join(" | ")).join("\n");
+ f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes,s.source_type||"secondary",s.comparison||""].join(" | ")).join("\n");
  $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
 };
 window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
