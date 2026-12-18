@@ -45,6 +45,7 @@
       <button data-view="verify">✓ مركز التحقق</button>
       <button data-view="sources">▤ المصادر</button>
       <button data-view="alerts">♢ التنبيهات</button>
+      <button data-view="assessments">◉ التقييمات والتحذيرات</button>
       <button data-view="analysis">⌁ مركز التحليل</button>
       <button data-view="admin">⚙ الإدارة</button>
       <div class="sidebar-note">
@@ -202,6 +203,36 @@
           <button type="submit">إنشاء تنبيه</button>
         </form>
         <div id="alertList" class="cards"></div>
+      </section>
+
+      <section id="assessments" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ASSESSMENT & EARLY WARNING</small><h1>التقييمات والتحذيرات</h1><p>تقييمات تحليلية موثقة بمصادر وتواريخ مراجعة وصلاحية</p></div>
+        </div>
+        <div class="pub-note">التقييم تقدير تحليلي وليس حقيقة مؤكدة. لا يُقبل تقييم بلا أدلة ورابط مصدر واحد على الأقل. التقييم المنتهي يظهر بوضوح ولا يُعرض كتحذير سارٍ.</div>
+        <form id="assessmentForm" class="form">
+          <h3>تسجيل تقييم جديد</h3>
+          <label>المنطقة<input name="region" placeholder="مثال: البحر الأحمر · خليج عدن" required></label>
+          <label>عنوان التقييم<input name="title" placeholder="وصف موجز للتطور أو المؤشر" required></label>
+          <div class="cols">
+            <label>مستوى الأهمية
+              <select name="level"><option>منخفضة</option><option selected>متوسطة</option><option>مرتفعة</option><option>حرجة</option></select>
+            </label>
+            <label>حالة التقييم
+              <select name="status"><option selected>أولي</option><option>قيد التحقق</option><option>مدعوم بالأدلة</option><option>متنازع عليه</option><option>منتهي</option></select>
+            </label>
+            <label>درجة الثقة
+              <select name="confidence"><option selected>منخفضة</option><option>متوسطة</option><option>مرتفعة</option></select>
+            </label>
+            <label>تاريخ التقييم<input name="assessed_at" type="datetime-local"></label>
+            <label>تاريخ انتهاء الصلاحية<input name="expires_at" type="datetime-local"></label>
+          </div>
+          <label>الأدلة والأساس التحليلي<textarea name="evidence" rows="5" placeholder="ما الوقائع؟ ما الذي لم يُتحقق منه؟ ولماذا وصلنا إلى هذا التقدير؟" required></textarea></label>
+          <label>روابط المصادر (رابط واحد في كل سطر)<textarea name="source_urls" rows="3" placeholder="https://..." required></textarea></label>
+          <button type="submit">حفظ التقييم الموثق</button>
+        </form>
+        <div class="section-heading"><h2>سجل التقييمات</h2><span class="tag">الأحدث أولاً</span></div>
+        <div id="assessmentList" class="cards"></div>
       </section>
 
       <section id="analysis" class="view hide">
