@@ -1,0 +1,57 @@
+name: Validate Yemen Radar
+
+on:
+  push:
+    branches:
+      - feature/yr-command-center-foundation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile backend
+        run: python -m py_compile app/main.py
+      - name: Check admin JavaScript
+        run: node --check app/static/app.js
+      - name: Check inline scripts
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.items = []
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script":
+                      self.active = True
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag == "script" and self.active:
+                      self.items.append("".join(self.parts))
+                      self.active = False
+          for name in ("app/static/admin.html", "app/static/index-v2.html"):
+              parser = Scripts()
+              parser.feed(Path(name).read_text(encoding="utf-8"))
+              for i, script in enumerate(parser.items):
+                  if script.strip():
+                      Path(f"/tmp/{Path(name).stem}-{i}.js").write_text(script, encoding="utf-8")
+          PY
+          for f in /tmp/admin-*.js /tmp/index-v2-*.js; do
+            [ -f "$f" ] && node --check "$f"
+          done

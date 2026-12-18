@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let map=null, pins=[];
 let IS_ADMIN=false;
-async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){if(!opts.method||opts.method==="GET"){throw Error("انتهت الجلسة")}$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
+async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){location.replace("/admin");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
@@ -119,10 +119,10 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","admin","monitorSources"];
+const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")loadFactChecks();if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -163,7 +163,82 @@ $("#cancel").onclick=()=>$("#eventForm").classList.add("hide");
 $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;await api(id?"/api/events/"+id:"/api/events",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});e.target.classList.add("hide");toast("تم حفظ الحدث");loadEvents();dashboard()};
 window.editEvent=async id=>{let e=(await api("/api/events")).find(x=>x.id===id),f=$("#eventForm");Object.keys(e).forEach(k=>{if(f.elements[k])f.elements[k].value=e[k]??""});f.classList.remove("hide");f.scrollIntoView({behavior:"smooth"})};
 window.removeEvent=async id=>{if(confirm("حذف الحدث؟")){await api("/api/events/"+id,{method:"DELETE"});loadEvents();dashboard()}};
-$("#verifyForm").onsubmit=async e=>{e.preventDefault();await api("/api/verifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();load("verify");dashboard();toast("حُفظ سجل التحقق")};
+const factCheckForm=$("#factCheckForm");
+let editingFactCheckId=null;
+async function loadFactChecks(){
+ const rows=await api("/api/admin/fact-checks");
+ $("#verifyList").innerHTML=rows.map(x=>`<article class="card">
+  <div><b>${esc(x.claim)}</b><p>${esc(x.verdict)} · ${esc(x.publication_status==="published"?"منشور":"مسودة")} · ${esc(x.slug)}</p>
+  <p>${esc((x.report||"").slice(0,260))}</p>
+  <div class="actions"><button type="button" onclick="editFactCheck(${x.id})">فتح وتحرير</button>
+  ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="researchFactCheck(${x.id})">ابدأ البحث الآلي والتوثيق</button><button type="button" ${x.research_status!=="completed"?"disabled":""} onclick="publishFactCheck(${x.id})">نشر التقرير النهائي</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
+}
+function factSources(text){
+ return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+  const p=line.split("|").map(x=>x.trim());
+  return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p[3]||"",source_type:(p[4]||"secondary").toLowerCase()==="primary"?"primary":"secondary",comparison:p.slice(5).join(" | ")};
+ });
+}
+window.editFactCheck=async id=>{
+ const x=(await api("/api/admin/fact-checks")).find(y=>y.id===id);if(!x)return;
+ editingFactCheckId=id;
+ const f=factCheckForm;f.elements.claim.value=x.claim||"";f.elements.verdict.value=x.verdict||"غير محسوم";
+ f.elements.confirmed_facts.value=x.confirmed_facts||"";f.elements.unverified_claims.value=x.unverified_claims||"";
+ f.elements.missing_evidence.value=x.missing_evidence||"";f.elements.report.value=x.report||"";f.elements.evidence.value=x.evidence||"";
+ f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes,s.source_type||"secondary",s.comparison||""].join(" | ")).join("\n");
+ $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
+};
+window.researchFactCheck=async id=>{if(!confirm("سيبدأ النظام البحث الآلي عن مواد منشورة حول الادعاء. النتائج الأولية لا تثبت صحته أو زيفه. متابعة البحث؟"))return;try{const r=await api("/api/admin/fact-checks/"+id+"/research",{method:"POST"});toast("اكتمل البحث الأولي: "+r.sources_found+" مادة مكتشفة. يلزم مراجعة المصادر الأصلية قبل النشر.");await loadFactChecks();await window.editFactCheck(id)}catch(e){toast(e.message||"تعذر تنفيذ البحث الآلي")}};
+window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
+window.unpublishFactCheck=async id=>{if(!confirm("إلغاء نشر هذه المادة؟"))return;await api("/api/admin/fact-checks/"+id+"/unpublish",{method:"POST"});loadFactChecks()};
+factCheckForm.onsubmit=async e=>{
+ e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+ const payload={claim:d.claim,verdict:d.verdict,confirmed_facts:d.confirmed_facts,unverified_claims:d.unverified_claims,missing_evidence:d.missing_evidence,report:d.report,evidence:d.evidence,sources:factSources(d.sources_text)};
+ try{
+  if(editingFactCheckId){await api("/api/admin/fact-checks/"+editingFactCheckId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم تحديث مسودة التحقق")}
+  else{const created=await api("/api/admin/fact-checks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});editingFactCheckId=created.id;toast("تم إنشاء ملف التحقق. يمكنك الآن بدء البحث الآلي.")}
+  if(editingFactCheckId){$("#factCheckStatus").textContent="رقم الملف: "+editingFactCheckId+" — جاهز لبدء البحث الآلي.";}else{f.reset();$("#factCheckStatus").textContent=""}loadFactChecks();
+ }catch(err){toast(err.message||"تعذر حفظ ملف التحقق")}
+};
+$("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة";$("#factCheckAudit").textContent=""};
+$("#auditFactCheck").onclick=async()=>{
+ if(!editingFactCheckId){toast("احفظ المسودة أولاً ثم شغّل فحص الاكتمال");return}
+ try{
+  const result=await api("/api/admin/fact-checks/"+editingFactCheckId+"/audit",{method:"POST"});
+  $("#factCheckAudit").innerHTML="<b>فحص اكتمال الملف: "+result.passed+"/"+result.total+"</b><ul>"+result.checks.map(x=>"<li>"+(x.passed?"✓ ":"⚠ ")+esc(x.label)+"</li>").join("")+"</ul><p>"+esc(result.notice)+"</p>";
+ }catch(err){toast(err.message||"تعذر فحص الملف")}
+};
+
+const assessmentForm=$("#assessmentForm");
+if(assessmentForm){
+ assessmentForm.onsubmit=async e=>{
+  e.preventDefault();
+  const raw=Object.fromEntries(new FormData(e.target));
+  const localToIso=value=>value?new Date(value).toISOString():"";
+  raw.assessed_at=localToIso(raw.assessed_at);
+  raw.expires_at=localToIso(raw.expires_at);
+  raw.source_urls=String(raw.source_urls||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  try{
+   await api("/api/assessments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});
+   e.target.reset();loadAssessments();toast("تم حفظ التقييم الموثق");
+  }catch(err){toast(err.message||"تعذر حفظ التقييم");}
+ };
+}
+async function loadAssessments(){
+ const rows=await api("/api/assessments");
+ const host=$("#assessmentList");
+ if(!host)return;
+ host.innerHTML=rows.map(x=>{
+  const expired=!!x.expired||x.status==="منتهي";
+  const urls=(x.source_urls||[]).map(url=>/^https?:\/\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"").filter(Boolean).join(" · ");
+  return `<article class="card assessment-card">
+   <div><b>${esc(x.title)}</b><p>${esc(x.region)} · ${esc(x.level)} · الثقة: ${esc(x.confidence)}</p>
+   <p>${esc(x.evidence)}</p><small>تاريخ التقييم: ${esc(x.assessed_at||"غير متاح")} · ينتهي: ${esc(x.expires_at||"غير محدد")}</small>
+   <p>${urls}</p></div>
+   <span class="tag">${expired?"منتهي":esc(x.status)}</span>
+  </article>`;
+ }).join("")||"<p>لا توجد تقييمات مسجلة بعد.</p>";
+}
 const monitorSourceForm=$("#monitorSourceForm");
 if(monitorSourceForm){monitorSourceForm.onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/monitor-sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadMonitorSources();toast("تم تسجيل المصدر");}catch(err){toast(err.message)}};}
 async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sources");$("#monitorSourceList").innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.kind)} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></p><small>${esc(x.description||"لا توجد ملاحظات")}</small></div><span class="tag">${x.active?"نشط":"متوقف"}</span><button onclick="toggleMonitorSource(${x.id},${!x.active})">${x.active?"إيقاف النشر":"تفعيل النشر"}</button><button class="muted" onclick="deleteMonitorSource(${x.id})">حذف</button></article>`).join("")||"<p>لا توجد مصادر مسجلة بعد.</p>"}
@@ -194,5 +269,85 @@ $("#ingestUSGS").onclick=async()=>{
   toast(e.message);
  }
 };
+
+async function loadWorkflow(){
+ const [rows,metrics]=await Promise.all([api("/api/admin/workflow"),api("/api/admin/operations")]);
+ $("#wfPending").textContent=metrics.queue_pending;
+ $("#wfPreliminary").textContent=metrics.ticker_preliminary;
+ $("#wfPublished").textContent=metrics.ticker_published;
+ $("#wfRejected").textContent=metrics.rejected;
+ $("#workflowList").innerHTML=rows.map(x=>{
+  const state={review:"بانتظار المراجعة",approved:"مقبول تحريرياً",rejected:"مستبعد",hold:"موقوف"}[x.workflow_status]||"غير محدد";
+  const ticker=x.ticker_status==="preliminary"?"رصد أولي":x.ticker_status==="published"?"منشور":"غير منشور";
+  const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر الأصلي ↗</a>':"لا يوجد رابط مصدر";
+  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>'+esc(x.source_name||"مصدر غير محدد")+' · '+esc(x.published_at||"وقت النشر غير متاح")+'</small><p>'+source+'</p><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير محدد")+'</small><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button></div></article>';
+ }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
+}
+window.reviewWorkflow=async(id,decision)=>{
+ const notes=$("#wf-note-"+id)?.value||"";
+ const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
+ if(!confirm("تأكيد قرار: "+labels[decision]+"؟"))return;
+ try{await api("/api/admin/events/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,notes})});toast("تم تسجيل القرار");await loadWorkflow();}
+ catch(e){toast(e.message||"تعذر تنفيذ القرار");}
+};
+$("#refreshWorkflow")?.addEventListener("click",()=>loadWorkflow().catch(e=>toast(e.message)));
+
+const marketForm=$("#marketTickerForm");
+if(marketForm)marketForm.onsubmit=async e=>{
+ e.preventDefault();
+ const raw=Object.fromEntries(new FormData(e.target));
+ raw.observed_at=raw.observed_at?new Date(raw.observed_at).toISOString():new Date().toISOString();
+ try{await api("/api/admin/ticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});e.target.reset();toast("تم نشر تحديث السوق");loadMarketTicker();}
+ catch(err){toast(err.message||"تعذر نشر التحديث");}
+};
+async function loadTickerSettings(){
+ const cfg=await api("/api/admin/ticker/settings");
+ for(const [key,prefix] of [["breaking","tickBreaking"],["energy","tickEnergy"],["prediction","tickPrediction"]]){
+  const row=cfg[key]||{};
+  const enabled=$("#"+prefix+"Enabled"),speed=$("#"+prefix+"Speed");
+  if(enabled)enabled.checked=!!row.enabled;
+  if(speed)speed.value=row.speed_seconds||150;
+ }
+}
+$("#saveTickerSettings")?.addEventListener("click",async()=>{
+ const payload={
+  breaking:{enabled:$("#tickBreakingEnabled").checked,speed_seconds:Number($("#tickBreakingSpeed").value)},
+  energy:{enabled:$("#tickEnergyEnabled").checked,speed_seconds:Number($("#tickEnergySpeed").value)},
+  prediction:{enabled:$("#tickPredictionEnabled").checked,speed_seconds:Number($("#tickPredictionSpeed").value)}
+ };
+ const status=$("#tickerSettingsStatus");if(status)status.textContent="جارٍ الحفظ…";
+ try{
+  await api("/api/admin/ticker/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  if(status)status.textContent="تم حفظ الإعدادات.";
+  toast("تم حفظ إعدادات الأشرطة");
+ }catch(e){if(status)status.textContent=e.message;toast(e.message||"تعذر حفظ الإعدادات");}
+});
+async function loadMarketTicker(){
+ const rows=await api("/api/admin/ticker");
+ const host=$("#marketTickerList");if(!host)return;
+ host.innerHTML=rows.map(x=>'<article class="card"><div><b>'+esc(x.channel==="energy"?"أسواق الطاقة":"أسواق التنبؤ")+' · '+esc(x.headline)+'</b><p>'+esc(x.value||"")+' '+esc(x.change_text||"")+'</p><small>'+esc(x.source_name)+' · '+esc(x.observed_at)+'</small><p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر ↗</a></p></div><button class="muted" onclick="deleteMarketTicker('+x.id+')">حذف التحديث</button></article>').join("")||"<p>لا توجد تحديثات سوقية.</p>";
+}
+window.deleteMarketTicker=async id=>{if(!confirm("حذف تحديث السوق؟"))return;try{await api("/api/admin/ticker/"+id,{method:"DELETE"});loadMarketTicker();toast("تم حذف التحديث");}catch(e){toast(e.message)}};
+
+let assistantPrepared=false;
+function initAssistant(){
+ const b=$("#assistantPrepare");if(!b||assistantPrepared)return;assistantPrepared=true;
+ b.onclick=async()=>{
+  const prompt=$("#assistantPrompt").value.trim();if(prompt.length<8){toast("اكتب سؤالاً أو مهمة أوضح");return;}
+  const out=$("#assistantOutput");out.textContent="يجري إعداد موجز من قاعدة المرصد…";
+  try{
+   const [events,verifications,assessments]=await Promise.all([api("/api/events"),api("/api/verifications"),api("/api/assessments")]);
+   const terms=prompt.toLowerCase().split(/\s+/).filter(x=>x.length>2);
+   const score=x=>terms.reduce((n,t)=>n+(((x.title||"")+" "+(x.summary||"")+" "+(x.claim||"")+" "+(x.evidence||"")).toLowerCase().includes(t)?1:0),0);
+   const related=events.map(x=>({kind:"حدث",row:x,score:score(x)})).concat(verifications.map(x=>({kind:"تحقق",row:x,score:score(x)}))).concat(assessments.map(x=>({kind:"تقييم",row:x,score:score(x)}))).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12);
+   const report=["موجز مساعد YOSIN Ar","المهمة: "+prompt,"","تنبيه: موجز آلي محلي يعتمد مطابقة كلمات مع السجلات المتاحة؛ ليس نموذج ذكاء اصطناعي توليدي ولا تحققاً مستقلاً.","","السجلات ذات الصلة:"];
+   if(!related.length)report.push("لم أعثر على سجلات مطابقة مباشرة في قاعدة المرصد.");
+   related.forEach((x,i)=>report.push((i+1)+". ["+x.kind+"] "+(x.row.title||x.row.claim||"تقييم")+"\n   المصدر: "+(x.row.source_name||x.row.analyst||"غير محدد")+"\n   الحالة: "+(x.row.status||x.row.verdict||"غير محددة")+"\n   الملخص: "+(x.row.summary||x.row.evidence||"غير متوفر")+"\n   الرابط: "+(x.row.source_url||"غير متوفر")));
+   report.push("","فجوات التحقق: يلزم فتح المصادر الأصلية، ومقارنة توقيت النشر، والبحث عن مصدر مستقل ثانٍ قبل أي اعتماد تحريري.");
+   out.textContent=report.join("\n");
+  }catch(err){out.textContent="تعذر إعداد الموجز: "+err.message;}
+ };
+}
+
 $("#copyMemo").onclick=async()=>{await navigator.clipboard.writeText($("#memo").value);toast("تم نسخ المذكرة")};
 check();

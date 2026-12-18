@@ -1,8 +1,8 @@
 import os, io, csv, secrets, asyncio, json
 from pathlib import Path
 from datetime import datetime, timezone
-from fastapi import FastAPI, Depends, HTTPException, Request, Form, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, select, func, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
@@ -12,7 +12,7 @@ import httpx
 import websockets
 import time
 import feedparser
-from html import unescape
+from html import unescape, escape
 from html.parser import HTMLParser
 load_dotenv()
 
@@ -31,8 +31,9 @@ def clean_html(value):
     return " ".join(parser.get_text().split())
 
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
-ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "CHANGE-ME")
-SECRET = os.getenv("SECRET_KEY", "replace-this-secret")
+ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "").strip()
+# A random fallback prevents predictable signing keys; configure SECRET_KEY for stable sessions across restarts.
+SECRET = os.getenv("SECRET_KEY") or secrets.token_urlsafe(48)
 DB = os.getenv("DATABASE_URL", "sqlite:///./data/yemen_radar.db")
 if DB.startswith("postgres://"):
     DB = DB.replace("postgres://", "postgresql://", 1)
@@ -52,7 +53,15 @@ class Event(Base):
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
     confidence = Column(String(40), default="غير محدد")
-    status = Column(String(60), default="قيد المراجعة"); created_at = Column(DateTime, default=datetime.utcnow)
+    status = Column(String(60), default="قيد المراجعة")
+    workflow_status = Column(String(40), default="review")
+    ticker_status = Column(String(40), default="hidden")
+    ticker_published_at = Column(String(80), default="")
+    review_notes = Column(Text, default="")
+    reviewed_by = Column(String(120), default="")
+    reviewed_at = Column(String(80), default="")
+    risk_level = Column(String(20), default="low")
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class Source(Base):
     __tablename__ = "sources"
@@ -62,13 +71,66 @@ class Source(Base):
 
 class Verification(Base):
     __tablename__ = "verifications"
-    id = Column(Integer, primary_key=True); claim = Column(Text, nullable=False); verdict = Column(String(80), default="غير محسوم")
-    evidence = Column(Text, default=""); analyst = Column(String(120), default="admin"); created_at = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True)
+    claim = Column(Text, nullable=False)
+    verdict = Column(String(80), default="غير محسوم")
+    evidence = Column(Text, default="")
+    analyst = Column(String(120), default="admin")
+    slug = Column(String(180), unique=True, index=True, default="")
+    publication_status = Column(String(30), default="draft")
+    confirmed_facts = Column(Text, default="")
+    unverified_claims = Column(Text, default="")
+    missing_evidence = Column(Text, default="")
+    methodology = Column(Text, default="YR-FV v1.0")
+    sources_json = Column(Text, default="[]")
+    report = Column(Text, default="")
+    reviewed_by = Column(String(120), default="")
+    published_at = Column(String(80), default="")
+    research_status = Column(String(30), default="not_started")
+    research_log_json = Column(Text, default="[]")
+    automated_generated = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class FactCheckRevision(Base):
+    __tablename__ = "fact_check_revisions"
+    id = Column(Integer, primary_key=True)
+    verification_id = Column(Integer, nullable=False, index=True)
+    actor = Column(String(120), default="")
+    action = Column(String(80), default="update")
+    snapshot_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+def save_fact_check_revision(s, row, actor, action):
+    snapshot = {
+        "claim": row.claim, "verdict": row.verdict, "confirmed_facts": row.confirmed_facts,
+        "unverified_claims": row.unverified_claims, "missing_evidence": row.missing_evidence,
+        "methodology": row.methodology, "sources_json": row.sources_json, "report": row.report,
+        "publication_status": row.publication_status, "published_at": row.published_at,
+    }
+    s.add(FactCheckRevision(verification_id=row.id, actor=str(actor or ""), action=action,
+                            snapshot_json=json.dumps(snapshot, ensure_ascii=False)))
+
 
 class Alert(Base):
     __tablename__ = "alerts"
     id = Column(Integer, primary_key=True); title = Column(String(300), nullable=False); details = Column(Text, default="")
     severity = Column(String(40), default="متوسطة"); acknowledged = Column(Boolean, default=False); created_at = Column(DateTime, default=datetime.utcnow)
+
+class Assessment(Base):
+    __tablename__ = "assessments"
+    id = Column(Integer, primary_key=True)
+    region = Column(String(160), nullable=False)
+    title = Column(String(300), nullable=False)
+    level = Column(String(40), default="متوسطة")
+    status = Column(String(60), default="أولي")
+    confidence = Column(String(40), default="منخفضة")
+    evidence = Column(Text, nullable=False)
+    source_urls = Column(Text, default="[]")
+    assessed_at = Column(String(80), nullable=False)
+    expires_at = Column(String(80), default="")
+    analyst = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class MonitorSource(Base):
     __tablename__ = "monitor_sources"
@@ -84,13 +146,67 @@ class Audit(Base):
     __tablename__ = "audit"
     id = Column(Integer, primary_key=True); action = Column(String(120)); details = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
 
+class TickerItem(Base):
+    __tablename__ = "ticker_items"
+    id = Column(Integer, primary_key=True)
+    channel = Column(String(30), nullable=False, index=True)
+    headline = Column(String(400), nullable=False)
+    value = Column(String(100), default="")
+    change_text = Column(String(100), default="")
+    source_name = Column(String(200), default="")
+    source_url = Column(Text, default="")
+    observed_at = Column(String(80), nullable=False)
+    status = Column(String(20), default="active")
+    created_by = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class TickerSetting(Base):
+    __tablename__ = "ticker_settings"
+    channel = Column(String(30), primary_key=True)
+    enabled = Column(Boolean, default=True, nullable=False)
+    speed_seconds = Column(Integer, default=150, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(engine)
 # Additive migration preserves all existing events.
 with engine.begin() as conn:
     cols = {col['name'] for col in inspect(engine).get_columns('events')}
-    for name in ('event_at', 'ingested_at'):
+    additive_columns = {
+        "event_at": "VARCHAR(80) DEFAULT ''",
+        "ingested_at": "VARCHAR(80) DEFAULT ''",
+        "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
+        "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+        "ticker_published_at": "VARCHAR(80) DEFAULT ''",
+        "review_notes": "TEXT DEFAULT ''",
+        "reviewed_by": "VARCHAR(120) DEFAULT ''",
+        "reviewed_at": "VARCHAR(80) DEFAULT ''",
+        "risk_level": "VARCHAR(20) DEFAULT 'low'",
+    }
+    for name, definition in additive_columns.items():
         if name not in cols:
-            conn.execute(text(f'ALTER TABLE events ADD COLUMN {name} VARCHAR(80) DEFAULT \'\''))
+            conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+    verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
+    verification_additions = {
+        "slug": "VARCHAR(180) DEFAULT ''",
+        "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
+        "confirmed_facts": "TEXT DEFAULT ''",
+        "unverified_claims": "TEXT DEFAULT ''",
+        "missing_evidence": "TEXT DEFAULT ''",
+        "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
+        "sources_json": "TEXT DEFAULT '[]'",
+        "report": "TEXT DEFAULT ''",
+        "reviewed_by": "VARCHAR(120) DEFAULT ''",
+        "published_at": "VARCHAR(80) DEFAULT ''",
+        "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
+        "research_log_json": "TEXT DEFAULT '[]'",
+        "automated_generated": "BOOLEAN NOT NULL DEFAULT 0",
+    }
+    for name, definition in verification_additions.items():
+        if name not in verification_cols:
+            conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
+    # Give legacy verification rows stable public-safe identifiers before indexing.
+    conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
+    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
 
 
 def get_db():
@@ -112,7 +228,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -160,6 +276,8 @@ def admin_page(request: Request):
 
 @app.post("/api/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if not ADMIN_PASS:
+        raise HTTPException(503, "إعداد كلمة مرور الإدارة ADMIN_PASSWORD غير مكتمل على الخادم")
     if not secrets.compare_digest(username, ADMIN_USER) or not secrets.compare_digest(password, ADMIN_PASS):
         raise HTTPException(401, "بيانات الدخول غير صحيحة")
     tok = signer.dumps({"user": username, "exp": datetime.now(timezone.utc).timestamp() + 43200})
@@ -208,6 +326,163 @@ def events(q: str = "", s: Session = Depends(get_db)):
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
 
+@app.get("/api/ticker/settings")
+def public_ticker_settings(s: Session = Depends(get_db)):
+    defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
+                "energy": {"enabled": True, "speed_seconds": 150},
+                "prediction": {"enabled": True, "speed_seconds": 150}}
+    for channel, row in defaults.items():
+        setting = s.get(TickerSetting, channel)
+        if setting:
+            row["enabled"] = setting.enabled
+            row["speed_seconds"] = max(60, min(300, setting.speed_seconds))
+    return defaults
+
+@app.get("/api/admin/ticker/settings")
+def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
+    return public_ticker_settings(s)
+
+@app.put("/api/admin/ticker/settings")
+def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    for channel in ("breaking", "energy", "prediction"):
+        values = d.get(channel)
+        if not isinstance(values, dict): continue
+        speed = values.get("speed_seconds", 150)
+        if not isinstance(speed, int) or speed < 60 or speed > 300:
+            raise HTTPException(400, "سرعة الشريط يجب أن تكون بين 60 و300 ثانية")
+        row = s.get(TickerSetting, channel)
+        if not row:
+            row = TickerSetting(channel=channel); s.add(row)
+        row.enabled = bool(values.get("enabled", True))
+        row.speed_seconds = speed
+        row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    s.commit()
+    log(s, "تحديث إعدادات الأشرطة", str(u))
+    return public_ticker_settings(s)
+
+@app.get("/api/ticker/markets")
+def public_market_ticker(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(TickerItem).where(TickerItem.status == "active").order_by(TickerItem.observed_at.desc(), TickerItem.id.desc()).limit(80)).all()
+    result = {"energy": [], "prediction": []}
+    for row in rows:
+        if row.channel not in result: continue
+        try:
+            observed = datetime.fromisoformat((row.observed_at or "").replace("Z", "+00:00"))
+            if observed.tzinfo is None: observed = observed.replace(tzinfo=timezone.utc)
+            if (now - observed).total_seconds() > 86400: continue
+        except ValueError:
+            continue
+        result[row.channel].append({"id": row.id, "headline": row.headline, "value": row.value,
+            "change_text": row.change_text, "source_name": row.source_name, "source_url": row.source_url,
+            "observed_at": row.observed_at})
+    return result
+
+@app.get("/api/admin/ticker")
+def admin_ticker(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(TickerItem).order_by(TickerItem.id.desc()).limit(200)).all()
+    return [obj(x, ["id", "channel", "headline", "value", "change_text", "source_name", "source_url", "observed_at", "status", "created_by"]) for x in rows]
+
+@app.post("/api/admin/ticker")
+def create_ticker_item(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    channel = str(d.get("channel") or "").strip().lower()
+    headline = str(d.get("headline") or "").strip()
+    source_url = str(d.get("source_url") or "").strip()
+    source_name = str(d.get("source_name") or "").strip()
+    if channel not in ("energy", "prediction"):
+        raise HTTPException(400, "نوع الشريط غير صالح")
+    if len(headline) < 3 or len(headline) > 400:
+        raise HTTPException(400, "العنوان مطلوب وبحد أقصى 400 حرف")
+    if not source_name or not source_url.startswith(("https://", "http://")):
+        raise HTTPException(400, "اسم المصدر ورابطه مطلوبان")
+    observed_at = str(d.get("observed_at") or utc_stamp()).strip()
+    try:
+        datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(400, "تاريخ الرصد غير صالح")
+    row = TickerItem(channel=channel, headline=headline, value=str(d.get("value") or "")[:100],
+        change_text=str(d.get("change_text") or "")[:100], source_name=source_name[:200],
+        source_url=source_url[:2000], observed_at=observed_at, status="active", created_by=str(u)[:120])
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "نشر تحديث شريط الأسواق", f"{channel} · {headline[:120]} · {u}")
+    return obj(row, ["id", "channel", "headline", "value", "change_text", "source_name", "source_url", "observed_at", "status", "created_by"])
+
+@app.delete("/api/admin/ticker/{item_id}")
+def delete_ticker_item(item_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(TickerItem, item_id)
+    if not row: raise HTTPException(404, "عنصر الشريط غير موجود")
+    s.delete(row); s.commit()
+    log(s, "حذف تحديث شريط الأسواق", f"#{item_id} · {u}")
+    return {"ok": True}
+
+def valid_event_coordinates(event):
+    try:
+        lat = float(str(event.latitude or "").strip())
+        lon = float(str(event.longitude or "").strip())
+        return -90 <= lat <= 90 and -180 <= lon <= 180
+    except (TypeError, ValueError):
+        return False
+
+
+@app.get("/api/ticker/breaking")
+def public_breaking_ticker(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(100)).all()
+    # Only feature events that can be placed accurately on the public map.
+    rows = [x for x in rows if valid_event_coordinates(x)][:30]
+    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
+             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
+             "source_name": x.source_name, "source_url": x.source_url,
+             "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
+             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
+             "workflow_status": x.workflow_status,
+             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "مراجع تحريرياً",
+             "has_coordinates": bool(x.latitude and x.longitude),
+             "ticker_published_at": x.ticker_published_at} for x in rows]
+
+@app.get("/api/admin/workflow")
+def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
+    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
+             "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
+             "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
+             "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
+             "review_notes": x.review_notes, "risk_level": x.risk_level} for x in rows]
+
+@app.post("/api/admin/events/{event_id}/review")
+def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x: raise HTTPException(404, "الحدث غير موجود")
+    decision = str(d.get("decision", "hold")).strip().lower()
+    if decision not in ("approve", "reject", "hold", "preliminary"):
+        raise HTTPException(400, "قرار المراجعة غير صالح")
+    if decision in ("approve", "preliminary") and not valid_event_coordinates(x):
+        raise HTTPException(400, "لا يمكن نشر الحدث على الشريط العاجل قبل إضافة إحداثيات جغرافية صحيحة.")
+    x.review_notes = str(d.get("notes", "")).strip()[:5000]
+    x.reviewed_by = str(u)[:120]
+    x.reviewed_at = utc_stamp()
+    if decision == "approve":
+        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_published_at = utc_stamp()
+    elif decision == "reject":
+        x.workflow_status = "rejected"; x.ticker_status = "hidden"
+    elif decision == "preliminary":
+        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_published_at = utc_stamp()
+    else:
+        x.workflow_status = "hold"; x.ticker_status = "hidden"
+    s.commit()
+    log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
+    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status}
+
+@app.get("/api/admin/operations")
+def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
+    return {
+        "queue_pending": s.scalar(select(func.count(Event.id)).where(Event.workflow_status == "review")) or 0,
+        "ticker_preliminary": s.scalar(select(func.count(Event.id)).where(Event.ticker_status == "preliminary")) or 0,
+        "ticker_published": s.scalar(select(func.count(Event.id)).where(Event.ticker_status == "published")) or 0,
+        "rejected": s.scalar(select(func.count(Event.id)).where(Event.workflow_status == "rejected")) or 0,
+        "server_time": utc_stamp(),
+        "ai_mode": "غير مربوط بمزود ذكاء اصطناعي خارجي"
+    }
+
 @app.get("/api/ingest/status")
 def ingest_status(s: Session = Depends(get_db)):
     names = {"RSS": "استيراد RSS", "GDELT": "استيراد GDELT", "USGS": "استيراد زلازل USGS"}
@@ -216,7 +491,7 @@ def ingest_status(s: Session = Depends(get_db)):
         row = s.scalars(select(Audit).where(Audit.action == action).order_by(Audit.id.desc()).limit(1)).first()
         result[key] = {"last_success": row.created_at.replace(tzinfo=timezone.utc).isoformat() if row and row.created_at else None,
                        "details": row.details if row else "", "status": "متصل سابقاً" if row else "لم يسجل نجاح بعد"}
-    return {"interval_seconds": 300, "sources": result, "server_time": utc_stamp()}
+    return {"interval_seconds": 120, "sources": result, "server_time": utc_stamp()}
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
@@ -230,12 +505,16 @@ def geojson(s: Session = Depends(get_db)):
         if -90 <= lat <= 90 and -180 <= lng <= 180:
             feats.append({"type": "Feature",
                           "geometry": {"type": "Point", "coordinates": [lng, lat]},
-                          "properties": {"title": x.title, "category": x.category, "location": x.location,
+                          "properties": {"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "location": x.location,
+                                         "country": x.country, "latitude": x.latitude, "longitude": x.longitude,
                                          "confidence": x.confidence, "status": x.status,
-                                         "source_name": x.source_name, "published_at": x.published_at}})
+                                         "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
+                                         "source_name": x.source_name, "source_url": x.source_url,
+                                         "published_at": x.published_at, "event_at": x.event_at}})
     return {"type": "FeatureCollection", "features": feats}
 
 
+# قوائم بيانات الإدارة لا تُعرض إلا بجلسة موثقة؛ تبقى واجهات الرصد العامة منفصلة.
 # ===== بيانات الطيران الحقيقية عبر وسيط الخادم =====
 AIRCRAFT_CACHE = {"key": None, "expires": 0, "payload": None}
 # Respect provider rate limits: after HTTP 429, pause upstream calls for five minutes.
@@ -533,11 +812,22 @@ OPENWATERS_REGION_TILES = {
     "oman_gulf": {"name":"خليج عُمان", "boxes":[[22,56,27.5,62.5]]}
 }
 
+# Cache regional snapshots to respect the community provider limits.
+OPENWATERS_REGIONS_CACHE = {}
+OPENWATERS_REGIONS_CACHE_TTL = 60
+
 @app.get("/api/live/ais/openwaters/regions")
 async def live_ais_openwaters_regions(area: str = "all"):
     selected = list(OPENWATERS_REGION_TILES) if area == "all" else [area.strip().lower()]
     if any(key not in OPENWATERS_REGION_TILES for key in selected):
         raise HTTPException(400, "نطاق بحري غير معروف")
+    cache_key = tuple(selected)
+    now = time.time()
+    cache_entry = OPENWATERS_REGIONS_CACHE.get(cache_key)
+    if cache_entry and cache_entry["expires"] > now:
+        cached_payload = dict(cache_entry["payload"])
+        cached_payload["cached"] = True
+        return cached_payload
     headers = {
         "Accept": "application/geo+json, application/json",
         "User-Agent": "Yemen-Radar/1.0 (https://yemen-radar.onrender.com)"
@@ -592,6 +882,19 @@ async def live_ais_openwaters_regions(area: str = "all"):
 
     successful = [item for item in results if item["ok"]]
     if not successful:
+        if cache_entry:
+            stale_payload = dict(cache_entry["payload"])
+            stale_payload.update({
+                "cached": True, "stale": True, "status": "stale",
+                "errors": [{"region_id": item["region_id"], "error": item["error"]} for item in results],
+                "notice": "تعذر تحديث المصدر؛ عُرضت آخر لقطة محفوظة مع تمييزها بأنها قديمة."
+            })
+            record_source_health(
+                "Open Waters AIS", "https://openwaters.io/ais/", "stale", "cached",
+                stale_payload.get("observed_at"), datetime.now(timezone.utc).isoformat(),
+                stale_payload.get("count"), "تعذر تحديث جميع مربعات الرصد؛ عُرضت آخر لقطة محفوظة"
+            )
+            return stale_payload
         raise HTTPException(502, "تعذر جلب لقطات AIS من جميع مربعات الرصد")
 
     by_mmsi = {}
@@ -617,9 +920,9 @@ async def live_ais_openwaters_regions(area: str = "all"):
             "status": "online" if all(item["ok"] for item in matching) else ("partial" if any(item["ok"] for item in matching) else "offline")
         })
     errors = [item for item in results if not item["ok"]]
-    return {
+    payload = {
         "provider": "openwaters", "source": "Open Waters AIS",
-        "source_url": "https://openwaters.io/api/ais/",
+        "source_url": "https://openwaters.io/ais/",
         "mode": "regional_http_snapshots",
         "status": "partial" if errors else ("online" if vessels else "connected_no_positions"),
         "coverage": "خليج عدن · باب المندب · البحر الأحمر · بحر العرب · خليج عُمان",
@@ -632,6 +935,19 @@ async def live_ais_openwaters_regions(area: str = "all"):
         "cached": False,
         "notice": "النتائج تشمل المواقع التي التقطتها شبكة AIS ضمن مربعات الاستعلام فقط؛ لا تمثل ضماناً لرصد جميع السفن."
     }
+    OPENWATERS_REGIONS_CACHE[cache_key] = {
+        "expires": time.time() + OPENWATERS_REGIONS_CACHE_TTL,
+        "payload": payload
+    }
+    record_source_health(
+        "Open Waters AIS", payload["source_url"],
+        "partial" if errors else "online", "community-AIS-provider",
+        payload["observed_at"], fetched, len(vessels),
+        "بعض مربعات الاستعلام لم تستجب" if errors else (
+            "استجابة ناجحة دون مواقع سفن ضمن النطاق" if not vessels else None
+        )
+    )
+    return payload
 
 
 @app.get("/api/live/ais/providers")
@@ -862,7 +1178,7 @@ def source_health():
             try:
                 age = (now-datetime.fromisoformat(fetched.replace("Z","+00:00"))).total_seconds()
                 row["age_seconds"] = max(0,int(age))
-                if age > ttl and row["status"]=="online": row["status"]="stale"
+                if age > ttl and row["status"] in ("online", "partial"): row["status"]="stale"
             except Exception: row["age_seconds"] = None
         else: row["age_seconds"] = None
         row["max_age_seconds"] = ttl
@@ -1233,16 +1549,35 @@ def delete_monitor_source(source_id: int, s: Session = Depends(get_db), u=Depend
     return {"ok": True}
 
 @app.get("/api/sources")
-def sources(s: Session = Depends(get_db)):
+def sources(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
 
 @app.get("/api/verifications")
-def verifications(s: Session = Depends(get_db)):
+def verifications(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
 
 @app.get("/api/alerts")
-def alerts(s: Session = Depends(get_db)):
+def alerts(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
+
+@app.get("/api/assessments")
+def assessments(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
+    result = []
+    for row in rows:
+        item = obj(row, ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","analyst","created_at"])
+        try:
+            item["source_urls"] = json.loads(row.source_urls or "[]")
+        except (TypeError, ValueError):
+            item["source_urls"] = []
+        try:
+            expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
+            item["expired"] = bool(expiry and expiry < now)
+        except ValueError:
+            item["expired"] = True
+        result.append(item)
+    return result
 
 # ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
@@ -1281,9 +1616,392 @@ def del_source(i: int, s: Session = Depends(get_db), u=Depends(admin)):
 @app.post("/api/verifications")
 def add_verification(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if not d.get("claim"): raise HTTPException(400, "الادعاء مطلوب")
-    x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u)
+    x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u, slug="yr-fc-" + secrets.token_hex(6), publication_status="draft")
     s.add(x); s.commit(); s.refresh(x); log(s, "تسجيل تحقق", x.verdict)
     return obj(x, ["id","claim","verdict","evidence","analyst","created_at"])
+
+def _verification_payload(row, public=False):
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    fields = {
+        "id": row.id, "slug": row.slug, "claim": row.claim, "verdict": row.verdict,
+        "confirmed_facts": row.confirmed_facts, "unverified_claims": row.unverified_claims,
+        "missing_evidence": row.missing_evidence, "methodology": row.methodology,
+        "sources": sources, "report": row.report, "publication_status": row.publication_status,
+        "research_status": getattr(row, "research_status", "not_started"), "automated_generated": bool(getattr(row, "automated_generated", False)),
+        "published_at": row.published_at, "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+    if not public:
+        fields.update({"evidence": row.evidence, "analyst": row.analyst, "reviewed_by": row.reviewed_by})
+    return fields
+
+
+@app.get("/api/fact-checks")
+def public_fact_checks(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Verification).where(Verification.publication_status == "published").order_by(Verification.published_at.desc(), Verification.id.desc()).limit(100)).all()
+    return [_verification_payload(row, public=True) for row in rows]
+
+
+@app.get("/api/fact-checks/{slug}")
+def public_fact_check(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة أو غير منشورة")
+    return _verification_payload(row, public=True)
+
+
+@app.get("/fact-checks", response_class=HTMLResponse)
+def fact_checks_index():
+    page = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08121d"><title>مركز التحقق | رادار اليمن</title><style>body{margin:0;background:#08121d;color:#e8eef5;font-family:Tahoma,Arial,sans-serif;line-height:1.8}.wrap{max-width:1000px;margin:32px auto;padding:20px}.brand{color:#d9b76e;font-weight:bold}.card{background:#111f2d;border:1px solid #263b4d;border-radius:14px;padding:20px;margin:14px 0}.muted{color:#a8b7c6}a{color:#75cdb4}.verdict{color:#f1c879;font-weight:bold}</style></head><body><main class="wrap"><div class="brand">YR · YOSIN Ar</div><h1>مركز التحقق</h1><p class="muted">مواد تحقق منشورة، موثقة بالمصادر والمنهجية. لكل مادة رابط دائم وسجل أدلة.</p><div id="list">جارٍ تحميل المواد المنشورة…</div></main><script>const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));fetch('/api/fact-checks').then(r=>r.json()).then(rows=>{document.getElementById('list').innerHTML=rows.length?rows.map(x=>'<article class="card"><h2><a href="/fact-check/'+encodeURIComponent(x.slug)+'">'+esc(x.claim)+'</a></h2><div class="verdict">'+esc(x.verdict)+'</div><p>'+esc((x.report||'').slice(0,320))+'</p><small class="muted">'+esc(x.slug)+' · '+esc(x.published_at||'')+'</small></article>').join(''):'<p>لا توجد مواد تحقق منشورة حالياً.</p>'}).catch(()=>document.getElementById('list').textContent='تعذر تحميل مواد التحقق.');</script></body></html>"""
+    return HTMLResponse(page)
+
+
+@app.get("/fact-check/{slug}", response_class=HTMLResponse)
+def fact_check_page(slug: str):
+    page = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08121d"><title>مادة تحقق | رادار اليمن</title><style>
+    body{margin:0;background:#08121d;color:#e8eef5;font-family:Tahoma,Arial,sans-serif;line-height:1.8}.wrap{max-width:920px;margin:36px auto;padding:20px}.brand{color:#d9b76e;font-weight:bold;letter-spacing:2px}.panel{background:#111f2d;border:1px solid #263b4d;border-radius:14px;padding:24px;margin:18px 0}.muted{color:#a8b7c6}.verdict{font-size:22px;color:#d9b76e;font-weight:bold}.section{border-top:1px solid #263b4d;padding-top:12px;margin-top:18px}a{color:#75cdb4;overflow-wrap:anywhere}.share{display:inline-block;padding:9px 14px;border:1px solid #557084;border-radius:8px;text-decoration:none;margin:5px 0}.error{color:#ff9c9c}</style></head><body><main class="wrap"><div class="brand">YR · YOSIN Ar</div><h1>مادة تحقق مستقلة</h1><div id="content" class="panel">جارٍ تحميل ملف التحقق…</div></main><script>
+    const slug=__SLUG__;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    fetch('/api/fact-checks/'+encodeURIComponent(slug)).then(r=>{if(!r.ok)throw Error('مادة التحقق غير متاحة');return r.json()}).then(d=>{
+    const sources=(d.sources||[]).map(s=>'<li><b>'+esc(s.source_type==='primary'?'مصدر أولي':'مصدر ثانوي')+'</b> · <a rel="noopener noreferrer" target="_blank" href="'+esc(s.url)+'">'+esc(s.title||s.publisher||s.url)+'</a><p class="muted">'+esc(s.publisher||'')+' · '+esc(s.notes||'')+'</p><p>'+esc(s.comparison||'')+'</p></li>').join('');
+    document.title=esc(d.claim)+' | تحقق YR';document.getElementById('content').innerHTML='<div class="muted">رقم المادة: '+esc(d.slug)+' · المنهجية: '+esc(d.methodology)+'</div><h2>'+esc(d.claim)+'</h2><div class="verdict">'+esc(d.verdict)+'</div><p>'+esc(d.report)+'</p><div class="section"><h3>ما ثبت بالأدلة</h3><p>'+esc(d.confirmed_facts||'لم يُسجل بعد')+'</p></div><div class="section"><h3>ما بقي ادعاءً أو غير محسوم</h3><p>'+esc(d.unverified_claims||'لا توجد تفاصيل مسجلة')+'</p></div><div class="section"><h3>ما ينقص التحقق منه</h3><p>'+esc(d.missing_evidence||'لا توجد تفاصيل مسجلة')+'</p></div><div class="section"><h3>المصادر والأدلة</h3><ol>'+sources+'</ol></div><p class="muted">نُشرت المادة: '+esc(d.published_at||'غير محدد')+'</p><a class="share" href="/api/fact-checks/'+encodeURIComponent(slug)+'/card.svg">إنفوجرافيك المشاركة (SVG)</a> <a class="share" href="#" onclick="navigator.clipboard.writeText(location.href);return false">نسخ رابط المادة</a><div class="section"><h3>سجل التحديثات التحريرية</h3><ul id="history"><li>جارٍ تحميل السجل…</li></ul></div>';fetch('/api/fact-checks/'+encodeURIComponent(slug)+'/history').then(r=>r.ok?r.json():[]).then(items=>document.getElementById('history').innerHTML=items.map(x=>'<li>'+esc(x.action)+' · '+esc(x.created_at)+'</li>').join('')||'<li>لا توجد تحديثات منشورة مسجلة.</li>');
+    }).catch(e=>document.getElementById('content').innerHTML='<p class="error">'+esc(e.message)+'</p>');
+    </script></body></html>"""
+    return HTMLResponse(page.replace("__SLUG__", json.dumps(slug, ensure_ascii=False)))
+
+
+@app.get("/api/fact-checks/{slug}/history")
+def public_fact_check_history(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة")
+    revisions = s.scalars(select(FactCheckRevision).where(
+        FactCheckRevision.verification_id == row.id
+    ).order_by(FactCheckRevision.created_at.asc())).all()
+    return [{"action": item.action, "created_at": item.created_at.isoformat() if item.created_at else ""} for item in revisions]
+
+
+@app.get("/api/fact-checks/{slug}/card.svg")
+def fact_check_card(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة")
+    def svg_text(value):
+        return escape(str(value or ""), quote=True)
+    claim = svg_text(row.claim[:125])
+    verdict = svg_text(row.verdict)
+    ident = svg_text(row.slug)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#08121d"/><rect x="28" y="28" width="1144" height="574" rx="28" fill="#111f2d" stroke="#d9b76e" stroke-width="3"/><text x="1100" y="105" fill="#d9b76e" font-size="42" font-family="Arial" font-weight="bold" text-anchor="end">YR · رادار اليمن</text><text x="1100" y="175" fill="#a8b7c6" font-size="28" font-family="Arial" text-anchor="end">مركز التحقق · مادة موثقة</text><text x="1100" y="270" fill="#ffffff" font-size="38" font-family="Arial" text-anchor="end">{claim}</text><rect x="730" y="345" width="370" height="90" rx="16" fill="#263b4d"/><text x="915" y="405" fill="#f1c879" font-size="38" font-family="Arial" font-weight="bold" text-anchor="middle">{verdict}</text><text x="1100" y="520" fill="#a8b7c6" font-size="22" font-family="Arial" text-anchor="end">المنهجية: YR-FV v1.0</text><text x="1100" y="560" fill="#a8b7c6" font-size="20" font-family="Arial" text-anchor="end">{ident} · yemen-radar</text></svg>'''
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control":"public, max-age=300"})
+
+
+@app.get("/api/admin/fact-checks")
+def admin_fact_checks(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Verification).order_by(Verification.id.desc()).limit(300)).all()
+    return [_verification_payload(row) for row in rows]
+
+
+@app.post("/api/admin/fact-checks")
+def create_fact_check(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    claim = str(d.get("claim") or "").strip()
+    if len(claim) < 12:
+        raise HTTPException(400, "يجب إدخال الادعاء كاملاً (12 حرفاً على الأقل)")
+    sources = d.get("sources", [])
+    if not isinstance(sources, list) or len(sources) > 40:
+        raise HTTPException(400, "قائمة المصادر غير صالحة")
+    clean_sources = []
+    for source in sources:
+        if not isinstance(source, dict):
+            raise HTTPException(400, "صيغة المصدر غير صالحة")
+        url = str(source.get("url") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            raise HTTPException(400, "كل مصدر يجب أن يتضمن رابط HTTP أو HTTPS صالحاً")
+        clean_sources.append({
+            "title": str(source.get("title") or "مصدر").strip()[:300],
+            "publisher": str(source.get("publisher") or "").strip()[:200],
+            "url": url[:2000],
+            "published_at": str(source.get("published_at") or "").strip()[:80],
+            "notes": str(source.get("notes") or "").strip()[:2000],
+            "source_type": "primary" if source.get("source_type") == "primary" or source.get("is_primary") is True else "secondary",
+            "comparison": str(source.get("comparison") or "").strip()[:2000],
+        })
+    row = Verification(
+        claim=claim, verdict="غير محسوم", analyst=u, slug="yr-fc-" + secrets.token_hex(6),
+        publication_status="draft", sources_json=json.dumps(clean_sources, ensure_ascii=False),
+        methodology="YR-FV v1.0"
+    )
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "إنشاء ملف تحقق", row.slug)
+    return _verification_payload(row)
+
+
+@app.put("/api/admin/fact-checks/{verification_id}")
+def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    allowed_verdicts = ("غير محسوم", "صحيح", "صحيح جزئياً", "مضلل", "زائف", "قديم خارج السياق", "يتعذر التحقق")
+    verdict = str(d.get("verdict", row.verdict)).strip()
+    if verdict not in allowed_verdicts:
+        raise HTTPException(400, "تصنيف النتيجة غير صالح")
+    row.verdict = verdict
+    for field in ("confirmed_facts", "unverified_claims", "missing_evidence", "report", "evidence"):
+        if field in d:
+            setattr(row, field, str(d[field] or "").strip()[:30000])
+    if "sources" in d:
+        sources = d["sources"]
+        if not isinstance(sources, list) or len(sources) > 40:
+            raise HTTPException(400, "قائمة المصادر غير صالحة")
+        clean_sources = []
+        for source in sources:
+            url = str(source.get("url") or "").strip() if isinstance(source, dict) else ""
+            if not url.startswith(("https://", "http://")):
+                raise HTTPException(400, "رابط مصدر غير صالح")
+            clean_sources.append({"title": str(source.get("title") or "مصدر")[:300], "publisher": str(source.get("publisher") or "")[:200], "url": url[:2000], "published_at": str(source.get("published_at") or "")[:80], "notes": str(source.get("notes") or "")[:2000], "source_type": "primary" if source.get("source_type") == "primary" or source.get("is_primary") is True else "secondary", "comparison": str(source.get("comparison") or "")[:2000]})
+        row.sources_json = json.dumps(clean_sources, ensure_ascii=False)
+    save_fact_check_revision(s, row, u, "تحديث")
+    s.commit(); log(s, "تحديث ملف تحقق", row.slug)
+    return _verification_payload(row)
+
+
+def _research_terms(claim):
+    cleaned = " ".join(str(claim or "").split())
+    # Keep the full claim for phrase search, but cap upstream query length.
+    return cleaned[:240]
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/research")
+def research_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    claim = _research_terms(row.claim)
+    if len(claim) < 12:
+        raise HTTPException(400, "الادعاء غير كافٍ للبحث")
+    query = claim.replace('"', ' ')
+    collected = []
+    errors = []
+    # GDELT DOC 2.1 is a discovery index, not a truth oracle.
+    try:
+        with httpx.Client(timeout=18, follow_redirects=True, headers={"User-Agent":"YemenRadarFactCheck/1.0 (research; contact: admin@yemen-radar.local)"}) as client:
+            response = client.get("https://api.gdeltproject.org/api/v2/doc/doc", params={
+                "query": query, "mode":"ArtList", "format":"json", "maxrecords":30, "sort":"HybridRel"
+            })
+            response.raise_for_status()
+            payload = response.json()
+            for item in payload.get("articles", [])[:30]:
+                url = str(item.get("url") or "")
+                if not url.startswith(("https://","http://")):
+                    continue
+                collected.append({
+                    "title": str(item.get("title") or "")[:500],
+                    "publisher": str(item.get("domain") or ""),
+                    "url": url[:2000],
+                    "published_at": str(item.get("seendate") or ""),
+                    "snippet": str(item.get("socialimage") or "")[:300],
+                    "source_type":"secondary",
+                    "discovery":"GDELT DOC 2.1",
+                    "notes":"نتيجة فهرسة/اكتشاف؛ لا تعد بذاتها دليلاً على صحة الادعاء.",
+                })
+    except Exception as exc:
+        errors.append("GDELT: " + type(exc).__name__)
+    # Google News RSS supplies an additional discovery channel; duplicate URLs are removed below.
+    try:
+        feed_url = "https://news.google.com/rss/search?q=" + httpx.QueryParams({"q": query}).get("q","") + "&hl=ar&gl=YE&ceid=YE:ar"
+        feed = feedparser.parse(feed_url)
+        for item in feed.entries[:30]:
+            url = str(getattr(item, "link", "") or "")
+            if not url.startswith(("https://","http://")):
+                continue
+            title = str(getattr(item, "title", "") or "")
+            summary = clean_html(str(getattr(item, "summary", "") or ""))
+            publisher = ""
+            if " - " in title:
+                title, publisher = title.rsplit(" - ", 1)
+            collected.append({
+                "title": title[:500], "publisher": publisher[:200], "url":url[:2000],
+                "published_at":str(getattr(item,"published","") or "")[:120],
+                "snippet":summary[:1200],"source_type":"secondary",
+                "discovery":"Google News RSS",
+                "notes":"مقتطف فهرسة إخباري؛ يلزم فتح المصدر الأصلي وفحص سياقه.",
+            })
+    except Exception as exc:
+        errors.append("Google News RSS: " + type(exc).__name__)
+    # URL-level de-duplication. Multiple syndications are retained only when URLs differ.
+    unique = {}
+    for item in collected:
+        unique.setdefault(item["url"].split("#",1)[0], item)
+    sources = list(unique.values())[:50]
+    domains = {}
+    for item in sources:
+        host = item["url"].split("://",1)[1].split("/",1)[0].lower()
+        if host.startswith("www."): host=host[4:]
+        domains[host] = domains.get(host,0)+1
+    titles = [x["title"] for x in sources if x.get("title")]
+    # Conservative result: headline discovery cannot establish truth or falsity.
+    verdict = "يتعذر التحقق" if not sources else "غير محسوم"
+    confirmed = "تم العثور على مواد منشورة تتناول موضوع الادعاء. هذه نتيجة بحث أولي في فهارس الأخبار، وليست إثباتاً مستقلاً لمضمون الادعاء."
+    unverified = "لم يتم تأكيد الادعاء أو نفيه؛ عناوين الأخبار ومقتطفات الفهرسة لا تكفي وحدها لإثبات الوقائع."
+    missing = "يلزم فتح المصادر الأصلية، والتحقق من النص الكامل وتاريخه وسياقه، والوصول إلى وثائق أو بيانات أولية مستقلة عند توفرها."
+    if not sources:
+        confirmed = "لم يعثر البحث الآلي عبر قنوات الاكتشاف المتاحة على نتائج قابلة للاستخدام. عدم العثور على نتائج لا يعني أن الادعاء زائف."
+        unverified = "يبقى الادعاء دون حسم."
+    report_parts = [
+        "تقرير بحث أولي آلي — YR-FV v1.1",
+        "الادعاء محل الفحص: " + claim,
+        "الحالة: " + verdict,
+        "منهج العمل: البحث في فهرس GDELT DOC 2.1 وخلاصة Google News RSS، ثم إزالة روابط النتائج المكررة وتجميع عناوين المواد والناشرين وتواريخها.",
+        "نتائج البحث المكتشفة: " + str(len(sources)),
+        "الملاحظة الاستدلالية: ظهور مادة في فهرس إخباري يدل على وجود تغطية منشورة، ولا يثبت صحة الادعاء أو بطلانه. لم تُفحص النصوص الكاملة للمصادر في هذه المرحلة.",
+        "ما أمكن إثباته: " + confirmed,
+        "ما بقي غير محسوم: " + unverified,
+        "ما ينقص: " + missing,
+        "حدود الأتمتة: هذا التقرير لا يدّعي قراءة أو توثيق صفحات المصادر كاملة ولا يستنتج الحقيقة من تكرار العناوين. يلزم فحص المصادر الأولية ومراجعة بشرية قبل اعتماد حكم قاطع.",
+    ]
+    if errors:
+        report_parts.append("قنوات تعذر الوصول إليها: " + "؛ ".join(errors))
+    row.sources_json = json.dumps(sources, ensure_ascii=False)
+    row.verdict = verdict
+    row.confirmed_facts = confirmed
+    row.unverified_claims = unverified
+    row.missing_evidence = missing
+    row.report = "\\n\\n".join(report_parts)
+    row.methodology = "YR-FV v1.1 · GDELT DOC + Google News RSS · discovery-only"
+    row.research_status = "discovery_complete"
+    row.research_log_json = json.dumps({
+        "query":query,"channels":["GDELT DOC 2.1","Google News RSS"],
+        "discovered":len(sources),"errors":errors,"domains":domains,
+        "completed_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "limitations":"Headline/snippet discovery only; no source text verification."
+    },ensure_ascii=False)
+    row.automated_generated = True
+    save_fact_check_revision(s,row,u,"إتمام البحث الآلي الأولي")
+    s.commit()
+    log(s,"إتمام البحث الآلي الأولي",row.slug)
+    return {"ok":True,"slug":row.slug,"status":row.research_status,"verdict":row.verdict,
+            "sources_found":len(sources),"report":row.report,"limitations":"نتائج الاكتشاف لا تثبت الحقيقة. يلزم فحص محتوى المصادر الأصلية قبل الحكم النهائي."}
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/audit")
+def audit_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    domains = set()
+    valid_sources = 0
+    primary_sources = 0
+    for source in sources:
+        url = str(source.get("url") or "")
+        if url.startswith(("https://", "http://")):
+            host = url.split("://", 1)[1].split("/", 1)[0].split("@")[-1].split(":")[0].lower()
+            if host.startswith("www."):
+                host = host[4:]
+            if host:
+                domains.add(host)
+                valid_sources += 1
+        if source.get("source_type") == "primary":
+            primary_sources += 1
+    checks = [
+        {"key":"claim","label":"صياغة الادعاء","passed":len(str(row.claim or "").strip()) >= 12},
+        {"key":"sources","label":"روابط مصادر قابلة للفحص","passed":valid_sources > 0},
+        {"key":"independence","label":"استقلال المصادر أو وجود مصدر أولي","passed":len(domains) >= 2 or primary_sources > 0},
+        {"key":"confirmed","label":"توثيق ما ثبت أو ما لم يثبت","passed":bool(str(row.confirmed_facts or "").strip() or str(row.unverified_claims or "").strip())},
+        {"key":"gaps","label":"توضيح فجوات المعلومات","passed":bool(str(row.missing_evidence or "").strip())},
+        {"key":"report","label":"تقرير تحريري مفصل","passed":len(str(row.report or "").strip()) >= 200},
+    ]
+    passed = sum(1 for item in checks if item["passed"])
+    return {"slug":row.slug,"passed":passed,"total":len(checks),"ready_for_editorial_review":passed == len(checks),"checks":checks,
+            "notice":"هذا فحص اكتمال وتناسق إداري فقط؛ لا يثبت صحة الادعاء ولا يفحص صدق محتوى المصادر."}
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/publish")
+def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    # Publication is controlled by the research workflow state, not by manually populated text fields.
+    if getattr(row, "research_status", "not_started") != "completed":
+        raise HTTPException(409, "لم تكتمل دورة البحث والتوثيق والمقارنة بعد.")
+    row.publication_status = "published"
+    row.reviewed_by = u
+    row.published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    save_fact_check_revision(s, row, u, "نشر")
+    s.commit(); log(s, "نشر مادة تحقق", row.slug)
+    return _verification_payload(row)
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/unpublish")
+def unpublish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    row.publication_status = "draft"
+    row.published_at = ""
+    save_fact_check_revision(s, row, u, "إلغاء النشر")
+    s.commit(); log(s, "إلغاء نشر مادة تحقق", row.slug)
+    return {"ok": True, "slug": row.slug}
+
+
+@app.post("/api/assessments")
+def add_assessment(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    region = str(d.get("region") or "").strip()
+    title = str(d.get("title") or "").strip()
+    evidence = str(d.get("evidence") or "").strip()
+    if len(region) < 2 or len(title) < 5 or len(evidence) < 10:
+        raise HTTPException(400, "المنطقة والعنوان والأدلة مطلوبة؛ يجب ألا يقل نص الأدلة عن 10 أحرف")
+    level = str(d.get("level") or "متوسطة").strip()
+    status = str(d.get("status") or "أولي").strip()
+    confidence = str(d.get("confidence") or "منخفضة").strip()
+    if level not in ("منخفضة", "متوسطة", "مرتفعة", "حرجة"):
+        raise HTTPException(400, "مستوى التقييم غير صالح")
+    if status not in ("أولي", "قيد التحقق", "مدعوم بالأدلة", "متنازع عليه", "منتهي"):
+        raise HTTPException(400, "حالة التقييم غير صالحة")
+    if confidence not in ("منخفضة", "متوسطة", "مرتفعة"):
+        raise HTTPException(400, "درجة الثقة غير صالحة")
+    urls = d.get("source_urls") or []
+    if isinstance(urls, str):
+        urls = [line.strip() for line in urls.splitlines() if line.strip()]
+    if not isinstance(urls, list) or not urls or len(urls) > 10:
+        raise HTTPException(400, "أضف رابط مصدر واحداً على الأقل وبحد أقصى 10 روابط")
+    clean_urls = []
+    for url in urls:
+        value = str(url).strip()
+        if not (value.startswith("https://") or value.startswith("http://")) or len(value) > 2000:
+            raise HTTPException(400, "روابط المصادر يجب أن تبدأ بـ http:// أو https://")
+        clean_urls.append(value)
+    assessed_at = str(d.get("assessed_at") or datetime.now(timezone.utc).isoformat()).strip()
+    expires_at = str(d.get("expires_at") or "").strip()
+    try:
+        assessed_dt = datetime.fromisoformat(assessed_at.replace("Z", "+00:00"))
+        if assessed_dt.tzinfo is None: assessed_dt = assessed_dt.replace(tzinfo=timezone.utc)
+        if expires_at:
+            expires_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if expires_dt.tzinfo is None: expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+            if expires_dt <= assessed_dt: raise ValueError("expiry")
+    except ValueError:
+        raise HTTPException(400, "تاريخ التقييم أو انتهاء الصلاحية غير صالح")
+    row = Assessment(
+        region=region[:160], title=title[:300], level=level, status=status,
+        confidence=confidence, evidence=evidence[:12000],
+        source_urls=json.dumps(clean_urls, ensure_ascii=False),
+        assessed_at=assessed_dt.isoformat(), expires_at=expires_at,
+        analyst=str(u)[:120]
+    )
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "تسجيل تقييم", region + " · " + title[:120])
+    result = obj(row, ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","analyst","created_at"])
+    result["source_urls"] = clean_urls
+    result["expired"] = False
+    return result
 
 @app.post("/api/alerts")
 def add_alert(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -1348,6 +2066,22 @@ def detect_city(text):
             return coords
     return None
 
+REGIONAL_RELEVANCE_TERMS = (
+    "yemen", "yemeni", "houthi", "houthis", "ansar allah", "ansarullah",
+    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "arabian sea",
+    "socotra", "marib", "maarib", "sanaa", "sana'a", "aden", "hodeidah",
+    "hudaydah", "taiz", "shabwa", "hadramout", "al mahrah", "saada", "al jawf",
+    "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
+    "باب المندب", "خليج عدن", "بحر العرب", "سقطرى", "مأرب", "صنعاء",
+    "عدن", "الحديدة", "تعز", "شبوة", "حضرموت", "المهرة", "صعدة",
+    "الجوف", "الساحل الغربي", "الملاحة في البحر الأحمر"
+)
+
+def is_yemen_regionally_relevant(title, summary=""):
+    text = (str(title or "") + " " + str(summary or "")).casefold()
+    return any(term.casefold() in text for term in REGIONAL_RELEVANCE_TERMS)
+
+
 def classify_event(title="", summary="", fallback="أخبار"):
     value = ((title or "") + " " + (summary or "")).lower()
     rules = [
@@ -1390,7 +2124,9 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
+                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
+                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
+        
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
@@ -1416,6 +2152,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
                     if not url or not title: continue
                     summary = clean_html(a.get("summary", ""))[:5000]
+                    if not is_yemen_regionally_relevant(title, summary):
+                        continue
                     existing_event = s.scalar(select(Event).where(Event.source_url == url))
                     coords = detect_city(title + " " + summary)
                     if existing_event:
@@ -1424,6 +2162,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         existing_event.published_at = a.get("published", a.get("updated", ""))
                         existing_event.category = classify_event(title, summary, "أخبار")
                         if not existing_event.ingested_at: existing_event.ingested_at = utc_stamp()
+                        if existing_event.workflow_status == "review" and existing_event.ticker_status == "hidden":
+                            existing_event.ticker_status = "preliminary"; existing_event.ticker_published_at = utc_stamp()
                         if coords:
                             existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
                             existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
@@ -1434,7 +2174,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=a.get("source", {}).get("title", source_name),
                                 published_at=a.get("published", a.get("updated","")), event_at="",
-                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
+                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
+                                workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
@@ -1469,14 +2210,15 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         s.add(Event(title=title[:500], summary=summary, category="زلازل", country="",
                     location=(props.get("place") or "موقع غير محدد")[:250],
                     latitude=str(coords[1]), longitude=str(coords[0]), source_url=source_url,
-                    source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة"))
+                    source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة",
+                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
         added += 1
     s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
 
-@app.get("/api/cron/ingest")
-async def cron_ingest(key: str = ""):
-    """نقطة استيراد آمنة لوظائف Render Cron — أبقِ CRON_KEY في متغيرات البيئة."""
+@app.post("/api/cron/ingest")
+async def cron_ingest(key: str = Header(default="", alias="X-Cron-Key")):
+    """نقطة استيراد آمنة لوظائف Render Cron — مرّر CRON_KEY في ترويسة X-Cron-Key."""
     ck = os.getenv("CRON_KEY", "").strip()
     if not ck:
         raise HTTPException(503, "خدمة الاستيراد المجدول غير مفعلة؛ اضبط CRON_KEY أولاً")
@@ -1592,7 +2334,8 @@ async def auto_ingest_loop():
                 print(f"AUTO-INGEST {name} ERROR:", repr(e))
             finally:
                 db.close()
-        await asyncio.sleep(300)
+        # Poll public news feeds on a short cycle; upstream provider limits still apply.
+        await asyncio.sleep(120)
 
 @app.on_event("startup")
 async def on_startup():

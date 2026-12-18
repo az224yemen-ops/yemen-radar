@@ -45,7 +45,11 @@
       <button data-view="verify">✓ مركز التحقق</button>
       <button data-view="sources">▤ المصادر</button>
       <button data-view="alerts">♢ التنبيهات</button>
+      <button data-view="assessments">◉ التقييمات والتحذيرات</button>
       <button data-view="analysis">⌁ مركز التحليل</button>
+      <button data-view="workflow">⇄ تدفق الأخبار والنشر</button>
+      <button data-view="markets">📊 شرائط الأسواق</button>
+      <button data-view="assistant">✦ مساعد YOSIN Ar</button>
       <button data-view="admin">⚙ الإدارة</button>
       <div class="sidebar-note">
         <small>منهجية المرصد</small>
@@ -145,19 +149,25 @@
 
       <section id="verify" class="view hide">
         <div class="page-heading">
-          <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
+          <div><small class="eyebrow">YR FACT VERIFICATION · YR-FV v1.0</small><h1>مركز التحقق</h1><p>ملفات تحقق مستقلة، مقارنة أدلة، شفافية منهجية وروابط عامة قابلة للمشاركة.</p></div>
         </div>
-        <form id="verifyForm" class="form">
-          <label>الادعاء<textarea name="claim" required></textarea></label>
-          <label>الحكم
-            <select name="verdict">
-              <option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option>
-              <option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option>
-            </select>
+        <div class="notice">لا يصدر النظام حكماً آلياً نهائياً. تُجمع الأدلة وتُنظم آلياً، ويظل اعتماد النتيجة والنشر مسؤولية المراجع البشري. لا تنشر مادة دون مصادر وتقرير وتوثيق حدود المعرفة.</div>
+        <form id="factCheckForm" class="form">
+          <input type="hidden" name="id">
+          <label>الادعاء محل التحقق<textarea name="claim" required minlength="12" placeholder="اكتب الادعاء بدقة، وانسبه إلى قائله أو الجهة التي نشرته إن أمكن"></textarea></label>
+          <label>المصادر والأدلة — مصدر في كل سطر بالصيغة: العنوان | الرابط | الناشر | ملاحظات المقارنة<textarea name="sources_text" rows="5" placeholder="بيان الجهة الأصلية | https://example.org/report | الجهة الناشرة | نص مباشر يدعم أو ينفي الادعاء"></textarea></label>
+          <label>ما ثبت بالأدلة<textarea name="confirmed_facts" rows="4"></textarea></label>
+          <label>ما بقي ادعاءً أو غير محسوم<textarea name="unverified_claims" rows="4"></textarea></label>
+          <label>ما ينقص التحقق منه<textarea name="missing_evidence" rows="3"></textarea></label>
+          <label>النتيجة التحريرية
+            <select name="verdict"><option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option><option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option><option>يتعذر التحقق</option></select>
           </label>
-          <label>الأدلة والملاحظات<textarea name="evidence"></textarea></label>
-          <button type="submit">حفظ التحقق</button>
+          <label>التقرير التفصيلي والمنهجية والحدود<textarea name="report" rows="9" placeholder="اشرح الادعاء، طريقة الفحص، تسلسل الأدلة، المقارنة بين المصادر، ما تؤيده الأدلة وما لا تثبته، والقيود المتبقية."></textarea></label>
+          <label>ملاحظات وأدلة داخلية إضافية<textarea name="evidence" rows="3"></textarea></label>
+          <div class="actions"><button type="submit">حفظ مسودة التحقق</button><button type="button" class="muted" id="auditFactCheck">فحص اكتمال الأدلة آلياً</button><button type="button" class="muted" id="newFactCheck">مادة جديدة</button></div>
+          <p id="factCheckStatus" class="muted" aria-live="polite"></p><div id="factCheckAudit" class="pub-note" aria-live="polite"></div>
         </form>
+        <h2>سجل مواد التحقق</h2>
         <div id="verifyList" class="cards"></div>
       </section>
 
@@ -204,6 +214,36 @@
         <div id="alertList" class="cards"></div>
       </section>
 
+      <section id="assessments" class="view hide">
+        <div class="page-heading">
+          <div><small class="eyebrow">ASSESSMENT & EARLY WARNING</small><h1>التقييمات والتحذيرات</h1><p>تقييمات تحليلية موثقة بمصادر وتواريخ مراجعة وصلاحية</p></div>
+        </div>
+        <div class="pub-note">التقييم تقدير تحليلي وليس حقيقة مؤكدة. لا يُقبل تقييم بلا أدلة ورابط مصدر واحد على الأقل. التقييم المنتهي يظهر بوضوح ولا يُعرض كتحذير سارٍ.</div>
+        <form id="assessmentForm" class="form">
+          <h3>تسجيل تقييم جديد</h3>
+          <label>المنطقة<input name="region" placeholder="مثال: البحر الأحمر · خليج عدن" required></label>
+          <label>عنوان التقييم<input name="title" placeholder="وصف موجز للتطور أو المؤشر" required></label>
+          <div class="cols">
+            <label>مستوى الأهمية
+              <select name="level"><option>منخفضة</option><option selected>متوسطة</option><option>مرتفعة</option><option>حرجة</option></select>
+            </label>
+            <label>حالة التقييم
+              <select name="status"><option selected>أولي</option><option>قيد التحقق</option><option>مدعوم بالأدلة</option><option>متنازع عليه</option><option>منتهي</option></select>
+            </label>
+            <label>درجة الثقة
+              <select name="confidence"><option selected>منخفضة</option><option>متوسطة</option><option>مرتفعة</option></select>
+            </label>
+            <label>تاريخ التقييم<input name="assessed_at" type="datetime-local"></label>
+            <label>تاريخ انتهاء الصلاحية<input name="expires_at" type="datetime-local"></label>
+          </div>
+          <label>الأدلة والأساس التحليلي<textarea name="evidence" rows="5" placeholder="ما الوقائع؟ ما الذي لم يُتحقق منه؟ ولماذا وصلنا إلى هذا التقدير؟" required></textarea></label>
+          <label>روابط المصادر (رابط واحد في كل سطر)<textarea name="source_urls" rows="3" placeholder="https://..." required></textarea></label>
+          <button type="submit">حفظ التقييم الموثق</button>
+        </form>
+        <div class="section-heading"><h2>سجل التقييمات</h2><span class="tag">الأحدث أولاً</span></div>
+        <div id="assessmentList" class="cards"></div>
+      </section>
+
       <section id="analysis" class="view hide">
         <div class="page-heading">
           <div><small class="eyebrow">ANALYSIS ROOM</small><h1>مركز التحليل</h1><p>تنظيم الوقائع والفرضيات والاستنتاجات</p></div>
@@ -225,6 +265,69 @@
           <button id="copyMemo" type="button">نسخ المذكرة</button>
         </div>
         <p class="note">اربط كل استنتاج بمصدر قابل للفحص، ولا تعامل المعلومات الأولية باعتبارها حقائق مؤكدة.</p>
+      </section>
+
+      <section id="workflow" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">EDITORIAL OPERATIONS</small><h1>تدفق الأخبار والنشر</h1><p>مراجعة آلية أولية، ثم قرار تحريري واضح قبل النشر النهائي.</p></div><button id="refreshWorkflow">تحديث قائمة المراجعة</button></div>
+        <div class="stats">
+          <div class="stat"><small>بانتظار المراجعة</small><strong id="wfPending">—</strong></div>
+          <div class="stat"><small>رصد أولي بالشريط</small><strong id="wfPreliminary">—</strong></div>
+          <div class="stat"><small>منشور تحريرياً</small><strong id="wfPublished">—</strong></div>
+          <div class="stat"><small>مستبعد</small><strong id="wfRejected">—</strong></div>
+        </div>
+        <p class="pub-note">الرصد الأولي لا يعني تأكيد الخبر. قرار «نشر نهائي» متاح للمراجع الإداري فقط، ويُسجل في سجل التدقيق.</p>
+        <div id="workflowList" class="cards"></div>
+      </section>
+
+      <section id="markets" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">MARKET INTELLIGENCE</small><h1>إدارة شرائط الأسواق</h1><p>إدارة الشريط الثاني للطاقة والثالث لأسواق التنبؤ.</p></div></div>
+        <div class="pub-note">لا تُعرض قيمة سوقية أو احتمالية على أنها حية دون مصدر وتوقيت رصد. هذه النسخة تسمح بإدخال تحديثات موثقة؛ الربط الآلي بمزودي بيانات الأسواق يحتاج مفاتيح API واتفاقيات/مصادر مناسبة.</div>
+        <div class="panel" id="tickerControls">
+          <h3>التحكم في الأشرطة الثلاثة — الواجهة العامة</h3>
+          <p class="pub-note">تتحكم هذه الإعدادات في ظهور الشريط وسرعة حركته. السرعة بالثواني للدورة الكاملة؛ القيمة الأعلى تعني حركة أبطأ.</p>
+          <div class="cols">
+            <label><input type="checkbox" id="tickBreakingEnabled" checked> تفعيل شريط الأخبار العاجلة</label>
+            <label>سرعة العاجل (ثانية)<input type="number" id="tickBreakingSpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <div class="cols">
+            <label><input type="checkbox" id="tickEnergyEnabled" checked> تفعيل شريط الطاقة</label>
+            <label>سرعة الطاقة (ثانية)<input type="number" id="tickEnergySpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <div class="cols">
+            <label><input type="checkbox" id="tickPredictionEnabled" checked> تفعيل شريط أسواق التنبؤ</label>
+            <label>سرعة التنبؤ (ثانية)<input type="number" id="tickPredictionSpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <button type="button" id="saveTickerSettings">حفظ إعدادات الأشرطة</button>
+          <small id="tickerSettingsStatus" aria-live="polite"></small>
+        </div>
+        <form id="marketTickerForm" class="form">
+          <h3>نشر تحديث سوقي</h3>
+          <label>الشريط<select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></label>
+          <label>العنوان / الأصل / السوق<input name="headline" maxlength="400" required placeholder="مثال: خام برنت — عقد الشهر الأقرب"></label>
+          <div class="cols">
+            <label>القيمة أو الاحتمال<input name="value" maxlength="100" placeholder="مثال: 78.40 USD أو 62%"></label>
+            <label>التغير / ملاحظة<input name="change_text" maxlength="100" placeholder="مثال: +1.2% خلال 24 ساعة"></label>
+          </div>
+          <div class="cols">
+            <label>اسم المصدر<input name="source_name" required placeholder="اسم مزود البيانات أو السوق"></label>
+            <label>رابط المصدر<input name="source_url" type="url" required placeholder="https://..."></label>
+          </div>
+          <label>وقت الرصد<input name="observed_at" type="datetime-local"></label>
+          <button type="submit">نشر التحديث على الشريط</button>
+        </form>
+        <div class="section-heading"><h2>التحديثات الحالية</h2></div>
+        <div id="marketTickerList" class="cards"></div>
+      </section>
+
+      <section id="assistant" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">YOSIN AR INTELLIGENCE ASSISTANT</small><h1>مساعد رادار اليمن</h1><p>مساعد تحليلي ضمن بيئة المرصد، لا يستبدل التحقق أو القرار التحريري.</p></div></div>
+        <div class="panel">
+          <h3>مساحة عمل المساعد</h3>
+          <p class="pub-note">واجهة المساعد جاهزة لاستقبال ربط نموذج ذكاء اصطناعي. لا يوجد حالياً مزود LLM أو مفتاح API مهيأ في المشروع، لذلك لن أدّعي أن التحليل الذكي التوليدي يعمل قبل إعداد الربط الآمن.</p>
+          <label>المهمة أو السؤال<textarea id="assistantPrompt" rows="5" placeholder="مثال: قارن تغطية المصادر لهذا الحدث، وافصل الوقائع عن الادعاءات والفجوات."></textarea></label>
+          <button id="assistantPrepare" type="button">إعداد موجز تحليلي</button>
+          <div id="assistantOutput" class="card" aria-live="polite">سيُنشأ موجز من البيانات المحلية المتاحة، دون اختلاق معلومات أو مصادر.</div>
+        </div>
       </section>
 
       <section id="admin" class="view hide">
