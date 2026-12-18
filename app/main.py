@@ -2259,10 +2259,10 @@ ARABIC_NEWS_STOPWORDS = {
 
 def normalized_headline(value):
     value = (value or "").casefold()
-    value = re.sub(r"https?://\\S+", " ", value)
-    value = re.sub(r"[\\u064b-\\u065f\\u0670\\u0640]", "", value)
+    value = re.sub(r"https?://\S+", " ", value)
+    value = re.sub(r"[\u064b-\u065f\u0670\u0640]", "", value)
     value = value.translate(str.maketrans({"أ":"ا","إ":"ا","آ":"ا","ى":"ي","ة":"ه"}))
-    value = re.sub(r"[^\\w\\s]", " ", value)
+    value = re.sub(r"[^\w\s]", " ", value)
     return " ".join(value.split())
 
 def topic_tokens(value):
@@ -2294,7 +2294,8 @@ def find_duplicate_event(s, title, url, summary=""):
     target = normalized_headline(title)
     if len(target) < 18:
         return None
-    recent_rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1200)).all()
+    cutoff = datetime.utcnow() - timedelta(days=3)
+    recent_rows = s.scalars(select(Event).where(Event.created_at >= cutoff).order_by(Event.id.desc()).limit(1200)).all()
     best = None
     best_score = 0.0
     for row in recent_rows:
