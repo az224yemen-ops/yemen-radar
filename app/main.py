@@ -213,6 +213,19 @@ with engine.begin() as conn:
     for name, definition in additive_columns.items():
         if name not in cols:
             conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS event_sources (
+            id INTEGER PRIMARY KEY,
+            event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+            source_name VARCHAR(250) DEFAULT '',
+            source_url TEXT DEFAULT '',
+            publisher_url TEXT DEFAULT '',
+            ingestion_source VARCHAR(250) DEFAULT '',
+            published_at VARCHAR(80) DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
     verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
     verification_additions = {
         "slug": "VARCHAR(180) DEFAULT ''",
