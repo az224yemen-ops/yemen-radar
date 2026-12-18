@@ -119,10 +119,10 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources"];
+const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets")loadMarketTicker();if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -224,5 +224,63 @@ $("#ingestUSGS").onclick=async()=>{
   toast(e.message);
  }
 };
+
+async function loadWorkflow(){
+ const [rows,metrics]=await Promise.all([api("/api/admin/workflow"),api("/api/admin/operations")]);
+ $("#wfPending").textContent=metrics.queue_pending;
+ $("#wfPreliminary").textContent=metrics.ticker_preliminary;
+ $("#wfPublished").textContent=metrics.ticker_published;
+ $("#wfRejected").textContent=metrics.rejected;
+ $("#workflowList").innerHTML=rows.map(x=>{
+  const state={review:"بانتظار المراجعة",approved:"مقبول تحريرياً",rejected:"مستبعد",hold:"موقوف"}[x.workflow_status]||"غير محدد";
+  const ticker=x.ticker_status==="preliminary"?"رصد أولي":x.ticker_status==="published"?"منشور":"غير منشور";
+  const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر الأصلي ↗</a>':"لا يوجد رابط مصدر";
+  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>'+esc(x.source_name||"مصدر غير محدد")+' · '+esc(x.published_at||"وقت النشر غير متاح")+'</small><p>'+source+'</p><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير محدد")+'</small><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button></div></article>';
+ }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
+}
+window.reviewWorkflow=async(id,decision)=>{
+ const notes=$("#wf-note-"+id)?.value||"";
+ const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
+ if(!confirm("تأكيد قرار: "+labels[decision]+"؟"))return;
+ try{await api("/api/admin/events/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,notes})});toast("تم تسجيل القرار");await loadWorkflow();}
+ catch(e){toast(e.message||"تعذر تنفيذ القرار");}
+};
+$("#refreshWorkflow")?.addEventListener("click",()=>loadWorkflow().catch(e=>toast(e.message)));
+
+const marketForm=$("#marketTickerForm");
+if(marketForm)marketForm.onsubmit=async e=>{
+ e.preventDefault();
+ const raw=Object.fromEntries(new FormData(e.target));
+ raw.observed_at=raw.observed_at?new Date(raw.observed_at).toISOString():new Date().toISOString();
+ try{await api("/api/admin/ticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});e.target.reset();toast("تم نشر تحديث السوق");loadMarketTicker();}
+ catch(err){toast(err.message||"تعذر نشر التحديث");}
+};
+async function loadMarketTicker(){
+ const rows=await api("/api/admin/ticker");
+ const host=$("#marketTickerList");if(!host)return;
+ host.innerHTML=rows.map(x=>'<article class="card"><div><b>'+esc(x.channel==="energy"?"أسواق الطاقة":"أسواق التنبؤ")+' · '+esc(x.headline)+'</b><p>'+esc(x.value||"")+' '+esc(x.change_text||"")+'</p><small>'+esc(x.source_name)+' · '+esc(x.observed_at)+'</small><p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر ↗</a></p></div><button class="muted" onclick="deleteMarketTicker('+x.id+')">حذف التحديث</button></article>').join("")||"<p>لا توجد تحديثات سوقية.</p>";
+}
+window.deleteMarketTicker=async id=>{if(!confirm("حذف تحديث السوق؟"))return;try{await api("/api/admin/ticker/"+id,{method:"DELETE"});loadMarketTicker();toast("تم حذف التحديث");}catch(e){toast(e.message)}};
+
+let assistantPrepared=false;
+function initAssistant(){
+ const b=$("#assistantPrepare");if(!b||assistantPrepared)return;assistantPrepared=true;
+ b.onclick=async()=>{
+  const prompt=$("#assistantPrompt").value.trim();if(prompt.length<8){toast("اكتب سؤالاً أو مهمة أوضح");return;}
+  const out=$("#assistantOutput");out.textContent="يجري إعداد موجز من قاعدة المرصد…";
+  try{
+   const [events,verifications,assessments]=await Promise.all([api("/api/events"),api("/api/verifications"),api("/api/assessments")]);
+   const terms=prompt.toLowerCase().split(/\s+/).filter(x=>x.length>2);
+   const score=x=>terms.reduce((n,t)=>n+(((x.title||"")+" "+(x.summary||"")+" "+(x.claim||"")+" "+(x.evidence||"")).toLowerCase().includes(t)?1:0),0);
+   const related=events.map(x=>({kind:"حدث",row:x,score:score(x)})).concat(verifications.map(x=>({kind:"تحقق",row:x,score:score(x)}))).concat(assessments.map(x=>({kind:"تقييم",row:x,score:score(x)}))).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12);
+   const report=["موجز مساعد YOSIN Ar","المهمة: "+prompt,"","تنبيه: موجز آلي محلي يعتمد مطابقة كلمات مع السجلات المتاحة؛ ليس نموذج ذكاء اصطناعي توليدي ولا تحققاً مستقلاً.","","السجلات ذات الصلة:"];
+   if(!related.length)report.push("لم أعثر على سجلات مطابقة مباشرة في قاعدة المرصد.");
+   related.forEach((x,i)=>report.push((i+1)+". ["+x.kind+"] "+(x.row.title||x.row.claim||"تقييم")+"\n   المصدر: "+(x.row.source_name||x.row.analyst||"غير محدد")+"\n   الحالة: "+(x.row.status||x.row.verdict||"غير محددة")+"\n   الملخص: "+(x.row.summary||x.row.evidence||"غير متوفر")+"\n   الرابط: "+(x.row.source_url||"غير متوفر")));
+   report.push("","فجوات التحقق: يلزم فتح المصادر الأصلية، ومقارنة توقيت النشر، والبحث عن مصدر مستقل ثانٍ قبل أي اعتماد تحريري.");
+   out.textContent=report.join("\n");
+  }catch(err){out.textContent="تعذر إعداد الموجز: "+err.message;}
+ };
+}
+
 $("#copyMemo").onclick=async()=>{await navigator.clipboard.writeText($("#memo").value);toast("تم نسخ المذكرة")};
 check();
