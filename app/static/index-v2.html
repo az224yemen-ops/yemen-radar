@@ -85,6 +85,10 @@ a{color:var(--cyan);text-decoration:none}
 .ticker-energy .ticker-label i{background:var(--amber);box-shadow:0 0 8px var(--amber)}
 .ticker-prediction .ticker-label{color:#c4a7ff;background:linear-gradient(90deg,rgba(139,92,246,.2),transparent)}
 .ticker-prediction .ticker-label i{background:var(--violet);box-shadow:0 0 8px var(--violet)}
+.ticker-field .ticker-label{color:#7dd3fc;background:linear-gradient(90deg,rgba(14,165,233,.18),transparent)}
+.ticker-field .ticker-label i{background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.ticker-political .ticker-label{color:#86efac;background:linear-gradient(90deg,rgba(34,197,94,.16),transparent)}
+.ticker-political .ticker-label i{background:#4ade80;box-shadow:0 0 8px #4ade80}
 .ticker-stack .ticker-track{font-size:11px;animation-duration:150s}
 .ticker-stack .ticker-track:hover{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.ticker-stack .ticker-track{animation:none!important}}
@@ -375,18 +379,18 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
   </div>
 </header>
 
-<section class="ticker-stack" aria-label="شرائط الرصد والأسواق">
+<section class="ticker-stack" aria-label="شرائط الرصد والأخبار">
   <div class="ticker ticker-breaking">
-    <div class="ticker-label"><i></i><span>عاجل · رصد فوري</span></div>
+    <div class="ticker-label"><i></i><span>عاجل · تطورات فورية</span></div>
     <div class="ticker-track" id="tickerTrack"></div>
   </div>
-  <div class="ticker ticker-energy">
-    <div class="ticker-label"><i></i><span>أسواق الطاقة</span></div>
-    <div class="ticker-track" id="energyTickerTrack"><span>بانتظار تحديث موثق من مصدر سوقي</span></div>
+  <div class="ticker ticker-field">
+    <div class="ticker-label"><i></i><span>رصد ميداني · الخريطة</span></div>
+    <div class="ticker-track" id="fieldTickerTrack"><span>لا توجد أحداث ميدانية معتمدة حالياً</span></div>
   </div>
-  <div class="ticker ticker-prediction">
-    <div class="ticker-label"><i></i><span>أسواق التنبؤ</span></div>
-    <div class="ticker-track" id="predictionTickerTrack"><span>الاحتمالات تتغير — يلزم إظهار السوق ووقت الرصد والمصدر</span></div>
+  <div class="ticker ticker-political">
+    <div class="ticker-label"><i></i><span>متابعة سياسية واقتصادية</span></div>
+    <div class="ticker-track" id="politicalTickerTrack"><span>لا توجد متابعات معتمدة حالياً</span></div>
   </div>
 </section>
 
@@ -1409,87 +1413,55 @@ function updateCounts(){
 
 /* ---------------- ticker ---------------- */
 let BREAKING_TICKER_ROWS = [];
-function renderTicker(){
-  const host = $('#tickerTrack');
-  if (!host) return;
-  const rows = BREAKING_TICKER_ROWS;
-  const html = rows.map(e => {
-    const label = e.label || (e.ticker_status === 'preliminary' ? 'رصد أولي · قيد التحقق' : 'مراجع تحريرياً');
-    const source = e.source_url && /^https?:\/\//i.test(e.source_url)
-      ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
-      : '';
-    const published = e.published_at ? new Date(e.published_at).toLocaleString('ar-YE', {dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}) : 'وقت النشر غير متاح';
-    const updated = e.last_updated_at ? new Date(e.last_updated_at).toLocaleString('ar-YE', {dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}) : 'غير متاح';
-    return `<span class="breaking-ticker-item" data-event-id="${esc(e.id)}" title="عرض الحدث على الخريطة"><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · <small>نشر: ${esc(published)} | آخر رصد: ${esc(updated)}</small> · ${source}</span>`;
+const YR_TICKER_CHANNELS = [
+  {key:'breaking',url:'/api/ticker/channel/breaking',host:'tickerTrack',empty:'لا توجد تطورات عاجلة معتمدة حالياً'},
+  {key:'field',url:'/api/ticker/channel/field',host:'fieldTickerTrack',empty:'لا توجد أحداث ميدانية معتمدة ذات إحداثيات صحيحة'},
+  {key:'political_economic',url:'/api/ticker/channel/political_economic',host:'politicalTickerTrack',empty:'لا توجد متابعات سياسية واقتصادية معتمدة حالياً'}
+];
+function renderTickerChannel(channel, rows){
+  const host=document.getElementById(channel.host);if(!host)return;
+  const html=(rows||[]).map(e=>{
+    const source=e.source_url&&/^https?:\\/\\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`:'';
+    const published=e.published_at?new Date(e.published_at).toLocaleString('ar-YE',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}):'وقت النشر غير متاح';
+    const updated=e.last_updated_at?new Date(e.last_updated_at).toLocaleString('ar-YE',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}):'غير متاح';
+    const mapAction=e.has_coordinates?'data-event-id="'+esc(e.id)+'" title="عرض الحدث على الخريطة"':'';
+    return `<span class="breaking-ticker-item" ${mapAction}><b>${e.ticker_status==='preliminary'?'رصد أولي · قيد التحقق':'مراجع تحريرياً'}</b> · ${esc(catLabel(e.category))} · ${esc((e.title||'').slice(0,110))} · <small>نشر: ${esc(published)} | آخر رصد: ${esc(updated)}</small> · ${source}</span>`;
   }).join('');
-  host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة مفرج عنها للنشر حالياً</span>';
-  host.onclick = ev => {
-    const item = ev.target.closest('[data-event-id]');
-    if (item) focusTickerEvent(item.dataset.eventId);
-  };
+  host.innerHTML=html?html+html:`<span>${channel.empty}</span>`;
+  host.onclick=ev=>{const item=ev.target.closest('[data-event-id]');if(item)focusTickerEvent(item.dataset.eventId);};
 }
+function renderTicker(){const channel=YR_TICKER_CHANNELS[0];renderTickerChannel(channel,BREAKING_TICKER_ROWS);}
 function focusTickerEvent(id){
-  if (!map || !clusterEvents) return;
-  const marker = clusterEvents.getLayers().find(x => String(x.yrEventId) === String(id));
-  if (!marker) { if (typeof toast === 'function') toast('الحدث لا يملك إحداثيات صالحة أو غير ظاهر في نطاق الخريطة'); return; }
-  const point = marker.getLatLng();
-  map.setView(point, Math.max(map.getZoom(), 8), {animate:true});
-  marker.openPopup();
+  if(!map||!clusterEvents)return;
+  const marker=clusterEvents.getLayers().find(x=>String(x.yrEventId)===String(id));
+  if(!marker){if(typeof toast==='function')toast('الحدث لا يملك إحداثيات صالحة أو غير ظاهر في نطاق الخريطة');return;}
+  map.setView(marker.getLatLng(),Math.max(map.getZoom(),8),{animate:true});marker.openPopup();
 }
-async function loadBreakingTicker(){
+async function loadTickerChannel(channel){
   try{
-    const response = await fetch('/api/ticker/breaking', {cache:'no-store'});
-    if(!response.ok) throw new Error('ticker unavailable');
-    const rows = await response.json();
-    BREAKING_TICKER_ROWS = Array.isArray(rows) ? rows : [];
-    renderTicker();
-    if (Array.isArray(S.events)) {
-      const byId = new Map(S.events.map(e => [String(e.id), e]));
-      BREAKING_TICKER_ROWS.forEach(x => {
-        const id = String(x.id), existing = byId.get(id);
-        if (existing) Object.assign(existing, x);
-        else { S.events.push(x); byId.set(id, x); }
-      });
-      if (map && clusterEvents) renderEvents();
+    const response=await fetch(channel.url,{cache:'no-store'});if(!response.ok)throw new Error('ticker unavailable');
+    const rows=await response.json();renderTickerChannel(channel,rows);
+    if(channel.key==='breaking'){
+      BREAKING_TICKER_ROWS=Array.isArray(rows)?rows:[];
+      if(Array.isArray(S.events)){
+        const byId=new Map(S.events.map(e=>[String(e.id),e]));
+        BREAKING_TICKER_ROWS.forEach(x=>{const id=String(x.id),existing=byId.get(id);if(existing)Object.assign(existing,x);else{S.events.push(x);byId.set(id,x);}});
+        if(map&&clusterEvents)renderEvents();
+      }
     }
-  }catch(_){
-    const host = $('#tickerTrack');
-    if(host) host.innerHTML = '<span>تعذر تحديث شريط الأخبار العاجلة</span>';
-  }
+  }catch(_){const host=document.getElementById(channel.host);if(host)host.innerHTML='<span>تعذر تحديث هذا الشريط حالياً</span>';}
 }
+async function loadBreakingTicker(){return Promise.all(YR_TICKER_CHANNELS.map(loadTickerChannel));}
 async function applyTickerSettings(){
   try{
     const cfg=await fetch('/api/ticker/settings',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});
-    const rows=[['breaking','ticker-breaking'],['energy','ticker-energy'],['prediction','ticker-prediction']];
-    rows.forEach(([key,cls])=>{
-      const el=document.querySelector('.'+cls);if(!el)return;
-      const row=cfg[key]||{enabled:true,speed_seconds:150};
-      el.hidden=!row.enabled;
-      el.style.display=row.enabled?'':'none';
-      const track=el.querySelector('.ticker-track');
-      if(track)track.style.animationDuration=Math.max(60,Math.min(300,Number(row.speed_seconds)||150))+'s';
+    YR_TICKER_CHANNELS.forEach(channel=>{
+      const el=document.querySelector('.ticker-'+(channel.key==='political_economic'?'political':channel.key));if(!el)return;
+      const row=cfg[channel.key]||{enabled:true,speed_seconds:150};
+      el.hidden=!row.enabled;el.style.display=row.enabled?'':'none';
+      const track=el.querySelector('.ticker-track');if(track)track.style.animationDuration=Math.max(60,Math.min(300,Number(row.speed_seconds)||150))+'s';
     });
   }catch(_){}
-}
-async function loadMarketTickers(){
-  const setTrack = (id, rows, empty) => {
-    const host = document.getElementById(id); if (!host) return;
-    const html = (rows || []).map(x => {
-      const source = x.source_url && /^https?:\/\//i.test(x.source_url)
-        ? `<a href="${esc(x.source_url)}" target="_blank" rel="noopener noreferrer">${esc(x.source_name || 'المصدر')} ↗</a>`
-        : esc(x.source_name || 'مصدر غير محدد');
-      return `<span><b>${esc(x.headline)}</b> · ${esc(x.value || '')} ${esc(x.change_text || '')} · ${source} · ${esc(x.observed_at || '')}</span>`;
-    }).join('');
-    host.innerHTML = html ? html + html : `<span>${empty}</span>`;
-  };
-  try {
-    const data = await fetch('/api/ticker/markets', {cache:'no-store'}).then(r => { if(!r.ok) throw Error('ticker unavailable'); return r.json(); });
-    setTrack('energyTickerTrack', data.energy, 'لا توجد تحديثات طاقة موثقة خلال آخر 24 ساعة');
-    setTrack('predictionTickerTrack', data.prediction, 'لا توجد تحديثات تنبؤ موثقة خلال آخر 24 ساعة');
-  } catch (_) {
-    setTrack('energyTickerTrack', [], 'تعذر تحديث بيانات الطاقة');
-    setTrack('predictionTickerTrack', [], 'تعذر تحديث بيانات أسواق التنبؤ');
-  }
 }
 
 /* ---------------- tabs & panes ---------------- */
