@@ -312,7 +312,14 @@ async function loadWorkflow(){
    return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>الناشر الأصلي: '+esc(x.source_name||"غير محدد")+'</small><p>'+publisher+'</p><small>بوابة وصول الخبر: '+esc(x.ingestion_source||"غير محددة")+'</small><p>'+source+'</p><small>وقت النشر: '+esc(x.published_at||"غير متاح")+' · '+esc(dateBasis)+'</small><small>آخر تحديث لدى الناشر: '+esc(x.source_updated_at||"غير متوفر")+'</small><small>وقت وصول المادة إلى المرصد: '+esc(x.ingested_at||"غير متوفر")+'</small><small>تاريخ صفحة الناشر: '+esc(x.publisher_verified_published_at||"لم يُفحص / غير متاح")+'</small><small>تحديث صفحة الناشر: '+esc(x.publisher_verified_updated_at||"غير متاح")+'</small><small>حالة فحص صفحة الناشر: '+esc(({found:"عُثر على تاريخ",not_found:"لم يُعثر على تاريخ",error:"تعذر الفحص",not_checked:"لم يُفحص"})[x.publisher_date_status||"not_checked"]||"غير محدد")+' · وقت الفحص: '+esc(x.publisher_date_checked_at||"—")+'</small><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير متحقق")+'</small><label>قنوات النشر — اختر شريطاً أو أكثر</label><div>'+channelChecks+'</div><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button class="muted" onclick="checkPublisherDate('+x.id+')">فحص تاريخ صفحة الناشر</button><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button><button class="muted" onclick="deleteWorkflowEvent('+x.id+')">حذف الخبر</button><button class="danger" onclick="blockWorkflowSource('+x.id+')">حظر المصدر وحذف أخباره</button></div></article>';
  }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
 }
-window.checkPublisherDate=async id=>{\n if(!confirm("سيجلب المرصد صفحة الناشر لهذا الخبر لاستخراج تاريخ النشر والتحديث المعلن فيها. لن يتغير قرار المراجعة أو حالة النشر. متابعة؟"))return;\n try{\n  const result=await api("/api/admin/events/"+id+"/check-publisher-date",{method:"POST"});\n  toast(result.message||"اكتمل فحص صفحة الناشر");\n  await loadWorkflow();\n }catch(e){toast(e.message||"تعذر فحص صفحة الناشر");}\n};\nwindow.reviewWorkflow=async(id,decision)=>{
+window.checkPublisherDate=async id=>{
+ if(!confirm("سيجلب المرصد صفحة الناشر لهذا الخبر لاستخراج تاريخ النشر والتحديث المعلن فيها. لن يتغير قرار المراجعة أو حالة النشر. متابعة؟"))return;
+ try{
+  const result=await api("/api/admin/events/"+id+"/check-publisher-date",{method:"POST"});
+  toast(result.message||"اكتمل فحص صفحة الناشر");
+  await loadWorkflow();
+ }catch(e){toast(e.message||"تعذر فحص صفحة الناشر");}
+};\nwindow.reviewWorkflow=async(id,decision)=>{
  const notes=$("#wf-note-"+id)?.value||"";
  const channels=["breaking","field","political_economic"].filter(key=>$("#wf-channel-"+id+"-"+key)?.checked);
  const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
