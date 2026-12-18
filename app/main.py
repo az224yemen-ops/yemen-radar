@@ -198,6 +198,9 @@ with engine.begin() as conn:
     for name, definition in verification_additions.items():
         if name not in verification_cols:
             conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
+    # Give legacy verification rows stable public-safe identifiers before indexing.
+    conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
+    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
 
 
 def get_db():
@@ -1607,7 +1610,7 @@ def del_source(i: int, s: Session = Depends(get_db), u=Depends(admin)):
 @app.post("/api/verifications")
 def add_verification(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if not d.get("claim"): raise HTTPException(400, "الادعاء مطلوب")
-    x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u)
+    x = Verification(claim=d["claim"], verdict=d.get("verdict","غير محسوم"), evidence=d.get("evidence",""), analyst=u, slug="yr-fc-" + secrets.token_hex(6), publication_status="draft")
     s.add(x); s.commit(); s.refresh(x); log(s, "تسجيل تحقق", x.verdict)
     return obj(x, ["id","claim","verdict","evidence","analyst","created_at"])
 
