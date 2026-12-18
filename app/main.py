@@ -463,9 +463,11 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     if decision not in ("approve", "reject", "hold", "preliminary"):
         raise HTTPException(400, "قرار المراجعة غير صالح")
     channels = d.get("channels", ["breaking"])
-    if not isinstance(channels, list) or not channels or any(ch not in ("breaking", "field", "political_economic") for ch in channels):
-        raise HTTPException(400, "يجب اختيار شريط واحد على الأقل من الأشرطة المعتمدة.")
+    if not isinstance(channels, list) or any(ch not in ("breaking", "field", "political_economic") for ch in channels):
+        raise HTTPException(400, "قنوات النشر غير صالحة.")
     channels = list(dict.fromkeys(channels))
+    if decision in ("approve", "preliminary") and not channels:
+        raise HTTPException(400, "يجب اختيار شريط واحد على الأقل قبل النشر.")
     if decision in ("approve", "preliminary") and "field" in channels and not valid_event_coordinates(x):
         raise HTTPException(400, "شريط الرصد الميداني يتطلب إحداثيات جغرافية صحيحة؛ احذف هذا الشريط أو أضف الإحداثيات.")
     x.review_notes = str(d.get("notes", "")).strip()[:5000]
