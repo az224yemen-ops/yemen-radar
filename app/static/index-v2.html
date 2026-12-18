@@ -1433,7 +1433,11 @@ async function loadBreakingTicker(){
     renderTicker();
     if (Array.isArray(S.events)) {
       const byId = new Map(S.events.map(e => [String(e.id), e]));
-      BREAKING_TICKER_ROWS.forEach(x => { const e = byId.get(String(x.id)); if (e) Object.assign(e, x); });
+      BREAKING_TICKER_ROWS.forEach(x => {
+        const id = String(x.id), existing = byId.get(id);
+        if (existing) Object.assign(existing, x);
+        else { S.events.push(x); byId.set(id, x); }
+      });
       if (map && clusterEvents) renderEvents();
     }
   }catch(_){
