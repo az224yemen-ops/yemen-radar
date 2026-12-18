@@ -364,10 +364,20 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
   </div>
 </header>
 
-<div class="ticker">
-  <div class="ticker-label"><i></i><span data-i18n="liveTicker">بث مباشر</span></div>
-  <div class="ticker-track" id="tickerTrack"></div>
-</div>
+<section class="ticker-stack" aria-label="شرائط الرصد والأسواق">
+  <div class="ticker ticker-breaking">
+    <div class="ticker-label"><i></i><span>عاجل · رصد فوري</span></div>
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+  <div class="ticker ticker-energy">
+    <div class="ticker-label"><i></i><span>أسواق الطاقة</span></div>
+    <div class="ticker-track" id="energyTickerTrack"><span>بانتظار تحديث موثق من مصدر سوقي</span></div>
+  </div>
+  <div class="ticker ticker-prediction">
+    <div class="ticker-label"><i></i><span>أسواق التنبؤ</span></div>
+    <div class="ticker-track" id="predictionTickerTrack"><span>الاحتمالات تتغير — يلزم إظهار السوق ووقت الرصد والمصدر</span></div>
+  </div>
+</section>
 
 <main class="layout">
   <nav class="rail" id="rail"></nav>
@@ -1354,13 +1364,36 @@ function updateCounts(){
 
 /* ---------------- ticker ---------------- */
 function renderTicker(){
-  const list = S.events.slice(0, 40).sort((a,b) => {
-    const sa = a.category === 'أمن' ? 0 : 1, sb = b.category === 'أمن' ? 0 : 1;
-    if (sa !== sb) return sa - sb;
-    return (parseDate(b.published_at) || 0) - (parseDate(a.published_at) || 0);
-  }).slice(0, 16);
-  const html = list.map(e => `<span><b>${esc(catLabel(e.category))}</b> · ${esc((e.title || '').slice(0, 110))}</span>`).join('');
-  $('#tickerTrack').innerHTML = html + html;
+  const host = $('#tickerTrack');
+  if (!host) return;
+  const rows = (S.events || []).filter(e => e && e.id != null)
+    .sort((a,b) => (parseDate(b.published_at) || 0) - (parseDate(a.published_at) || 0)).slice(0, 24);
+  const html = rows.map(e => {
+    const preliminary = e.ticker_status === 'preliminary' || e.confidence === 'غير متحقق' || e.status === 'قيد المراجعة';
+    const label = preliminary ? 'رصد أولي · قيد التحقق' : 'منصة الرصد';
+    return `<span><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))}</span>`;
+  }).join('');
+  host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة متاحة حالياً</span>';
+}
+async function loadMarketTickers(){
+  const setTrack = (id, rows, empty) => {
+    const host = document.getElementById(id); if (!host) return;
+    const html = (rows || []).map(x => {
+      const source = x.source_url && /^https?:\\/\\//i.test(x.source_url)
+        ? `<a href="${esc(x.source_url)}" target="_blank" rel="noopener noreferrer">${esc(x.source_name || 'المصدر')} ↗</a>`
+        : esc(x.source_name || 'مصدر غير محدد');
+      return `<span><b>${esc(x.headline)}</b> · ${esc(x.value || '')} ${esc(x.change_text || '')} · ${source} · ${esc(x.observed_at || '')}</span>`;
+    }).join('');
+    host.innerHTML = html ? html + html : `<span>${empty}</span>`;
+  };
+  try {
+    const data = await fetch('/api/ticker/markets', {cache:'no-store'}).then(r => { if(!r.ok) throw Error('ticker unavailable'); return r.json(); });
+    setTrack('energyTickerTrack', data.energy, 'لا توجد تحديثات طاقة موثقة خلال آخر 24 ساعة');
+    setTrack('predictionTickerTrack', data.prediction, 'لا توجد تحديثات تنبؤ موثقة خلال آخر 24 ساعة');
+  } catch (_) {
+    setTrack('energyTickerTrack', [], 'تعذر تحديث بيانات الطاقة');
+    setTrack('predictionTickerTrack', [], 'تعذر تحديث بيانات أسواق التنبؤ');
+  }
 }
 
 /* ---------------- tabs & panes ---------------- */
@@ -1798,6 +1831,7 @@ async function boot(){
 
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
+  await loadMarketTickers();
   loadSats();
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
@@ -1809,6 +1843,7 @@ async function boot(){
 
   // polling
   setInterval(loadEvents, 120000);
+  setInterval(loadMarketTickers, 60000);
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
   setInterval(loadHealth, 60000);
