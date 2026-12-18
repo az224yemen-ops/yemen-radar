@@ -245,7 +245,16 @@ async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sourc
 window.toggleMonitorSource=async(id,active)=>{await api("/api/admin/monitor-sources/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active})});loadMonitorSources()};
 window.deleteMonitorSource=async id=>{if(confirm("حذف هذا المصدر نهائياً؟")){await api("/api/admin/monitor-sources/"+id,{method:"DELETE"});loadMonitorSources()}};
 $("#sourceForm").onsubmit=async e=>{e.preventDefault();await api("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadSources();dashboard();toast("أُضيف المصدر")};
-async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("")}
+async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("");await loadSourceBlocks()}
+async function loadSourceBlocks(){
+ const host=$("#sourceBlockList");if(!host)return;
+ const rows=await api("/api/admin/source-blocks");
+ host.innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.source_name||x.domain||"مصدر غير مسمى")}</b><p>${esc(x.domain||"لا يوجد نطاق محدد")} · ${esc(x.reason||"بلا سبب مسجل")}</p><small>حظر بواسطة: ${esc(x.created_by||"الأدمن")} · ${esc(x.created_at||"")}</small></div><button class="muted" onclick="unblockNewsSource(${x.id})">رفع الحظر</button></article>`).join("")||"<p>لا توجد مصادر محظورة.</p>";
+}
+window.unblockNewsSource=async id=>{
+ if(!confirm("رفع الحظر عن هذا المصدر؟ قد تعود أخباره للظهور عند الاستيراد التالي."))return;
+ try{await api("/api/admin/source-blocks/"+id,{method:"DELETE"});toast("تم رفع الحظر");await loadSourceBlocks();}catch(e){toast(e.message||"تعذر رفع الحظر");}
+};
 window.removeSource=async id=>{if(confirm("حذف المصدر؟")){await api("/api/sources/"+id,{method:"DELETE"});loadSources();dashboard()}};
 $("#alertForm").onsubmit=async e=>{e.preventDefault();await api("/api/alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadAlerts();dashboard();toast("تم إنشاء التنبيه")};
 async function loadAlerts(){let a=await api("/api/alerts");$("#alertList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.title)}</b><p>${esc(x.details)}</p><span class="tag">${esc(x.severity)} · ${x.acknowledged?"مغلق":"مفتوح"}</span></div>${x.acknowledged?"":`<button onclick="ackAlert(${x.id})">تأكيد الاطلاع</button>`}</article>`).join("")}
