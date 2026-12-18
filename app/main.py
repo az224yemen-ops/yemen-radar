@@ -2232,6 +2232,8 @@ def parse_news_datetime(value):
             parsed = datetime(*value[:6], tzinfo=timezone.utc)
         else:
             raw = str(value).strip()
+            if not raw:
+                return None
             if re.fullmatch(r"\\d{8}T\\d{6}Z?", raw):
                 parsed = datetime.strptime(raw.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
             else:
@@ -2242,16 +2244,31 @@ def parse_news_datetime(value):
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=timezone.utc)
         return parsed.astimezone(timezone.utc)
-    except (TypeError, ValueError, OverflowError):
+    except (TypeError, ValueError, OverflowError, IndexError):
         return None
+
+
+def extract_news_datetime(entry):
+    # Try every common RSS/Atom date field; one malformed field must not hide another valid one.
+    for key in ("published_parsed", "updated_parsed", "created_parsed", "date_parsed",
+                "published", "updated", "created", "date"):
+        parsed = parse_news_datetime(entry.get(key))
+        if parsed:
+            return parsed
+    return None
+
+
+def news_age_minutes(published, now=None):
+    if not published:
+        return None
+    now = now or datetime.now(timezone.utc)
+    return (now - published).total_seconds() / 60.0
 
 
 def is_recent_news(value, window_minutes=60):
     published = parse_news_datetime(value)
-    if not published:
-        return False
-    age = (datetime.now(timezone.utc) - published).total_seconds()
-    return -300 <= age <= window_minutes * 60
+    age = news_age_minutes(published)
+    return age is not None and -5 <= age <= window_minutes
 
 
 # Conservative publisher-domain allowlist. A matching domain confirms publisher
@@ -2447,8 +2464,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
-             "outside_time_window": 0, "missing_date_or_link": 0,
-             "region_filtered": 0, "blocked": 0, "failed_sources": []}
+             "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
+             "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": []}
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         for source_name, feed_url in feeds:
             try:
@@ -2459,15 +2476,19 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     stats["scanned"] += 1
                     url = a.get("link", "")
                     title = clean_html(a.get("title", "")).strip()
-                    published = a.get("published", a.get("updated", ""))
-                    published_struct = a.get("published_parsed") or a.get("updated_parsed")
+                    published = a.get("published") or a.get("updated") or a.get("created") or a.get("date") or ""
                     if not url or not title:
                         stats["missing_date_or_link"] += 1
                         continue
-                    published_dt = parse_news_datetime(published_struct or published)
-                    if not published_dt or not is_recent_news(published_dt, 60):
+                    published_dt = extract_news_datetime(a)
+                    age_minutes = news_age_minutes(published_dt)
+                    if published_dt is None:
+                        stats["missing_date"] += 1
+                        continue
+                    if age_minutes < -5 or age_minutes > 360:
                         stats["outside_time_window"] += 1
                         continue
+                    is_followup = age_minutes > 60
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
                         stats["region_filtered"] += 1
@@ -2507,7 +2528,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     s.commit()
     log(s, "استيراد RSS", "؛ ".join([
         f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
-        f"مكرر {stats['duplicates_skipped']}", f"خارج نافذة الساعة {stats['outside_time_window']}",
+        f"مكرر {stats['duplicates_skipped']}", f"متابعة حديثة 1–6 ساعات {stats['followup_added']}",
+        f"بلا تاريخ صالح {stats['missing_date']}", f"أقدم من 6 ساعات {stats['outside_time_window']}",
         f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}",
         f"مصادر فاشلة {len(stats['failed_sources'])}"
     ]))
