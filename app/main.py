@@ -199,7 +199,7 @@ with engine.begin() as conn:
         "published_at": "VARCHAR(80) DEFAULT ''",
         "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
         "research_log_json": "TEXT DEFAULT '[]'",
-        "automated_generated": "BOOLEAN NOT NULL DEFAULT 0",
+        "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
     }
     for name, definition in verification_additions.items():
         if name not in verification_cols:
