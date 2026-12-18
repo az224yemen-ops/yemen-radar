@@ -1630,6 +1630,7 @@ def _verification_payload(row, public=False):
         "confirmed_facts": row.confirmed_facts, "unverified_claims": row.unverified_claims,
         "missing_evidence": row.missing_evidence, "methodology": row.methodology,
         "sources": sources, "report": row.report, "publication_status": row.publication_status,
+        "research_status": getattr(row, "research_status", "not_started"), "automated_generated": bool(getattr(row, "automated_generated", False)),
         "published_at": row.published_at, "created_at": row.created_at.isoformat() if row.created_at else "",
     }
     if not public:
