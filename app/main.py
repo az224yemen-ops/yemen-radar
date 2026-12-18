@@ -12,7 +12,7 @@ import httpx
 import websockets
 import time
 import feedparser
-from html import unescape
+from html import unescape, escape
 from html.parser import HTMLParser
 load_dotenv()
 
@@ -1619,6 +1619,33 @@ def public_fact_check(slug: str, s: Session = Depends(get_db)):
     if not row:
         raise HTTPException(404, "مادة التحقق غير موجودة أو غير منشورة")
     return _verification_payload(row, public=True)
+
+
+@app.get("/fact-check/{slug}", response_class=HTMLResponse)
+def fact_check_page(slug: str):
+    page = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08121d"><title>مادة تحقق | رادار اليمن</title><style>
+    body{margin:0;background:#08121d;color:#e8eef5;font-family:Tahoma,Arial,sans-serif;line-height:1.8}.wrap{max-width:920px;margin:36px auto;padding:20px}.brand{color:#d9b76e;font-weight:bold;letter-spacing:2px}.panel{background:#111f2d;border:1px solid #263b4d;border-radius:14px;padding:24px;margin:18px 0}.muted{color:#a8b7c6}.verdict{font-size:22px;color:#d9b76e;font-weight:bold}.section{border-top:1px solid #263b4d;padding-top:12px;margin-top:18px}a{color:#75cdb4;overflow-wrap:anywhere}.share{display:inline-block;padding:9px 14px;border:1px solid #557084;border-radius:8px;text-decoration:none;margin:5px 0}.error{color:#ff9c9c}</style></head><body><main class="wrap"><div class="brand">YR · YOSIN Ar</div><h1>مادة تحقق مستقلة</h1><div id="content" class="panel">جارٍ تحميل ملف التحقق…</div></main><script>
+    const slug=__SLUG__;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    fetch('/api/fact-checks/'+encodeURIComponent(slug)).then(r=>{if(!r.ok)throw Error('مادة التحقق غير متاحة');return r.json()}).then(d=>{
+    const sources=(d.sources||[]).map(s=>'<li><a rel="noopener noreferrer" target="_blank" href="'+esc(s.url)+'">'+esc(s.title||s.publisher||s.url)+'</a><p class="muted">'+esc(s.notes||'')+'</p></li>').join('');
+    document.title=esc(d.claim)+' | تحقق YR';document.getElementById('content').innerHTML='<div class="muted">رقم المادة: '+esc(d.slug)+' · المنهجية: '+esc(d.methodology)+'</div><h2>'+esc(d.claim)+'</h2><div class="verdict">'+esc(d.verdict)+'</div><p>'+esc(d.report)+'</p><div class="section"><h3>ما ثبت بالأدلة</h3><p>'+esc(d.confirmed_facts||'لم يُسجل بعد')+'</p></div><div class="section"><h3>ما بقي ادعاءً أو غير محسوم</h3><p>'+esc(d.unverified_claims||'لا توجد تفاصيل مسجلة')+'</p></div><div class="section"><h3>ما ينقص التحقق منه</h3><p>'+esc(d.missing_evidence||'لا توجد تفاصيل مسجلة')+'</p></div><div class="section"><h3>المصادر والأدلة</h3><ol>'+sources+'</ol></div><p class="muted">نُشرت المادة: '+esc(d.published_at||'غير محدد')+'</p><a class="share" href="/api/fact-checks/'+encodeURIComponent(slug)+'/card.svg">إنفوجرافيك المشاركة (SVG)</a> <a class="share" href="#" onclick="navigator.clipboard.writeText(location.href);return false">نسخ رابط المادة</a>';
+    }).catch(e=>document.getElementById('content').innerHTML='<p class="error">'+esc(e.message)+'</p>');
+    </script></body></html>"""
+    return HTMLResponse(page.replace("__SLUG__", json.dumps(slug, ensure_ascii=False)))
+
+
+@app.get("/api/fact-checks/{slug}/card.svg")
+def fact_check_card(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة")
+    def svg_text(value):
+        return escape(str(value or ""), quote=True)
+    claim = svg_text(row.claim[:125])
+    verdict = svg_text(row.verdict)
+    ident = svg_text(row.slug)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="#08121d"/><rect x="28" y="28" width="1144" height="574" rx="28" fill="#111f2d" stroke="#d9b76e" stroke-width="3"/><text x="1100" y="105" fill="#d9b76e" font-size="42" font-family="Arial" font-weight="bold" text-anchor="end">YR · رادار اليمن</text><text x="1100" y="175" fill="#a8b7c6" font-size="28" font-family="Arial" text-anchor="end">مركز التحقق · مادة موثقة</text><text x="1100" y="270" fill="#ffffff" font-size="38" font-family="Arial" text-anchor="end">{claim}</text><rect x="730" y="345" width="370" height="90" rx="16" fill="#263b4d"/><text x="915" y="405" fill="#f1c879" font-size="38" font-family="Arial" font-weight="bold" text-anchor="middle">{verdict}</text><text x="1100" y="520" fill="#a8b7c6" font-size="22" font-family="Arial" text-anchor="end">المنهجية: YR-FV v1.0</text><text x="1100" y="560" fill="#a8b7c6" font-size="20" font-family="Arial" text-anchor="end">{ident} · yemen-radar</text></svg>'''
+    return Response(content=svg, media_type="image/svg+xml", headers={"Cache-Control":"public, max-age=300"})
 
 
 @app.get("/api/admin/fact-checks")
