@@ -175,6 +175,7 @@ html[dir="ltr"] .ev:hover{transform:translateX(2px)}
 .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:#3c4f61}
 .dot.online{background:var(--green);box-shadow:0 0 8px rgba(34,197,94,.7)}
 .dot.stale{background:var(--amber);box-shadow:0 0 8px rgba(245,165,36,.6)}
+.dot.partial{background:var(--amber);box-shadow:0 0 8px rgba(245,165,36,.6)}
 .dot.offline,.dot.unknown,.dot.unconfigured{background:#4a5a6b}
 .src-b{flex:1;min-width:0}
 .src-b b{display:block;font-size:12px;font-weight:600;color:#d8e9f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -902,11 +903,13 @@ function renderShips(){
   updateCounts();
 }
 function shipPopup(v){
+  const source = v.source || (S.aisMeta && S.aisMeta.source) || 'AIS';
   return `<div class="pop-t">${esc(v.name || ('MMSI ' + v.mmsi))}</div>
     <div class="pop-m"><span>${t('mmsi')}: ${esc(v.mmsi)}</span>
     <span>${t('spd')}: ${v.speed_knots != null ? Number(v.speed_knots).toFixed(1) + ' kt' : '—'}</span>
     <span>${t('course')}: ${v.course_degrees != null ? Math.round(v.course_degrees) + '°' : '—'}</span></div>
-    <div class="pop-s">${t('navstatus')}: ${esc(v.navigation_status != null ? v.navigation_status : '—')}</div>`;
+    <div class="pop-s">${t('navstatus')}: ${esc(v.navigation_status != null ? v.navigation_status : '—')}
+    <br>المصدر: ${esc(source)} · آخر رصد: ${esc(v.observed_at || 'غير متاح')}</div>`;
 }
 
 /* ---------------- cameras ---------------- */
@@ -1097,7 +1100,27 @@ async function loadFlights(){
   try { const d = await api('/api/flights'); S.flights = (d && d.states) || []; renderAircraft(); } catch (e) {}
 }
 async function loadShips(){
-  try { const d = await api('/api/live/ais'); S.ships = (d && d.vessels) || []; S.aisMeta = d; renderShips(); } catch (e) {}
+  let d = null;
+  try {
+    // Yemen Radar must use regional AIS coverage, not the Finland-only Digitraffic adapter.
+    d = await api('/api/live/ais/openwaters/regions?area=all');
+  } catch (regionalError) {
+    // Regional WebSocket snapshot is a limited fallback for the southern Red Sea and Gulf of Aden.
+    try { d = await api('/api/live/ais/openwaters'); }
+    catch (fallbackError) {
+      S.ships = [];
+      S.aisMeta = {
+        source: 'Open Waters AIS',
+        status: 'offline',
+        notice: 'تعذر الوصول إلى لقطات AIS الإقليمية؛ لم تُعرض مواقع تقديرية.'
+      };
+      renderShips();
+      return;
+    }
+  }
+  S.ships = (d && Array.isArray(d.vessels)) ? d.vessels : [];
+  S.aisMeta = d || {};
+  renderShips();
 }
 async function loadEonet(){
   try { const d = await api('/api/live/earth-events'); S.eonet = (d && d.events) || []; renderEonet(); renderKpis(); } catch (e) {}
@@ -1377,11 +1400,22 @@ function renderLaunchPane(){
 function renderSources(){
   const el = $('#srcList'); if (!el) return;
   $('#srcMeta').textContent = S.health.filter(h => h.status === 'online').length + ' / ' + S.health.length;
-  el.innerHTML = S.health.map(h => `<div class="src">
-    <span class="dot ${esc(h.status || 'unknown')}"></span>
-    <div class="src-b"><b>${esc(h.source || '')}</b><span>${esc(h.status || '')}${h.age_seconds != null ? ' · ' + h.age_seconds + 's' : ''}${h.detail ? ' · ' + esc(String(h.detail).slice(0, 42)) : ''}</span></div>
-    <span class="num">${h.count != null ? num(h.count) : '—'}</span>
-  </div>`).join('');
+  el.innerHTML = S.health.map(h => {
+    const sourceLink = h.source_url && /^https?:\\/\\//i.test(h.source_url)
+      ? `<a class="badge" href="${esc(h.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
+      : '';
+    return `<div class="src">
+      <span class="dot ${esc(h.status || 'unknown')}"></span>
+      <div class="src-b">
+        <b>${esc(h.source || '')}</b>
+        <span>${esc(h.status || 'unknown')}${h.age_seconds != null ? ' · عمر آخر جلب ' + h.age_seconds + ' ث' : ''}</span>
+        <span>وقت الرصد: ${fmtDT(h.observed_at)} · وقت الجلب: ${fmtDT(h.fetched_at)}</span>
+        ${h.detail ? `<span>${esc(String(h.detail).slice(0, 140))}</span>` : ''}
+      </div>
+      <span class="num">${h.count != null ? num(h.count) : '—'}</span>
+      ${sourceLink}
+    </div>`;
+  }).join('');
   const m = $('#srcMonitor');
   if (m) m.innerHTML = S.monitor.slice(0, 12).map(x => `<div class="src">
     <span class="dot ${x.active ? 'online' : 'offline'}"></span>
