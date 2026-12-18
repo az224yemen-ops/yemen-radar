@@ -86,6 +86,9 @@ class Verification(Base):
     report = Column(Text, default="")
     reviewed_by = Column(String(120), default="")
     published_at = Column(String(80), default="")
+    research_status = Column(String(30), default="not_started")
+    research_log_json = Column(Text, default="[]")
+    automated_generated = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class FactCheckRevision(Base):
@@ -194,6 +197,9 @@ with engine.begin() as conn:
         "report": "TEXT DEFAULT ''",
         "reviewed_by": "VARCHAR(120) DEFAULT ''",
         "published_at": "VARCHAR(80) DEFAULT ''",
+        "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
+        "research_log_json": "TEXT DEFAULT '[]'",
+        "automated_generated": "BOOLEAN NOT NULL DEFAULT 0",
     }
     for name, definition in verification_additions.items():
         if name not in verification_cols:
@@ -1756,6 +1762,124 @@ def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db
     save_fact_check_revision(s, row, u, "تحديث")
     s.commit(); log(s, "تحديث ملف تحقق", row.slug)
     return _verification_payload(row)
+
+
+def _research_terms(claim):
+    cleaned = " ".join(str(claim or "").split())
+    # Keep the full claim for phrase search, but cap upstream query length.
+    return cleaned[:240]
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/research")
+def research_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    claim = _research_terms(row.claim)
+    if len(claim) < 12:
+        raise HTTPException(400, "الادعاء غير كافٍ للبحث")
+    query = claim.replace('"', ' ')
+    collected = []
+    errors = []
+    # GDELT DOC 2.1 is a discovery index, not a truth oracle.
+    try:
+        with httpx.Client(timeout=18, follow_redirects=True, headers={"User-Agent":"YemenRadarFactCheck/1.0 (research; contact: admin@yemen-radar.local)"}) as client:
+            response = client.get("https://api.gdeltproject.org/api/v2/doc/doc", params={
+                "query": query, "mode":"ArtList", "format":"json", "maxrecords":30, "sort":"HybridRel"
+            })
+            response.raise_for_status()
+            payload = response.json()
+            for item in payload.get("articles", [])[:30]:
+                url = str(item.get("url") or "")
+                if not url.startswith(("https://","http://")):
+                    continue
+                collected.append({
+                    "title": str(item.get("title") or "")[:500],
+                    "publisher": str(item.get("domain") or ""),
+                    "url": url[:2000],
+                    "published_at": str(item.get("seendate") or ""),
+                    "snippet": str(item.get("socialimage") or "")[:300],
+                    "source_type":"secondary",
+                    "discovery":"GDELT DOC 2.1",
+                    "notes":"نتيجة فهرسة/اكتشاف؛ لا تعد بذاتها دليلاً على صحة الادعاء.",
+                })
+    except Exception as exc:
+        errors.append("GDELT: " + type(exc).__name__)
+    # Google News RSS supplies an additional discovery channel; duplicate URLs are removed below.
+    try:
+        feed_url = "https://news.google.com/rss/search?q=" + httpx.QueryParams({"q": query}).get("q","") + "&hl=ar&gl=YE&ceid=YE:ar"
+        feed = feedparser.parse(feed_url)
+        for item in feed.entries[:30]:
+            url = str(getattr(item, "link", "") or "")
+            if not url.startswith(("https://","http://")):
+                continue
+            title = str(getattr(item, "title", "") or "")
+            summary = clean_html(str(getattr(item, "summary", "") or ""))
+            publisher = ""
+            if " - " in title:
+                title, publisher = title.rsplit(" - ", 1)
+            collected.append({
+                "title": title[:500], "publisher": publisher[:200], "url":url[:2000],
+                "published_at":str(getattr(item,"published","") or "")[:120],
+                "snippet":summary[:1200],"source_type":"secondary",
+                "discovery":"Google News RSS",
+                "notes":"مقتطف فهرسة إخباري؛ يلزم فتح المصدر الأصلي وفحص سياقه.",
+            })
+    except Exception as exc:
+        errors.append("Google News RSS: " + type(exc).__name__)
+    # URL-level de-duplication. Multiple syndications are retained only when URLs differ.
+    unique = {}
+    for item in collected:
+        unique.setdefault(item["url"].split("#",1)[0], item)
+    sources = list(unique.values())[:50]
+    domains = {}
+    for item in sources:
+        host = item["url"].split("://",1)[1].split("/",1)[0].lower()
+        if host.startswith("www."): host=host[4:]
+        domains[host] = domains.get(host,0)+1
+    titles = [x["title"] for x in sources if x.get("title")]
+    # Conservative result: headline discovery cannot establish truth or falsity.
+    verdict = "يتعذر التحقق" if not sources else "غير محسوم"
+    confirmed = "تم العثور على مواد منشورة تتناول موضوع الادعاء. هذه نتيجة بحث أولي في فهارس الأخبار، وليست إثباتاً مستقلاً لمضمون الادعاء."
+    unverified = "لم يتم تأكيد الادعاء أو نفيه؛ عناوين الأخبار ومقتطفات الفهرسة لا تكفي وحدها لإثبات الوقائع."
+    missing = "يلزم فتح المصادر الأصلية، والتحقق من النص الكامل وتاريخه وسياقه، والوصول إلى وثائق أو بيانات أولية مستقلة عند توفرها."
+    if not sources:
+        confirmed = "لم يعثر البحث الآلي عبر قنوات الاكتشاف المتاحة على نتائج قابلة للاستخدام. عدم العثور على نتائج لا يعني أن الادعاء زائف."
+        unverified = "يبقى الادعاء دون حسم."
+    report_parts = [
+        "تقرير بحث أولي آلي — YR-FV v1.1",
+        "الادعاء محل الفحص: " + claim,
+        "الحالة: " + verdict,
+        "منهج العمل: البحث في فهرس GDELT DOC 2.1 وخلاصة Google News RSS، ثم إزالة روابط النتائج المكررة وتجميع عناوين المواد والناشرين وتواريخها.",
+        "نتائج البحث المكتشفة: " + str(len(sources)),
+        "الملاحظة الاستدلالية: ظهور مادة في فهرس إخباري يدل على وجود تغطية منشورة، ولا يثبت صحة الادعاء أو بطلانه. لم تُفحص النصوص الكاملة للمصادر في هذه المرحلة.",
+        "ما أمكن إثباته: " + confirmed,
+        "ما بقي غير محسوم: " + unverified,
+        "ما ينقص: " + missing,
+        "حدود الأتمتة: هذا التقرير لا يدّعي قراءة أو توثيق صفحات المصادر كاملة ولا يستنتج الحقيقة من تكرار العناوين. يلزم فحص المصادر الأولية ومراجعة بشرية قبل اعتماد حكم قاطع.",
+    ]
+    if errors:
+        report_parts.append("قنوات تعذر الوصول إليها: " + "؛ ".join(errors))
+    row.sources_json = json.dumps(sources, ensure_ascii=False)
+    row.verdict = verdict
+    row.confirmed_facts = confirmed
+    row.unverified_claims = unverified
+    row.missing_evidence = missing
+    row.report = "\\n\\n".join(report_parts)
+    row.methodology = "YR-FV v1.1 · GDELT DOC + Google News RSS · discovery-only"
+    row.research_status = "completed"
+    row.research_log_json = json.dumps({
+        "query":query,"channels":["GDELT DOC 2.1","Google News RSS"],
+        "discovered":len(sources),"errors":errors,"domains":domains,
+        "completed_at":datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "limitations":"Headline/snippet discovery only; no source text verification."
+    },ensure_ascii=False)
+    row.automated_generated = True
+    save_fact_check_revision(s,row,u,"إتمام البحث الآلي الأولي")
+    s.commit()
+    log(s,"إتمام البحث الآلي الأولي",row.slug)
+    return {"ok":True,"slug":row.slug,"status":row.research_status,"verdict":row.verdict,
+            "sources_found":len(sources),"report":row.report,"limitations":"نتائج الاكتشاف لا تثبت الحقيقة. يلزم فحص محتوى المصادر الأصلية قبل الحكم النهائي."}
 
 
 @app.post("/api/admin/fact-checks/{verification_id}/audit")
