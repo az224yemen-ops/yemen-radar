@@ -171,7 +171,7 @@ async function loadFactChecks(){
   <div><b>${esc(x.claim)}</b><p>${esc(x.verdict)} · ${esc(x.publication_status==="published"?"منشور":"مسودة")} · ${esc(x.slug)}</p>
   <p>${esc((x.report||"").slice(0,260))}</p>
   <div class="actions"><button type="button" onclick="editFactCheck(${x.id})">فتح وتحرير</button>
-  ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="publishFactCheck(${x.id})">نشر المادة</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
+  ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="researchFactCheck(${x.id})">ابدأ البحث الآلي والتوثيق</button><button type="button" ${x.research_status!=="completed"?"disabled":""} onclick="publishFactCheck(${x.id})">نشر التقرير النهائي</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
 }
 function factSources(text){
  return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
@@ -188,6 +188,7 @@ window.editFactCheck=async id=>{
  f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes,s.source_type||"secondary",s.comparison||""].join(" | ")).join("\n");
  $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
 };
+window.researchFactCheck=async id=>{if(!confirm("سيبدأ النظام البحث الآلي عن مواد منشورة حول الادعاء. النتائج الأولية لا تثبت صحته أو زيفه. متابعة البحث؟"))return;try{const r=await api("/api/admin/fact-checks/"+id+"/research",{method:"POST"});toast("اكتمل البحث الأولي: "+r.sources_found+" مادة مكتشفة. يلزم مراجعة المصادر الأصلية قبل النشر.");await loadFactChecks();await window.editFactCheck(id)}catch(e){toast(e.message||"تعذر تنفيذ البحث الآلي")}};
 window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
 window.unpublishFactCheck=async id=>{if(!confirm("إلغاء نشر هذه المادة؟"))return;await api("/api/admin/fact-checks/"+id+"/unpublish",{method:"POST"});loadFactChecks()};
 factCheckForm.onsubmit=async e=>{
@@ -195,8 +196,8 @@ factCheckForm.onsubmit=async e=>{
  const payload={claim:d.claim,verdict:d.verdict,confirmed_facts:d.confirmed_facts,unverified_claims:d.unverified_claims,missing_evidence:d.missing_evidence,report:d.report,evidence:d.evidence,sources:factSources(d.sources_text)};
  try{
   if(editingFactCheckId){await api("/api/admin/fact-checks/"+editingFactCheckId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم تحديث مسودة التحقق")}
-  else{await api("/api/admin/fact-checks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم إنشاء ملف تحقق")}
-  f.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="";loadFactChecks();
+  else{const created=await api("/api/admin/fact-checks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});editingFactCheckId=created.id;toast("تم إنشاء ملف التحقق. يمكنك الآن بدء البحث الآلي.")}
+  if(editingFactCheckId){$("#factCheckStatus").textContent="رقم الملف: "+editingFactCheckId+" — جاهز لبدء البحث الآلي.";}else{f.reset();$("#factCheckStatus").textContent=""}loadFactChecks();
  }catch(err){toast(err.message||"تعذر حفظ ملف التحقق")}
 };
 $("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة";$("#factCheckAudit").textContent=""};
