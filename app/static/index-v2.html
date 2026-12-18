@@ -778,7 +778,10 @@ function renderEvents(){
   const baseList = filteredEvents();
   const byId = new Map(baseList.map(e => [String(e.id), e]));
   (S.events || []).filter(e => featuredIds.has(String(e.id))).forEach(e => {
-    const lat = Number(e.latitude), lng = Number(e.longitude);
+    const rawLat = String(e.latitude ?? '').trim();
+    const rawLng = String(e.longitude ?? '').trim();
+    if (!rawLat || !rawLng) return;
+    const lat = Number(rawLat), lng = Number(rawLng);
     if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
       byId.set(String(e.id), Object.assign({}, e, {_lat:lat, _lng:lng}));
     }
@@ -796,7 +799,8 @@ function renderEvents(){
   updateCounts();
 }
 function eventPopup(e){
-  const lat = Number(e.latitude ?? e._lat), lng = Number(e.longitude ?? e._lng);
+  const lat = e.latitude != null && String(e.latitude).trim() !== '' ? Number(e.latitude) : Number(e._lat);
+  const lng = e.longitude != null && String(e.longitude).trim() !== '' ? Number(e.longitude) : Number(e._lng);
   const approximate = String(e.location || '').includes('مستنتج') || String(e.location || '').includes('تقريبي');
   const coords = Number.isFinite(lat) && Number.isFinite(lng)
     ? (approximate ? 'تقريبية — مركز المنطقة: ' : 'مخزنة للحدث: ')+lat.toFixed(6)+' , '+lng.toFixed(6)
