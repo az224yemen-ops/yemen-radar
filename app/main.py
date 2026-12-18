@@ -52,7 +52,15 @@ class Event(Base):
     source_url = Column(Text, default=""); source_name = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
     confidence = Column(String(40), default="غير محدد")
-    status = Column(String(60), default="قيد المراجعة"); created_at = Column(DateTime, default=datetime.utcnow)
+    status = Column(String(60), default="قيد المراجعة")
+    workflow_status = Column(String(40), default="review")
+    ticker_status = Column(String(40), default="hidden")
+    ticker_published_at = Column(String(80), default="")
+    review_notes = Column(Text, default="")
+    reviewed_by = Column(String(120), default="")
+    reviewed_at = Column(String(80), default="")
+    risk_level = Column(String(20), default="low")
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class Source(Base):
     __tablename__ = "sources"
@@ -117,9 +125,20 @@ Base.metadata.create_all(engine)
 # Additive migration preserves all existing events.
 with engine.begin() as conn:
     cols = {col['name'] for col in inspect(engine).get_columns('events')}
-    for name in ('event_at', 'ingested_at'):
+    additive_columns = {
+        "event_at": "VARCHAR(80) DEFAULT ''",
+        "ingested_at": "VARCHAR(80) DEFAULT ''",
+        "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
+        "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+        "ticker_published_at": "VARCHAR(80) DEFAULT ''",
+        "review_notes": "TEXT DEFAULT ''",
+        "reviewed_by": "VARCHAR(120) DEFAULT ''",
+        "reviewed_at": "VARCHAR(80) DEFAULT ''",
+        "risk_level": "VARCHAR(20) DEFAULT 'low'",
+    }
+    for name, definition in additive_columns.items():
         if name not in cols:
-            conn.execute(text(f'ALTER TABLE events ADD COLUMN {name} VARCHAR(80) DEFAULT \'\''))
+            conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
 
 
 def get_db():
@@ -291,6 +310,56 @@ def delete_ticker_item(item_id: int, s: Session = Depends(get_db), u=Depends(adm
     s.delete(row); s.commit()
     log(s, "حذف تحديث شريط الأسواق", f"#{item_id} · {u}")
     return {"ok": True}
+
+@app.get("/api/ticker/breaking")
+def public_breaking_ticker(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(30)).all()
+    return [{"id": x.id, "title": x.title, "category": x.category, "source_name": x.source_name,
+             "source_url": x.source_url, "published_at": x.published_at, "ticker_status": x.ticker_status,
+             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "مراجع تحريرياً",
+             "ticker_published_at": x.ticker_published_at} for x in rows]
+
+@app.get("/api/admin/workflow")
+def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
+    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
+             "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
+             "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
+             "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
+             "review_notes": x.review_notes, "risk_level": x.risk_level} for x in rows]
+
+@app.post("/api/admin/events/{event_id}/review")
+def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x: raise HTTPException(404, "الحدث غير موجود")
+    decision = str(d.get("decision", "hold")).strip().lower()
+    if decision not in ("approve", "reject", "hold", "preliminary"):
+        raise HTTPException(400, "قرار المراجعة غير صالح")
+    x.review_notes = str(d.get("notes", "")).strip()[:5000]
+    x.reviewed_by = str(u)[:120]
+    x.reviewed_at = utc_stamp()
+    if decision == "approve":
+        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_published_at = utc_stamp()
+    elif decision == "reject":
+        x.workflow_status = "rejected"; x.ticker_status = "hidden"
+    elif decision == "preliminary":
+        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_published_at = utc_stamp()
+    else:
+        x.workflow_status = "hold"; x.ticker_status = "hidden"
+    s.commit()
+    log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
+    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status}
+
+@app.get("/api/admin/operations")
+def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
+    return {
+        "queue_pending": s.scalar(select(func.count(Event.id)).where(Event.workflow_status == "review")) or 0,
+        "ticker_preliminary": s.scalar(select(func.count(Event.id)).where(Event.ticker_status == "preliminary")) or 0,
+        "ticker_published": s.scalar(select(func.count(Event.id)).where(Event.ticker_status == "published")) or 0,
+        "rejected": s.scalar(select(func.count(Event.id)).where(Event.workflow_status == "rejected")) or 0,
+        "server_time": utc_stamp(),
+        "ai_mode": "غير مربوط بمزود ذكاء اصطناعي خارجي"
+    }
 
 @app.get("/api/ingest/status")
 def ingest_status(s: Session = Depends(get_db)):
@@ -1583,7 +1652,8 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
+                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
+                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
         
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
@@ -1618,6 +1688,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         existing_event.published_at = a.get("published", a.get("updated", ""))
                         existing_event.category = classify_event(title, summary, "أخبار")
                         if not existing_event.ingested_at: existing_event.ingested_at = utc_stamp()
+                        if existing_event.workflow_status == "review" and existing_event.ticker_status == "hidden":
+                            existing_event.ticker_status = "preliminary"; existing_event.ticker_published_at = utc_stamp()
                         if coords:
                             existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
                             existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
@@ -1628,7 +1700,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=a.get("source", {}).get("title", source_name),
                                 published_at=a.get("published", a.get("updated","")), event_at="",
-                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
+                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
+                                workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
@@ -1663,7 +1736,8 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         s.add(Event(title=title[:500], summary=summary, category="زلازل", country="",
                     location=(props.get("place") or "موقع غير محدد")[:250],
                     latitude=str(coords[1]), longitude=str(coords[0]), source_url=source_url,
-                    source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة"))
+                    source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة",
+                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
         added += 1
     s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
