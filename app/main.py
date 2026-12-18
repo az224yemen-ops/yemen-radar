@@ -1713,6 +1713,8 @@ def create_fact_check(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
             "url": url[:2000],
             "published_at": str(source.get("published_at") or "").strip()[:80],
             "notes": str(source.get("notes") or "").strip()[:2000],
+            "source_type": "primary" if source.get("source_type") == "primary" or source.get("is_primary") is True else "secondary",
+            "comparison": str(source.get("comparison") or "").strip()[:2000],
         })
     row = Verification(
         claim=claim, verdict="غير محسوم", analyst=u, slug="yr-fc-" + secrets.token_hex(6),
@@ -1746,7 +1748,7 @@ def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db
             url = str(source.get("url") or "").strip() if isinstance(source, dict) else ""
             if not url.startswith(("https://", "http://")):
                 raise HTTPException(400, "رابط مصدر غير صالح")
-            clean_sources.append({"title": str(source.get("title") or "مصدر")[:300], "publisher": str(source.get("publisher") or "")[:200], "url": url[:2000], "published_at": str(source.get("published_at") or "")[:80], "notes": str(source.get("notes") or "")[:2000]})
+            clean_sources.append({"title": str(source.get("title") or "مصدر")[:300], "publisher": str(source.get("publisher") or "")[:200], "url": url[:2000], "published_at": str(source.get("published_at") or "")[:80], "notes": str(source.get("notes") or "")[:2000], "source_type": "primary" if source.get("source_type") == "primary" or source.get("is_primary") is True else "secondary", "comparison": str(source.get("comparison") or "")[:2000]})
         row.sources_json = json.dumps(clean_sources, ensure_ascii=False)
     save_fact_check_revision(s, row, u, "تحديث")
     s.commit(); log(s, "تحديث ملف تحقق", row.slug)
@@ -1765,9 +1767,26 @@ def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Dep
     if len(str(row.report or "").strip()) < 200:
         raise HTTPException(400, "لا يمكن النشر قبل استكمال تقرير التحقق (200 حرف على الأقل)")
     if not sources:
-        raise HTTPException(400, "لا يمكن النشر دون إرفاق مصدر واحد موثق على الأقل")
+        raise HTTPException(400, "لا يمكن النشر دون إرفاق مصادر موثقة")
+    domains = set()
+    primary_count = 0
+    for source in sources:
+        url = str(source.get("url") or "")
+        if not url.startswith(("https://", "http://")):
+            raise HTTPException(400, "يوجد رابط مصدر غير صالح")
+        host = url.split("://", 1)[1].split("/", 1)[0].split("@")[-1].split(":")[0].lower()
+        if host.startswith("www."):
+            host = host[4:]
+        if host:
+            domains.add(host)
+        if source.get("source_type") == "primary" or source.get("is_primary") is True:
+            primary_count += 1
+    if len(domains) < 2 and primary_count < 1:
+        raise HTTPException(400, "يلزم مصدران مستقلان على الأقل، أو مصدر أولي موثق ومحدد بوضوح.")
     if not str(row.confirmed_facts or "").strip() and not str(row.unverified_claims or "").strip():
         raise HTTPException(400, "يجب توثيق ما ثبت وما بقي غير محسوم قبل النشر")
+    if not str(row.missing_evidence or "").strip():
+        raise HTTPException(400, "يجب توضيح الأدلة أو المعلومات التي ما زالت ناقصة، أو التصريح بعدم وجود فجوات معروفة.")
     row.publication_status = "published"
     row.reviewed_by = u
     row.published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
