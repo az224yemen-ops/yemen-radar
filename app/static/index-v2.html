@@ -85,6 +85,8 @@ a{color:var(--cyan);text-decoration:none}
 .ticker-prediction .ticker-label{color:#c4a7ff;background:linear-gradient(90deg,rgba(139,92,246,.2),transparent)}
 .ticker-prediction .ticker-label i{background:var(--violet);box-shadow:0 0 8px var(--violet)}
 .ticker-stack .ticker-track{font-size:11px;animation-duration:150s}
+.ticker-stack .ticker-track:hover{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.ticker-stack .ticker-track{animation:none!important}}
 .ticker-track span{display:inline-flex;align-items:center;gap:5px}
 .ticker-track a{color:var(--cyan);font-size:10px}
 .ticker-stack .ticker-breaking .ticker-label{color:#ffb1b1}
