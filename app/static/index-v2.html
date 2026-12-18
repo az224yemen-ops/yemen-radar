@@ -1106,8 +1106,18 @@ async function loadShips(){
     d = await api('/api/live/ais/openwaters/regions?area=all');
   } catch (regionalError) {
     // Regional WebSocket snapshot is a limited fallback for the southern Red Sea and Gulf of Aden.
-    try { d = await api('/api/live/ais/openwaters'); }
-    catch (fallbackError) {
+    try {
+      d = await api('/api/live/ais/openwaters');
+      // A connected socket without a recent position is not a live vessel feed.
+      if (!d || d.status !== 'online') {
+        S.ships = [];
+        S.aisMeta = Object.assign({}, d || {}, {
+          notice: 'لا توجد رسائل مواقع AIS حديثة؛ لم تُعرض مواقع قديمة على أنها مباشرة.'
+        });
+        renderShips();
+        return;
+      }
+    } catch (fallbackError) {
       S.ships = [];
       S.aisMeta = {
         source: 'Open Waters AIS',
