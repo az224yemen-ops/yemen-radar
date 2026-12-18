@@ -99,6 +99,20 @@ class Audit(Base):
     __tablename__ = "audit"
     id = Column(Integer, primary_key=True); action = Column(String(120)); details = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
 
+class TickerItem(Base):
+    __tablename__ = "ticker_items"
+    id = Column(Integer, primary_key=True)
+    channel = Column(String(30), nullable=False, index=True)
+    headline = Column(String(400), nullable=False)
+    value = Column(String(100), default="")
+    change_text = Column(String(100), default="")
+    source_name = Column(String(200), default="")
+    source_url = Column(Text, default="")
+    observed_at = Column(String(80), nullable=False)
+    status = Column(String(20), default="active")
+    created_by = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(engine)
 # Additive migration preserves all existing events.
 with engine.begin() as conn:
@@ -222,6 +236,61 @@ def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
+
+@app.get("/api/ticker/markets")
+def public_market_ticker(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(TickerItem).where(TickerItem.status == "active").order_by(TickerItem.observed_at.desc(), TickerItem.id.desc()).limit(80)).all()
+    result = {"energy": [], "prediction": []}
+    for row in rows:
+        if row.channel not in result: continue
+        try:
+            observed = datetime.fromisoformat((row.observed_at or "").replace("Z", "+00:00"))
+            if observed.tzinfo is None: observed = observed.replace(tzinfo=timezone.utc)
+            if (now - observed).total_seconds() > 86400: continue
+        except ValueError:
+            continue
+        result[row.channel].append({"id": row.id, "headline": row.headline, "value": row.value,
+            "change_text": row.change_text, "source_name": row.source_name, "source_url": row.source_url,
+            "observed_at": row.observed_at})
+    return result
+
+@app.get("/api/admin/ticker")
+def admin_ticker(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(TickerItem).order_by(TickerItem.id.desc()).limit(200)).all()
+    return [obj(x, ["id", "channel", "headline", "value", "change_text", "source_name", "source_url", "observed_at", "status", "created_by"]) for x in rows]
+
+@app.post("/api/admin/ticker")
+def create_ticker_item(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    channel = str(d.get("channel") or "").strip().lower()
+    headline = str(d.get("headline") or "").strip()
+    source_url = str(d.get("source_url") or "").strip()
+    source_name = str(d.get("source_name") or "").strip()
+    if channel not in ("energy", "prediction"):
+        raise HTTPException(400, "نوع الشريط غير صالح")
+    if len(headline) < 3 or len(headline) > 400:
+        raise HTTPException(400, "العنوان مطلوب وبحد أقصى 400 حرف")
+    if not source_name or not source_url.startswith(("https://", "http://")):
+        raise HTTPException(400, "اسم المصدر ورابطه مطلوبان")
+    observed_at = str(d.get("observed_at") or utc_stamp()).strip()
+    try:
+        datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(400, "تاريخ الرصد غير صالح")
+    row = TickerItem(channel=channel, headline=headline, value=str(d.get("value") or "")[:100],
+        change_text=str(d.get("change_text") or "")[:100], source_name=source_name[:200],
+        source_url=source_url[:2000], observed_at=observed_at, status="active", created_by=str(u)[:120])
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "نشر تحديث شريط الأسواق", f"{channel} · {headline[:120]} · {u}")
+    return obj(row, ["id", "channel", "headline", "value", "change_text", "source_name", "source_url", "observed_at", "status", "created_by"])
+
+@app.delete("/api/admin/ticker/{item_id}")
+def delete_ticker_item(item_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(TickerItem, item_id)
+    if not row: raise HTTPException(404, "عنصر الشريط غير موجود")
+    s.delete(row); s.commit()
+    log(s, "حذف تحديث شريط الأسواق", f"#{item_id} · {u}")
+    return {"ok": True}
 
 @app.get("/api/ingest/status")
 def ingest_status(s: Session = Depends(get_db)):
