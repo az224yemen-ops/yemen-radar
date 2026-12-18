@@ -355,9 +355,20 @@ def delete_ticker_item(item_id: int, s: Session = Depends(get_db), u=Depends(adm
     log(s, "حذف تحديث شريط الأسواق", f"#{item_id} · {u}")
     return {"ok": True}
 
+def valid_event_coordinates(event):
+    try:
+        lat = float(str(event.latitude or "").strip())
+        lon = float(str(event.longitude or "").strip())
+        return -90 <= lat <= 90 and -180 <= lon <= 180
+    except (TypeError, ValueError):
+        return False
+
+
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(30)).all()
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(100)).all()
+    # Only feature events that can be placed accurately on the public map.
+    rows = [x for x in rows if valid_event_coordinates(x)][:30]
     return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
              "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
              "source_name": x.source_name, "source_url": x.source_url,
@@ -384,6 +395,8 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     decision = str(d.get("decision", "hold")).strip().lower()
     if decision not in ("approve", "reject", "hold", "preliminary"):
         raise HTTPException(400, "قرار المراجعة غير صالح")
+    if decision in ("approve", "preliminary") and not valid_event_coordinates(x):
+        raise HTTPException(400, "لا يمكن نشر الحدث على الشريط العاجل قبل إضافة إحداثيات جغرافية صحيحة.")
     x.review_notes = str(d.get("notes", "")).strip()[:5000]
     x.reviewed_by = str(u)[:120]
     x.reviewed_at = utc_stamp()
