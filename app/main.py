@@ -1590,6 +1590,136 @@ def add_verification(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     s.add(x); s.commit(); s.refresh(x); log(s, "تسجيل تحقق", x.verdict)
     return obj(x, ["id","claim","verdict","evidence","analyst","created_at"])
 
+def _verification_payload(row, public=False):
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    fields = {
+        "id": row.id, "slug": row.slug, "claim": row.claim, "verdict": row.verdict,
+        "confirmed_facts": row.confirmed_facts, "unverified_claims": row.unverified_claims,
+        "missing_evidence": row.missing_evidence, "methodology": row.methodology,
+        "sources": sources, "report": row.report, "publication_status": row.publication_status,
+        "published_at": row.published_at, "created_at": row.created_at.isoformat() if row.created_at else "",
+    }
+    if not public:
+        fields.update({"evidence": row.evidence, "analyst": row.analyst, "reviewed_by": row.reviewed_by})
+    return fields
+
+
+@app.get("/api/fact-checks")
+def public_fact_checks(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Verification).where(Verification.publication_status == "published").order_by(Verification.published_at.desc(), Verification.id.desc()).limit(100)).all()
+    return [_verification_payload(row, public=True) for row in rows]
+
+
+@app.get("/api/fact-checks/{slug}")
+def public_fact_check(slug: str, s: Session = Depends(get_db)):
+    row = s.scalar(select(Verification).where(Verification.slug == slug, Verification.publication_status == "published"))
+    if not row:
+        raise HTTPException(404, "مادة التحقق غير موجودة أو غير منشورة")
+    return _verification_payload(row, public=True)
+
+
+@app.get("/api/admin/fact-checks")
+def admin_fact_checks(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Verification).order_by(Verification.id.desc()).limit(300)).all()
+    return [_verification_payload(row) for row in rows]
+
+
+@app.post("/api/admin/fact-checks")
+def create_fact_check(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    claim = str(d.get("claim") or "").strip()
+    if len(claim) < 12:
+        raise HTTPException(400, "يجب إدخال الادعاء كاملاً (12 حرفاً على الأقل)")
+    sources = d.get("sources", [])
+    if not isinstance(sources, list) or len(sources) > 40:
+        raise HTTPException(400, "قائمة المصادر غير صالحة")
+    clean_sources = []
+    for source in sources:
+        if not isinstance(source, dict):
+            raise HTTPException(400, "صيغة المصدر غير صالحة")
+        url = str(source.get("url") or "").strip()
+        if not url.startswith(("https://", "http://")):
+            raise HTTPException(400, "كل مصدر يجب أن يتضمن رابط HTTP أو HTTPS صالحاً")
+        clean_sources.append({
+            "title": str(source.get("title") or "مصدر").strip()[:300],
+            "publisher": str(source.get("publisher") or "").strip()[:200],
+            "url": url[:2000],
+            "published_at": str(source.get("published_at") or "").strip()[:80],
+            "notes": str(source.get("notes") or "").strip()[:2000],
+        })
+    row = Verification(
+        claim=claim, verdict="غير محسوم", analyst=u, slug="yr-fc-" + secrets.token_hex(6),
+        publication_status="draft", sources_json=json.dumps(clean_sources, ensure_ascii=False),
+        methodology="YR-FV v1.0"
+    )
+    s.add(row); s.commit(); s.refresh(row)
+    log(s, "إنشاء ملف تحقق", row.slug)
+    return _verification_payload(row)
+
+
+@app.put("/api/admin/fact-checks/{verification_id}")
+def update_fact_check(verification_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    allowed_verdicts = ("غير محسوم", "صحيح", "صحيح جزئياً", "مضلل", "زائف", "قديم خارج السياق", "يتعذر التحقق")
+    verdict = str(d.get("verdict", row.verdict)).strip()
+    if verdict not in allowed_verdicts:
+        raise HTTPException(400, "تصنيف النتيجة غير صالح")
+    row.verdict = verdict
+    for field in ("confirmed_facts", "unverified_claims", "missing_evidence", "report", "evidence"):
+        if field in d:
+            setattr(row, field, str(d[field] or "").strip()[:30000])
+    if "sources" in d:
+        sources = d["sources"]
+        if not isinstance(sources, list) or len(sources) > 40:
+            raise HTTPException(400, "قائمة المصادر غير صالحة")
+        clean_sources = []
+        for source in sources:
+            url = str(source.get("url") or "").strip() if isinstance(source, dict) else ""
+            if not url.startswith(("https://", "http://")):
+                raise HTTPException(400, "رابط مصدر غير صالح")
+            clean_sources.append({"title": str(source.get("title") or "مصدر")[:300], "publisher": str(source.get("publisher") or "")[:200], "url": url[:2000], "published_at": str(source.get("published_at") or "")[:80], "notes": str(source.get("notes") or "")[:2000]})
+        row.sources_json = json.dumps(clean_sources, ensure_ascii=False)
+    s.commit(); log(s, "تحديث ملف تحقق", row.slug)
+    return _verification_payload(row)
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/publish")
+def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    try:
+        sources = json.loads(row.sources_json or "[]")
+    except (TypeError, ValueError):
+        sources = []
+    if len(str(row.report or "").strip()) < 200:
+        raise HTTPException(400, "لا يمكن النشر قبل استكمال تقرير التحقق (200 حرف على الأقل)")
+    if not sources:
+        raise HTTPException(400, "لا يمكن النشر دون إرفاق مصدر واحد موثق على الأقل")
+    if not str(row.confirmed_facts or "").strip() and not str(row.unverified_claims or "").strip():
+        raise HTTPException(400, "يجب توثيق ما ثبت وما بقي غير محسوم قبل النشر")
+    row.publication_status = "published"
+    row.reviewed_by = u
+    row.published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    s.commit(); log(s, "نشر مادة تحقق", row.slug)
+    return _verification_payload(row)
+
+
+@app.post("/api/admin/fact-checks/{verification_id}/unpublish")
+def unpublish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Verification, verification_id)
+    if not row:
+        raise HTTPException(404, "ملف التحقق غير موجود")
+    row.publication_status = "draft"
+    row.published_at = ""
+    s.commit(); log(s, "إلغاء نشر مادة تحقق", row.slug)
+    return {"ok": True, "slug": row.slug}
+
+
 @app.post("/api/assessments")
 def add_assessment(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     region = str(d.get("region") or "").strip()
