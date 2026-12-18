@@ -817,7 +817,7 @@ function eventPopup(e){
     <div class="pop-s"><b>الإحداثيات:</b> <code>${esc(coords)}</code></div>
     <div class="pop-s"><b>وقت نشر المصدر:</b> ${esc(e.published_at || e.event_at || 'غير متاح')} · <b>وقت إدخال المرصد:</b> ${esc(e.ingested_at || 'غير متاح')}</div>
     <div class="pop-s"><b>الثقة:</b> ${esc(e.confidence || 'غير محددة')} · <b>الحالة:</b> ${esc(e.status || 'غير محددة')}</div>
-    ${e.source_url ? `<a class="pop-a" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${t('detailOpen')} ↗</a>` : ''}`;
+    ${e.source_url && /^https?:\/\//i.test(e.source_url) ? `<a class="pop-a" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${t('detailOpen')} ↗</a>` : ''}`;
 }
 
 /* ---------------- earthquakes (USGS direct) ---------------- */
@@ -1761,7 +1761,7 @@ function openDetail(id){
     </div>
     <div class="detail-body">${esc(e.summary || '')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      ${e.source_url ? `<a class="btn" href="${esc(e.source_url)}" target="_blank" rel="noopener">${esc(t('detailOpen'))} ↗</a>` : ''}
+      ${e.source_url && /^https?:\/\//i.test(e.source_url) ? `<a class="btn" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${esc(t('detailOpen'))} ↗</a>` : ''}
       ${lat && lng ? `<button class="btn" id="focusBtn">${esc(t('detailFocus'))}</button>` : ''}
       <button class="btn" id="copyBtn">${esc(t('detailCopy'))}</button>
     </div>`;
