@@ -811,9 +811,10 @@ function eventPopup(e){
     <span>${esc(e.source_name || 'مصدر غير محدد')}</span><span>${ago(e.published_at || e.event_at)}</span></div>
     <div class="pop-s">${esc((e.summary || 'لا يوجد ملخص متاح').slice(0, 900))}</div>
     <div class="pop-s"><b>حالة التحرير:</b> ${esc(editorial)}</div>
-    <div class="pop-s"><b>الموقع:</b> ${esc(e.location || e.country || 'غير محدد')}</div>
+    <div class="pop-s"><b>الدولة:</b> ${esc(e.country || 'غير محددة')} · <b>الموقع:</b> ${esc(e.location || 'غير محدد')}</div>
     <div class="pop-s"><b>الإحداثيات:</b> <code>${esc(coords)}</code></div>
-    <div class="pop-s"><b>الثقة:</b> ${esc(e.confidence || 'غير محددة')} · <b>وقت الرصد:</b> ${esc(e.ingested_at || 'غير متاح')}</div>
+    <div class="pop-s"><b>وقت نشر المصدر:</b> ${esc(e.published_at || e.event_at || 'غير متاح')} · <b>وقت إدخال المرصد:</b> ${esc(e.ingested_at || 'غير متاح')}</div>
+    <div class="pop-s"><b>الثقة:</b> ${esc(e.confidence || 'غير محددة')} · <b>الحالة:</b> ${esc(e.status || 'غير محددة')}</div>
     ${e.source_url ? `<a class="pop-a" href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">${t('detailOpen')} ↗</a>` : ''}`;
 }
 
