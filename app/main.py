@@ -1,7 +1,7 @@
 import os, io, csv, secrets, asyncio, json
 from pathlib import Path
 from datetime import datetime, timezone
-from fastapi import FastAPI, Depends, HTTPException, Request, Form, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, select, func, inspect, text
@@ -1794,9 +1794,9 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
 
-@app.get("/api/cron/ingest")
-async def cron_ingest(key: str = ""):
-    """نقطة استيراد آمنة لوظائف Render Cron — أبقِ CRON_KEY في متغيرات البيئة."""
+@app.post("/api/cron/ingest")
+async def cron_ingest(key: str = Header(default="", alias="X-Cron-Key")):
+    """نقطة استيراد آمنة لوظائف Render Cron — مرّر CRON_KEY في ترويسة X-Cron-Key."""
     ck = os.getenv("CRON_KEY", "").strip()
     if not ck:
         raise HTTPException(503, "خدمة الاستيراد المجدول غير مفعلة؛ اضبط CRON_KEY أولاً")
