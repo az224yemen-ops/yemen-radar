@@ -122,18 +122,15 @@ MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile"
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
-    
-@app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    ua = (request.headers.get("user-agent") or "").lower()
 
     mobile_path = Path("app/static/mobile.html")
-    desktop_path = Path("app/static/index.html")
+    desktop_path = Path("app/static/index-v2.html")
 
     is_mobile = any(k in ua for k in MOBILE_AGENTS)
+    page = mobile_path if is_mobile and mobile_path.is_file() else desktop_path
 
-    # استخدام نسخة الهاتف إن كانت موجودة، وإلا استخدام الصفحة الرئيسية
-    page = mobile_path if is_mobile and mobile_path.exists() else desktop_path
+    if not page.is_file():
+        raise HTTPException(500, "ملف الصفحة الرئيسية غير موجود")
 
     return HTMLResponse(
         content=page.read_text(encoding="utf8"),
@@ -142,12 +139,6 @@ def home(request: Request):
             "Pragma": "no-cache",
             "Expires": "0"
         }
-    )
-
-    # Always revalidate the HTML shell so map provider fixes are not hidden by stale browser/CDN cache.
-    return HTMLResponse(
-        content=Path(f).read_text(encoding="utf8"),
-        headers={"Cache-Control":"no-store, no-cache, must-revalidate, max-age=0","Pragma":"no-cache","Expires":"0"}
     )
 
 @app.get("/admin", response_class=HTMLResponse)
