@@ -71,8 +71,22 @@ class Source(Base):
 
 class Verification(Base):
     __tablename__ = "verifications"
-    id = Column(Integer, primary_key=True); claim = Column(Text, nullable=False); verdict = Column(String(80), default="غير محسوم")
-    evidence = Column(Text, default=""); analyst = Column(String(120), default="admin"); created_at = Column(DateTime, default=datetime.utcnow)
+    id = Column(Integer, primary_key=True)
+    claim = Column(Text, nullable=False)
+    verdict = Column(String(80), default="غير محسوم")
+    evidence = Column(Text, default="")
+    analyst = Column(String(120), default="admin")
+    slug = Column(String(180), unique=True, index=True, default="")
+    publication_status = Column(String(30), default="draft")
+    confirmed_facts = Column(Text, default="")
+    unverified_claims = Column(Text, default="")
+    missing_evidence = Column(Text, default="")
+    methodology = Column(Text, default="YR-FV v1.0")
+    sources_json = Column(Text, default="[]")
+    report = Column(Text, default="")
+    reviewed_by = Column(String(120), default="")
+    published_at = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 class Alert(Base):
     __tablename__ = "alerts"
@@ -147,6 +161,22 @@ with engine.begin() as conn:
     for name, definition in additive_columns.items():
         if name not in cols:
             conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+    verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
+    verification_additions = {
+        "slug": "VARCHAR(180) DEFAULT ''",
+        "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
+        "confirmed_facts": "TEXT DEFAULT ''",
+        "unverified_claims": "TEXT DEFAULT ''",
+        "missing_evidence": "TEXT DEFAULT ''",
+        "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
+        "sources_json": "TEXT DEFAULT '[]'",
+        "report": "TEXT DEFAULT ''",
+        "reviewed_by": "VARCHAR(120) DEFAULT ''",
+        "published_at": "VARCHAR(80) DEFAULT ''",
+    }
+    for name, definition in verification_additions.items():
+        if name not in verification_cols:
+            conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
 
 
 def get_db():
