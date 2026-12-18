@@ -73,6 +73,15 @@ class Source(Base):
     source_type = Column(String(80), default="إعلام"); reliability = Column(String(40), default="غير مصنف")
     notes = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
 
+class SourceBlock(Base):
+    __tablename__ = "source_blocks"
+    id = Column(Integer, primary_key=True)
+    domain = Column(String(255), default="", index=True)
+    source_name = Column(String(250), default="", index=True)
+    reason = Column(Text, default="")
+    created_by = Column(String(120), default="admin")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class Verification(Base):
     __tablename__ = "verifications"
     id = Column(Integer, primary_key=True)
@@ -1599,6 +1608,46 @@ def delete_monitor_source(source_id: int, s: Session = Depends(get_db), u=Depend
 def sources(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
 
+@app.get("/api/admin/source-blocks")
+def list_source_blocks(s: Session = Depends(get_db), u=Depends(admin)):
+    return [{"id": x.id, "domain": x.domain, "source_name": x.source_name, "reason": x.reason,
+             "created_by": x.created_by, "created_at": x.created_at.isoformat() if x.created_at else ""}
+            for x in s.scalars(select(SourceBlock).order_by(SourceBlock.id.desc())).all()]
+
+@app.post("/api/admin/source-blocks/from-event/{event_id}")
+def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x: raise HTTPException(404, "الخبر غير موجود")
+    domain = source_domain(x.source_url)
+    name = (x.source_name or "").strip()
+    if not domain and not name: raise HTTPException(400, "تعذر تحديد هوية المصدر؛ لا يمكن حظره بأمان.")
+    existing = s.scalars(select(SourceBlock)).all()
+    if any((domain and b.domain == domain) or (name and normalized_source_name(b.source_name) == normalized_source_name(name)) for b in existing):
+        raise HTTPException(409, "المصدر محظور بالفعل.")
+    reason = str((d or {}).get("reason", "حظر تحريري بقرار الأدمن")).strip()[:2000]
+    block = SourceBlock(domain=domain, source_name=name, reason=reason, created_by=str(u)[:120])
+    s.add(block)
+    purge = bool((d or {}).get("remove_existing", True))
+    removed = 0
+    if purge:
+        rows = s.scalars(select(Event)).all()
+        for row in rows:
+            row_domain = source_domain(row.source_url)
+            row_name = normalized_source_name(row.source_name)
+            if (domain and row_domain == domain) or (name and row_name == normalized_source_name(name)):
+                s.delete(row); removed += 1
+    s.commit()
+    log(s, "حظر مصدر إخباري", (domain or name) + "؛ حذف " + str(removed) + " خبر")
+    return {"ok": True, "domain": domain, "source_name": name, "removed_events": removed}
+
+@app.delete("/api/admin/source-blocks/{block_id}")
+def unblock_source(block_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    block = s.get(SourceBlock, block_id)
+    if not block: raise HTTPException(404, "قاعدة الحظر غير موجودة")
+    label = block.domain or block.source_name
+    s.delete(block); s.commit(); log(s, "رفع حظر مصدر إخباري", label)
+    return {"ok": True}
+
 @app.get("/api/verifications")
 def verifications(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
@@ -2232,6 +2281,29 @@ def classify_event(title="", summary="", fallback="أخبار"):
 def utc_stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
+def source_domain(url):
+    try:
+        parsed = httpx.URL(str(url or "").strip())
+        host = (parsed.host or "").lower().strip(".")
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+def normalized_source_name(value):
+    return " ".join(str(value or "").casefold().split())
+
+def source_is_blocked(s, url="", source_name="", domain_hint=""):
+    domain = source_domain(url) or source_domain("https://" + str(domain_hint or "").strip())
+    name = normalized_source_name(source_name)
+    for block in s.scalars(select(SourceBlock)).all():
+        blocked_domain = (block.domain or "").lower().strip(".")
+        if domain and blocked_domain and (domain == blocked_domain or domain.endswith("." + blocked_domain)):
+            return True
+        blocked_name = normalized_source_name(block.source_name)
+        if name and blocked_name and name == blocked_name:
+            return True
+    return False
+
 @app.post("/api/ingest/gdelt")
 async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     global GDELT_LAST_REQUEST
@@ -2253,13 +2325,15 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         published = a.get("seendate", "")
         if not url or not title or not is_recent_news(published, 60): continue
         if not is_yemen_regionally_relevant(title): continue
+        source_name = a.get("domain","GDELT")
+        if source_is_blocked(s, url, source_name, a.get("domain","")): continue
         if find_duplicate_event(s, title, url): continue
         coords = detect_city(title)
         official = is_official_source(url)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
-                    source_url=url, source_name=a.get("domain","GDELT"),
+                    source_url=url, source_name=source_name,
                     published_at=published, event_at="", ingested_at=utc_stamp(),
                     confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
                     status="قيد المراجعة", workflow_status="review",
@@ -2294,6 +2368,11 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
                         continue
+                    source_info = a.get("source", {}) or {}
+                    original_source_name = source_info.get("title") or source_name
+                    original_source_url = source_info.get("href") or url
+                    if source_is_blocked(s, original_source_url, original_source_name):
+                        continue
                     duplicate = find_duplicate_event(s, title, url)
                     if duplicate:
                         if not duplicate.summary and summary:
@@ -2305,7 +2384,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
-                                source_url=url, source_name=a.get("source", {}).get("title", source_name),
+                                source_url=url, source_name=original_source_name,
                                 published_at=(parse_news_datetime(published_struct or published).isoformat() if parse_news_datetime(published_struct or published) else published),
                                 event_at="", ingested_at=utc_stamp(),
                                 confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
@@ -2336,6 +2415,7 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         coords = feature.get("geometry", {}).get("coordinates", [])
         if not event_id or len(coords) < 3: continue
         source_url = props.get("url") or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
+        if source_is_blocked(s, source_url, "USGS"): continue
         if s.scalar(select(Event.id).where(Event.source_url == source_url)): continue
         event_time = props.get("time")
         event_time_iso = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
