@@ -263,7 +263,21 @@ $("#ingest").onclick=async()=>{try{let d=await api("/api/ingest/gdelt",{method:"
 $("#ingestRss").onclick=async()=>{
  try{
   let d=await api("/api/ingest/rss",{method:"POST"});
-  toast("تم استيراد "+d.added+" مادة عبر RSS");
+  const failed=Array.isArray(d.failed_sources)?d.failed_sources:[];
+  toast("RSS: أضيف "+(d.added||0)+" · مكرر "+(d.duplicates_skipped||0)+" · فشل مصادر "+failed.length);
+  const details=[
+   "نتيجة فحص RSS",
+   "المواد المفحوصة: "+(d.scanned||0),
+   "المواد المضافة: "+(d.added||0),
+   "المكررات: "+(d.duplicates_skipped||0),
+   "خارج آخر 60 دقيقة أو بلا تاريخ صالح: "+(d.outside_time_window||0),
+   "بلا رابط أو عنوان: "+(d.missing_date_or_link||0),
+   "خارج النطاق الجغرافي: "+(d.region_filtered||0),
+   "مصادر محظورة: "+(d.blocked||0),
+   "مصادر فشل اتصالها: "+failed.length,
+   ...failed.map(x=>"• "+x.source+": "+x.error+(x.status_code?" (HTTP "+x.status_code+")":""))
+  ];
+  alert(details.join("\n"));
   dashboard();
  }catch(e){
   toast(e.message);
