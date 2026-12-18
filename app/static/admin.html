@@ -195,6 +195,8 @@
           <button type="submit">إضافة المصدر</button>
         </form>
         <div id="sourceList" class="cards"></div>
+        <div class="section-heading"><h2>قائمة المصادر المحظورة</h2><p>مصادر لا يسمح النظام باستيراد أخبارها</p></div>
+        <div id="sourceBlockList" class="cards"></div>
       </section>
 
       <section id="alerts" class="view hide">
@@ -280,22 +282,22 @@
       </section>
 
       <section id="markets" class="view hide">
-        <div class="page-heading"><div><small class="eyebrow">MARKET INTELLIGENCE</small><h1>إدارة شرائط الأسواق</h1><p>إدارة الشريط الثاني للطاقة والثالث لأسواق التنبؤ.</p></div></div>
+        <div class="page-heading"><div><small class="eyebrow">MARKET INTELLIGENCE</small><h1>إدارة شرائط الأسواق</h1><p>إدارة التحديثات السوقية الموثقة (قسم مستقل عن أشرطة الأخبار الثلاثة).</p></div></div>
         <div class="pub-note">لا تُعرض قيمة سوقية أو احتمالية على أنها حية دون مصدر وتوقيت رصد. هذه النسخة تسمح بإدخال تحديثات موثقة؛ الربط الآلي بمزودي بيانات الأسواق يحتاج مفاتيح API واتفاقيات/مصادر مناسبة.</div>
         <div class="panel" id="tickerControls">
-          <h3>التحكم في الأشرطة الثلاثة — الواجهة العامة</h3>
+          <h3>التحكم في أشرطة الأخبار الثلاثة — الواجهة العامة</h3>
           <p class="pub-note">تتحكم هذه الإعدادات في ظهور الشريط وسرعة حركته. السرعة بالثواني للدورة الكاملة؛ القيمة الأعلى تعني حركة أبطأ.</p>
           <div class="cols">
-            <label><input type="checkbox" id="tickBreakingEnabled" checked> تفعيل شريط الأخبار العاجلة</label>
+            <label><input type="checkbox" id="tickBreakingEnabled" checked> تفعيل عاجل · تطورات فورية</label>
             <label>سرعة العاجل (ثانية)<input type="number" id="tickBreakingSpeed" min="60" max="300" step="5" value="150"></label>
           </div>
           <div class="cols">
-            <label><input type="checkbox" id="tickEnergyEnabled" checked> تفعيل شريط الطاقة</label>
-            <label>سرعة الطاقة (ثانية)<input type="number" id="tickEnergySpeed" min="60" max="300" step="5" value="150"></label>
+            <label><input type="checkbox" id="tickFieldEnabled" checked> تفعيل رصد ميداني · الخريطة</label>
+            <label>سرعة الرصد الميداني (ثانية)<input type="number" id="tickFieldSpeed" min="60" max="300" step="5" value="150"></label>
           </div>
           <div class="cols">
-            <label><input type="checkbox" id="tickPredictionEnabled" checked> تفعيل شريط أسواق التنبؤ</label>
-            <label>سرعة التنبؤ (ثانية)<input type="number" id="tickPredictionSpeed" min="60" max="300" step="5" value="150"></label>
+            <label><input type="checkbox" id="tickPoliticalEnabled" checked> تفعيل متابعة سياسية واقتصادية</label>
+            <label>سرعة المتابعة (ثانية)<input type="number" id="tickPoliticalSpeed" min="60" max="300" step="5" value="150"></label>
           </div>
           <button type="button" id="saveTickerSettings">حفظ إعدادات الأشرطة</button>
           <small id="tickerSettingsStatus" aria-live="polite"></small>
