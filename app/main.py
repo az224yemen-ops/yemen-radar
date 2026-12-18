@@ -2316,14 +2316,14 @@ def extract_publisher_dates_from_html(html):
     found = {"published": None, "updated": None}
     patterns = {
         "published": [
-            r'<meta[^>]+(?:property|name)=["\\'](?:article:published_time|og:published_time|datePublished|pubdate)["\\'][^>]+content=["\\']([^"\\']+)',
-            r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\'](?:article:published_time|og:published_time|datePublished|pubdate)["\\']',
+            r"<meta[^>]+(?:property|name)=[\"'](?:article:published_time|og:published_time|datePublished|pubdate)[\"'][^>]+content=[\"']([^\"']+)",
+            r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:article:published_time|og:published_time|datePublished|pubdate)[\"']",
             r'"datePublished"\\s*:\\s*"([^"]+)"',
-            r'<time[^>]+(?:itemprop=["\\']datePublished["\\']|datetime=["\\']([^"\\']+))'
+            r"<time[^>]+itemprop=[\"']datePublished[\"'][^>]+datetime=[\"']([^\"']+)"
         ],
         "updated": [
-            r'<meta[^>]+(?:property|name)=["\\'](?:article:modified_time|og:updated_time|dateModified|lastmod)["\\'][^>]+content=["\\']([^"\\']+)',
-            r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\'](?:article:modified_time|og:updated_time|dateModified|lastmod)["\\']',
+            r"<meta[^>]+(?:property|name)=[\"'](?:article:modified_time|og:updated_time|dateModified|lastmod)[\"'][^>]+content=[\"']([^\"']+)",
+            r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:article:modified_time|og:updated_time|dateModified|lastmod)[\"']",
             r'"dateModified"\\s*:\\s*"([^"]+)"'
         ]
     }
@@ -2331,13 +2331,12 @@ def extract_publisher_dates_from_html(html):
         for pattern in expressions:
             match = re.search(pattern, source, re.I | re.S)
             if match:
-                raw = next((g for g in match.groups() if g), "")
+                raw = next((group for group in match.groups() if group), "")
                 parsed = parse_news_datetime(raw)
                 if parsed:
                     found[kind] = parsed.isoformat()
                     break
     return found
-
 
 def is_public_http_url(value):
     try:
