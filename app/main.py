@@ -151,37 +151,7 @@ def admin_page(request: Request):
     try:
         admin(request)
     except HTTPException:
-        login_html = """<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <title>رادار اليمن | YOSIN Ar — تسجيل دخول الإدارة</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#08121d;color:#e8f0f7;font-family:Arial,sans-serif}
-    main{width:min(100%,420px);padding:30px;border:1px solid #26394b;border-radius:16px;background:#111f2d;box-shadow:0 18px 60px #0006}
-    h1{margin:0 0 8px;font-size:24px}p{color:#a9bac9;line-height:1.7}
-    label{display:block;margin:18px 0 7px}input{width:100%;padding:13px;border:1px solid #354b60;border-radius:9px;background:#091724;color:#fff;font-size:16px}
-    button{width:100%;margin-top:22px;padding:13px;border:0;border-radius:9px;background:#62d2b2;color:#071a19;font-size:16px;font-weight:700;cursor:pointer}
-    small{display:block;margin-top:18px;color:#8296a8;text-align:center}
-  </style>
-</head>
-<body>
-  <main>
-    <h1>رادار اليمن | YOSIN Ar</h1>
-    <p>YEMEN RADAR · منطقة إدارة محمية. سجّل الدخول للمتابعة.</p>
-    <form method="post" action="/api/login" autocomplete="on">
-      <label for="username">اسم المستخدم</label>
-      <input id="username" name="username" type="text" autocomplete="username" required autofocus>
-      <label for="password">كلمة المرور</label>
-      <input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit">تسجيل الدخول</button>
-    </form>
-    <small>الوصول مخصص للمستخدمين المخوّلين فقط.</small>
-  </main>
-</body>
-</html>"""
+        login_html = Path("app/static/login.html").read_text(encoding="utf8")
         return HTMLResponse(content=login_html, headers=no_cache)
     return HTMLResponse(
         content=Path("app/static/admin.html").read_text(encoding="utf8"),
