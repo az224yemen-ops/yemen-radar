@@ -4,22 +4,20 @@ let IS_ADMIN=false;
 async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){if(!opts.method||opts.method==="GET"){throw Error("انتهت الجلسة")}$("#app").classList.add("hide");$("#login").classList.remove("hide");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-$("#loginForm").onsubmit=async e=>{e.preventDefault();let r=await fetch("/api/login",{method:"POST",body:new FormData(e.target),redirect:"manual"});if(r.status===401){$("#loginError").textContent="بيانات الدخول غير صحيحة";return}location.reload()};
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 async function check(){
- let authenticated=false;
- try{await api("/api/me");authenticated=true}catch{}
- IS_ADMIN=authenticated;
- if(!authenticated){
-  $("#app").classList.add("hide");
-  $("#login").classList.remove("hide");
-  document.body.classList.add("guest");
-  return;
+ try{
+  await api("/api/me");
+  IS_ADMIN=true;
+  $("#app").classList.remove("hide");
+  document.body.classList.remove("guest");
+  await dashboard();
+ }catch(err){
+  IS_ADMIN=false;
+  // Authentication is handled only by the server-side /admin gate.
+  // Never display a second login overlay inside the admin application.
+  location.replace("/admin");
  }
- $("#login").classList.add("hide");
- $("#app").classList.remove("hide");
- document.body.classList.remove("guest");
- await dashboard();
 }
 $$("aside button[data-view]").forEach(b=>{
   b.onclick=()=>{
@@ -123,7 +121,7 @@ function eventCard(e){
 
 const ADMIN_VIEWS=["events","verify","sources","alerts","admin","monitorSources"];
 async function load(v){
- if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){$("#login").classList.remove("hide");$("#app").classList.add("hide");return}
+ if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
  if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
