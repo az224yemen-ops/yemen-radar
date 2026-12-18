@@ -282,7 +282,7 @@ async function loadWorkflow(){
   const selected=Array.isArray(x.ticker_channels)?x.ticker_channels:["breaking"];
   const channelChecks=[["breaking","عاجل · تطورات فورية"],["field","رصد ميداني · الخريطة"],["political_economic","متابعة سياسية واقتصادية"]].map(([key,label])=>'<label style="display:inline-flex;gap:6px;margin:5px 10px 5px 0"><input type="checkbox" id="wf-channel-'+x.id+'-'+key+'" '+(selected.includes(key)?"checked":"")+' '+(key==="field"&&!(Number(x.latitude)>=-90&&Number(x.latitude)<=90&&Number(x.longitude)>=-180&&Number(x.longitude)<=180)?"title=\"يتطلب إحداثيات صحيحة\"":"")+'>'+label+'</label>').join("");
   const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر الأصلي ↗</a>':"لا يوجد رابط مصدر";
-  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>'+esc(x.source_name||"مصدر غير محدد")+' · '+esc(x.published_at||"وقت النشر غير متاح")+'</small><p>'+source+'</p><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير محدد")+'</small><label>قنوات النشر — اختر شريطاً أو أكثر</label><div>'+channelChecks+'</div><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button></div></article>';
+  return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>'+esc(x.source_name||"مصدر غير محدد")+' · '+esc(x.published_at||"وقت النشر غير متاح")+'</small><p>'+source+'</p><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير محدد")+'</small><label>قنوات النشر — اختر شريطاً أو أكثر</label><div>'+channelChecks+'</div><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button><button class="muted" onclick="deleteWorkflowEvent('+x.id+')">حذف الخبر</button><button class="danger" onclick="blockWorkflowSource('+x.id+')">حظر المصدر وحذف أخباره</button></div></article>';
  }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
 }
 window.reviewWorkflow=async(id,decision)=>{
@@ -294,6 +294,17 @@ window.reviewWorkflow=async(id,decision)=>{
  catch(e){toast(e.message||"تعذر تنفيذ القرار");}
 };
 $("#refreshWorkflow")?.addEventListener("click",()=>loadWorkflow().catch(e=>toast(e.message)));
+window.deleteWorkflowEvent=async id=>{
+ if(!confirm("تأكيد حذف هذا الخبر نهائياً من قاعدة بيانات المنصة؟"))return;
+ try{await api("/api/events/"+id,{method:"DELETE"});toast("تم حذف الخبر");await loadWorkflow();await dashboard();}catch(e){toast(e.message||"تعذر حذف الخبر");}
+};
+window.blockWorkflowSource=async id=>{
+ const reason=prompt("سبب حظر المصدر؟ سيتم منع جلبه مستقبلاً وحذف الأخبار الموجودة منه.");
+ if(reason===null)return;
+ if(!confirm("تأكيد حظر المصدر وحذف أخباره الحالية؟"))return;
+ try{const result=await api("/api/admin/source-blocks/from-event/"+id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason,remove_existing:true})});toast("تم حظر المصدر وحذف "+result.removed_events+" خبر");await loadWorkflow();await dashboard();if(typeof loadSourceBlocks==="function")await loadSourceBlocks();}catch(e){toast(e.message||"تعذر حظر المصدر");}
+};
+
 
 const marketForm=$("#marketTickerForm");
 if(marketForm)marketForm.onsubmit=async e=>{
