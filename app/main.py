@@ -2446,32 +2446,44 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
-    added = 0; duplicates = 0; errors = []
+    stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
+             "outside_time_window": 0, "missing_date_or_link": 0,
+             "region_filtered": 0, "blocked": 0, "failed_sources": []}
     async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
         for source_name, feed_url in feeds:
             try:
-                r = await c.get(feed_url); r.raise_for_status()
+                r = await c.get(feed_url)
+                r.raise_for_status()
                 feed = feedparser.parse(r.text)
                 for a in feed.entries:
-                    url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
+                    stats["scanned"] += 1
+                    url = a.get("link", "")
+                    title = clean_html(a.get("title", "")).strip()
                     published = a.get("published", a.get("updated", ""))
                     published_struct = a.get("published_parsed") or a.get("updated_parsed")
-                    if not url or not title or not is_recent_news(published_struct or published, 60):
+                    if not url or not title:
+                        stats["missing_date_or_link"] += 1
+                        continue
+                    published_dt = parse_news_datetime(published_struct or published)
+                    if not published_dt or not is_recent_news(published_dt, 60):
+                        stats["outside_time_window"] += 1
                         continue
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
+                        stats["region_filtered"] += 1
                         continue
                     source_info = a.get("source", {}) or {}
                     original_source_name = source_info.get("title") or source_name
                     original_source_url = source_info.get("href") or ""
                     if source_is_blocked(s, original_source_url, original_source_name):
+                        stats["blocked"] += 1
                         continue
                     duplicate = find_duplicate_event(s, title, url, summary)
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
                         record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
-                        duplicates += 1
+                        stats["duplicates_skipped"] += 1
                         continue
                     coords = detect_city(title + " " + summary)
                     official = is_official_source(url)
@@ -2481,16 +2493,25 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=original_source_name,
                                 publisher_url=original_source_url, ingestion_source=source_name,
-                                published_at=(parse_news_datetime(published_struct or published).isoformat() if parse_news_datetime(published_struct or published) else published),
+                                published_at=published_dt.isoformat(),
                                 event_at="", ingested_at=utc_stamp(),
                                 confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
                                 status="قيد المراجعة", workflow_status="review",
                                 ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
-                    added += 1
+                    stats["added"] += 1
             except Exception as e:
-                print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
-    s.commit(); log(s, "استيراد RSS", f"أضيف {added}؛ منع تكرار {duplicates}")
-    return {"added": added, "duplicates_skipped": duplicates, "failed_sources": errors}
+                error_type = type(e).__name__
+                status_code = getattr(getattr(e, "response", None), "status_code", None)
+                stats["failed_sources"].append({"source": source_name, "error": error_type, "status_code": status_code})
+                print("RSS ERROR:", source_name, repr(e))
+    s.commit()
+    log(s, "استيراد RSS", "؛ ".join([
+        f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
+        f"مكرر {stats['duplicates_skipped']}", f"خارج نافذة الساعة {stats['outside_time_window']}",
+        f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}",
+        f"مصادر فاشلة {len(stats['failed_sources'])}"
+    ]))
+    return stats
 
 @app.post("/api/ingest/usgs")
 async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
