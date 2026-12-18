@@ -1584,6 +1584,7 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
                     published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة"))
+        
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
