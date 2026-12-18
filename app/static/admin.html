@@ -276,6 +276,24 @@
       <section id="markets" class="view hide">
         <div class="page-heading"><div><small class="eyebrow">MARKET INTELLIGENCE</small><h1>إدارة شرائط الأسواق</h1><p>إدارة الشريط الثاني للطاقة والثالث لأسواق التنبؤ.</p></div></div>
         <div class="pub-note">لا تُعرض قيمة سوقية أو احتمالية على أنها حية دون مصدر وتوقيت رصد. هذه النسخة تسمح بإدخال تحديثات موثقة؛ الربط الآلي بمزودي بيانات الأسواق يحتاج مفاتيح API واتفاقيات/مصادر مناسبة.</div>
+        <div class="panel" id="tickerControls">
+          <h3>التحكم في الأشرطة الثلاثة — الواجهة العامة</h3>
+          <p class="pub-note">تتحكم هذه الإعدادات في ظهور الشريط وسرعة حركته. السرعة بالثواني للدورة الكاملة؛ القيمة الأعلى تعني حركة أبطأ.</p>
+          <div class="cols">
+            <label><input type="checkbox" id="tickBreakingEnabled" checked> تفعيل شريط الأخبار العاجلة</label>
+            <label>سرعة العاجل (ثانية)<input type="number" id="tickBreakingSpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <div class="cols">
+            <label><input type="checkbox" id="tickEnergyEnabled" checked> تفعيل شريط الطاقة</label>
+            <label>سرعة الطاقة (ثانية)<input type="number" id="tickEnergySpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <div class="cols">
+            <label><input type="checkbox" id="tickPredictionEnabled" checked> تفعيل شريط أسواق التنبؤ</label>
+            <label>سرعة التنبؤ (ثانية)<input type="number" id="tickPredictionSpeed" min="60" max="300" step="5" value="150"></label>
+          </div>
+          <button type="button" id="saveTickerSettings">حفظ إعدادات الأشرطة</button>
+          <small id="tickerSettingsStatus" aria-live="polite"></small>
+        </div>
         <form id="marketTickerForm" class="form">
           <h3>نشر تحديث سوقي</h3>
           <label>الشريط<select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></label>
