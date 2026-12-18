@@ -1634,7 +1634,7 @@ def block_event_source(event_id: int, d: dict = None, s: Session = Depends(get_d
         for row in rows:
             row_domain = source_domain(row.source_url)
             row_name = normalized_source_name(row.source_name)
-            if (domain and row_domain == domain) or (name and row_name == normalized_source_name(name)):
+            if (domain and row_domain and (row_domain == domain or row_domain.endswith("." + domain))) or (name and row_name == normalized_source_name(name)):
                 s.delete(row); removed += 1
     s.commit()
     log(s, "حظر مصدر إخباري", (domain or name) + "؛ حذف " + str(removed) + " خبر")
