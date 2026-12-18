@@ -122,7 +122,7 @@ function eventCard(e){
 const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")loadFactChecks();if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -163,7 +163,44 @@ $("#cancel").onclick=()=>$("#eventForm").classList.add("hide");
 $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;await api(id?"/api/events/"+id:"/api/events",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});e.target.classList.add("hide");toast("تم حفظ الحدث");loadEvents();dashboard()};
 window.editEvent=async id=>{let e=(await api("/api/events")).find(x=>x.id===id),f=$("#eventForm");Object.keys(e).forEach(k=>{if(f.elements[k])f.elements[k].value=e[k]??""});f.classList.remove("hide");f.scrollIntoView({behavior:"smooth"})};
 window.removeEvent=async id=>{if(confirm("حذف الحدث؟")){await api("/api/events/"+id,{method:"DELETE"});loadEvents();dashboard()}};
-$("#verifyForm").onsubmit=async e=>{e.preventDefault();await api("/api/verifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();load("verify");dashboard();toast("حُفظ سجل التحقق")};
+const factCheckForm=$("#factCheckForm");
+let editingFactCheckId=null;
+async function loadFactChecks(){
+ const rows=await api("/api/admin/fact-checks");
+ $("#verifyList").innerHTML=rows.map(x=>`<article class="card">
+  <div><b>${esc(x.claim)}</b><p>${esc(x.verdict)} · ${esc(x.publication_status==="published"?"منشور":"مسودة")} · ${esc(x.slug)}</p>
+  <p>${esc((x.report||"").slice(0,260))}</p>
+  <div class="actions"><button type="button" onclick="editFactCheck(${x.id})">فتح وتحرير</button>
+  ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="publishFactCheck(${x.id})">نشر المادة</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
+}
+function factSources(text){
+ return String(text||"").split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+  const p=line.split("|").map(x=>x.trim());
+  return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p.slice(3).join(" | ")};
+ });
+}
+window.editFactCheck=async id=>{
+ const x=(await api("/api/admin/fact-checks")).find(y=>y.id===id);if(!x)return;
+ editingFactCheckId=id;
+ const f=factCheckForm;f.elements.claim.value=x.claim||"";f.elements.verdict.value=x.verdict||"غير محسوم";
+ f.elements.confirmed_facts.value=x.confirmed_facts||"";f.elements.unverified_claims.value=x.unverified_claims||"";
+ f.elements.missing_evidence.value=x.missing_evidence||"";f.elements.report.value=x.report||"";f.elements.evidence.value=x.evidence||"";
+ f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes].join(" | ")).join("\\n");
+ $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
+};
+window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
+window.unpublishFactCheck=async id=>{if(!confirm("إلغاء نشر هذه المادة؟"))return;await api("/api/admin/fact-checks/"+id+"/unpublish",{method:"POST"});loadFactChecks()};
+factCheckForm.onsubmit=async e=>{
+ e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
+ const payload={claim:d.claim,verdict:d.verdict,confirmed_facts:d.confirmed_facts,unverified_claims:d.unverified_claims,missing_evidence:d.missing_evidence,report:d.report,evidence:d.evidence,sources:factSources(d.sources_text)};
+ try{
+  if(editingFactCheckId){await api("/api/admin/fact-checks/"+editingFactCheckId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم تحديث مسودة التحقق")}
+  else{await api("/api/admin/fact-checks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم إنشاء ملف تحقق")}
+  f.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="";loadFactChecks();
+ }catch(err){toast(err.message||"تعذر حفظ ملف التحقق")}
+};
+$("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة"};
+
 const assessmentForm=$("#assessmentForm");
 if(assessmentForm){
  assessmentForm.onsubmit=async e=>{
