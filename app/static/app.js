@@ -119,10 +119,10 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","admin","monitorSources"];
+const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")$("#verifyList").innerHTML=(await api("/api/verifications")).map(eventCard).join("");if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
@@ -164,6 +164,36 @@ $("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(n
 window.editEvent=async id=>{let e=(await api("/api/events")).find(x=>x.id===id),f=$("#eventForm");Object.keys(e).forEach(k=>{if(f.elements[k])f.elements[k].value=e[k]??""});f.classList.remove("hide");f.scrollIntoView({behavior:"smooth"})};
 window.removeEvent=async id=>{if(confirm("حذف الحدث؟")){await api("/api/events/"+id,{method:"DELETE"});loadEvents();dashboard()}};
 $("#verifyForm").onsubmit=async e=>{e.preventDefault();await api("/api/verifications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();load("verify");dashboard();toast("حُفظ سجل التحقق")};
+const assessmentForm=$("#assessmentForm");
+if(assessmentForm){
+ assessmentForm.onsubmit=async e=>{
+  e.preventDefault();
+  const raw=Object.fromEntries(new FormData(e.target));
+  const localToIso=value=>value?new Date(value).toISOString():"";
+  raw.assessed_at=localToIso(raw.assessed_at);
+  raw.expires_at=localToIso(raw.expires_at);
+  raw.source_urls=String(raw.source_urls||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+  try{
+   await api("/api/assessments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});
+   e.target.reset();loadAssessments();toast("تم حفظ التقييم الموثق");
+  }catch(err){toast(err.message||"تعذر حفظ التقييم");}
+ };
+}
+async function loadAssessments(){
+ const rows=await api("/api/assessments");
+ const host=$("#assessmentList");
+ if(!host)return;
+ host.innerHTML=rows.map(x=>{
+  const expired=!!x.expired||x.status==="منتهي";
+  const urls=(x.source_urls||[]).map(url=>/^https?:\\/\\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"").filter(Boolean).join(" · ");
+  return `<article class="card assessment-card">
+   <div><b>${esc(x.title)}</b><p>${esc(x.region)} · ${esc(x.level)} · الثقة: ${esc(x.confidence)}</p>
+   <p>${esc(x.evidence)}</p><small>تاريخ التقييم: ${esc(x.assessed_at||"غير متاح")} · ينتهي: ${esc(x.expires_at||"غير محدد")}</small>
+   <p>${urls}</p></div>
+   <span class="tag">${expired?"منتهي":esc(x.status)}</span>
+  </article>`;
+ }).join("")||"<p>لا توجد تقييمات مسجلة بعد.</p>";
+}
 const monitorSourceForm=$("#monitorSourceForm");
 if(monitorSourceForm){monitorSourceForm.onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/monitor-sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadMonitorSources();toast("تم تسجيل المصدر");}catch(err){toast(err.message)}};}
 async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sources");$("#monitorSourceList").innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.kind)} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></p><small>${esc(x.description||"لا توجد ملاحظات")}</small></div><span class="tag">${x.active?"نشط":"متوقف"}</span><button onclick="toggleMonitorSource(${x.id},${!x.active})">${x.active?"إيقاف النشر":"تفعيل النشر"}</button><button class="muted" onclick="deleteMonitorSource(${x.id})">حذف</button></article>`).join("")||"<p>لا توجد مصادر مسجلة بعد.</p>"}
