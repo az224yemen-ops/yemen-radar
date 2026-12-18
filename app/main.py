@@ -157,7 +157,7 @@ def admin_page(request: Request):
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>تسجيل دخول الإدارة | مرصد اليمن</title>
+  <title>رادار اليمن | YOSIN Ar — تسجيل دخول الإدارة</title>
   <style>
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#08121d;color:#e8f0f7;font-family:Arial,sans-serif}
     main{width:min(100%,420px);padding:30px;border:1px solid #26394b;border-radius:16px;background:#111f2d;box-shadow:0 18px 60px #0006}
@@ -169,8 +169,8 @@ def admin_page(request: Request):
 </head>
 <body>
   <main>
-    <h1>مرصد اليمن</h1>
-    <p>منطقة إدارة محمية. سجّل الدخول للمتابعة.</p>
+    <h1>رادار اليمن | YOSIN Ar</h1>
+    <p>YEMEN RADAR · منطقة إدارة محمية. سجّل الدخول للمتابعة.</p>
     <form method="post" action="/api/login" autocomplete="on">
       <label for="username">اسم المستخدم</label>
       <input id="username" name="username" type="text" autocomplete="username" required autofocus>
