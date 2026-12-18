@@ -251,6 +251,7 @@ def geojson(s: Session = Depends(get_db)):
     return {"type": "FeatureCollection", "features": feats}
 
 
+# قوائم بيانات الإدارة لا تُعرض إلا بجلسة موثقة؛ تبقى واجهات الرصد العامة منفصلة.
 # ===== بيانات الطيران الحقيقية عبر وسيط الخادم =====
 AIRCRAFT_CACHE = {"key": None, "expires": 0, "payload": None}
 # Respect provider rate limits: after HTTP 429, pause upstream calls for five minutes.
@@ -1285,15 +1286,15 @@ def delete_monitor_source(source_id: int, s: Session = Depends(get_db), u=Depend
     return {"ok": True}
 
 @app.get("/api/sources")
-def sources(s: Session = Depends(get_db)):
+def sources(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","name","url","source_type","reliability","notes"]) for x in s.scalars(select(Source).order_by(Source.id.desc())).all()]
 
 @app.get("/api/verifications")
-def verifications(s: Session = Depends(get_db)):
+def verifications(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","claim","verdict","evidence","analyst","created_at"]) for x in s.scalars(select(Verification).order_by(Verification.id.desc())).all()]
 
 @app.get("/api/alerts")
-def alerts(s: Session = Depends(get_db)):
+def alerts(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
 @app.get("/api/assessments")
