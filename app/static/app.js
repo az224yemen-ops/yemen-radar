@@ -255,7 +255,7 @@ if(marketForm)marketForm.onsubmit=async e=>{
  try{await api("/api/admin/ticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});e.target.reset();toast("تم نشر تحديث السوق");loadMarketTicker();}
  catch(err){toast(err.message||"تعذر نشر التحديث");}
 };
-async async function loadTickerSettings(){
+async function loadTickerSettings(){
  const cfg=await api("/api/admin/ticker/settings");
  for(const [key,prefix] of [["breaking","tickBreaking"],["energy","tickEnergy"],["prediction","tickPrediction"]]){
   const row=cfg[key]||{};
