@@ -533,11 +533,22 @@ OPENWATERS_REGION_TILES = {
     "oman_gulf": {"name":"خليج عُمان", "boxes":[[22,56,27.5,62.5]]}
 }
 
+# Cache regional snapshots to respect the community provider limits.
+OPENWATERS_REGIONS_CACHE = {}
+OPENWATERS_REGIONS_CACHE_TTL = 60
+
 @app.get("/api/live/ais/openwaters/regions")
 async def live_ais_openwaters_regions(area: str = "all"):
     selected = list(OPENWATERS_REGION_TILES) if area == "all" else [area.strip().lower()]
     if any(key not in OPENWATERS_REGION_TILES for key in selected):
         raise HTTPException(400, "نطاق بحري غير معروف")
+    cache_key = tuple(selected)
+    now = time.time()
+    cache_entry = OPENWATERS_REGIONS_CACHE.get(cache_key)
+    if cache_entry and cache_entry["expires"] > now:
+        cached_payload = dict(cache_entry["payload"])
+        cached_payload["cached"] = True
+        return cached_payload
     headers = {
         "Accept": "application/geo+json, application/json",
         "User-Agent": "Yemen-Radar/1.0 (https://yemen-radar.onrender.com)"
@@ -592,6 +603,19 @@ async def live_ais_openwaters_regions(area: str = "all"):
 
     successful = [item for item in results if item["ok"]]
     if not successful:
+        if cache_entry:
+            stale_payload = dict(cache_entry["payload"])
+            stale_payload.update({
+                "cached": True, "stale": True, "status": "stale",
+                "errors": [{"region_id": item["region_id"], "error": item["error"]} for item in results],
+                "notice": "تعذر تحديث المصدر؛ عُرضت آخر لقطة محفوظة مع تمييزها بأنها قديمة."
+            })
+            record_source_health(
+                "Open Waters AIS", "https://openwaters.io/ais/", "stale", "cached",
+                stale_payload.get("observed_at"), datetime.now(timezone.utc).isoformat(),
+                stale_payload.get("count"), "تعذر تحديث جميع مربعات الرصد؛ عُرضت آخر لقطة محفوظة"
+            )
+            return stale_payload
         raise HTTPException(502, "تعذر جلب لقطات AIS من جميع مربعات الرصد")
 
     by_mmsi = {}
@@ -617,9 +641,9 @@ async def live_ais_openwaters_regions(area: str = "all"):
             "status": "online" if all(item["ok"] for item in matching) else ("partial" if any(item["ok"] for item in matching) else "offline")
         })
     errors = [item for item in results if not item["ok"]]
-    return {
+    payload = {
         "provider": "openwaters", "source": "Open Waters AIS",
-        "source_url": "https://openwaters.io/api/ais/",
+        "source_url": "https://openwaters.io/ais/",
         "mode": "regional_http_snapshots",
         "status": "partial" if errors else ("online" if vessels else "connected_no_positions"),
         "coverage": "خليج عدن · باب المندب · البحر الأحمر · بحر العرب · خليج عُمان",
@@ -632,6 +656,19 @@ async def live_ais_openwaters_regions(area: str = "all"):
         "cached": False,
         "notice": "النتائج تشمل المواقع التي التقطتها شبكة AIS ضمن مربعات الاستعلام فقط؛ لا تمثل ضماناً لرصد جميع السفن."
     }
+    OPENWATERS_REGIONS_CACHE[cache_key] = {
+        "expires": time.time() + OPENWATERS_REGIONS_CACHE_TTL,
+        "payload": payload
+    }
+    record_source_health(
+        "Open Waters AIS", payload["source_url"],
+        "partial" if errors else "online", "community-AIS-provider",
+        payload["observed_at"], fetched, len(vessels),
+        "بعض مربعات الاستعلام لم تستجب" if errors else (
+            "استجابة ناجحة دون مواقع سفن ضمن النطاق" if not vessels else None
+        )
+    )
+    return payload
 
 
 @app.get("/api/live/ais/providers")
