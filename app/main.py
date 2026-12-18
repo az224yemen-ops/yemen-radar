@@ -57,6 +57,11 @@ class Event(Base):
     publisher_url = Column(Text, default=""); ingestion_source = Column(String(250), default="")
     published_at = Column(String(80), default=""); event_at = Column(String(80), default=""); ingested_at = Column(String(80), default="")
     source_updated_at = Column(String(80), default=""); published_date_basis = Column(String(30), default="published")
+    publisher_article_url = Column(Text, default="")
+    publisher_verified_published_at = Column(String(80), default="")
+    publisher_verified_updated_at = Column(String(80), default="")
+    publisher_date_checked_at = Column(String(80), default="")
+    publisher_date_status = Column(String(40), default="not_checked")
     confidence = Column(String(40), default="غير محدد")
     status = Column(String(60), default="قيد المراجعة")
     workflow_status = Column(String(40), default="review")
@@ -201,6 +206,11 @@ with engine.begin() as conn:
         "event_at": "VARCHAR(80) DEFAULT ''",
         "source_updated_at": "VARCHAR(80) DEFAULT ''",
         "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
+        "publisher_article_url": "TEXT DEFAULT ''",
+        "publisher_verified_published_at": "VARCHAR(80) DEFAULT ''",
+        "publisher_verified_updated_at": "VARCHAR(80) DEFAULT ''",
+        "publisher_date_checked_at": "VARCHAR(80) DEFAULT ''",
+        "publisher_date_status": "VARCHAR(40) DEFAULT 'not_checked'",
         "ingested_at": "VARCHAR(80) DEFAULT ''",
         "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
         "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
@@ -492,9 +502,57 @@ def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
              "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
              "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
-             "published_at": x.published_at, "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at, "confidence": x.confidence,
+             "published_at": x.published_at, "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at,
+             "publisher_article_url": x.publisher_article_url, "publisher_verified_published_at": x.publisher_verified_published_at,
+             "publisher_verified_updated_at": x.publisher_verified_updated_at, "publisher_date_checked_at": x.publisher_date_checked_at,
+             "publisher_date_status": x.publisher_date_status, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
              "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
+
+
+@app.post("/api/admin/events/{event_id}/check-publisher-date")
+async def check_publisher_date(event_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    row = s.get(Event, event_id)
+    if not row:
+        raise HTTPException(404, "الخبر غير موجود")
+    target = row.source_url or row.publisher_url
+    if not is_public_http_url(target):
+        raise HTTPException(400, "رابط الوصول أو الناشر غير صالح للفحص")
+    checked_at = utc_stamp()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0), follow_redirects=True, max_redirects=6,
+                headers={"User-Agent": "YOSIN-Ar-NewsDateCheck/1.0", "Accept": "text/html,application/xhtml+xml"}) as client:
+            response = await client.get(target)
+            response.raise_for_status()
+            final_url = str(response.url)
+            if not is_public_http_url(final_url):
+                raise HTTPException(400, "تم رفض وجهة إعادة توجيه غير عامة")
+            content_type = response.headers.get("content-type", "").lower()
+            if "html" not in content_type and "xhtml" not in content_type:
+                raise HTTPException(422, "الوجهة النهائية ليست صفحة HTML لمقال")
+            dates = extract_publisher_dates_from_html(response.text)
+        row.publisher_article_url = final_url
+        row.publisher_verified_published_at = dates["published"] or ""
+        row.publisher_verified_updated_at = dates["updated"] or ""
+        row.publisher_date_checked_at = checked_at
+        row.publisher_date_status = "found" if dates["published"] or dates["updated"] else "not_found"
+        s.commit()
+        log(s, "فحص تاريخ الناشر", f"#{event_id} · {row.publisher_date_status} · {u}")
+        return {
+            "ok": True, "id": event_id, "article_url": final_url,
+            "published_at": row.publisher_verified_published_at,
+            "updated_at": row.publisher_verified_updated_at,
+            "checked_at": checked_at, "status": row.publisher_date_status,
+            "message": "تم العثور على بيانات تاريخ في صفحة الناشر" if row.publisher_date_status == "found" else "لم تُعثر على بيانات تاريخ واضحة في الصفحة؛ لم يتم استبدال تاريخ RSS"
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        row.publisher_date_checked_at = checked_at
+        row.publisher_date_status = "error"
+        s.commit()
+        raise HTTPException(502, "تعذر فحص صفحة الناشر: " + type(exc).__name__)
+
 
 @app.post("/api/admin/events/{event_id}/review")
 def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -2249,6 +2307,56 @@ def parse_news_datetime(value):
         return parsed.astimezone(timezone.utc)
     except (TypeError, ValueError, OverflowError, IndexError):
         return None
+
+
+
+def extract_publisher_dates_from_html(html):
+    """Extract publisher-declared timestamps from common article metadata."""
+    source = (html or "")[:1500000]
+    found = {"published": None, "updated": None}
+    patterns = {
+        "published": [
+            r'<meta[^>]+(?:property|name)=["\\'](?:article:published_time|og:published_time|datePublished|pubdate)["\\'][^>]+content=["\\']([^"\\']+)',
+            r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\'](?:article:published_time|og:published_time|datePublished|pubdate)["\\']',
+            r'"datePublished"\\s*:\\s*"([^"]+)"',
+            r'<time[^>]+(?:itemprop=["\\']datePublished["\\']|datetime=["\\']([^"\\']+))'
+        ],
+        "updated": [
+            r'<meta[^>]+(?:property|name)=["\\'](?:article:modified_time|og:updated_time|dateModified|lastmod)["\\'][^>]+content=["\\']([^"\\']+)',
+            r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\'](?:article:modified_time|og:updated_time|dateModified|lastmod)["\\']',
+            r'"dateModified"\\s*:\\s*"([^"]+)"'
+        ]
+    }
+    for kind, expressions in patterns.items():
+        for pattern in expressions:
+            match = re.search(pattern, source, re.I | re.S)
+            if match:
+                raw = next((g for g in match.groups() if g), "")
+                parsed = parse_news_datetime(raw)
+                if parsed:
+                    found[kind] = parsed.isoformat()
+                    break
+    return found
+
+
+def is_public_http_url(value):
+    try:
+        parsed = httpx.URL(str(value))
+        if parsed.scheme not in ("http", "https") or not parsed.host:
+            return False
+        host = parsed.host.lower().rstrip(".")
+        if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+            return False
+        try:
+            import ipaddress
+            ip = ipaddress.ip_address(host.strip("[]"))
+            if not ip.is_global:
+                return False
+        except ValueError:
+            pass
+        return True
+    except Exception:
+        return False
 
 
 def extract_news_dates(entry):
