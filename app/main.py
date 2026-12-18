@@ -2452,6 +2452,9 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     s.commit(); log(s, "استيراد GDELT", f"أضيف {n}؛ منع تكرار {duplicates}")
     return {"added": n, "duplicates_skipped": duplicates}
 
+# Per-process upstream cooldowns prevent repeated Google News 429 responses.
+RSS_SOURCE_BACKOFF_UNTIL = {}
+
 @app.post("/api/ingest/rss")
 async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     feeds = [
@@ -2465,15 +2468,56 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     ]
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
-             "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": []}
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as c:
+             "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": [],
+             "rate_limited_sources": [], "source_diagnostics": []}
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+            headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
+                     "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}) as c:
         for source_name, feed_url in feeds:
+            source_stat = {"source": source_name, "scanned": 0, "newest_published": None,
+                           "newest_age_minutes": None, "status": "pending"}
+            cooldown_until = RSS_SOURCE_BACKOFF_UNTIL.get(source_name, 0)
+            if time.time() < cooldown_until:
+                source_stat["status"] = "cooldown"
+                source_stat["retry_in_seconds"] = int(cooldown_until - time.time())
+                stats["rate_limited_sources"].append(source_name)
+                stats["source_diagnostics"].append(source_stat)
+                continue
             try:
                 r = await c.get(feed_url)
+                if r.status_code == 429 and source_name.startswith("Google News"):
+                    retry_after = r.headers.get("Retry-After")
+                    pause = 900
+                    if retry_after:
+                        try:
+                            pause = max(60, min(3600, int(retry_after.strip())))
+                        except (TypeError, ValueError):
+                            try:
+                                retry_at = parsedate_to_datetime(retry_after)
+                                if retry_at.tzinfo is None:
+                                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                                pause = max(60, min(3600, int((retry_at - datetime.now(timezone.utc)).total_seconds())))
+                            except Exception:
+                                pass
+                    RSS_SOURCE_BACKOFF_UNTIL[source_name] = time.time() + pause
+                    source_stat["status"] = "rate_limited"
+                    source_stat["retry_in_seconds"] = pause
+                    stats["rate_limited_sources"].append(source_name)
+                    stats["failed_sources"].append({"source": source_name, "error": "HTTPStatusError", "status_code": 429, "retry_in_seconds": pause})
+                    stats["source_diagnostics"].append(source_stat)
+                    print(f"RSS RATE LIMITED: {source_name}; pausing for {pause}s")
+                    continue
                 r.raise_for_status()
+                RSS_SOURCE_BACKOFF_UNTIL.pop(source_name, None)
                 feed = feedparser.parse(r.text)
+                source_stat["status"] = "ok"
                 for a in feed.entries:
                     stats["scanned"] += 1
+                    source_stat["scanned"] += 1
+                    entry_date = extract_news_datetime(a)
+                    if entry_date and (source_stat["newest_published"] is None or entry_date > parse_news_datetime(source_stat["newest_published"])):
+                        source_stat["newest_published"] = entry_date.isoformat()
+                        source_stat["newest_age_minutes"] = round(news_age_minutes(entry_date), 1)
                     url = a.get("link", "")
                     title = clean_html(a.get("title", "")).strip()
                     published = a.get("published") or a.get("updated") or a.get("created") or a.get("date") or ""
@@ -2524,7 +2568,11 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                 error_type = type(e).__name__
                 status_code = getattr(getattr(e, "response", None), "status_code", None)
                 stats["failed_sources"].append({"source": source_name, "error": error_type, "status_code": status_code})
+                source_stat["status"] = "failed"
                 print("RSS ERROR:", source_name, repr(e))
+            finally:
+                if source_stat not in stats["source_diagnostics"]:
+                    stats["source_diagnostics"].append(source_stat)
     s.commit()
     log(s, "استيراد RSS", "؛ ".join([
         f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
