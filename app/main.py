@@ -11,6 +11,9 @@ from dotenv import load_dotenv
 import httpx
 import websockets
 import time
+import re
+from difflib import SequenceMatcher
+from email.utils import parsedate_to_datetime
 import feedparser
 from html import unescape, escape
 from html.parser import HTMLParser
@@ -426,18 +429,27 @@ def valid_event_coordinates(event):
 
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(100)).all()
-    # Only feature events that can be placed accurately on the public map.
-    rows = [x for x in rows if valid_event_coordinates(x)][:30]
-    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(250)).all()
+    result = []
+    seen = set()
+    for x in rows:
+        if not is_recent_news(x.published_at, 60):
+            continue
+        key = normalized_headline(x.title)
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
              "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
              "source_name": x.source_name, "source_url": x.source_url,
              "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
-             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
-             "workflow_status": x.workflow_status,
-             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "مراجع تحريرياً",
-             "has_coordinates": bool(x.latitude and x.longitude),
-             "ticker_published_at": x.ticker_published_at} for x in rows]
+             "last_updated_at": utc_stamp(), "confidence": x.confidence, "status": x.status,
+             "ticker_status": x.ticker_status, "workflow_status": x.workflow_status,
+             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "بيان رسمي · مراجع المصدر",
+             "has_coordinates": valid_event_coordinates(x), "ticker_published_at": x.ticker_published_at})
+        if len(result) >= 30:
+            break
+    return result
 
 @app.get("/api/admin/workflow")
 def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
@@ -2068,18 +2080,94 @@ def detect_city(text):
 
 REGIONAL_RELEVANCE_TERMS = (
     "yemen", "yemeni", "houthi", "houthis", "ansar allah", "ansarullah",
-    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "arabian sea",
-    "socotra", "marib", "maarib", "sanaa", "sana'a", "aden", "hodeidah",
-    "hudaydah", "taiz", "shabwa", "hadramout", "al mahrah", "saada", "al jawf",
+    "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "aden gulf",
+    "arabian sea", "western indian ocean", "persian gulf", "arabian gulf",
+    "strait of hormuz", "hormuz", "middle east", "middle-eastern",
+    "saudi arabia", "riyadh", "jeddah", "oman", "muscat", "qatar", "doha",
+    "bahrain", "kuwait", "iraq", "baghdad", "iran", "tehran", "uae",
+    "emirates", "abu dhabi", "dubai", "israel", "palestine", "gaza",
+    "jordan", "syria", "lebanon", "egypt", "suez", "sudan", "eritrea",
+    "djibouti", "somalia", "socotra", "marib", "maarib", "sanaa", "sana'a",
+    "aden", "hodeidah", "hudaydah", "taiz", "shabwa", "hadramout",
+    "al mahrah", "saada", "al jawf",
     "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
-    "باب المندب", "خليج عدن", "بحر العرب", "سقطرى", "مأرب", "صنعاء",
+    "باب المندب", "خليج عدن", "بحر العرب", "المحيط الهندي الغربي",
+    "الخليج العربي", "الخليج الفارسي", "مضيق هرمز", "الشرق الأوسط",
+    "السعودية", "الرياض", "جدة", "عمان", "مسقط", "قطر", "الدوحة",
+    "البحرين", "الكويت", "العراق", "بغداد", "إيران", "طهران",
+    "الإمارات", "أبوظبي", "دبي", "فلسطين", "غزة", "إسرائيل",
+    "الأردن", "سوريا", "لبنان", "مصر", "قناة السويس", "السودان",
+    "إريتريا", "جيبوتي", "الصومال", "سقطرى", "مأرب", "صنعاء",
     "عدن", "الحديدة", "تعز", "شبوة", "حضرموت", "المهرة", "صعدة",
-    "الجوف", "الساحل الغربي", "الملاحة في البحر الأحمر"
+    "الجوف", "الساحل الغربي"
 )
 
 def is_yemen_regionally_relevant(title, summary=""):
-    text = (str(title or "") + " " + str(summary or "")).casefold()
-    return any(term.casefold() in text for term in REGIONAL_RELEVANCE_TERMS)
+    value = (str(title or "") + " " + str(summary or "")).casefold()
+    return any(term.casefold() in value for term in REGIONAL_RELEVANCE_TERMS)
+
+
+def parse_news_datetime(value):
+    if not value:
+        return None
+    try:
+        if hasattr(value, "tm_year"):
+            parsed = datetime(*value[:6], tzinfo=timezone.utc)
+        else:
+            raw = str(value).strip()
+            if re.fullmatch(r"\\d{8}T\\d{6}Z?", raw):
+                parsed = datetime.strptime(raw.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+            else:
+                try:
+                    parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                except ValueError:
+                    parsed = parsedate_to_datetime(raw)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def is_recent_news(value, window_minutes=60):
+    published = parse_news_datetime(value)
+    if not published:
+        return False
+    age = (datetime.now(timezone.utc) - published).total_seconds()
+    return -300 <= age <= window_minutes * 60
+
+
+def is_official_source(url):
+    try:
+        host = (httpx.URL(url).host or "").lower().split(":")[0]
+    except Exception:
+        return False
+    return (host.endswith(".gov") or ".gov." in host or host.endswith(".gov.uk")
+            or host.endswith(".mil") or host.endswith(".mil.uk")
+            or host in {"un.org", "who.int", "imo.org", "europa.eu", "icrc.org"})
+
+
+def normalized_headline(value):
+    value = (value or "").casefold()
+    value = re.sub(r"https?://\\S+", " ", value)
+    value = re.sub(r"[^\\w\\s]", " ", value)
+    return " ".join(value.split())
+
+
+def find_duplicate_event(s, title, url):
+    if url:
+        exact = s.scalar(select(Event).where(Event.source_url == url))
+        if exact:
+            return exact
+    target = normalized_headline(title)
+    if len(target) < 18:
+        return None
+    recent_rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(500)).all()
+    for row in recent_rows:
+        candidate = normalized_headline(row.title)
+        if len(candidate) >= 18 and SequenceMatcher(None, target, candidate).ratio() >= 0.88:
+            return row
+    return None
 
 
 def classify_event(title="", summary="", fallback="أخبار"):
@@ -2117,16 +2205,20 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     n = 0
     for a in data.get("articles", []):
         url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
-        if not url or not title: continue
-        if s.scalar(select(Event.id).where(Event.source_url == url)): continue
+        published = a.get("seendate", "")
+        if not url or not title or not is_recent_news(published, 60): continue
+        if not is_yemen_regionally_relevant(title): continue
+        if find_duplicate_event(s, title, url): continue
         coords = detect_city(title)
+        official = is_official_source(url)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=a.get("domain","GDELT"),
-                    published_at=a.get("seendate",""), event_at="", ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
-                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
-        
+                    published_at=published, event_at="", ingested_at=utc_stamp(),
+                    confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
+                    status="قيد المراجعة", workflow_status="review",
+                    ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
         n += 1
     s.commit(); log(s, "استيراد GDELT", str(n))
     return {"added": n}
@@ -2150,32 +2242,30 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                 feed = feedparser.parse(r.text)
                 for a in feed.entries:
                     url = a.get("link", ""); title = clean_html(a.get("title", "")).strip()
-                    if not url or not title: continue
+                    published = a.get("published", a.get("updated", ""))
+                    published_struct = a.get("published_parsed") or a.get("updated_parsed")
+                    if not url or not title or not is_recent_news(published_struct or published, 60):
+                        continue
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
                         continue
-                    existing_event = s.scalar(select(Event).where(Event.source_url == url))
-                    coords = detect_city(title + " " + summary)
-                    if existing_event:
-                        existing_event.title = title[:500]; existing_event.summary = summary
-                        existing_event.source_name = a.get("source", {}).get("title", source_name)
-                        existing_event.published_at = a.get("published", a.get("updated", ""))
-                        existing_event.category = classify_event(title, summary, "أخبار")
-                        if not existing_event.ingested_at: existing_event.ingested_at = utc_stamp()
-                        if existing_event.workflow_status == "review" and existing_event.ticker_status == "hidden":
-                            existing_event.ticker_status = "preliminary"; existing_event.ticker_published_at = utc_stamp()
-                        if coords:
-                            existing_event.latitude = str(coords[0]); existing_event.longitude = str(coords[1])
-                            existing_event.location = "موقع مستنتج من نص الخبر - يحتاج تأكيد"
+                    duplicate = find_duplicate_event(s, title, url)
+                    if duplicate:
+                        if not duplicate.summary and summary:
+                            duplicate.summary = summary
                         continue
+                    coords = detect_city(title + " " + summary)
+                    official = is_official_source(url)
                     s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
                                 latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                                 source_url=url, source_name=a.get("source", {}).get("title", source_name),
-                                published_at=a.get("published", a.get("updated","")), event_at="",
-                                ingested_at=utc_stamp(), confidence="غير متحقق", status="قيد المراجعة",
-                                workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
+                                published_at=(parse_news_datetime(published_struct or published).isoformat() if parse_news_datetime(published_struct or published) else published),
+                                event_at="", ingested_at=utc_stamp(),
+                                confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
+                                status="قيد المراجعة", workflow_status="review",
+                                ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
                     added += 1
             except Exception as e:
                 print("RSS ERROR:", source_name, repr(e)); errors.append(source_name)
