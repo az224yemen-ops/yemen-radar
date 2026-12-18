@@ -160,7 +160,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -314,9 +314,14 @@ def delete_ticker_item(item_id: int, s: Session = Depends(get_db), u=Depends(adm
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(30)).all()
-    return [{"id": x.id, "title": x.title, "category": x.category, "source_name": x.source_name,
-             "source_url": x.source_url, "published_at": x.published_at, "ticker_status": x.ticker_status,
+    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
+             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
+             "source_name": x.source_name, "source_url": x.source_url,
+             "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
+             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
+             "workflow_status": x.workflow_status,
              "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "مراجع تحريرياً",
+             "has_coordinates": bool(x.latitude and x.longitude),
              "ticker_published_at": x.ticker_published_at} for x in rows]
 
 @app.get("/api/admin/workflow")
@@ -383,9 +388,12 @@ def geojson(s: Session = Depends(get_db)):
         if -90 <= lat <= 90 and -180 <= lng <= 180:
             feats.append({"type": "Feature",
                           "geometry": {"type": "Point", "coordinates": [lng, lat]},
-                          "properties": {"title": x.title, "category": x.category, "location": x.location,
+                          "properties": {"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "location": x.location,
+                                         "country": x.country, "latitude": x.latitude, "longitude": x.longitude,
                                          "confidence": x.confidence, "status": x.status,
-                                         "source_name": x.source_name, "published_at": x.published_at}})
+                                         "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
+                                         "source_name": x.source_name, "source_url": x.source_url,
+                                         "published_at": x.published_at, "event_at": x.event_at}})
     return {"type": "FeatureCollection", "features": feats}
 
 
