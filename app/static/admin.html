@@ -149,19 +149,25 @@
 
       <section id="verify" class="view hide">
         <div class="page-heading">
-          <div><small class="eyebrow">CLAIM VERIFICATION</small><h1>مركز التحقق</h1><p>تسجيل الادعاءات وتقييم الأدلة</p></div>
+          <div><small class="eyebrow">YR FACT VERIFICATION · YR-FV v1.0</small><h1>مركز التحقق</h1><p>ملفات تحقق مستقلة، مقارنة أدلة، شفافية منهجية وروابط عامة قابلة للمشاركة.</p></div>
         </div>
-        <form id="verifyForm" class="form">
-          <label>الادعاء<textarea name="claim" required></textarea></label>
-          <label>الحكم
-            <select name="verdict">
-              <option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option>
-              <option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option>
-            </select>
+        <div class="notice">لا يصدر النظام حكماً آلياً نهائياً. تُجمع الأدلة وتُنظم آلياً، ويظل اعتماد النتيجة والنشر مسؤولية المراجع البشري. لا تنشر مادة دون مصادر وتقرير وتوثيق حدود المعرفة.</div>
+        <form id="factCheckForm" class="form">
+          <input type="hidden" name="id">
+          <label>الادعاء محل التحقق<textarea name="claim" required minlength="12" placeholder="اكتب الادعاء بدقة، وانسبه إلى قائله أو الجهة التي نشرته إن أمكن"></textarea></label>
+          <label>المصادر والأدلة — مصدر في كل سطر بالصيغة: العنوان | الرابط | الناشر | ملاحظات المقارنة<textarea name="sources_text" rows="5" placeholder="بيان الجهة الأصلية | https://example.org/report | الجهة الناشرة | نص مباشر يدعم أو ينفي الادعاء"></textarea></label>
+          <label>ما ثبت بالأدلة<textarea name="confirmed_facts" rows="4"></textarea></label>
+          <label>ما بقي ادعاءً أو غير محسوم<textarea name="unverified_claims" rows="4"></textarea></label>
+          <label>ما ينقص التحقق منه<textarea name="missing_evidence" rows="3"></textarea></label>
+          <label>النتيجة التحريرية
+            <select name="verdict"><option>غير محسوم</option><option>صحيح</option><option>صحيح جزئياً</option><option>مضلل</option><option>زائف</option><option>قديم خارج السياق</option><option>يتعذر التحقق</option></select>
           </label>
-          <label>الأدلة والملاحظات<textarea name="evidence"></textarea></label>
-          <button type="submit">حفظ التحقق</button>
+          <label>التقرير التفصيلي والمنهجية والحدود<textarea name="report" rows="9" placeholder="اشرح الادعاء، طريقة الفحص، تسلسل الأدلة، المقارنة بين المصادر، ما تؤيده الأدلة وما لا تثبته، والقيود المتبقية."></textarea></label>
+          <label>ملاحظات وأدلة داخلية إضافية<textarea name="evidence" rows="3"></textarea></label>
+          <div class="actions"><button type="submit">حفظ مسودة التحقق</button><button type="button" class="muted" id="newFactCheck">مادة جديدة</button></div>
+          <p id="factCheckStatus" class="muted" aria-live="polite"></p>
         </form>
+        <h2>سجل مواد التحقق</h2>
         <div id="verifyList" class="cards"></div>
       </section>
 
