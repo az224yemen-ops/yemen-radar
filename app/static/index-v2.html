@@ -295,7 +295,6 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
   .quick{display:none}
   .map-tools{top:auto;bottom:124px;inset-inline-end:8px}
   .map-foot{display:none}
-  #adminLink span{display:none}
   .toasts{bottom:132px;inset-inline:0;transform:none;padding:0 12px;align-items:center}
   .toast{font-size:11.5px;padding:7px 11px;max-width:100%}
   .map-top{top:8px;inset-inline-start:8px;max-width:calc(100% - 16px)}
@@ -372,10 +371,6 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
     <button class="btn icon" id="soundBtn" title="Alerts">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 004 0"/></svg>
     </button>
-    <a class="btn" href="/admin" id="adminLink">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
-      <span data-i18n="admin">لوحة الإدارة</span>
-    </a>
   </div>
 </header>
 
@@ -473,7 +468,7 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 const I18N = {
   ar: {
     brand:'رادار اليمن', brandSub:'YOSIN Ar · منصة استخبارات جيوسياسية عالمية',
-    searchPlaceholder:'ابحث في الأحداث، الطبقات، المناطق…', admin:'لوحة الإدارة', liveTicker:'بث مباشر',
+
     basemap:'الخريطة', layers:'الطبقات', feed:'التغذية', launch:'الإطلاق', sources:'المصادر',
     cyber:'سيبراني', broadcast:'البث', assessments:'التقييمات', fx:'الأسواق', events:'الأحداث', aircraft:'الطيران', uav:'المسيّرات',
     ships:'السفن', sats:'الأقمار', quakes:'الزلازل', eonet:'الكوارث', cameras:'الكاميرات',
@@ -507,7 +502,7 @@ const I18N = {
   },
   en: {
     brand:'Yemen Radar', brandSub:'YOSIN Ar · Global Geopolitical Intelligence Platform',
-    searchPlaceholder:'Search events, layers, regions…', admin:'Admin', liveTicker:'LIVE',
+
     basemap:'Basemap', layers:'Layers', feed:'Feed', launch:'Launch', sources:'Sources',
     cyber:'Cyber', broadcast:'Broadcast', assessments:'Assessments', fx:'Markets', events:'Events', aircraft:'Aircraft', uav:'UAVs',
     ships:'Vessels', sats:'Satellites', quakes:'Quakes', eonet:'Hazards', cameras:'Cameras',
@@ -1822,7 +1817,6 @@ function applyLang(){
   $$('[data-i18n]').forEach(el => { const k = el.dataset.i18n; const v = t(k); if (v) el.textContent = v; });
   $('#langBtn').textContent = ar ? 'EN' : 'ع';
   $('#palInput').placeholder = t('searchPlaceholder');
-  $('#adminLink').setAttribute('href', '/admin' + (ar ? '' : '?lang=en'));
   document.title = (ar ? 'رادار اليمن | YOSIN Ar — منصة استخبارات جيوسياسية عالمية' : 'Yemen Radar | YOSIN Ar — Global Geopolitical Intelligence Platform');
   if (S.basemap) setBasemap(S.basemap);
   renderRail(); renderTabs(); renderPanes(); renderTicker(); renderKpis();
