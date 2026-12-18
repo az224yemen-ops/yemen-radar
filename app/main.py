@@ -1803,29 +1803,9 @@ def publish_fact_check(verification_id: int, s: Session = Depends(get_db), u=Dep
         sources = json.loads(row.sources_json or "[]")
     except (TypeError, ValueError):
         sources = []
-    if len(str(row.report or "").strip()) < 200:
-        raise HTTPException(400, "لا يمكن النشر قبل استكمال تقرير التحقق (200 حرف على الأقل)")
-    if not sources:
-        raise HTTPException(400, "لا يمكن النشر دون إرفاق مصادر موثقة")
-    domains = set()
-    primary_count = 0
-    for source in sources:
-        url = str(source.get("url") or "")
-        if not url.startswith(("https://", "http://")):
-            raise HTTPException(400, "يوجد رابط مصدر غير صالح")
-        host = url.split("://", 1)[1].split("/", 1)[0].split("@")[-1].split(":")[0].lower()
-        if host.startswith("www."):
-            host = host[4:]
-        if host:
-            domains.add(host)
-        if source.get("source_type") == "primary" or source.get("is_primary") is True:
-            primary_count += 1
-    if len(domains) < 2 and primary_count < 1:
-        raise HTTPException(400, "يلزم مصدران مستقلان على الأقل، أو مصدر أولي موثق ومحدد بوضوح.")
-    if not str(row.confirmed_facts or "").strip() and not str(row.unverified_claims or "").strip():
-        raise HTTPException(400, "يجب توثيق ما ثبت وما بقي غير محسوم قبل النشر")
-    if not str(row.missing_evidence or "").strip():
-        raise HTTPException(400, "يجب توضيح الأدلة أو المعلومات التي ما زالت ناقصة، أو التصريح بعدم وجود فجوات معروفة.")
+    # Publication is controlled by the research workflow state, not by manually populated text fields.
+    if getattr(row, "research_status", "not_started") != "completed":
+        raise HTTPException(409, "لم تكتمل دورة البحث والتوثيق والمقارنة بعد.")
     row.publication_status = "published"
     row.reviewed_by = u
     row.published_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
