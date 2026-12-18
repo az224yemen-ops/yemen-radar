@@ -1445,7 +1445,7 @@ async function loadBreakingTicker(){
     if(host) host.innerHTML = '<span>تعذر تحديث شريط الأخبار العاجلة</span>';
   }
 }
-async function applyTickerSettings(){
+async async function applyTickerSettings(){
   try{
     const cfg=await fetch('/api/ticker/settings',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error();return r.json();});
     const rows=[['breaking','ticker-breaking'],['energy','ticker-energy'],['prediction','ticker-prediction']];
