@@ -10,41 +10,9 @@
   <style>
     .guest .admin-only{display:none!important}
     .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
-    #login{position:fixed;inset:0;z-index:9999;background:#091522;display:flex;align-items:center;justify-content:center}
-    .login-box{background:#0e1528;border:1px solid #26345a;border-radius:12px;padding:28px;width:320px}
-    .login-box label{display:block;margin-bottom:10px;font-size:12px}
-    .login-box input{width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #26345a;background:#0b1122;color:#dbe4f5}
-    .login-box button{width:100%;padding:10px;border:none;border-radius:6px;background:#f5b942;color:#0a0f1c;font-weight:800;cursor:pointer}
   </style>
 </head>
 <body>
-
-<div id="login">
-  <form id="loginForm" class="login-box"
-        method="post"
-        action="/api/login"
-        autocomplete="on">
-
-    <div style="font-size:22px;font-weight:800;color:#f5b942;margin-bottom:6px">
-      رادار اليمن | YOSIN Ar
-    </div>
-
-    <div style="font-size:11px;color:#8fa0c0;margin-bottom:16px">
-      لوحة الإدارة — YOSIN Ar | YEMEN RADAR ADMIN
-    </div>
-
-    <label>اسم المستخدم
-      <input name="username" required autocomplete="username">
-    </label>
-
-    <label>كلمة المرور
-      <input name="password" type="password" required autocomplete="current-password">
-    </label>
-
-    <button type="submit">دخول إلى لوحة الإدارة</button>
-    <small id="loginError" style="color:#ff4d5e"></small>
-  </form>
-</div>
 
 <div id="app" class="hide">
 
