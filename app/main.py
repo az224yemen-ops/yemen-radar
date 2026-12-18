@@ -1621,6 +1621,12 @@ def public_fact_check(slug: str, s: Session = Depends(get_db)):
     return _verification_payload(row, public=True)
 
 
+@app.get("/fact-checks", response_class=HTMLResponse)
+def fact_checks_index():
+    page = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08121d"><title>مركز التحقق | رادار اليمن</title><style>body{margin:0;background:#08121d;color:#e8eef5;font-family:Tahoma,Arial,sans-serif;line-height:1.8}.wrap{max-width:1000px;margin:32px auto;padding:20px}.brand{color:#d9b76e;font-weight:bold}.card{background:#111f2d;border:1px solid #263b4d;border-radius:14px;padding:20px;margin:14px 0}.muted{color:#a8b7c6}a{color:#75cdb4}.verdict{color:#f1c879;font-weight:bold}</style></head><body><main class="wrap"><div class="brand">YR · YOSIN Ar</div><h1>مركز التحقق</h1><p class="muted">مواد تحقق منشورة، موثقة بالمصادر والمنهجية. لكل مادة رابط دائم وسجل أدلة.</p><div id="list">جارٍ تحميل المواد المنشورة…</div></main><script>const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));fetch('/api/fact-checks').then(r=>r.json()).then(rows=>{document.getElementById('list').innerHTML=rows.length?rows.map(x=>'<article class="card"><h2><a href="/fact-check/'+encodeURIComponent(x.slug)+'">'+esc(x.claim)+'</a></h2><div class="verdict">'+esc(x.verdict)+'</div><p>'+esc((x.report||'').slice(0,320))+'</p><small class="muted">'+esc(x.slug)+' · '+esc(x.published_at||'')+'</small></article>').join(''):'<p>لا توجد مواد تحقق منشورة حالياً.</p>'}).catch(()=>document.getElementById('list').textContent='تعذر تحميل مواد التحقق.');</script></body></html>"""
+    return HTMLResponse(page)
+
+
 @app.get("/fact-check/{slug}", response_class=HTMLResponse)
 def fact_check_page(slug: str):
     page = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08121d"><title>مادة تحقق | رادار اليمن</title><style>
