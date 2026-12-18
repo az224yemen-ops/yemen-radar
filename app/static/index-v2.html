@@ -1421,7 +1421,7 @@ const YR_TICKER_CHANNELS = [
 function renderTickerChannel(channel, rows){
   const host=document.getElementById(channel.host);if(!host)return;
   const html=(rows||[]).map(e=>{
-    const source=e.source_url&&/^https?:\\/\\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`:'';
+    const source=e.source_url&&/^https?:\/\//i.test(e.source_url)?`<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`:'';
     const published=e.published_at?new Date(e.published_at).toLocaleString('ar-YE',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}):'وقت النشر غير متاح';
     const updated=e.last_updated_at?new Date(e.last_updated_at).toLocaleString('ar-YE',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Aden'}):'غير متاح';
     const mapAction=e.has_coordinates?'data-event-id="'+esc(e.id)+'" title="عرض الحدث على الخريطة"':'';
