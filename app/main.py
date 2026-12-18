@@ -2249,14 +2249,44 @@ def is_official_source(url):
                for domain in OFFICIAL_SOURCE_DOMAINS)
 
 
+ARABIC_NEWS_STOPWORDS = {
+    "في","من","على","الى","إلى","عن","مع","بعد","قبل","هذا","هذه","ذلك","تلك",
+    "الذي","التي","الذين","كما","حيث","انه","أن","إن","قال","تقول","يقول","أكد",
+    "اعلن","أعلن","خلال","بين","ضد","حول","بشأن","بسبب","ضمن","اليوم","امس","أمس",
+    "مصادر","مصدر","اخبار","أخبار","تقرير","تفاصيل","عاجل","جديد","جديدة","بشكل",
+    "the","a","an","and","or","to","of","in","on","for","with","says","said","after"
+}
+
 def normalized_headline(value):
     value = (value or "").casefold()
     value = re.sub(r"https?://\\S+", " ", value)
+    value = re.sub(r"[\\u064b-\\u065f\\u0670\\u0640]", "", value)
+    value = value.translate(str.maketrans({"أ":"ا","إ":"ا","آ":"ا","ى":"ي","ة":"ه"}))
     value = re.sub(r"[^\\w\\s]", " ", value)
     return " ".join(value.split())
 
+def topic_tokens(value):
+    normalized = normalized_headline(value)
+    tokens = {x for x in normalized.split() if len(x) > 2 and x not in ARABIC_NEWS_STOPWORDS and not x.isdigit()}
+    return tokens
 
-def find_duplicate_event(s, title, url):
+def news_duplicate_score(title, summary, row):
+    incoming = topic_tokens((title or "") + " " + (summary or "")[:1200])
+    existing = topic_tokens((row.title or "") + " " + (row.summary or "")[:1200])
+    if len(incoming) < 3 or len(existing) < 3:
+        return 0.0
+    intersection = incoming & existing
+    if len(intersection) < 3:
+        return 0.0
+    union = incoming | existing
+    jaccard = len(intersection) / max(1, len(union))
+    containment = len(intersection) / min(len(incoming), len(existing))
+    title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
+    # Strong title similarity catches paraphrases; topic containment catches different headlines
+    # describing the same incident. Requiring several shared informative tokens avoids broad matches.
+    return max(title_ratio * 0.82, jaccard * 0.72 + containment * 0.28)
+
+def find_duplicate_event(s, title, url, summary=""):
     if url:
         exact = s.scalar(select(Event).where(Event.source_url == url))
         if exact:
@@ -2264,12 +2294,16 @@ def find_duplicate_event(s, title, url):
     target = normalized_headline(title)
     if len(target) < 18:
         return None
-    recent_rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(500)).all()
+    recent_rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1200)).all()
+    best = None
+    best_score = 0.0
     for row in recent_rows:
-        candidate = normalized_headline(row.title)
-        if len(candidate) >= 18 and SequenceMatcher(None, target, candidate).ratio() >= 0.88:
+        score = news_duplicate_score(title, summary, row)
+        if score > best_score:
+            best, best_score = row, score
+        if score >= 0.78:
             return row
-    return None
+    return best if best_score >= 0.72 else None
 
 
 def classify_event(title="", summary="", fallback="أخبار"):
@@ -2341,7 +2375,7 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         if not is_yemen_regionally_relevant(title): continue
         source_name = a.get("domain","GDELT")
         if source_is_blocked(s, url, source_name, a.get("domain","")): continue
-        if find_duplicate_event(s, title, url): continue
+        if find_duplicate_event(s, title, url, ""): continue
         coords = detect_city(title)
         official = is_official_source(url)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
@@ -2387,7 +2421,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     original_source_url = source_info.get("href") or ""
                     if source_is_blocked(s, original_source_url, original_source_name):
                         continue
-                    duplicate = find_duplicate_event(s, title, url)
+                    duplicate = find_duplicate_event(s, title, url, summary)
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
