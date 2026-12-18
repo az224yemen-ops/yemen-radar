@@ -174,7 +174,7 @@ async function loadFactChecks(){
   ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="publishFactCheck(${x.id})">نشر المادة</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
 }
 function factSources(text){
- return String(text||"").split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+ return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
   const p=line.split("|").map(x=>x.trim());
   return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p.slice(3).join(" | ")};
  });
@@ -185,7 +185,7 @@ window.editFactCheck=async id=>{
  const f=factCheckForm;f.elements.claim.value=x.claim||"";f.elements.verdict.value=x.verdict||"غير محسوم";
  f.elements.confirmed_facts.value=x.confirmed_facts||"";f.elements.unverified_claims.value=x.unverified_claims||"";
  f.elements.missing_evidence.value=x.missing_evidence||"";f.elements.report.value=x.report||"";f.elements.evidence.value=x.evidence||"";
- f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes].join(" | ")).join("\\n");
+ f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes].join(" | ")).join("\n");
  $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
 };
 window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
