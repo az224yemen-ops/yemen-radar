@@ -74,6 +74,17 @@ class Source(Base):
     source_type = Column(String(80), default="إعلام"); reliability = Column(String(40), default="غير مصنف")
     notes = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
 
+class EventSource(Base):
+    __tablename__ = "event_sources"
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_name = Column(String(250), default="")
+    source_url = Column(Text, default="")
+    publisher_url = Column(Text, default="")
+    ingestion_source = Column(String(250), default="")
+    published_at = Column(String(80), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class SourceBlock(Base):
     __tablename__ = "source_blocks"
     id = Column(Integer, primary_key=True)
@@ -463,6 +474,7 @@ def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
     return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
+             "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
              "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
              "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
@@ -2307,6 +2319,21 @@ def find_duplicate_event(s, title, url, summary=""):
     return best if best_score >= 0.72 else None
 
 
+def record_additional_source(s, event, source_name="", source_url="", publisher_url="", ingestion_source="", published_at=""):
+    if not source_url and not publisher_url:
+        return
+    existing = s.scalar(select(EventSource.id).where(
+        EventSource.event_id == event.id,
+        EventSource.source_url == (source_url or "")
+    ))
+    if existing:
+        return
+    s.add(EventSource(
+        event_id=event.id, source_name=(source_name or "")[:250],
+        source_url=source_url or "", publisher_url=publisher_url or "",
+        ingestion_source=(ingestion_source or "")[:250], published_at=(published_at or "")[:80]
+    ))
+
 def classify_event(title="", summary="", fallback="أخبار"):
     value = ((title or "") + " " + (summary or "")).lower()
     rules = [
@@ -2376,7 +2403,9 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         if not is_yemen_regionally_relevant(title): continue
         source_name = a.get("domain","GDELT")
         if source_is_blocked(s, url, source_name, a.get("domain","")): continue
-        if find_duplicate_event(s, title, url, ""):
+        duplicate = find_duplicate_event(s, title, url, "")
+        if duplicate:
+            record_additional_source(s, duplicate, source_name, url, "", "GDELT", published)
             duplicates += 1
             continue
         coords = detect_city(title)
@@ -2428,6 +2457,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
+                        record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
                         duplicates += 1
                         continue
                     coords = detect_city(title + " " + summary)
