@@ -779,6 +779,7 @@ function renderEvents(){
   const markers = list.map(e => {
     const featured = featuredIds.has(String(e.id)) && ['preliminary','published'].includes(e.ticker_status);
     const m = L.marker([e._lat, e._lng], { icon: eventIcon(e.category, featured), zIndexOffset: featured ? 1200 : 0 });
+    m.yrEventId = e.id;
     m.bindPopup(eventPopup(e), { maxWidth:360, autoPan:true });
     if (featured) m.bindTooltip('عاجل · '+(e.ticker_status==='preliminary'?'رصد أولي':'مراجع'), {direction:'top',offset:[0,-16]});
     return m;
@@ -788,8 +789,10 @@ function renderEvents(){
 }
 function eventPopup(e){
   const lat = Number(e.latitude ?? e._lat), lng = Number(e.longitude ?? e._lng);
+  const approximate = String(e.location || '').includes('مستنتج') || String(e.location || '').includes('تقريبي');
   const coords = Number.isFinite(lat) && Number.isFinite(lng)
-    ? lat.toFixed(6)+' , '+lng.toFixed(6) : 'غير متوفرة — الموقع غير محدد بدقة';
+    ? (approximate ? 'تقريبية — مركز المنطقة: ' : 'مخزنة للحدث: ')+lat.toFixed(6)+' , '+lng.toFixed(6)
+    : 'غير متوفرة — الموقع غير محدد بدقة';
   const editorial = e.ticker_status==='preliminary' ? 'رصد أولي · قيد التحقق' : e.ticker_status==='published' ? 'مراجع تحريرياً' : 'غير منشور على العاجل';
   return `<div class="pop-t">${esc(e.title || '—')}</div>
     <div class="pop-m"><span style="color:${e.ticker_status==='preliminary'||e.ticker_status==='published'?'#ff304f':catColor(e.category)}">${esc(catLabel(e.category))}</span>
@@ -1397,9 +1400,21 @@ function renderTicker(){
     const source = e.source_url && /^https?:\\/\\//i.test(e.source_url)
       ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
       : '';
-    return `<span><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · ${source}</span>`;
+    return `<span class="breaking-ticker-item" data-event-id="${esc(e.id)}" title="عرض الحدث على الخريطة"><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · ${source}</span>`;
   }).join('');
   host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة مفرج عنها للنشر حالياً</span>';
+  host.onclick = ev => {
+    const item = ev.target.closest('[data-event-id]');
+    if (item) focusTickerEvent(item.dataset.eventId);
+  };
+}
+function focusTickerEvent(id){
+  if (!map || !clusterEvents) return;
+  const marker = clusterEvents.getLayers().find(x => String(x.yrEventId) === String(id));
+  if (!marker) { if (typeof toast === 'function') toast('الحدث لا يملك إحداثيات صالحة أو غير ظاهر في نطاق الخريطة'); return; }
+  const point = marker.getLatLng();
+  map.setView(point, Math.max(map.getZoom(), 8), {animate:true});
+  marker.openPopup();
 }
 async function loadBreakingTicker(){
   try{
@@ -1886,8 +1901,8 @@ async function boot(){
   if (S.source === 'snapshot') $('#connTxt').style.color = '#f5a524';
 
   // polling
-  setInterval(loadEvents, 120000);
-  setInterval(loadBreakingTicker, 30000);
+  setInterval(loadEvents, 30000);
+  setInterval(loadBreakingTicker, 15000);
   setInterval(loadMarketTickers, 60000);
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
