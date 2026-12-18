@@ -47,6 +47,9 @@
       <button data-view="alerts">♢ التنبيهات</button>
       <button data-view="assessments">◉ التقييمات والتحذيرات</button>
       <button data-view="analysis">⌁ مركز التحليل</button>
+      <button data-view="workflow">⇄ تدفق الأخبار والنشر</button>
+      <button data-view="markets">📊 شرائط الأسواق</button>
+      <button data-view="assistant">✦ مساعد YOSIN Ar</button>
       <button data-view="admin">⚙ الإدارة</button>
       <div class="sidebar-note">
         <small>منهجية المرصد</small>
@@ -256,6 +259,51 @@
           <button id="copyMemo" type="button">نسخ المذكرة</button>
         </div>
         <p class="note">اربط كل استنتاج بمصدر قابل للفحص، ولا تعامل المعلومات الأولية باعتبارها حقائق مؤكدة.</p>
+      </section>
+
+      <section id="workflow" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">EDITORIAL OPERATIONS</small><h1>تدفق الأخبار والنشر</h1><p>مراجعة آلية أولية، ثم قرار تحريري واضح قبل النشر النهائي.</p></div><button id="refreshWorkflow">تحديث قائمة المراجعة</button></div>
+        <div class="stats">
+          <div class="stat"><small>بانتظار المراجعة</small><strong id="wfPending">—</strong></div>
+          <div class="stat"><small>رصد أولي بالشريط</small><strong id="wfPreliminary">—</strong></div>
+          <div class="stat"><small>منشور تحريرياً</small><strong id="wfPublished">—</strong></div>
+          <div class="stat"><small>مستبعد</small><strong id="wfRejected">—</strong></div>
+        </div>
+        <p class="pub-note">الرصد الأولي لا يعني تأكيد الخبر. قرار «نشر نهائي» متاح للمراجع الإداري فقط، ويُسجل في سجل التدقيق.</p>
+        <div id="workflowList" class="cards"></div>
+      </section>
+
+      <section id="markets" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">MARKET INTELLIGENCE</small><h1>إدارة شرائط الأسواق</h1><p>إدارة الشريط الثاني للطاقة والثالث لأسواق التنبؤ.</p></div></div>
+        <div class="pub-note">لا تُعرض قيمة سوقية أو احتمالية على أنها حية دون مصدر وتوقيت رصد. هذه النسخة تسمح بإدخال تحديثات موثقة؛ الربط الآلي بمزودي بيانات الأسواق يحتاج مفاتيح API واتفاقيات/مصادر مناسبة.</div>
+        <form id="marketTickerForm" class="form">
+          <h3>نشر تحديث سوقي</h3>
+          <label>الشريط<select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></label>
+          <label>العنوان / الأصل / السوق<input name="headline" maxlength="400" required placeholder="مثال: خام برنت — عقد الشهر الأقرب"></label>
+          <div class="cols">
+            <label>القيمة أو الاحتمال<input name="value" maxlength="100" placeholder="مثال: 78.40 USD أو 62%"></label>
+            <label>التغير / ملاحظة<input name="change_text" maxlength="100" placeholder="مثال: +1.2% خلال 24 ساعة"></label>
+          </div>
+          <div class="cols">
+            <label>اسم المصدر<input name="source_name" required placeholder="اسم مزود البيانات أو السوق"></label>
+            <label>رابط المصدر<input name="source_url" type="url" required placeholder="https://..."></label>
+          </div>
+          <label>وقت الرصد<input name="observed_at" type="datetime-local"></label>
+          <button type="submit">نشر التحديث على الشريط</button>
+        </form>
+        <div class="section-heading"><h2>التحديثات الحالية</h2></div>
+        <div id="marketTickerList" class="cards"></div>
+      </section>
+
+      <section id="assistant" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">YOSIN AR INTELLIGENCE ASSISTANT</small><h1>مساعد رادار اليمن</h1><p>مساعد تحليلي ضمن بيئة المرصد، لا يستبدل التحقق أو القرار التحريري.</p></div></div>
+        <div class="panel">
+          <h3>مساحة عمل المساعد</h3>
+          <p class="pub-note">واجهة المساعد جاهزة لاستقبال ربط نموذج ذكاء اصطناعي. لا يوجد حالياً مزود LLM أو مفتاح API مهيأ في المشروع، لذلك لن أدّعي أن التحليل الذكي التوليدي يعمل قبل إعداد الربط الآمن.</p>
+          <label>المهمة أو السؤال<textarea id="assistantPrompt" rows="5" placeholder="مثال: قارن تغطية المصادر لهذا الحدث، وافصل الوقائع عن الادعاءات والفجوات."></textarea></label>
+          <button id="assistantPrepare" type="button">إعداد موجز تحليلي</button>
+          <div id="assistantOutput" class="card" aria-live="polite">سيُنشأ موجز من البيانات المحلية المتاحة، دون اختلاق معلومات أو مصادر.</div>
+        </div>
       </section>
 
       <section id="admin" class="view hide">
