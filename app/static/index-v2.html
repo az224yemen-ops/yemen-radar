@@ -1376,17 +1376,31 @@ function updateCounts(){
 }
 
 /* ---------------- ticker ---------------- */
+let BREAKING_TICKER_ROWS = [];
 function renderTicker(){
   const host = $('#tickerTrack');
   if (!host) return;
-  const rows = (S.events || []).filter(e => e && e.id != null)
-    .sort((a,b) => (parseDate(b.published_at) || 0) - (parseDate(a.published_at) || 0)).slice(0, 24);
+  const rows = BREAKING_TICKER_ROWS;
   const html = rows.map(e => {
-    const preliminary = e.ticker_status === 'preliminary' || e.confidence === 'غير متحقق' || e.status === 'قيد المراجعة';
-    const label = preliminary ? 'رصد أولي · قيد التحقق' : 'منصة الرصد';
-    return `<span><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))}</span>`;
+    const label = e.label || (e.ticker_status === 'preliminary' ? 'رصد أولي · قيد التحقق' : 'مراجع تحريرياً');
+    const source = e.source_url && /^https?:\\/\\//i.test(e.source_url)
+      ? `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>`
+      : '';
+    return `<span><b>${esc(label)}</b> · ${esc(catLabel(e.category))} · ${esc((e.title || '').slice(0, 110))} · ${source}</span>`;
   }).join('');
-  host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة متاحة حالياً</span>';
+  host.innerHTML = html ? html + html : '<span>لا توجد أخبار عاجلة مفرج عنها للنشر حالياً</span>';
+}
+async function loadBreakingTicker(){
+  try{
+    const response = await fetch('/api/ticker/breaking', {cache:'no-store'});
+    if(!response.ok) throw new Error('ticker unavailable');
+    const rows = await response.json();
+    BREAKING_TICKER_ROWS = Array.isArray(rows) ? rows : [];
+    renderTicker();
+  }catch(_){
+    const host = $('#tickerTrack');
+    if(host) host.innerHTML = '<span>تعذر تحديث شريط الأخبار العاجلة</span>';
+  }
 }
 async function loadMarketTickers(){
   const setTrack = (id, rows, empty) => {
@@ -1844,6 +1858,7 @@ async function boot(){
 
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
+  await Promise.all([loadBreakingTicker(), loadMarketTickers()]);
   await loadMarketTickers();
   loadSats();
   // Existing database records are baseline context, not newly detected alerts.
@@ -1856,6 +1871,7 @@ async function boot(){
 
   // polling
   setInterval(loadEvents, 120000);
+  setInterval(loadBreakingTicker, 30000);
   setInterval(loadMarketTickers, 60000);
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
