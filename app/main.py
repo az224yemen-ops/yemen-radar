@@ -202,7 +202,7 @@ with engine.begin() as conn:
         "published_at": "VARCHAR(80) DEFAULT ''",
         "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
         "research_log_json": "TEXT DEFAULT '[]'",
-        "automated_generated": "BOOLEAN NOT NULL DEFAULT 0",
+        "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
     }
     for name, definition in verification_additions.items():
         if name not in verification_cols:
@@ -427,25 +427,40 @@ def valid_event_coordinates(event):
         return False
 
 
+def regional_priority_score(title, summary=""):
+    value = (str(title or "") + " " + str(summary or "")).casefold()
+    if any(term in value for term in ("yemen", "yemeni", "houthi", "houthis", "اليمن", "الحوث", "صنعاء", "عدن", "الحديدة", "مأرب")):
+        return 5
+    if any(term in value for term in ("red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "البحر الأحمر", "باب المندب", "خليج عدن")):
+        return 4
+    if any(term in value for term in ("persian gulf", "arabian gulf", "strait of hormuz", "الخليج العربي", "الخليج الفارسي", "مضيق هرمز")):
+        return 3
+    if any(term in value for term in ("middle east", "الشرق الأوسط", "السعودية", "إيران", "غزة", "مصر", "السودان", "إريتريا", "جيبوتي", "عمان", "الإمارات")):
+        return 2
+    return 1
+
+
 @app.get("/api/ticker/breaking")
 def public_breaking_ticker(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.ticker_published_at.desc(), Event.id.desc()).limit(250)).all()
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).limit(500)).all()
+    eligible = [x for x in rows if is_recent_news(x.published_at, 60)]
+    eligible.sort(key=lambda x: (regional_priority_score(x.title, x.summary),
+                                 parse_news_datetime(x.published_at) or datetime.min.replace(tzinfo=timezone.utc)),
+                  reverse=True)
     result = []
-    seen = set()
-    for x in rows:
-        if not is_recent_news(x.published_at, 60):
-            continue
+    seen = []
+    for x in eligible:
         key = normalized_headline(x.title)
-        if key in seen:
+        if not key or any(key == prior or SequenceMatcher(None, key, prior).ratio() >= 0.90 for prior in seen):
             continue
-        seen.add(key)
+        seen.append(key)
         result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
              "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
              "source_name": x.source_name, "source_url": x.source_url,
              "published_at": x.published_at, "event_at": x.event_at, "ingested_at": x.ingested_at,
-             "last_updated_at": utc_stamp(), "confidence": x.confidence, "status": x.status,
+             "last_updated_at": x.ingested_at or x.ticker_published_at, "confidence": x.confidence, "status": x.status,
              "ticker_status": x.ticker_status, "workflow_status": x.workflow_status,
-             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "بيان رسمي · مراجع المصدر",
+             "label": "رصد أولي · قيد التحقق" if x.ticker_status == "preliminary" else "بيان رسمي · صدور المصدر",
              "has_coordinates": valid_event_coordinates(x), "ticker_published_at": x.ticker_published_at})
         if len(result) >= 30:
             break
