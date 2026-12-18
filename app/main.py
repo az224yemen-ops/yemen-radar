@@ -1868,7 +1868,7 @@ def research_fact_check(verification_id: int, s: Session = Depends(get_db), u=De
     row.missing_evidence = missing
     row.report = "\\n\\n".join(report_parts)
     row.methodology = "YR-FV v1.1 · GDELT DOC + Google News RSS · discovery-only"
-    row.research_status = "completed"
+    row.research_status = "discovery_complete"
     row.research_log_json = json.dumps({
         "query":query,"channels":["GDELT DOC 2.1","Google News RSS"],
         "discovered":len(sources),"errors":errors,"domains":domains,
