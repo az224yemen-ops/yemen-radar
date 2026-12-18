@@ -59,6 +59,7 @@ class Event(Base):
     status = Column(String(60), default="قيد المراجعة")
     workflow_status = Column(String(40), default="review")
     ticker_status = Column(String(40), default="hidden")
+    ticker_channels = Column(Text, default='["breaking"]')
     ticker_published_at = Column(String(80), default="")
     review_notes = Column(Text, default="")
     reviewed_by = Column(String(120), default="")
@@ -179,6 +180,7 @@ with engine.begin() as conn:
         "ingested_at": "VARCHAR(80) DEFAULT ''",
         "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
         "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+        "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
         "ticker_published_at": "VARCHAR(80) DEFAULT ''",
         "review_notes": "TEXT DEFAULT ''",
         "reviewed_by": "VARCHAR(120) DEFAULT ''",
@@ -231,7 +233,7 @@ def log(s, action, details=""):
 
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
-EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
+EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","published_at","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -332,8 +334,8 @@ def events(q: str = "", s: Session = Depends(get_db)):
 @app.get("/api/ticker/settings")
 def public_ticker_settings(s: Session = Depends(get_db)):
     defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
-                "energy": {"enabled": True, "speed_seconds": 150},
-                "prediction": {"enabled": True, "speed_seconds": 150}}
+                "field": {"enabled": True, "speed_seconds": 150},
+                "political_economic": {"enabled": True, "speed_seconds": 150}}
     for channel, row in defaults.items():
         setting = s.get(TickerSetting, channel)
         if setting:
@@ -347,7 +349,7 @@ def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.put("/api/admin/ticker/settings")
 def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
-    for channel in ("breaking", "energy", "prediction"):
+    for channel in ("breaking", "field", "political_economic"):
         values = d.get(channel)
         if not isinstance(values, dict): continue
         speed = values.get("speed_seconds", 150)
@@ -473,7 +475,7 @@ def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
              "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
              "published_at": x.published_at, "ingested_at": x.ingested_at, "confidence": x.confidence,
              "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
-             "review_notes": x.review_notes, "risk_level": x.risk_level} for x in rows]
+             "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
 
 @app.post("/api/admin/events/{event_id}/review")
 def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -482,22 +484,60 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     decision = str(d.get("decision", "hold")).strip().lower()
     if decision not in ("approve", "reject", "hold", "preliminary"):
         raise HTTPException(400, "قرار المراجعة غير صالح")
-    if decision in ("approve", "preliminary") and not valid_event_coordinates(x):
-        raise HTTPException(400, "لا يمكن نشر الحدث على الشريط العاجل قبل إضافة إحداثيات جغرافية صحيحة.")
+    channels = d.get("channels", ["breaking"])
+    if not isinstance(channels, list) or not channels or any(ch not in ("breaking", "field", "political_economic") for ch in channels):
+        raise HTTPException(400, "يجب اختيار شريط واحد على الأقل من الأشرطة المعتمدة.")
+    channels = list(dict.fromkeys(channels))
+    if decision in ("approve", "preliminary") and "field" in channels and not valid_event_coordinates(x):
+        raise HTTPException(400, "شريط الرصد الميداني يتطلب إحداثيات جغرافية صحيحة؛ احذف هذا الشريط أو أضف الإحداثيات.")
     x.review_notes = str(d.get("notes", "")).strip()[:5000]
     x.reviewed_by = str(u)[:120]
     x.reviewed_at = utc_stamp()
     if decision == "approve":
-        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_published_at = utc_stamp()
+        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
     elif decision == "reject":
-        x.workflow_status = "rejected"; x.ticker_status = "hidden"
+        x.workflow_status = "rejected"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     elif decision == "preliminary":
-        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_published_at = utc_stamp()
+        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
     else:
-        x.workflow_status = "hold"; x.ticker_status = "hidden"
+        x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     s.commit()
     log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
-    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status}
+    return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
+
+@app.get("/api/ticker/channel/{channel}")
+def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
+    if channel not in ("breaking", "field", "political_economic"):
+        raise HTTPException(404, "الشريط غير موجود")
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.id.desc()).limit(500)).all()
+    eligible = []
+    for x in rows:
+        try:
+            channels = json.loads(x.ticker_channels or '["breaking"]')
+        except (TypeError, ValueError):
+            channels = ["breaking"]
+        if channel not in channels or (channel == "field" and not valid_event_coordinates(x)):
+            continue
+        if not is_recent_news(x.published_at, 60):
+            continue
+        eligible.append(x)
+    eligible.sort(key=lambda x: (regional_priority_score(x.title, x.summary),
+        parse_news_datetime(x.published_at) or datetime.min.replace(tzinfo=timezone.utc)), reverse=True)
+    result, seen = [], []
+    for x in eligible:
+        key = normalized_headline(x.title)
+        if not key or any(key == prior or SequenceMatcher(None, key, prior).ratio() >= 0.90 for prior in seen):
+            continue
+        seen.append(key)
+        result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
+            "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
+            "source_name": x.source_name, "source_url": x.source_url, "published_at": x.published_at,
+            "event_at": x.event_at, "ingested_at": x.ingested_at, "last_updated_at": x.ingested_at or x.ticker_published_at,
+            "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
+            "workflow_status": x.workflow_status, "has_coordinates": valid_event_coordinates(x)})
+        if len(result) >= 30:
+            break
+    return result
 
 @app.get("/api/admin/operations")
 def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
