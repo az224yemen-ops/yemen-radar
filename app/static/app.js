@@ -185,7 +185,7 @@ async function loadAssessments(){
  if(!host)return;
  host.innerHTML=rows.map(x=>{
   const expired=!!x.expired||x.status==="منتهي";
-  const urls=(x.source_urls||[]).map(url=>/^https?:\\/\\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"").filter(Boolean).join(" · ");
+  const urls=(x.source_urls||[]).map(url=>/^https?:\/\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"").filter(Boolean).join(" · ");
   return `<article class="card assessment-card">
    <div><b>${esc(x.title)}</b><p>${esc(x.region)} · ${esc(x.level)} · الثقة: ${esc(x.confidence)}</p>
    <p>${esc(x.evidence)}</p><small>تاريخ التقييم: ${esc(x.assessed_at||"غير متاح")} · ينتهي: ${esc(x.expires_at||"غير محدد")}</small>
