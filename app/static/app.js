@@ -125,6 +125,16 @@ function auditActivityCard(row){
   const nested=parseAuditDetails(d.summary);
   if(nested && typeof nested==="object" && nested.summary) d=nested;
  }
+ if(row.action==="استيراد زلازل USGS" && d.summary){
+  return '<article class="audit-activity-card"><header><b>استيراد زلازل USGS</b><span class="tag">سجل تدقيق</span></header>'+
+   '<p class="audit-activity-summary">'+esc(d.summary)+'</p>'+
+   '<div class="audit-activity-grid">'+
+   '<div><small>أضيفت</small><b>'+Number(d.added||0)+'</b></div>'+
+   '<div><small>فُحصت</small><b>'+Number(d.scanned||0)+'</b></div>'+
+   '<div><small>مكررة</small><b>'+Number(d.duplicates||0)+'</b></div>'+
+   '<div><small>محظورة / غير مكتملة</small><b>'+Number(d.blocked||0)+' / '+Number(d.invalid||0)+'</b></div>'+
+   '</div><footer><time>'+esc(row.created_at||"")+'</time></footer></article>';
+ }
  if(row.action!=="استيراد RSS" || !d.summary) return eventCard(row);
  const b=d.duplicate_breakdown||{}, sources=Array.isArray(d.source_diagnostics)?d.source_diagnostics:[];
  const failed=Array.isArray(d.failed_sources)?d.failed_sources.length:0;
