@@ -44,6 +44,20 @@ if DB.startswith("sqlite"):
     Path("data").mkdir(exist_ok=True)
 engine = create_engine(DB, connect_args={"check_same_thread": False} if DB.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+# The QA lab must use a separate PostgreSQL login with SELECT-only grants.
+# It deliberately fails closed when QA_DATABASE_URL is absent or invalid.
+QA_DATABASE_URL = (os.getenv("QA_DATABASE_URL") or "").strip()
+if QA_DATABASE_URL.startswith("postgres://"):
+    QA_DATABASE_URL = QA_DATABASE_URL.replace("postgres://", "postgresql://", 1)
+QA_ENGINE = (
+    create_engine(QA_DATABASE_URL, pool_pre_ping=True)
+    if QA_DATABASE_URL.startswith("postgresql://") else None
+)
+QASessionLocal = (
+    sessionmaker(bind=QA_ENGINE, autoflush=False, autocommit=False)
+    if QA_ENGINE is not None else None
+)
 Base = declarative_base()
 signer = URLSafeSerializer(SECRET, salt="yr-session")
 
@@ -267,6 +281,35 @@ def get_db():
     s = SessionLocal()
     try: yield s
     finally: s.close()
+
+def get_qa_db():
+    if QASessionLocal is None:
+        raise HTTPException(503, "مختبر RSS معطّل: يلزم إعداد QA_DATABASE_URL لاتصال PostgreSQL مستقل بصلاحية قراءة فقط")
+    s = QASessionLocal()
+    try:
+        # Enforce read-only at the transaction level as defense in depth.
+        s.execute(text("SET TRANSACTION READ ONLY"))
+        privileges = s.execute(text("""
+            SELECT
+              has_table_privilege(current_user, 'events', 'SELECT') AS events_select,
+              has_table_privilege(current_user, 'event_sources', 'SELECT') AS event_sources_select,
+              has_table_privilege(current_user, 'source_blocks', 'SELECT') AS source_blocks_select,
+              (has_table_privilege(current_user, 'events', 'INSERT')
+               OR has_table_privilege(current_user, 'events', 'UPDATE')
+               OR has_table_privilege(current_user, 'events', 'DELETE')
+               OR has_table_privilege(current_user, 'event_sources', 'INSERT')
+               OR has_table_privilege(current_user, 'event_sources', 'UPDATE')
+               OR has_table_privilege(current_user, 'event_sources', 'DELETE')
+               OR has_table_privilege(current_user, 'source_blocks', 'INSERT')
+               OR has_table_privilege(current_user, 'source_blocks', 'UPDATE')
+               OR has_table_privilege(current_user, 'source_blocks', 'DELETE')) AS has_write_access
+        """)).mappings().one()
+        required = ("events_select", "event_sources_select", "source_blocks_select")
+        if not all(privileges[key] for key in required) or privileges["has_write_access"]:
+            raise HTTPException(503, "اتصال مختبر RSS غير مقبول: يجب أن يمتلك SELECT فقط على events وevent_sources وsource_blocks")
+        yield s
+    finally:
+        s.close()
 
 def admin(req: Request):
     token = req.cookies.get("yr_session")
@@ -2950,8 +2993,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     return stats
 
 @app.post("/api/qa/rss")
-async def rss_qa_dry_run(feed_url: str, s: Session = Depends(get_db), u=Depends(admin)):
-    """Read-only RSS QA: fetch one approved feed and simulate production admission."""
+async def rss_qa_dry_run(feed_url: str, s: Session = Depends(get_qa_db), u=Depends(admin)):
+    """Read-only RSS QA using a separately authenticated SELECT-only PostgreSQL role."""
     allowed_feeds = {
         "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar": "Google News - Yemen Arabic",
         "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en": "Google News - Yemen English",
@@ -2966,8 +3009,10 @@ async def rss_qa_dry_run(feed_url: str, s: Session = Depends(get_db), u=Depends(
         raise HTTPException(400, "هذا المختبر يقبل روابط المصادر المعتمدة فقط")
     started = time.monotonic()
     try:
+        # No If-None-Match / If-Modified-Since headers are sent or persisted.
+        # This fetch is independent of the production RSS poller's cache state.
         async with httpx.AsyncClient(timeout=20, follow_redirects=True,
-                headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
+                headers={"User-Agent": "YOSIN-Ar-Yemen-Radar-QA/1.0",
                          "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}) as client:
             response = await client.get(feed_url)
             response.raise_for_status()
@@ -3049,7 +3094,8 @@ async def rss_qa_dry_run(feed_url: str, s: Session = Depends(get_db), u=Depends(
             "feed_url": feed_url, "parsed_count": counts["parsed"], "counts": counts,
             "items": report, "feed_parse_warning": type(feed.bozo_exception).__name__ if feed.bozo else None,
             "elapsed_seconds": round(time.monotonic() - started, 2),
-            "notice": "محاكاة قراءة فقط: لم تُنشأ أحداث أو مصادر، ولم تُحفظ بصمات أو سجلات تدقيق."}
+            "database_isolation": "separate_select_only_postgresql_role",
+            "notice": "محاكاة قراءة فقط عبر اتصال PostgreSQL مستقل بصلاحية SELECT فقط ومعاملة READ ONLY: لم تُنشأ أحداث أو مصادر، ولم تُحفظ بصمات أو سجلات تدقيق، ولم تُستخدم ترويسات ETag أو Last-Modified."}
 
 
 @app.post("/api/ingest/usgs")
