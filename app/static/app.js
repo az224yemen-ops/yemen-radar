@@ -105,7 +105,7 @@ async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textC
 
 function eventCard(e){
  let link = "";
- if(e.source_url && /^https?:\\/\\//i.test(e.source_url)){
+ if(e.source_url && /^https?:\/\//i.test(e.source_url)){
   link = `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">قراءة الخبر ↗</a>`;
  }
  return `<article class="card">
@@ -121,7 +121,7 @@ function eventCard(e){
 function auditActivityCard(row){
  let d=parseAuditDetails(row.details);
  // Some older audit rows stored the JSON payload as a JSON-encoded summary.
- if(typeof d.summary==="string" && /^\\s*\\{/.test(d.summary)){
+ if(typeof d.summary==="string" && /^\s*\{/.test(d.summary)){
   const nested=parseAuditDetails(d.summary);
   if(nested && typeof nested==="object" && nested.summary) d=nested;
  }
