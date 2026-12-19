@@ -2644,7 +2644,20 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
              "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": [],
              "rate_limited_sources": [], "source_diagnostics": [],
-             "duplicate_breakdown": {"exact_url": 0, "same_headline": 0, "same_incident": 0}}
+             "duplicate_breakdown": {"exact_url": 0, "same_headline": 0, "same_incident": 0},
+             "diagnostic_samples": {"outside_time_window": [], "missing_date": [],
+                                    "region_filtered": [], "blocked": [],
+                                    "duplicates": [], "added": []}}
+    def add_diagnostic_sample(reason, title, source, published="", url="", related_event=None):
+        samples = stats["diagnostic_samples"].setdefault(reason, [])
+        if len(samples) >= 5:
+            return
+        item = {"title": (title or "بدون عنوان")[:240], "source": (source or "غير معروف")[:120],
+                "published_at": (published or "")[:80], "url": (url or "")[:1000]}
+        if related_event is not None:
+            item["related_event_id"] = related_event.id
+            item["related_event_title"] = (related_event.title or "")[:240]
+        samples.append(item)
     async with httpx.AsyncClient(timeout=20, follow_redirects=True,
             headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
                      "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}) as c:
@@ -2700,25 +2713,30 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     date_basis = "published" if source_published_dt else ("updated_fallback" if source_updated_dt else "unknown")
                     if not url or not title:
                         stats["missing_date_or_link"] += 1
+                        add_diagnostic_sample("missing_date", title, source_name, published, url)
                         continue
                     published_dt = effective_date
                     age_minutes = news_age_minutes(published_dt)
                     if published_dt is None:
                         stats["missing_date"] += 1
+                        add_diagnostic_sample("missing_date", title, source_name, published, url)
                         continue
                     if age_minutes < -5 or age_minutes > 360:
                         stats["outside_time_window"] += 1
+                        add_diagnostic_sample("outside_time_window", title, source_name, published, url)
                         continue
                     is_followup = age_minutes > 60
                     summary = clean_html(a.get("summary", ""))[:5000]
                     if not is_yemen_regionally_relevant(title, summary):
                         stats["region_filtered"] += 1
+                        add_diagnostic_sample("region_filtered", title, source_name, published, url)
                         continue
                     source_info = a.get("source", {}) or {}
                     original_source_name = source_info.get("title") or source_name
                     original_source_url = source_info.get("href") or ""
                     if source_is_blocked(s, original_source_url, original_source_name):
                         stats["blocked"] += 1
+                        add_diagnostic_sample("blocked", title, original_source_name, published, url)
                         continue
                     duplicate, match_kind = find_duplicate_event(s, title, url, summary)
                     if duplicate:
@@ -2727,6 +2745,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
                         stats["duplicates_skipped"] += 1
                         stats["duplicate_breakdown"][match_kind] += 1
+                        add_diagnostic_sample("duplicates", title, original_source_name, published, url, duplicate)
                         continue
                     coords = detect_city(title + " " + summary)
                     s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
@@ -2742,6 +2761,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     stats["added"] += 1
                     if is_followup:
                         stats["followup_added"] += 1
+                    add_diagnostic_sample("added", title, original_source_name, published, url)
             except Exception as e:
                 error_type = type(e).__name__
                 status_code = getattr(getattr(e, "response", None), "status_code", None)
@@ -2752,13 +2772,19 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                 if source_stat not in stats["source_diagnostics"]:
                     stats["source_diagnostics"].append(source_stat)
     s.commit()
-    log(s, "استيراد RSS", "؛ ".join([
+    summary = "؛ ".join([
         f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
         f"مكرر {stats['duplicates_skipped']}", f"متابعة حديثة 1–6 ساعات {stats['followup_added']}",
         f"بلا تاريخ صالح {stats['missing_date']}", f"أقدم من 6 ساعات {stats['outside_time_window']}",
         f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}",
         f"مصادر فاشلة {len(stats['failed_sources'])}"
-    ]))
+    ])
+    # Store bounded samples in the existing audit table; no schema migration is needed.
+    audit_details = {"summary": summary, "diagnostics": stats["diagnostic_samples"],
+                     "duplicate_breakdown": stats["duplicate_breakdown"],
+                     "source_diagnostics": stats["source_diagnostics"],
+                     "failed_sources": stats["failed_sources"]}
+    log(s, "استيراد RSS", json.dumps(audit_details, ensure_ascii=False, default=str))
     return stats
 
 @app.post("/api/ingest/usgs")
