@@ -149,7 +149,7 @@ function renderAuditLab(rows){
   const title=item.title||item.event_title||"مادة دون عنوان";
   const source=item.source||item.source_name||"مصدر غير محدد";
   const related=item.related_event_title?'<p class="audit-related"><b>الحدث المرتبط:</b> '+esc(item.related_event_title)+' · #'+esc(item.related_event_id||"")+'</p>':"";
-  const url=item.url&&/^https?:\\/\\//i.test(item.url)?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الأصلية ↗</a>':"";
+  const url=item.url&&(item.url.startsWith("https://")||item.url.startsWith("http://"))?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الأصلية ↗</a>':"";
   return '<article class="audit-sample"><b>'+esc(title)+'</b><small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+related+'<div>'+url+'</div></article>';
  }).join("")}</section>`).join(""):'<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
 }
