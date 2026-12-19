@@ -2922,10 +2922,33 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     params = {"format": "geojson", "starttime": start_time, "endtime": end_time,
               "minlatitude": 12, "maxlatitude": 32, "minlongitude": 34, "maxlongitude": 60,
               "minmagnitude": 2.5, "orderby": "time", "limit": 200}
+    count_params = {k: v for k, v in params.items() if k not in ("format", "orderby", "limit")}
+    provider_count = None
+    count_check_status = "not_checked"
+    count_check_error = ""
     try:
-        async with httpx.AsyncClient(timeout=30) as c:
-            r = await c.get("https://earthquake.usgs.gov/fdsnws/event/1/query", params=params)
-            r.raise_for_status(); data = r.json()
+        async with httpx.AsyncClient(timeout=30) as client:
+            # USGS provides a dedicated count endpoint; keep it independent from GeoJSON metadata.
+            try:
+                count_response = await client.get(
+                    "https://earthquake.usgs.gov/fdsnws/event/1/count", params=count_params
+                )
+                count_response.raise_for_status()
+                count_text = count_response.text.strip()
+                if count_text.isdigit():
+                    provider_count = int(count_text)
+                    count_check_status = "success"
+                else:
+                    count_check_status = "invalid_response"
+                    count_check_error = "استجابة count ليست رقماً صحيحاً"
+            except Exception as count_error:
+                count_check_status = "failed"
+                count_check_error = f"{type(count_error).__name__}: {str(count_error)[:180]}"
+                print("USGS COUNT ERROR:", repr(count_error))
+
+            r = await client.get("https://earthquake.usgs.gov/fdsnws/event/1/query", params=params)
+            r.raise_for_status()
+            data = r.json()
     except Exception as e:
         print("USGS ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة USGS")
     added = 0
@@ -2969,16 +2992,25 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                 "location": props.get("place") or "موقع غير محدد", "magnitude": props.get("mag")})
     s.commit()
     provider_meta = data.get("metadata") or {}
-    provider_count = provider_meta.get("count")
+    geojson_metadata_count = provider_meta.get("count")
     provider_generated = provider_meta.get("generated")
     query_window = {"starttime": start_time, "endtime": end_time,
                     "minlatitude": params["minlatitude"], "maxlatitude": params["maxlatitude"],
                     "minlongitude": params["minlongitude"], "maxlongitude": params["maxlongitude"],
                     "minmagnitude": params["minmagnitude"], "limit": params["limit"]}
-    result_state = "provider_returned_zero" if len(scanned) == 0 else "records_received"
+    if provider_count == 0 and len(scanned) == 0:
+        result_state = "provider_returned_zero"
+    elif provider_count is not None and provider_count > 0 and len(scanned) == 0:
+        result_state = "count_positive_geojson_empty"
+    elif len(scanned) > 0:
+        result_state = "records_received"
+    else:
+        result_state = "geojson_empty_count_unavailable"
     audit_details = {
         "summary": f"أضيف {added}؛ فُحص {len(scanned)}؛ مكرر {duplicates}؛ محظور {blocked}؛ بيانات غير مكتملة {invalid}",
         "result_state": result_state, "provider_count": provider_count,
+        "count_check_status": count_check_status, "count_check_error": count_check_error,
+        "geojson_metadata_count": geojson_metadata_count,
         "provider_generated": provider_generated, "query_window": query_window,
         "scanned": len(scanned), "added": added, "duplicates": duplicates,
         "blocked": blocked, "invalid": invalid, "diagnostics": samples,
@@ -2986,8 +3018,10 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     log(s, "استيراد زلازل USGS", json.dumps(audit_details, ensure_ascii=False, default=str))
     return {"added": added, "scanned": len(scanned), "duplicates": duplicates,
             "blocked": blocked, "invalid": invalid, "result_state": result_state,
-            "provider_count": provider_count, "provider_generated": provider_generated,
-            "query_window": query_window}
+            "provider_count": provider_count, "count_check_status": count_check_status,
+            "count_check_error": count_check_error,
+            "geojson_metadata_count": geojson_metadata_count,
+            "provider_generated": provider_generated, "query_window": query_window}
 
 @app.post("/api/cron/ingest")
 async def cron_ingest(key: str = Header(default="", alias="X-Cron-Key")):
