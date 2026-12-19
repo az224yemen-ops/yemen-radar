@@ -2701,14 +2701,40 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
     if now - GDELT_LAST_REQUEST < 60:
         raise HTTPException(429, "يرجى الانتظار دقيقة قبل إعادة المحاولة")
     GDELT_LAST_REQUEST = now
+    request_started = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=25) as c:
             r = await c.get("https://api.gdeltproject.org/api/v2/doc/doc",
                             params={"query": "Yemen OR Red Sea OR Gulf of Aden OR Houthi",
                                     "mode": "ArtList", "format": "json", "maxrecords": 50, "sort": "DateDesc"})
-            r.raise_for_status(); data = r.json()
+            r.raise_for_status()
+            data = r.json()
+            if not isinstance(data, dict) or not isinstance(data.get("articles", []), list):
+                raise ValueError("GDELT returned an unexpected JSON structure")
     except Exception as e:
-        print("GDELT ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة GDELT")
+        upstream_status = getattr(getattr(e, "response", None), "status_code", None)
+        error_type = type(e).__name__
+        elapsed = round(time.monotonic() - request_started, 2)
+        failure = {
+            "summary": "فشل الاتصال أو قراءة استجابة GDELT",
+            "error_type": error_type,
+            "upstream_status": upstream_status,
+            "elapsed_seconds": elapsed,
+            "attempted_at": utc_stamp(),
+        }
+        try:
+            log(s, "استيراد GDELT", json.dumps(failure, ensure_ascii=False))
+        except Exception as audit_error:
+            s.rollback()
+            print("GDELT AUDIT ERROR:", repr(audit_error))
+        print("GDELT ERROR:", repr(e))
+        if upstream_status == 429:
+            raise HTTPException(502, "رفضت خدمة GDELT الطلب مؤقتاً (HTTP 429). انتظر قبل إعادة المحاولة.")
+        if upstream_status:
+            raise HTTPException(502, f"خدمة GDELT أعادت استجابة HTTP {upstream_status}")
+        if isinstance(e, httpx.TimeoutException):
+            raise HTTPException(504, "انتهت مهلة الاتصال بخدمة GDELT")
+        raise HTTPException(502, "تعذر الاتصال بخدمة GDELT أو قراءة استجابتها")
     stats = {"scanned": 0, "added": 0, "duplicates_skipped": 0,
              "missing_date_or_link": 0, "outside_time_window": 0,
              "region_filtered": 0, "blocked": 0}
@@ -2747,11 +2773,14 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
                     workflow_status="review", ticker_status="hidden", ticker_published_at=""))
         stats["added"] += 1
     s.commit()
-    log(s, "استيراد GDELT", "؛ ".join([
+    summary = "؛ ".join([
         f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
         f"مكرر {stats['duplicates_skipped']}", f"خارج الوقت {stats['outside_time_window']}",
         f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}"
-    ]))
+    ])
+    stats["summary"] = summary
+    stats["request_elapsed_seconds"] = round(time.monotonic() - request_started, 2)
+    log(s, "استيراد GDELT", json.dumps(stats, ensure_ascii=False, default=str))
     return stats
 
 # Per-process upstream cooldowns prevent repeated Google News 429 responses.
