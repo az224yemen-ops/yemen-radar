@@ -397,6 +397,31 @@ window.removeSource=async id=>{if(confirm("حذف المصدر؟")){await api("/
 $("#alertForm").onsubmit=async e=>{e.preventDefault();await api("/api/alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadAlerts();dashboard();toast("تم إنشاء التنبيه")};
 async function loadAlerts(){let a=await api("/api/alerts");$("#alertList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.title)}</b><p>${esc(x.details)}</p><span class="tag">${esc(x.severity)} · ${x.acknowledged?"مغلق":"مفتوح"}</span></div>${x.acknowledged?"":`<button onclick="ackAlert(${x.id})">تأكيد الاطلاع</button>`}</article>`).join("")}
 window.ackAlert=async id=>{await api(`/api/alerts/${id}/ack`,{method:"POST"});loadAlerts();dashboard()};
+const dryRunButton=$("#runRssDryRun");
+if(dryRunButton){
+ dryRunButton.onclick=async()=>{
+  const feed=$("#rssDryRunFeed").value, host=$("#rssDryRunResult");
+  dryRunButton.disabled=true; host.textContent="جارٍ جلب الخلاصة وفحصها في وضع القراءة فقط…";
+  try{
+   const result=await api("/api/qa/rss?feed_url="+encodeURIComponent(feed),{method:"POST"});
+   const counts=result.counts||{};
+   const metric=(label,value)=>'<div><small>'+label+'</small><b>'+Number(value||0).toLocaleString("ar")+'</b></div>';
+   const cards=(result.items||[]).map(item=>{
+    const issues=(item.quality_issues||[]).map(x=>'<li>'+esc(x)+'</li>').join("");
+    const matched=item.matched_event_title?'<p>الحدث المطابق: '+esc(item.matched_event_title)+' · #'+esc(item.matched_event_id)+'</p>':"";
+    const url=item.url&&/^https?:\/\//i.test(item.url)?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة ↗</a>':"";
+    return '<article class="dry-run-item"><b>'+esc(item.title)+'</b><span class="tag">'+esc(item.decision)+'</span>'+
+     '<small>نتيجة منع التكرار: '+esc(item.dedup_status)+'</small>'+matched+
+     (issues?'<ul>'+issues+'</ul>':"")+'<div>'+url+'</div></article>';
+   }).join("");
+   host.innerHTML='<p><b>محاكاة قراءة فقط</b> · '+esc(result.source)+' · '+esc(result.elapsed_seconds)+' ثانية</p>'+
+    '<div class="dry-run-metrics">'+metric("مواد محللة",counts.parsed)+metric("مؤهلة للحفظ",counts.would_be_saved)+metric("مكررة",counts.duplicates)+metric("مرفوضة للجودة",counts.quality_rejected)+metric("خارج النافذة",counts.outside_time_window)+metric("خارج النطاق",counts.region_filtered)+metric("مصادر محظورة",counts.blocked)+'</div>'+
+    (result.feed_parse_warning?'<p>تحذير تحليل الخلاصة: '+esc(result.feed_parse_warning)+'</p>':"")+
+    '<div class="dry-run-list">'+cards+'</div><p class="dry-run-notice">'+esc(result.notice)+'</p>';
+  }catch(err){host.textContent="تعذر تنفيذ المحاكاة: "+(err.message||"خطأ غير معروف");}
+  finally{dryRunButton.disabled=false;}
+ };
+}
 $("#ingest").onclick=async()=>{try{let d=await api("/api/ingest/gdelt",{method:"POST"});toast("تم استيراد "+d.added+" مادة");dashboard()}catch(e){toast(e.message)}};
 $("#ingestRss").onclick=async()=>{
  try{
