@@ -108,8 +108,17 @@ function renderPipeline(data){
  $("#pipelineSources").innerHTML=Object.entries(labels).map(([key,label])=>{
   const row=sources[key]||{};
   let detail=row.details||"لم تسجل محاولة بعد";
-  try{const parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
-  return '<article class="card"><div><b>'+esc(label)+'</b><p>'+esc(String(detail).slice(0,500))+'</p><small>آخر محاولة: '+esc(row.last_attempt_at||"لا يوجد سجل")+'</small></div><span class="tag">'+esc(row.status==="attempt_recorded"?"سُجلت محاولة":"لم تسجل")+'</span></article>';
+  let parsed=null;
+  try{parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
+  let extra="";
+  if(key==="USGS"&&parsed){
+   const state=parsed.result_state==="provider_returned_zero"?"استجابة USGS أعادت صفراً":parsed.result_state==="records_received"?"استقبلنا سجلات من USGS":"لا تتوفر حالة تشخيصية";
+   const window=parsed.query_window||{};
+   extra='<small>نتائج المزوّد: '+esc(parsed.provider_count==null?"غير متاحة":parsed.provider_count)+' · حالة الاستجابة: '+esc(state)+'</small>'+
+    (window.starttime&&window.endtime?'<small>الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)+'</small>':"")+
+    (window.minmagnitude!=null?'<small>الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")+'</small>':"");
+  }
+  return '<article class="card"><div><b>'+esc(label)+'</b><p>'+esc(String(detail).slice(0,500))+'</p>'+extra+'<small>آخر محاولة: '+esc(row.last_attempt_at||"لا يوجد سجل")+'</small></div><span class="tag">'+esc(row.status==="attempt_recorded"?"سُجلت محاولة":"لم تسجل")+'</span></article>';
  }).join("");
  const storage=data.storage||{};
  const metrics=[["الأحداث المحفوظة",storage.events_total],["أحداث بإحداثيات",storage.geolocated_events],["قائمة المراجعة",storage.review_queue],["مواد منشورة بالشريط",storage.ticker_published]];
