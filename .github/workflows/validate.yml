@@ -3,7 +3,7 @@ name: Validate Yemen Radar
 on:
   push:
     branches:
-      - feature/yr-command-center-foundation
+      - "feature/**"
   pull_request:
     branches:
       - main

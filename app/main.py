@@ -2687,6 +2687,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 status="قيد المراجعة", workflow_status="review",
                                 ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
                     stats["added"] += 1
+                    if is_followup:
+                        stats["followup_added"] += 1
             except Exception as e:
                 error_type = type(e).__name__
                 status_code = getattr(getattr(e, "response", None), "status_code", None)
