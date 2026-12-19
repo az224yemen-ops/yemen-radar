@@ -112,17 +112,21 @@ function renderPipeline(data){
   try{parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
   let extra="";
   if(key==="USGS"&&parsed){
-   const stateLabels={provider_returned_zero:"أكد USGS عدم وجود نتائج",count_positive_geojson_empty:"العدد موجب لكن GeoJSON فارغ",records_received:"استقبلنا سجلات من USGS",geojson_empty_count_unavailable:"GeoJSON فارغ وعدد المزوّد غير متاح"};
+   const stateLabels={provider_returned_zero:"لا نتائج ضمن شروط الاستعلام الإقليمي",count_positive_geojson_empty:"العدد موجب لكن GeoJSON فارغ",records_received:"استقبلنا سجلات من USGS",geojson_empty_count_unavailable:"GeoJSON فارغ وعدد المزوّد غير متاح"};
    const state=stateLabels[parsed.result_state]||"لا تتوفر حالة تشخيصية";
    const window=parsed.query_window||{};
    const countStatus=parsed.count_check_status==="success"?"نجح فحص Count API":parsed.count_check_status==="failed"?"فشل فحص Count API":parsed.count_check_status==="invalid_response"?"استجابة Count API غير صالحة":"لم يُفحص Count API";
-   extra='<small>عدد USGS المستقل: '+esc(parsed.provider_count==null?"غير متاح":parsed.provider_count)+' · '+esc(countStatus)+'</small>'+
-    (parsed.count_check_error?'<small>تفاصيل فحص العدد: '+esc(parsed.count_check_error)+'</small>':"")+
-    '<small>عدد metadata داخل GeoJSON: '+esc(parsed.geojson_metadata_count==null?"غير متاح":parsed.geojson_metadata_count)+'</small>'+
-    (parsed.diagnostic_counts?'<small>فحص دون استيراد — نفس النطاق: M2.0 '+esc(parsed.diagnostic_counts.same_area_mag_2_0??"غير متاح")+' · M1.5 '+esc(parsed.diagnostic_counts.same_area_mag_1_5??"غير متاح")+' · M1.0 '+esc(parsed.diagnostic_counts.same_area_mag_1_0??"غير متاح")+'</small><small>النطاق الإقليمي الأوسع عند M2.5: '+esc(parsed.diagnostic_counts.wider_area_mag_2_5??"غير متاح")+'</small>':"")+
-    '<small>حالة الاستجابة: '+esc(state)+' · السجلات المستلمة: '+esc(parsed.scanned??"—")+'</small>'+
-    (window.starttime&&window.endtime?'<small>الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)+'</small>':"")+
-    (window.minmagnitude!=null?'<small>الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")+'</small>':"");
+   const line=(s)=>'<small style="display:block;margin-top:4px;line-height:1.6">'+s+'</small>';
+   extra=line('عدد USGS المستقل: '+esc(parsed.provider_count==null?"غير متاح":parsed.provider_count)+' · '+esc(countStatus))+
+    (parsed.count_check_error?line('تفاصيل فحص العدد: '+esc(parsed.count_check_error)):"")+
+    line('عدد metadata داخل GeoJSON: '+esc(parsed.geojson_metadata_count==null?"غير متاح":parsed.geojson_metadata_count))+
+    (parsed.diagnostic_counts?line('فحص دون استيراد — نفس النطاق: M2.0 '+esc(parsed.diagnostic_counts.same_area_mag_2_0??"غير متاح")+' · M1.5 '+esc(parsed.diagnostic_counts.same_area_mag_1_5??"غير متاح")+' · M1.0 '+esc(parsed.diagnostic_counts.same_area_mag_1_0??"غير متاح"))+
+     line('النطاق الإقليمي الأوسع عند M2.5: '+esc(parsed.diagnostic_counts.wider_area_mag_2_5??"غير متاح"))+
+     line('النطاق العالمي عند M2.5 — فحص فقط: '+esc(parsed.diagnostic_counts.global_area_mag_2_5??"لم يُنفذ")):"")+
+    line('حالة الاستجابة: '+esc(state)+' · السجلات المستلمة: '+esc(parsed.scanned??"—"))+
+    (window.starttime&&window.endtime?line('الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)):"")+
+    (window.minmagnitude!=null?line('الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")):"");
+
   }
   return '<article class="card"><div><b>'+esc(label)+'</b><p>'+esc(String(detail).slice(0,500))+'</p>'+extra+'<small>آخر محاولة: '+esc(row.last_attempt_at||"لا يوجد سجل")+'</small></div><span class="tag">'+esc(row.status==="attempt_recorded"?"سُجلت محاولة":"لم تسجل")+'</span></article>';
  }).join("");
