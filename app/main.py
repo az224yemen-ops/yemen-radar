@@ -2946,6 +2946,28 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                 count_check_error = f"{type(count_error).__name__}: {str(count_error)[:180]}"
                 print("USGS COUNT ERROR:", repr(count_error))
 
+            # Non-importing comparison counts: test lower thresholds and a wider regional box.
+            diagnostic_counts = {}
+            comparisons = {
+                "same_area_mag_2_0": {**count_params, "minmagnitude": 2.0},
+                "same_area_mag_1_5": {**count_params, "minmagnitude": 1.5},
+                "same_area_mag_1_0": {**count_params, "minmagnitude": 1.0},
+                "wider_area_mag_2_5": {**count_params, "minlatitude": 5, "maxlatitude": 35,
+                                      "minlongitude": 30, "maxlongitude": 65},
+            }
+            for label, comparison_params in comparisons.items():
+                try:
+                    comparison_response = await client.get(
+                        "https://earthquake.usgs.gov/fdsnws/event/1/count",
+                        params=comparison_params
+                    )
+                    comparison_response.raise_for_status()
+                    comparison_text = comparison_response.text.strip()
+                    diagnostic_counts[label] = int(comparison_text) if comparison_text.isdigit() else None
+                except Exception as comparison_error:
+                    diagnostic_counts[label] = None
+                    print("USGS COMPARISON COUNT ERROR:", label, repr(comparison_error))
+
             r = await client.get("https://earthquake.usgs.gov/fdsnws/event/1/query", params=params)
             r.raise_for_status()
             data = r.json()
@@ -3010,6 +3032,7 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
         "summary": f"أضيف {added}؛ فُحص {len(scanned)}؛ مكرر {duplicates}؛ محظور {blocked}؛ بيانات غير مكتملة {invalid}",
         "result_state": result_state, "provider_count": provider_count,
         "count_check_status": count_check_status, "count_check_error": count_check_error,
+        "diagnostic_counts": diagnostic_counts,
         "geojson_metadata_count": geojson_metadata_count,
         "provider_generated": provider_generated, "query_window": query_window,
         "scanned": len(scanned), "added": added, "duplicates": duplicates,
@@ -3019,7 +3042,7 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     return {"added": added, "scanned": len(scanned), "duplicates": duplicates,
             "blocked": blocked, "invalid": invalid, "result_state": result_state,
             "provider_count": provider_count, "count_check_status": count_check_status,
-            "count_check_error": count_check_error,
+            "count_check_error": count_check_error, "diagnostic_counts": diagnostic_counts,
             "geojson_metadata_count": geojson_metadata_count,
             "provider_generated": provider_generated, "query_window": query_window}
 
