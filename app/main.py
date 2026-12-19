@@ -2583,12 +2583,12 @@ def find_duplicate_event(s, title, url, summary=""):
         common = incoming & existing
         title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
         score = news_duplicate_score(title, summary, row)
+        existing_locations = incident_locations(existing_text)
+        if locations_conflict(incoming_locations, existing_locations):
+            continue
         if title_ratio >= 0.90 and len(common) >= 3:
             return row, "same_headline"
         if len(common) < 4 or len(incoming) < 4 or len(existing) < 4:
-            continue
-        existing_locations = incident_locations(existing_text)
-        if locations_conflict(incoming_locations, existing_locations):
             continue
         specific_common = incoming_specific & incident_specific_tokens(existing_text)
         if len(specific_common) < 2:
