@@ -1257,7 +1257,7 @@ async function loadEonet(){
 }
 async function loadAssessments(){
   try {
-    const d = await api('/api/assessments');
+    const d = await api('/api/public/assessments');
     S.assessments = Array.isArray(d) ? d : [];
     renderAssessments();
   } catch (e) {
