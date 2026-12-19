@@ -631,13 +631,43 @@ def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.get("/api/ingest/status")
 def ingest_status(s: Session = Depends(get_db)):
+    # Audit timestamps represent recorded attempts, not proof that an upstream
+    # provider is currently online. Keep the legacy last_success key for clients.
     names = {"RSS": "استيراد RSS", "GDELT": "استيراد GDELT", "USGS": "استيراد زلازل USGS"}
     result = {}
     for key, action in names.items():
         row = s.scalars(select(Audit).where(Audit.action == action).order_by(Audit.id.desc()).limit(1)).first()
-        result[key] = {"last_success": row.created_at.replace(tzinfo=timezone.utc).isoformat() if row and row.created_at else None,
-                       "details": row.details if row else "", "status": "متصل سابقاً" if row else "لم يسجل نجاح بعد"}
-    return {"interval_seconds": 120, "sources": result, "server_time": utc_stamp()}
+        attempted_at = row.created_at.replace(tzinfo=timezone.utc).isoformat() if row and row.created_at else None
+        result[key] = {
+            "last_attempt_at": attempted_at,
+            "last_success": attempted_at,
+            "action": action,
+            "details": row.details if row else "",
+            "status": "attempt_recorded" if row else "not_recorded",
+        }
+
+    events_total = s.scalar(select(func.count(Event.id))) or 0
+    geolocated = s.scalar(select(func.count(Event.id)).where(
+        Event.latitude.is_not(None), Event.latitude != "",
+        Event.longitude.is_not(None), Event.longitude != ""
+    )) or 0
+    review_queue = s.scalar(select(func.count(Event.id)).where(Event.workflow_status == "review")) or 0
+    published = s.scalar(select(func.count(Event.id)).where(Event.ticker_status == "published")) or 0
+    last_ingested = s.scalar(select(func.max(Event.ingested_at)))
+    storage = {
+        "events_total": events_total,
+        "geolocated_events": geolocated,
+        "review_queue": review_queue,
+        "ticker_published": published,
+        "last_event_ingested_at": last_ingested,
+    }
+    return {
+        "interval_seconds": 120,
+        "sources": result,
+        "storage": storage,
+        "pipeline_note": "يعرض السجل آخر محاولات الاستيعاب ومؤشرات قاعدة البيانات؛ لا يعني تسجيل المحاولة أن المصدر متصل الآن.",
+        "server_time": utc_stamp(),
+    }
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
