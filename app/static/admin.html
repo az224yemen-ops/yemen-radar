@@ -341,6 +341,21 @@
           فحص الخدمة: <a href="/health" target="_blank" rel="noopener">/health</a> |
           المنصة العامة: <a href="/" target="_blank" rel="noopener">/</a>
         </div>
+        <section class="audit-lab panel" aria-labelledby="auditLabTitle">
+          <div class="section-heading"><div><small class="eyebrow">INGESTION QUALITY CONTROL</small><h2 id="auditLabTitle">مختبر جودة الرصد</h2><p>عينات الاستبعاد والتكرار ونتائج فحص المصادر — للقراءة والمراجعة فقط.</p></div><button type="button" class="muted" id="refreshAuditLab">تحديث السجل</button></div>
+          <div id="auditLabSummary" class="audit-summary"><span>جارٍ تحميل بيانات التدقيق…</span></div>
+          <div class="audit-filters" id="auditFilters">
+            <button type="button" class="sel" data-audit-filter="all">الكل</button>
+            <button type="button" data-audit-filter="duplicates">المكررات</button>
+            <button type="button" data-audit-filter="region_filtered">خارج النطاق</button>
+            <button type="button" data-audit-filter="outside_time_window">الأقدم من 6 ساعات</button>
+            <button type="button" data-audit-filter="missing_date">بلا تاريخ</button>
+            <button type="button" data-audit-filter="blocked">المحظورة</button>
+            <button type="button" data-audit-filter="added">المضافة</button>
+          </div>
+          <div id="auditLabDetails" class="audit-lab-details"></div>
+        </section>
+        <div class="section-heading"><h2>سجل نشاط النظام</h2><span class="tag">الأحدث أولاً</span></div>
         <div id="auditList" class="cards"></div>
       </section>
 
