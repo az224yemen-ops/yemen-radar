@@ -112,9 +112,14 @@ function renderPipeline(data){
   try{parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
   let extra="";
   if(key==="USGS"&&parsed){
-   const state=parsed.result_state==="provider_returned_zero"?"استجابة USGS أعادت صفراً":parsed.result_state==="records_received"?"استقبلنا سجلات من USGS":"لا تتوفر حالة تشخيصية";
+   const stateLabels={provider_returned_zero:"أكد USGS عدم وجود نتائج",count_positive_geojson_empty:"العدد موجب لكن GeoJSON فارغ",records_received:"استقبلنا سجلات من USGS",geojson_empty_count_unavailable:"GeoJSON فارغ وعدد المزوّد غير متاح"};
+   const state=stateLabels[parsed.result_state]||"لا تتوفر حالة تشخيصية";
    const window=parsed.query_window||{};
-   extra='<small>نتائج المزوّد: '+esc(parsed.provider_count==null?"غير متاحة":parsed.provider_count)+' · حالة الاستجابة: '+esc(state)+'</small>'+
+   const countStatus=parsed.count_check_status==="success"?"نجح فحص Count API":parsed.count_check_status==="failed"?"فشل فحص Count API":parsed.count_check_status==="invalid_response"?"استجابة Count API غير صالحة":"لم يُفحص Count API";
+   extra='<small>عدد USGS المستقل: '+esc(parsed.provider_count==null?"غير متاح":parsed.provider_count)+' · '+esc(countStatus)+'</small>'+
+    (parsed.count_check_error?'<small>تفاصيل فحص العدد: '+esc(parsed.count_check_error)+'</small>':"")+
+    '<small>عدد metadata داخل GeoJSON: '+esc(parsed.geojson_metadata_count==null?"غير متاح":parsed.geojson_metadata_count)+'</small>'+
+    '<small>حالة الاستجابة: '+esc(state)+' · السجلات المستلمة: '+esc(parsed.scanned??"—")+'</small>'+
     (window.starttime&&window.endtime?'<small>الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)+'</small>':"")+
     (window.minmagnitude!=null?'<small>الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")+'</small>':"");
   }
