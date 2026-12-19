@@ -291,6 +291,8 @@ def get_qa_db():
         s.execute(text("SET TRANSACTION READ ONLY"))
         privileges = s.execute(text("""
             SELECT
+              r.rolsuper AS is_superuser,
+              r.rolbypassrls AS bypasses_rls,
               has_table_privilege(current_user, 'events', 'SELECT') AS events_select,
               has_table_privilege(current_user, 'event_sources', 'SELECT') AS event_sources_select,
               has_table_privilege(current_user, 'source_blocks', 'SELECT') AS source_blocks_select,
@@ -303,10 +305,14 @@ def get_qa_db():
                OR has_table_privilege(current_user, 'source_blocks', 'INSERT')
                OR has_table_privilege(current_user, 'source_blocks', 'UPDATE')
                OR has_table_privilege(current_user, 'source_blocks', 'DELETE')) AS has_write_access
+            FROM pg_roles r WHERE r.rolname = current_user
         """)).mappings().one()
         required = ("events_select", "event_sources_select", "source_blocks_select")
-        if not all(privileges[key] for key in required) or privileges["has_write_access"]:
-            raise HTTPException(503, "اتصال مختبر RSS غير مقبول: يجب أن يمتلك SELECT فقط على events وevent_sources وsource_blocks")
+        if (not all(privileges[key] for key in required)
+                or privileges["has_write_access"]
+                or privileges["is_superuser"]
+                or privileges["bypasses_rls"]):
+            raise HTTPException(503, "اتصال مختبر RSS غير مقبول: يلزم مستخدم غير إداري بصلاحية SELECT فقط على الجداول المطلوبة")
         yield s
     finally:
         s.close()
