@@ -120,50 +120,58 @@ function eventCard(e){
 }
 
 let auditLabFilter = "all";
+let auditLabRows = [];
 function parseAuditDetails(raw){
  try{return typeof raw==="string"?JSON.parse(raw):raw||{}}catch{return {raw:String(raw||"")}}
 }
 function auditLabSamples(row){
- const d=parseAuditDetails(row.details), x=d.diagnostics||{};
+ const d=parseAuditDetails(row.details), x=parseAuditDetails(d.diagnostics);
  const groups=[
-  ["duplicates","المكررات",x.duplicates||[]],
-  ["region_filtered","خارج النطاق الجغرافي",x.region_filtered||[]],
-  ["outside_time_window","أقدم من 6 ساعات",x.outside_time_window||[]],
-  ["missing_date","بلا تاريخ صالح",x.missing_date||[]],
-  ["blocked","مصادر محظورة",x.blocked||[]],
-  ["added","مواد أضيفت",x.added||[]]
+  ["duplicates","المكررات",Array.isArray(x.duplicates)?x.duplicates:[]],
+  ["region_filtered","خارج النطاق الجغرافي",Array.isArray(x.region_filtered)?x.region_filtered:[]],
+  ["outside_time_window","أقدم من 6 ساعات",Array.isArray(x.outside_time_window)?x.outside_time_window:[]],
+  ["missing_date","بلا تاريخ صالح",Array.isArray(x.missing_date)?x.missing_date:[]],
+  ["blocked","مصادر محظورة",Array.isArray(x.blocked)?x.blocked:[]],
+  ["added","مواد أضيفت",Array.isArray(x.added)?x.added:[]]
  ];
- return {d,groups};
+ return {d,x,groups};
 }
 function renderAuditLab(rows){
  const imports=rows.filter(x=>x.action==="استيراد RSS");
  const latest=imports[0];
  const summary=$("#auditLabSummary"), details=$("#auditLabDetails");
  if(!latest){summary.innerHTML="<span>لا توجد عمليات استيراد RSS مسجلة بعد.</span>";details.innerHTML="";return;}
- const {d,groups}=auditLabSamples(latest), breakdown=d.duplicate_breakdown||{};
+ const {d,x,groups}=auditLabSamples(latest), breakdown=d.duplicate_breakdown||{};
+ const duplicateTotal=Number(breakdown.exact_url||0)+Number(breakdown.same_headline||0)+Number(breakdown.same_incident||0);
  summary.innerHTML=`<div><b>${esc(d.summary||"لا يوجد ملخص")}</b><small>سجل العملية #${esc(latest.id)} · ${esc(latest.created_at||"")}</small></div>
- <div class="audit-metrics"><span>مكرر <b>${Number(breakdown.exact_url||0)+Number(breakdown.same_headline||0)+Number(breakdown.same_incident||0)}</b></span><span>خارج النطاق <b>${(d.diagnostics?.region_filtered||[]).length}</b></span><span>عينات معروضة <b>${groups.reduce((n,g)=>n+g[2].length,0)}</b></span></div>`;
+ <div class="audit-metrics"><span>مكرر <b>${duplicateTotal}</b></span><span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span><span>عينات معروضة <b>${groups.reduce((n,g)=>n+g[2].length,0)}</b></span></div>`;
  const chosen=groups.filter(g=>auditLabFilter==="all"||g[0]===auditLabFilter);
  const nonempty=chosen.filter(g=>g[2].length);
- details.innerHTML=nonempty.length?nonempty.map(([key,label,items])=>`<section class="audit-sample-group"><h3>${esc(label)} <span class="tag">${items.length} عينة</span></h3>${items.map(item=>{
+ let html=nonempty.map(([key,label,items])=>`<section class="audit-sample-group"><h3>${esc(label)} <span class="tag">${items.length} عينة محفوظة</span></h3>${items.map(item=>{
   const title=item.title||item.event_title||"مادة دون عنوان";
   const source=item.source||item.source_name||"مصدر غير محدد";
   const related=item.related_event_title?'<p class="audit-related"><b>الحدث المرتبط:</b> '+esc(item.related_event_title)+' · #'+esc(item.related_event_id||"")+'</p>':"";
   const url=item.url&&(item.url.startsWith("https://")||item.url.startsWith("http://"))?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الأصلية ↗</a>':"";
   return '<article class="audit-sample"><b>'+esc(title)+'</b><small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+related+'<div>'+url+'</div></article>';
- }).join("")}</section>`).join(""):'<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
+ }).join("")}</section>`).join("");
+ if(auditLabFilter==="duplicates"&&!nonempty.length&&duplicateTotal){
+  html='<section class="audit-sample-group"><h3>تفصيل المطابقات</h3><article class="audit-sample"><b>إجمالي المواد المكررة: '+duplicateTotal+'</b><p>تطابق الرابط: '+Number(breakdown.exact_url||0)+' · تطابق العنوان: '+Number(breakdown.same_headline||0)+' · تشابه الواقعة: '+Number(breakdown.same_incident||0)+'</p><small>لم تُحفظ عينات العناوين لهذه العملية؛ الأرقام مأخوذة من سجل الاستيراد.</small></article></section>';
+ }
+ details.innerHTML=html||'<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
 }
 async function loadAuditLab(){
  const rows=await api("/api/audit");
- renderAuditLab(rows);
- $("#auditList").innerHTML=rows.map(eventCard).join("");
+ auditLabRows=Array.isArray(rows)?rows:[];
+ renderAuditLab(auditLabRows);
+ $("#auditList").innerHTML=auditLabRows.map(eventCard).join("");
 }
 $("#refreshAuditLab")?.addEventListener("click",()=>loadAuditLab().catch(e=>toast(e.message)));
 $("#auditFilters")?.addEventListener("click",e=>{
  const b=e.target.closest("[data-audit-filter]");if(!b)return;
  auditLabFilter=b.dataset.auditFilter;
  $("#auditFilters button").forEach(x=>x.classList.toggle("sel",x===b));
- loadAuditLab().catch(err=>toast(err.message));
+ if(auditLabRows.length) renderAuditLab(auditLabRows);
+ else loadAuditLab().catch(err=>toast(err.message));
 });
 const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
