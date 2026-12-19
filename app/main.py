@@ -2546,32 +2546,48 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
             r.raise_for_status(); data = r.json()
     except Exception as e:
         print("GDELT ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة GDELT")
-    n = 0; duplicates = 0
+    stats = {"scanned": 0, "added": 0, "duplicates_skipped": 0,
+             "missing_date_or_link": 0, "outside_time_window": 0,
+             "region_filtered": 0, "blocked": 0}
     for a in data.get("articles", []):
-        url = a.get("url", ""); title = clean_html(a.get("title", "")).strip()
+        stats["scanned"] += 1
+        url = a.get("url", "")
+        title = clean_html(a.get("title", "")).strip()
         published = a.get("seendate", "")
-        if not url or not title or not is_recent_news(published, 60): continue
-        if not is_yemen_regionally_relevant(title): continue
-        source_name = a.get("domain","GDELT")
-        if source_is_blocked(s, url, source_name, a.get("domain","")): continue
+        if not url or not title:
+            stats["missing_date_or_link"] += 1
+            continue
+        if not is_recent_news(published, 60):
+            stats["outside_time_window"] += 1
+            continue
+        if not is_yemen_regionally_relevant(title):
+            stats["region_filtered"] += 1
+            continue
+        source_name = a.get("domain", "GDELT")
+        if source_is_blocked(s, url, source_name, a.get("domain", "")):
+            stats["blocked"] += 1
+            continue
         duplicate = find_duplicate_event(s, title, url, "")
         if duplicate:
             record_additional_source(s, duplicate, source_name, url, "", "GDELT", published)
-            duplicates += 1
+            stats["duplicates_skipped"] += 1
             continue
         coords = detect_city(title)
-        official = is_official_source(url)
-        s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry",""),
+        s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry", ""),
                     location="موقع مستنتج من عنوان الخبر - يحتاج تأكيد" if coords else "",
                     latitude=str(coords[0]) if coords else "", longitude=str(coords[1]) if coords else "",
                     source_url=url, source_name=source_name,
                     published_at=published, event_at="", ingested_at=utc_stamp(),
-                    confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
-                    status="قيد المراجعة", workflow_status="review",
-                    ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
-        n += 1
-    s.commit(); log(s, "استيراد GDELT", f"أضيف {n}؛ منع تكرار {duplicates}")
-    return {"added": n, "duplicates_skipped": duplicates}
+                    confidence="غير متحقق", status="قيد المراجعة",
+                    workflow_status="review", ticker_status="hidden", ticker_published_at=""))
+        stats["added"] += 1
+    s.commit()
+    log(s, "استيراد GDELT", "؛ ".join([
+        f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
+        f"مكرر {stats['duplicates_skipped']}", f"خارج الوقت {stats['outside_time_window']}",
+        f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}"
+    ]))
+    return stats
 
 # Per-process upstream cooldowns prevent repeated Google News 429 responses.
 RSS_SOURCE_BACKOFF_UNTIL = {}
@@ -2674,7 +2690,6 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         stats["duplicates_skipped"] += 1
                         continue
                     coords = detect_city(title + " " + summary)
-                    official = is_official_source(url)
                     s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
                                 country=a.get("source", {}).get("country",""),
                                 location="موقع مستنتج من نص الخبر - يحتاج تأكيد" if coords else "",
@@ -2683,10 +2698,11 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 publisher_url=original_source_url, ingestion_source=source_name,
                                 published_at=published_dt.isoformat(), source_updated_at=source_updated_dt.isoformat() if source_updated_dt else "",
                                 published_date_basis=date_basis, event_at="", ingested_at=utc_stamp(),
-                                confidence="مصدر رسمي - صدور المصدر فقط" if official else "غير متحقق",
-                                status="قيد المراجعة", workflow_status="review",
-                                ticker_status="published" if official else "preliminary", ticker_published_at=utc_stamp()))
+                                confidence="غير متحقق", status="قيد المراجعة", workflow_status="review",
+                                ticker_status="hidden", ticker_published_at="")
                     stats["added"] += 1
+                    if is_followup:
+                        stats["followup_added"] += 1
             except Exception as e:
                 error_type = type(e).__name__
                 status_code = getattr(getattr(e, "response", None), "status_code", None)
@@ -2736,7 +2752,7 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                     location=(props.get("place") or "موقع غير محدد")[:250],
                     latitude=str(coords[1]), longitude=str(coords[0]), source_url=source_url,
                     source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة",
-                    workflow_status="review", ticker_status="preliminary", ticker_published_at=utc_stamp()))
+                    workflow_status="review", ticker_status="hidden", ticker_published_at=""))
         added += 1
     s.commit(); log(s, "استيراد زلازل USGS", str(added))
     return {"added": added}
@@ -2859,8 +2875,8 @@ async def auto_ingest_loop():
                 print(f"AUTO-INGEST {name} ERROR:", repr(e))
             finally:
                 db.close()
-        # Poll public news feeds on a short cycle; upstream provider limits still apply.
-        await asyncio.sleep(120)
+        # A five-minute cycle reduces upstream pressure; per-feed 429 cooldowns remain active.
+        await asyncio.sleep(300)
 
 @app.on_event("startup")
 async def on_startup():
