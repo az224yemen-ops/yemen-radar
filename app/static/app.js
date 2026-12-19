@@ -119,6 +119,7 @@ function renderPipeline(data){
    extra='<small>عدد USGS المستقل: '+esc(parsed.provider_count==null?"غير متاح":parsed.provider_count)+' · '+esc(countStatus)+'</small>'+
     (parsed.count_check_error?'<small>تفاصيل فحص العدد: '+esc(parsed.count_check_error)+'</small>':"")+
     '<small>عدد metadata داخل GeoJSON: '+esc(parsed.geojson_metadata_count==null?"غير متاح":parsed.geojson_metadata_count)+'</small>'+
+    (parsed.diagnostic_counts?'<small>فحص دون استيراد — نفس النطاق: M2.0 '+esc(parsed.diagnostic_counts.same_area_mag_2_0??"غير متاح")+' · M1.5 '+esc(parsed.diagnostic_counts.same_area_mag_1_5??"غير متاح")+' · M1.0 '+esc(parsed.diagnostic_counts.same_area_mag_1_0??"غير متاح")+'</small><small>النطاق الإقليمي الأوسع عند M2.5: '+esc(parsed.diagnostic_counts.wider_area_mag_2_5??"غير متاح")+'</small>':"")+
     '<small>حالة الاستجابة: '+esc(state)+' · السجلات المستلمة: '+esc(parsed.scanned??"—")+'</small>'+
     (window.starttime&&window.endtime?'<small>الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)+'</small>':"")+
     (window.minmagnitude!=null?'<small>الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")+'</small>':"");
