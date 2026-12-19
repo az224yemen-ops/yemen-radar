@@ -363,6 +363,23 @@
             <button type="button" data-audit-filter="blocked">المحظورة</button>
             <button type="button" data-audit-filter="added">المضافة</button>
           </div>
+          <div class="dry-run-panel">
+            <div><small class="eyebrow">READ-ONLY SIMULATION</small><h3>اختبار RSS قبل الاستيعاب</h3>
+              <p>يجلب خلاصة واحدة ويقارن موادها بقواعد الإنتاج دون حفظ أحداث أو مصادر أو بصمات.</p></div>
+            <div class="actions">
+              <select id="rssDryRunFeed" aria-label="اختر مصدر RSS">
+                <option value="https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar">Google News — اليمن بالعربية</option>
+                <option value="https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en">Google News — اليمن والبحر الأحمر بالإنجليزية</option>
+                <option value="https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar">Google News — الشرق الأوسط</option>
+                <option value="https://feeds.bbci.co.uk/news/world/rss.xml">BBC World</option>
+                <option value="https://www.aljazeera.com/xml/rss/all.xml">Al Jazeera English</option>
+                <option value="https://rss.dw.com/xml/rss-en-all">Deutsche Welle</option>
+                <option value="https://www.theguardian.com/world/rss">The Guardian World</option>
+              </select>
+              <button type="button" id="runRssDryRun">تشغيل المحاكاة</button>
+            </div>
+            <div id="rssDryRunResult" class="dry-run-results" aria-live="polite">لم يُشغّل الاختبار بعد.</div>
+          </div>
           <div id="auditLabDetails" class="audit-lab-details"></div>
         </section>
         <div class="section-heading"><h2>سجل نشاط النظام</h2><span class="tag">الأحدث أولاً</span></div>
