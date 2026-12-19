@@ -2471,9 +2471,72 @@ def topic_tokens(value):
     tokens = {x for x in normalized.split() if len(x) > 2 and x not in ARABIC_NEWS_STOPWORDS and not x.isdigit()}
     return tokens
 
+# Broad topic words are not enough to establish that two reports describe
+# the same incident. Require overlap in more discriminative terms as well.
+GENERIC_INCIDENT_TOKENS = {
+    "اليمن", "يمني", "يمنية", "اليمنيه", "الحوثي", "الحوثيين", "حوثيون",
+    "الحكومة", "حكومه", "قوات", "القوات", "الجيش", "عسكري", "عسكرية",
+    "هجوم", "هجمات", "هجوما", "قصف", "غارات", "غارة", "اشتباكات",
+    "مواجهات", "استهداف", "استهدفت", "استهدف", "اعلن", "اعلنت", "يعلن",
+    "قال", "قالت", "يقول", "تقول", "مصادر", "مسؤول", "مسؤولون", "اليوم",
+    "امس", "عاجل", "تطورات", "الشرق", "الاوسط", "منطقة", "مناطق",
+    "السعودية", "السعودي", "السعوديه", "دولي", "دولية", "دوليه",
+    "international", "yemen", "houthi", "houthis", "forces", "army",
+    "government", "attack", "attacks", "strike", "strikes", "clashes",
+    "says", "said", "reports", "report"
+}
+
+KNOWN_LOCATION_ALIASES = {
+    "صنعاء": "sanaa", "صنعاء": "sanaa", "sanaa": "sanaa",
+    "عدن": "aden", "aden": "aden",
+    "تعز": "taiz", "taiz": "taiz",
+    "الحديدة": "hodeidah", "الحديده": "hodeidah", "hodeidah": "hodeidah",
+    "مأرب": "marib", "مارب": "marib", "marib": "marib",
+    "شبوة": "shabwa", "shabwa": "shabwa",
+    "حضرموت": "hadramout", "hadramout": "hadramout",
+    "المكلا": "mukalla", "mukalla": "mukalla",
+    "الضالع": "dhale", "dhale": "dhale",
+    "لحج": "lahij", "lahij": "lahij",
+    "أبين": "abyan", "ابين": "abyan", "abyan": "abyan",
+    "البيضاء": "bayda", "bayda": "bayda",
+    "إب": "ibb", "اب": "ibb", "ibb": "ibb",
+    "ذمار": "dhamar", "dhamar": "dhamar",
+    "حجة": "hajjah", "حجه": "hajjah", "hajjah": "hajjah",
+    "صعدة": "saada", "صعده": "saada", "saada": "saada",
+    "الجوف": "jawf", "jawf": "jawf",
+    "ريمة": "raymah", "ريمه": "raymah", "raymah": "raymah",
+    "سقطرى": "socotra", "socotra": "socotra",
+    "جازان": "jazan", "جيزان": "jazan", "jazan": "jazan",
+    "نجران": "najran", "najran": "najran",
+    "الرياض": "riyadh", "riyadh": "riyadh",
+    "جدة": "jeddah", "jeddah": "jeddah",
+    "مكة": "mecca", "مكه": "mecca", "mecca": "mecca",
+    "الدمام": "dammam", "dammam": "dammam",
+}
+
+def incident_specific_tokens(value):
+    return {
+        token for token in topic_tokens(value)
+        if token not in GENERIC_INCIDENT_TOKENS
+    }
+
+def incident_locations(value):
+    words = set(normalized_headline(value).split())
+    return {
+        canonical for alias, canonical in KNOWN_LOCATION_ALIASES.items()
+        if alias in words
+    }
+
+def locations_conflict(first, second):
+    # A city mismatch is a strong warning against merging two incidents.
+    # Missing location data is not treated as a conflict.
+    return bool(first and second and first.isdisjoint(second))
+
 def news_duplicate_score(title, summary, row):
-    incoming = topic_tokens((title or "") + " " + (summary or "")[:1200])
-    existing = topic_tokens((row.title or "") + " " + (row.summary or "")[:1200])
+    incoming_text = (title or "") + " " + (summary or "")[:1200]
+    existing_text = (row.title or "") + " " + (row.summary or "")[:1200]
+    incoming = topic_tokens(incoming_text)
+    existing = topic_tokens(existing_text)
     if len(incoming) < 3 or len(existing) < 3:
         return 0.0
     intersection = incoming & existing
@@ -2490,29 +2553,53 @@ def find_duplicate_event(s, title, url, summary=""):
         exact = s.scalar(select(Event).where(Event.source_url == url))
         if exact:
             return exact, "exact_url"
+        # A URL may already have been attached as a secondary source to an event.
+        # Check that table too, otherwise a later feed pass can create a new event.
+        attached = s.scalar(
+            select(Event).join(EventSource, EventSource.event_id == Event.id)
+            .where(EventSource.source_url == url)
+            .order_by(Event.id.desc())
+        )
+        if attached:
+            return attached, "exact_url"
     target = normalized_headline(title)
     if len(target) < 18:
         return None, ""
     cutoff = datetime.utcnow() - timedelta(days=3)
-    recent_rows = s.scalars(select(Event).where(Event.created_at >= cutoff).order_by(Event.id.desc()).limit(1200)).all()
+    recent_rows = s.scalars(
+        select(Event).where(Event.created_at >= cutoff)
+        .order_by(Event.id.desc()).limit(1200)
+    ).all()
     best = None
     best_score = 0.0
     best_kind = ""
-    incoming = topic_tokens((title or "") + " " + (summary or "")[:1200])
+    incoming_text = (title or "") + " " + (summary or "")[:1200]
+    incoming = topic_tokens(incoming_text)
+    incoming_specific = incident_specific_tokens(incoming_text)
+    incoming_locations = incident_locations(incoming_text)
     for row in recent_rows:
-        existing = topic_tokens((row.title or "") + " " + (row.summary or "")[:1200])
+        existing_text = (row.title or "") + " " + (row.summary or "")[:1200]
+        existing = topic_tokens(existing_text)
         common = incoming & existing
         title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
         score = news_duplicate_score(title, summary, row)
         if title_ratio >= 0.90 and len(common) >= 3:
             return row, "same_headline"
-        if len(common) >= 4 and len(incoming) >= 4 and len(existing) >= 4:
-            union = incoming | existing
-            jaccard = len(common) / max(1, len(union))
-            containment = len(common) / min(len(incoming), len(existing))
-            if jaccard >= 0.55 and containment >= 0.85:
-                if score > best_score:
-                    best, best_score, best_kind = row, score, "same_incident"
+        if len(common) < 4 or len(incoming) < 4 or len(existing) < 4:
+            continue
+        existing_locations = incident_locations(existing_text)
+        if locations_conflict(incoming_locations, existing_locations):
+            continue
+        specific_common = incoming_specific & incident_specific_tokens(existing_text)
+        if len(specific_common) < 2:
+            continue
+        union = incoming | existing
+        jaccard = len(common) / max(1, len(union))
+        containment = len(common) / min(len(incoming), len(existing))
+        # Stronger threshold plus distinctive overlap reduces broad-topic collisions.
+        if score >= 0.82 and jaccard >= 0.50 and containment >= 0.80:
+            if score > best_score:
+                best, best_score, best_kind = row, score, "same_incident"
     return (best, best_kind) if best else (None, "")
 
 
