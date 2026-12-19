@@ -2899,13 +2899,29 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     except Exception as e:
         print("USGS ERROR:", repr(e)); raise HTTPException(502, "تعذر الاتصال بخدمة USGS")
     added = 0
-    for feature in data.get("features", []):
+    duplicates = 0
+    blocked = 0
+    invalid = 0
+    samples = {"added": [], "duplicates": []}
+    scanned = data.get("features", [])
+    for feature in scanned:
         event_id = feature.get("id",""); props = feature.get("properties", {})
         coords = feature.get("geometry", {}).get("coordinates", [])
-        if not event_id or len(coords) < 3: continue
+        if not event_id or len(coords) < 3:
+            invalid += 1
+            continue
         source_url = props.get("url") or f"https://earthquake.usgs.gov/earthquakes/eventpage/{event_id}"
-        if source_is_blocked(s, source_url, "USGS"): continue
-        if s.scalar(select(Event.id).where(Event.source_url == source_url)): continue
+        if source_is_blocked(s, source_url, "USGS"):
+            blocked += 1
+            continue
+        existing = s.scalar(select(Event).where(Event.source_url == source_url))
+        if existing:
+            duplicates += 1
+            if len(samples["duplicates"]) < 5:
+                samples["duplicates"].append({"title": props.get("title") or "حدث زلزالي",
+                    "source": "USGS", "url": source_url, "related_event_id": existing.id,
+                    "related_event_title": (existing.title or "")[:240]})
+            continue
         event_time = props.get("time")
         event_time_iso = datetime.fromtimestamp(event_time/1000, timezone.utc).isoformat() if event_time else ""
         published = datetime.fromtimestamp(props.get("updated", event_time)/1000, timezone.utc).isoformat() if props.get("updated", event_time) else ""
@@ -2917,8 +2933,17 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                     source_name="USGS", published_at=published, event_at=event_time_iso, ingested_at=utc_stamp(), confidence="مصدر علمي", status="قيد المراجعة",
                     workflow_status="review", ticker_status="hidden", ticker_published_at=""))
         added += 1
-    s.commit(); log(s, "استيراد زلازل USGS", str(added))
-    return {"added": added}
+        if len(samples["added"]) < 5:
+            samples["added"].append({"title": title[:240], "source": "USGS",
+                "published_at": published, "url": source_url,
+                "location": props.get("place") or "موقع غير محدد", "magnitude": props.get("mag")})
+    s.commit()
+    audit_details = {"summary": f"أضيف {added}؛ فُحص {len(scanned)}؛ مكرر {duplicates}؛ محظور {blocked}؛ بيانات غير مكتملة {invalid}",
+                     "scanned": len(scanned), "added": added, "duplicates": duplicates,
+                     "blocked": blocked, "invalid": invalid, "diagnostics": samples}
+    log(s, "استيراد زلازل USGS", json.dumps(audit_details, ensure_ascii=False, default=str))
+    return {"added": added, "scanned": len(scanned), "duplicates": duplicates,
+            "blocked": blocked, "invalid": invalid}
 
 @app.post("/api/cron/ingest")
 async def cron_ingest(key: str = Header(default="", alias="X-Cron-Key")):
