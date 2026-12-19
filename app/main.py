@@ -2256,33 +2256,60 @@ def detect_city(text):
             return coords
     return None
 
-REGIONAL_RELEVANCE_TERMS = (
+# Core geography is always relevant. Other Middle East / Red Sea-adjacent
+# countries require a meaningful geopolitical, security, economic or humanitarian
+# development so generic local-life stories are not ingested just by country name.
+CORE_RELEVANCE_TERMS = (
     "yemen", "yemeni", "houthi", "houthis", "ansar allah", "ansarullah",
     "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "aden gulf",
     "arabian sea", "western indian ocean", "persian gulf", "arabian gulf",
-    "strait of hormuz", "hormuz", "middle east", "middle-eastern",
+    "strait of hormuz", "hormuz", "suez canal", "suez", "socotra",
+    "marib", "maarib", "sanaa", "sana'a", "aden", "hodeidah", "hudaydah",
+    "taiz", "shabwa", "hadramout", "al mahrah", "saada", "al jawf",
+    "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
+    "باب المندب", "خليج عدن", "بحر العرب", "المحيط الهندي الغربي",
+    "الخليج العربي", "الخليج الفارسي", "مضيق هرمز", "قناة السويس",
+    "سقطرى", "مأرب", "صنعاء", "عدن", "الحديدة", "تعز", "شبوة",
+    "حضرموت", "المهرة", "صعدة", "الجوف", "الساحل الغربي"
+)
+
+REGIONAL_COUNTRY_TERMS = (
     "saudi arabia", "riyadh", "jeddah", "oman", "muscat", "qatar", "doha",
     "bahrain", "kuwait", "iraq", "baghdad", "iran", "tehran", "uae",
     "emirates", "abu dhabi", "dubai", "israel", "palestine", "gaza",
-    "jordan", "syria", "lebanon", "egypt", "suez", "sudan", "eritrea",
-    "djibouti", "somalia", "socotra", "marib", "maarib", "sanaa", "sana'a",
-    "aden", "hodeidah", "hudaydah", "taiz", "shabwa", "hadramout",
-    "al mahrah", "saada", "al jawf",
-    "اليمن", "يمني", "الحوثي", "الحوثيون", "أنصار الله", "البحر الأحمر",
-    "باب المندب", "خليج عدن", "بحر العرب", "المحيط الهندي الغربي",
-    "الخليج العربي", "الخليج الفارسي", "مضيق هرمز", "الشرق الأوسط",
+    "jordan", "syria", "lebanon", "egypt", "sudan", "khartoum",
+    "eritrea", "djibouti", "somalia", "middle east", "middle-eastern",
     "السعودية", "الرياض", "جدة", "عمان", "مسقط", "قطر", "الدوحة",
     "البحرين", "الكويت", "العراق", "بغداد", "إيران", "طهران",
     "الإمارات", "أبوظبي", "دبي", "فلسطين", "غزة", "إسرائيل",
-    "الأردن", "سوريا", "لبنان", "مصر", "قناة السويس", "السودان",
-    "إريتريا", "جيبوتي", "الصومال", "سقطرى", "مأرب", "صنعاء",
-    "عدن", "الحديدة", "تعز", "شبوة", "حضرموت", "المهرة", "صعدة",
-    "الجوف", "الساحل الغربي"
+    "الأردن", "سوريا", "لبنان", "مصر", "السودان", "الخرطوم",
+    "إريتريا", "جيبوتي", "الصومال", "الشرق الأوسط"
+)
+
+REGIONAL_DEVELOPMENT_TERMS = (
+    "war", "attack", "strike", "missile", "drone", "military", "army",
+    "navy", "security", "defence", "defense", "armed", "clash", "ceasefire",
+    "sanction", "diplomacy", "diplomatic", "government", "president",
+    "minister", "election", "parliament", "coup", "protest", "oil", "gas",
+    "shipping", "vessel", "tanker", "port", "trade", "energy", "border",
+    "refugee", "displacement", "humanitarian", "earthquake", "flood",
+    "explosion", "terror", "hostage", "prisoner", "crisis", "agreement",
+    "عملية", "هجوم", "غارة", "قصف", "صاروخ", "مسيرة", "طائرة مسيرة",
+    "عسكري", "عسكرية", "الجيش", "القوات", "البحرية", "أمن", "أمني",
+    "اشتباك", "مواجهات", "حرب", "هدنة", "وقف إطلاق النار", "عقوبات",
+    "دبلوماسي", "دبلوماسية", "حكومة", "رئيس", "وزير", "انتخابات",
+    "برلمان", "انقلاب", "احتجاج", "نفط", "غاز", "ملاحة", "سفينة",
+    "ناقلة", "ميناء", "تجارة", "طاقة", "حدود", "لاجئون", "نزوح",
+    "إنساني", "زلزال", "فيضانات", "انفجار", "أزمة", "اتفاق"
 )
 
 def is_yemen_regionally_relevant(title, summary=""):
     value = (str(title or "") + " " + str(summary or "")).casefold()
-    return any(term.casefold() in value for term in REGIONAL_RELEVANCE_TERMS)
+    if any(term.casefold() in value for term in CORE_RELEVANCE_TERMS):
+        return True
+    has_regional_country = any(term.casefold() in value for term in REGIONAL_COUNTRY_TERMS)
+    has_regional_development = any(term.casefold() in value for term in REGIONAL_DEVELOPMENT_TERMS)
+    return has_regional_country and has_regional_development
 
 
 def parse_news_datetime(value):
