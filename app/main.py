@@ -2949,6 +2949,109 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     log(s, "استيراد RSS", json.dumps(audit_details, ensure_ascii=False, default=str))
     return stats
 
+@app.post("/api/qa/rss")
+async def rss_qa_dry_run(feed_url: str, s: Session = Depends(get_db), u=Depends(admin)):
+    """Read-only RSS QA: fetch one approved feed and simulate production admission."""
+    allowed_feeds = {
+        "https://news.google.com/rss/search?q=%D8%A7%D9%84%D9%8A%D9%85%D9%86&hl=ar&gl=YE&ceid=YE:ar": "Google News - Yemen Arabic",
+        "https://news.google.com/rss/search?q=Yemen+OR+Red+Sea&hl=en-US&gl=US&ceid=US:en": "Google News - Yemen English",
+        "https://news.google.com/rss/search?q=%D8%A7%D9%84%D8%B4%D8%B1%D9%82+%D8%A7%D9%84%D8%A3%D9%88%D8%B3%D8%B7&hl=ar&gl=EG&ceid=EG:ar": "Google News - Middle East Arabic",
+        "https://feeds.bbci.co.uk/news/world/rss.xml": "BBC News World",
+        "https://www.aljazeera.com/xml/rss/all.xml": "Al Jazeera English",
+        "https://rss.dw.com/xml/rss-en-all": "Deutsche Welle English",
+        "https://www.theguardian.com/world/rss": "The Guardian World",
+    }
+    source_name = allowed_feeds.get((feed_url or "").strip())
+    if not source_name:
+        raise HTTPException(400, "هذا المختبر يقبل روابط المصادر المعتمدة فقط")
+    started = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
+                         "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}) as client:
+            response = await client.get(feed_url)
+            response.raise_for_status()
+            feed = feedparser.parse(response.content)
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(502, f"فشل المصدر: HTTP {exc.response.status_code}")
+    except httpx.TimeoutException:
+        raise HTTPException(504, "انتهت مهلة جلب الخلاصة")
+    except Exception as exc:
+        raise HTTPException(502, f"تعذر جلب أو تحليل الخلاصة: {type(exc).__name__}")
+
+    report = []
+    counts = {"parsed": 0, "would_be_saved": 0, "duplicates": 0,
+              "quality_rejected": 0, "outside_time_window": 0,
+              "region_filtered": 0, "blocked": 0}
+    for item in feed.entries[:100]:
+        counts["parsed"] += 1
+        title = clean_html(item.get("title", "")).strip()
+        url = str(item.get("link", "") or "").strip()
+        summary = clean_html(item.get("summary", ""))[:5000]
+        published_dt, updated_dt = extract_news_dates(item)
+        effective_date = published_dt or updated_dt
+        issues = []
+        if not title:
+            issues.append("عنوان مفقود")
+        if len(title) > 500:
+            issues.append("العنوان يتجاوز الحد الإنتاجي 500 حرف")
+        if not url:
+            issues.append("رابط المادة مفقود")
+        elif not url.startswith(("http://", "https://")):
+            issues.append("صيغة الرابط غير صالحة")
+        if effective_date is None:
+            issues.append("تاريخ النشر/التحديث غير صالح أو مفقود")
+        if not summary:
+            issues.append("ملخص غير متاح — لا يمنع الحفظ في المسار الإنتاجي")
+        if issues and (not title or not url or effective_date is None or len(title) > 500):
+            counts["quality_rejected"] += 1
+            report.append({"title": title[:240] or "بدون عنوان", "url": url[:1000],
+                           "quality_issues": issues, "would_be_saved": False,
+                           "dedup_status": "لم يصل إلى فحص التكرار",
+                           "decision": "رفض جودة البيانات"})
+            continue
+        age_minutes = news_age_minutes(effective_date)
+        if age_minutes < -5 or age_minutes > 360:
+            counts["outside_time_window"] += 1
+            report.append({"title": title[:240], "url": url[:1000], "quality_issues": issues,
+                           "would_be_saved": False, "dedup_status": "لم يُفحص — خارج النافذة الزمنية",
+                           "decision": "خارج نافذة آخر 6 ساعات"})
+            continue
+        if not is_yemen_regionally_relevant(title, summary):
+            counts["region_filtered"] += 1
+            report.append({"title": title[:240], "url": url[:1000], "quality_issues": issues,
+                           "would_be_saved": False, "dedup_status": "لم يُفحص — خارج نطاق الصلة",
+                           "decision": "غير ذي صلة بالنطاق الإقليمي"})
+            continue
+        source_info = item.get("source", {}) or {}
+        original_source_name = source_info.get("title") or source_name
+        original_source_url = source_info.get("href") or ""
+        if source_is_blocked(s, original_source_url, original_source_name):
+            counts["blocked"] += 1
+            report.append({"title": title[:240], "url": url[:1000], "quality_issues": issues,
+                           "would_be_saved": False, "dedup_status": "لم يُفحص — المصدر محظور",
+                           "decision": "مصدر محظور"})
+            continue
+        duplicate, match_reason = find_duplicate_event(s, title, url, summary)
+        if duplicate:
+            counts["duplicates"] += 1
+            report.append({"title": title[:240], "url": url[:1000], "quality_issues": issues,
+                           "would_be_saved": False, "dedup_status": match_reason,
+                           "matched_event_id": duplicate.id,
+                           "matched_event_title": (duplicate.title or "")[:240],
+                           "decision": "مكرر — لن يُنشأ حدث جديد"})
+            continue
+        counts["would_be_saved"] += 1
+        report.append({"title": title[:240], "url": url[:1000], "quality_issues": issues,
+                       "would_be_saved": True, "dedup_status": "new_event",
+                       "decision": "مؤهل للحفظ — لم يتم الحفظ"})
+    return {"mode": "dry_run_read_only", "read_only": True, "source": source_name,
+            "feed_url": feed_url, "parsed_count": counts["parsed"], "counts": counts,
+            "items": report, "feed_parse_warning": type(feed.bozo_exception).__name__ if feed.bozo else None,
+            "elapsed_seconds": round(time.monotonic() - started, 2),
+            "notice": "محاكاة قراءة فقط: لم تُنشأ أحداث أو مصادر، ولم تُحفظ بصمات أو سجلات تدقيق."}
+
+
 @app.post("/api/ingest/usgs")
 async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
     start_time = datetime.fromtimestamp(time.time() - 7*24*60*60, timezone.utc).isoformat()
