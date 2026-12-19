@@ -2303,12 +2303,23 @@ REGIONAL_DEVELOPMENT_TERMS = (
     "إنساني", "زلزال", "فيضانات", "انفجار", "أزمة", "اتفاق"
 )
 
+def normalize_relevance_text(value):
+    # Normalize RSS hashtags and punctuation: Bab_al_Mandeb / Bab-al-Mandeb.
+    value = str(value or "").casefold().replace("_", " ")
+    value = re.sub(r"[^\\w\\s]", " ", value, flags=re.UNICODE)
+    return re.sub(r"\\s+", " ", value).strip()
+
+
 def is_yemen_regionally_relevant(title, summary=""):
-    value = (str(title or "") + " " + str(summary or "")).casefold()
-    if any(term.casefold() in value for term in CORE_RELEVANCE_TERMS):
+    value = normalize_relevance_text(str(title or "") + " " + str(summary or ""))
+    core_terms = CORE_RELEVANCE_TERMS + (
+        "bab al mandeb", "bab el mandab", "bab el mandeb",
+        "red sea", "bab al mandab", "bab el mandab"
+    )
+    if any(normalize_relevance_text(term) in value for term in core_terms):
         return True
-    has_regional_country = any(term.casefold() in value for term in REGIONAL_COUNTRY_TERMS)
-    has_regional_development = any(term.casefold() in value for term in REGIONAL_DEVELOPMENT_TERMS)
+    has_regional_country = any(normalize_relevance_text(term) in value for term in REGIONAL_COUNTRY_TERMS)
+    has_regional_development = any(normalize_relevance_text(term) in value for term in REGIONAL_DEVELOPMENT_TERMS)
     return has_regional_country and has_regional_development
 
 
