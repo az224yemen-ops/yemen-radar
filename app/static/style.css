@@ -708,3 +708,14 @@ input:focus, select:focus, textarea:focus { border-color: #00e5ff !important; }
 .audit-metrics{display:flex;gap:9px;flex-wrap:wrap}.audit-metrics span{padding:7px 10px;border-radius:8px;background:#132638;font-size:12px}.audit-metrics b{margin-inline-start:5px;color:var(--green,#62d2b2)}
 .audit-filters{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.audit-filters button{font-size:12px;padding:7px 11px}.audit-filters button.sel{background:var(--green,#62d2b2);color:#07131c;border-color:var(--green,#62d2b2)}
 .audit-lab-details{display:grid;gap:14px}.audit-sample-group{display:grid;gap:9px}.audit-sample-group h3{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:15px}.audit-sample{padding:12px;border:1px solid var(--line,#294052);border-radius:9px;background:#0b1926;display:grid;gap:7px;overflow-wrap:anywhere}.audit-sample>div a{color:var(--green,#62d2b2);font-size:13px}.audit-related{margin:2px 0;color:#e5c989;font-size:13px}.audit-empty{padding:14px;color:var(--muted,#91a4b4);border:1px dashed var(--line,#294052);border-radius:9px}
+
+
+/* Structured RSS audit activity cards */
+.audit-activity-card{min-width:0;padding:14px;border:1px solid var(--line,#294052);border-radius:10px;background:#0b1926;display:grid;gap:11px;overflow:hidden}
+.audit-activity-card header,.audit-activity-card footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.audit-activity-summary{margin:0;line-height:1.8;color:var(--text,#e6edf3);overflow-wrap:anywhere}
+.audit-activity-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.audit-activity-grid>div{min-width:0;padding:9px;border:1px solid var(--line,#294052);border-radius:8px;background:#102233;display:grid;gap:5px}
+.audit-activity-grid small,.audit-activity-card footer{font-size:11px;color:var(--muted,#91a4b4)}
+.audit-activity-grid b{font-size:18px;color:var(--green,#62d2b2);font-variant-numeric:tabular-nums}
+@media(max-width:700px){.audit-activity-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
