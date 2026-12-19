@@ -2954,6 +2954,9 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                 "same_area_mag_1_0": {**count_params, "minmagnitude": 1.0},
                 "wider_area_mag_2_5": {**count_params, "minlatitude": 5, "maxlatitude": 35,
                                       "minlongitude": 30, "maxlongitude": 65},
+                # Control query: same time window and magnitude, without regional bounds.
+                "global_area_mag_2_5": {k: v for k, v in count_params.items()
+                                        if k not in ("minlatitude", "maxlatitude", "minlongitude", "maxlongitude")},
             }
             for label, comparison_params in comparisons.items():
                 try:
