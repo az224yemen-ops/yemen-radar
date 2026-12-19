@@ -163,6 +163,16 @@ function auditActivityCard(row){
   const nested=parseAuditDetails(d.summary);
   if(nested && typeof nested==="object" && nested.summary) d=nested;
  }
+ if(row.action==="استيراد GDELT" && d.summary){
+  return '<article class="audit-activity-card"><header><b>استيراد GDELT</b><span class="tag">سجل تدقيق</span></header>'+
+   '<p class="audit-activity-summary">'+esc(d.summary)+'</p>'+
+   '<div class="audit-activity-grid">'+
+   '<div><small>أضيفت</small><b>'+Number(d.added||0)+'</b></div>'+
+   '<div><small>فُحصت</small><b>'+Number(d.scanned||0)+'</b></div>'+
+   '<div><small>مكررة</small><b>'+Number(d.duplicates_skipped||0)+'</b></div>'+
+   '<div><small>مستبعدة زمنياً / جغرافياً</small><b>'+Number(d.outside_time_window||0)+' / '+Number(d.region_filtered||0)+'</b></div>'+
+   '</div><footer><span>مدة الطلب: '+esc(d.request_elapsed_seconds==null?"غير متاحة":d.request_elapsed_seconds+" ث")+'</span><time>'+esc(row.created_at||"")+'</time></footer></article>';
+ }
  if(row.action==="استيراد زلازل USGS" && d.summary){
   return '<article class="audit-activity-card"><header><b>استيراد زلازل USGS</b><span class="tag">سجل تدقيق</span></header>'+
    '<p class="audit-activity-summary">'+esc(d.summary)+'</p>'+
