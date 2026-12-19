@@ -2711,7 +2711,7 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                                 published_at=published_dt.isoformat(), source_updated_at=source_updated_dt.isoformat() if source_updated_dt else "",
                                 published_date_basis=date_basis, event_at="", ingested_at=utc_stamp(),
                                 confidence="غير متحقق", status="قيد المراجعة", workflow_status="review",
-                                ticker_status="hidden", ticker_published_at="")
+                                ticker_status="hidden", ticker_published_at=""))
                     stats["added"] += 1
                     if is_followup:
                         stats["followup_added"] += 1
