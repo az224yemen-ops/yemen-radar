@@ -2445,29 +2445,37 @@ def news_duplicate_score(title, summary, row):
     jaccard = len(intersection) / max(1, len(union))
     containment = len(intersection) / min(len(incoming), len(existing))
     title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
-    # Strong title similarity catches paraphrases; topic containment catches different headlines
-    # describing the same incident. Requiring several shared informative tokens avoids broad matches.
-    return max(title_ratio * 0.82, jaccard * 0.72 + containment * 0.28)
+    return max(title_ratio, jaccard * 0.65 + containment * 0.35)
 
 def find_duplicate_event(s, title, url, summary=""):
     if url:
         exact = s.scalar(select(Event).where(Event.source_url == url))
         if exact:
-            return exact
+            return exact, "exact_url"
     target = normalized_headline(title)
     if len(target) < 18:
-        return None
+        return None, ""
     cutoff = datetime.utcnow() - timedelta(days=3)
     recent_rows = s.scalars(select(Event).where(Event.created_at >= cutoff).order_by(Event.id.desc()).limit(1200)).all()
     best = None
     best_score = 0.0
+    best_kind = ""
+    incoming = topic_tokens((title or "") + " " + (summary or "")[:1200])
     for row in recent_rows:
+        existing = topic_tokens((row.title or "") + " " + (row.summary or "")[:1200])
+        common = incoming & existing
+        title_ratio = SequenceMatcher(None, normalized_headline(title), normalized_headline(row.title)).ratio()
         score = news_duplicate_score(title, summary, row)
-        if score > best_score:
-            best, best_score = row, score
-        if score >= 0.78:
-            return row
-    return best if best_score >= 0.72 else None
+        if title_ratio >= 0.90 and len(common) >= 3:
+            return row, "same_headline"
+        if len(common) >= 4 and len(incoming) >= 4 and len(existing) >= 4:
+            union = incoming | existing
+            jaccard = len(common) / max(1, len(union))
+            containment = len(common) / min(len(incoming), len(existing))
+            if jaccard >= 0.55 and containment >= 0.85:
+                if score > best_score:
+                    best, best_score, best_kind = row, score, "same_incident"
+    return (best, best_kind) if best else (None, "")
 
 
 def record_additional_source(s, event, source_name="", source_url="", publisher_url="", ingestion_source="", published_at=""):
@@ -2567,10 +2575,12 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         if source_is_blocked(s, url, source_name, a.get("domain", "")):
             stats["blocked"] += 1
             continue
-        duplicate = find_duplicate_event(s, title, url, "")
+        duplicate, match_kind = find_duplicate_event(s, title, url, "")
         if duplicate:
             record_additional_source(s, duplicate, source_name, url, "", "GDELT", published)
             stats["duplicates_skipped"] += 1
+            stats.setdefault("duplicate_breakdown", {}).setdefault(match_kind, 0)
+            stats["duplicate_breakdown"][match_kind] += 1
             continue
         coords = detect_city(title)
         s.add(Event(title=title[:500], summary="", category=classify_event(title, "", "أخبار"), country=a.get("sourceCountry", ""),
@@ -2606,7 +2616,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
              "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": [],
-             "rate_limited_sources": [], "source_diagnostics": []}
+             "rate_limited_sources": [], "source_diagnostics": [],
+             "duplicate_breakdown": {"exact_url": 0, "same_headline": 0, "same_incident": 0}}
     async with httpx.AsyncClient(timeout=20, follow_redirects=True,
             headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
                      "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*"}) as c:
@@ -2682,12 +2693,13 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                     if source_is_blocked(s, original_source_url, original_source_name):
                         stats["blocked"] += 1
                         continue
-                    duplicate = find_duplicate_event(s, title, url, summary)
+                    duplicate, match_kind = find_duplicate_event(s, title, url, summary)
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
                         record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
                         stats["duplicates_skipped"] += 1
+                        stats["duplicate_breakdown"][match_kind] += 1
                         continue
                     coords = detect_city(title + " " + summary)
                     s.add(Event(title=title[:500], summary=summary, category=classify_event(title, summary, "أخبار"),
