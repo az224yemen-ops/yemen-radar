@@ -698,3 +698,13 @@ input:focus, select:focus, textarea:focus { border-color: #00e5ff !important; }
 #login { background: radial-gradient(circle at 50% 35%,#10243a,#05090f 72%) !important; }
 .login-box { background: #0b1420 !important; border-color: #1e3a52 !important; box-shadow: 0 22px 70px #0009; }
 .login-box button { background: #00e5c3 !important; color: #04131b !important; }
+
+/* Ingestion quality lab */
+.audit-lab{margin-top:18px;padding:16px;border:1px solid var(--line,#294052);border-radius:12px;background:var(--panel,#111f2d)}
+.audit-lab .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.audit-lab .section-heading p{margin:5px 0;color:var(--muted,#91a4b4);font-size:13px}
+.audit-summary{display:grid;gap:12px;margin:14px 0;padding:13px;border:1px solid var(--line,#294052);border-radius:10px;background:#0a1723}
+.audit-summary>div:first-child{display:grid;gap:7px}.audit-summary small,.audit-sample small{color:var(--muted,#91a4b4);font-size:12px}
+.audit-metrics{display:flex;gap:9px;flex-wrap:wrap}.audit-metrics span{padding:7px 10px;border-radius:8px;background:#132638;font-size:12px}.audit-metrics b{margin-inline-start:5px;color:var(--green,#62d2b2)}
+.audit-filters{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}.audit-filters button{font-size:12px;padding:7px 11px}.audit-filters button.sel{background:var(--green,#62d2b2);color:#07131c;border-color:var(--green,#62d2b2)}
+.audit-lab-details{display:grid;gap:14px}.audit-sample-group{display:grid;gap:9px}.audit-sample-group h3{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:15px}.audit-sample{padding:12px;border:1px solid var(--line,#294052);border-radius:9px;background:#0b1926;display:grid;gap:7px;overflow-wrap:anywhere}.audit-sample>div a{color:var(--green,#62d2b2);font-size:13px}.audit-related{margin:2px 0;color:#e5c989;font-size:13px}.audit-empty{padding:14px;color:var(--muted,#91a4b4);border:1px dashed var(--line,#294052);border-radius:9px}
