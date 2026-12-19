@@ -1776,8 +1776,21 @@ def assessments(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.get("/api/public/assessments")
 def public_assessments(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
-    return [_assessment_payload(row) for row in rows]
+    # Only evidence-supported assessments are eligible for public display.
+    # Internal evidence, source lists, and analyst identity remain admin-only.
+    rows = s.scalars(
+        select(Assessment)
+        .where(Assessment.status == "مدعوم بالأدلة")
+        .order_by(Assessment.assessed_at.desc(), Assessment.id.desc())
+        .limit(200)
+    ).all()
+    public_rows = []
+    for row in rows:
+        item = _assessment_payload(row)
+        item.pop("evidence", None)
+        item.pop("source_urls", None)
+        public_rows.append(item)
+    return public_rows
 
 # ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
