@@ -1750,24 +1750,34 @@ def verifications(s: Session = Depends(get_db), u=Depends(admin)):
 def alerts(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
-@app.get("/api/assessments")
-def assessments(s: Session = Depends(get_db)):
+def _assessment_payload(row: Assessment, *, include_internal: bool = False):
     now = datetime.now(timezone.utc)
+    fields = ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","created_at"]
+    if include_internal:
+        fields.append("analyst")
+    item = obj(row, fields)
+    try:
+        item["source_urls"] = json.loads(row.source_urls or "[]")
+    except (TypeError, ValueError):
+        item["source_urls"] = []
+    try:
+        expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
+        item["expired"] = bool(expiry and expiry < now)
+    except ValueError:
+        item["expired"] = True
+    return item
+
+
+@app.get("/api/assessments")
+def assessments(s: Session = Depends(get_db), u=Depends(admin)):
     rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
-    result = []
-    for row in rows:
-        item = obj(row, ["id","region","title","level","status","confidence","evidence","assessed_at","expires_at","analyst","created_at"])
-        try:
-            item["source_urls"] = json.loads(row.source_urls or "[]")
-        except (TypeError, ValueError):
-            item["source_urls"] = []
-        try:
-            expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
-            item["expired"] = bool(expiry and expiry < now)
-        except ValueError:
-            item["expired"] = True
-        result.append(item)
-    return result
+    return [_assessment_payload(row, include_internal=True) for row in rows]
+
+
+@app.get("/api/public/assessments")
+def public_assessments(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
+    return [_assessment_payload(row) for row in rows]
 
 # ===== كتابة — تتطلب صلاحية =====
 @app.post("/api/events")
