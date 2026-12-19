@@ -2781,10 +2781,15 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         if len(samples) >= 5:
             return
         item = {"title": (title or "بدون عنوان")[:240], "source": (source or "غير معروف")[:120],
-                "published_at": (published or "")[:80], "url": (url or "")[:1000]}
+                "published_at": (published or "")[:80], "url": (url or "")[:1000],
+                "url_domain": source_domain(url),
+                "aggregator_url": is_news_aggregator_domain(source_domain(url))}
         if related_event is not None:
             item["related_event_id"] = related_event.id
             item["related_event_title"] = (related_event.title or "")[:240]
+            item["related_event_source"] = (related_event.source_name or "")[:160]
+            item["related_event_url"] = (related_event.source_url or "")[:1000]
+            item["related_event_domain"] = source_domain(related_event.source_url)
         samples.append(item)
     async with httpx.AsyncClient(timeout=20, follow_redirects=True,
             headers={"User-Agent": "YOSIN-Ar-Yemen-Radar/1.0 (+https://yemen-radar.onrender.com)",
