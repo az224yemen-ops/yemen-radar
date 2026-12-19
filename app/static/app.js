@@ -105,7 +105,7 @@ async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textC
 
 function eventCard(e){
  let link = "";
- if(e.source_url && /^https?:\/\//i.test(e.source_url)){
+ if(e.source_url && /^https?:\\/\\//i.test(e.source_url)){
   link = `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">قراءة الخبر ↗</a>`;
  }
  return `<article class="card">
@@ -116,6 +116,29 @@ function eventCard(e){
    <p>${link}</p>
   </div>
   <span class="tag">${esc(e.status||e.verdict||e.reliability||e.severity||"قيد المراجعة")}</span>
+ </article>`;
+}
+function auditActivityCard(row){
+ let d=parseAuditDetails(row.details);
+ // Some older audit rows stored the JSON payload as a JSON-encoded summary.
+ if(typeof d.summary==="string" && /^\\s*\\{/.test(d.summary)){
+  const nested=parseAuditDetails(d.summary);
+  if(nested && typeof nested==="object" && nested.summary) d=nested;
+ }
+ if(row.action!=="استيراد RSS" || !d.summary) return eventCard(row);
+ const b=d.duplicate_breakdown||{}, sources=Array.isArray(d.source_diagnostics)?d.source_diagnostics:[];
+ const failed=Array.isArray(d.failed_sources)?d.failed_sources.length:0;
+ const count=k=>Number(b[k]||0);
+ return `<article class="audit-activity-card">
+  <header><b>استيراد RSS</b><span class="tag">سجل تدقيق</span></header>
+  <p class="audit-activity-summary">${esc(d.summary)}</p>
+  <div class="audit-activity-grid">
+   <div><small>تطابق الرابط</small><b>${count("exact_url")}</b></div>
+   <div><small>تطابق العنوان</small><b>${count("same_headline")}</b></div>
+   <div><small>تشابه الواقعة</small><b>${count("same_incident")}</b></div>
+   <div><small>مصادر فاشلة</small><b>${failed}</b></div>
+  </div>
+  <footer><span>${sources.length} مصادر جرى فحصها</span><time>${esc(row.created_at||"")}</time></footer>
  </article>`;
 }
 
@@ -163,7 +186,7 @@ async function loadAuditLab(){
  const rows=await api("/api/audit");
  auditLabRows=Array.isArray(rows)?rows:[];
  renderAuditLab(auditLabRows);
- $("#auditList").innerHTML=auditLabRows.map(eventCard).join("");
+ $("#auditList").innerHTML=auditLabRows.map(auditActivityCard).join("");
 }
 $("#refreshAuditLab")?.addEventListener("click",()=>loadAuditLab().catch(e=>toast(e.message)));
 $("#auditFilters")?.addEventListener("click",e=>{
