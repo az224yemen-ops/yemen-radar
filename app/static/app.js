@@ -221,9 +221,12 @@ function renderAuditLab(rows){
  let html=nonempty.map(([key,label,items])=>`<section class="audit-sample-group"><h3>${esc(label)} <span class="tag">${items.length} عينة محفوظة</span></h3>${items.map(item=>{
   const title=item.title||item.event_title||"مادة دون عنوان";
   const source=item.source||item.source_name||"مصدر غير محدد";
-  const related=item.related_event_title?'<p class="audit-related"><b>الحدث المرتبط:</b> '+esc(item.related_event_title)+' · #'+esc(item.related_event_id||"")+'</p>':"";
-  const url=item.url&&(item.url.startsWith("https://")||item.url.startsWith("http://"))?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الأصلية ↗</a>':"";
-  return '<article class="audit-sample"><b>'+esc(title)+'</b><small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+related+'<div>'+url+'</div></article>';
+  const domain=item.url_domain?'<small>نطاق الرابط الوارد: '+esc(item.url_domain)+(item.aggregator_url?' · رابط وسيط/مجمّع':'')+'</small>':"";
+  const related=item.related_event_title?'<p class="audit-related"><b>الحدث المرتبط:</b> '+esc(item.related_event_title)+' · #'+esc(item.related_event_id||"")+'</p>'+
+   '<small>مصدر الحدث المحفوظ: '+esc(item.related_event_source||"غير محدد")+(item.related_event_domain?' · '+esc(item.related_event_domain):"")+'</small>':"";
+  const url=item.url&&(item.url.startsWith("https://")||item.url.startsWith("http://"))?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الواردة ↗</a>':"";
+  const relatedUrl=item.related_event_url&&(item.related_event_url.startsWith("https://")||item.related_event_url.startsWith("http://"))?'<a href="'+esc(item.related_event_url)+'" target="_blank" rel="noopener noreferrer">فتح رابط الحدث المحفوظ ↗</a>':"";
+  return '<article class="audit-sample"><b>'+esc(title)+'</b><small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+domain+related+'<div>'+url+' '+relatedUrl+'</div></article>';
  }).join("")}</section>`).join("");
  if(auditLabFilter==="duplicates"&&!nonempty.length&&duplicateTotal){
   html='<section class="audit-sample-group"><h3>تفصيل المطابقات</h3><article class="audit-sample"><b>إجمالي المواد المكررة: '+duplicateTotal+'</b><p>تطابق الرابط: '+Number(breakdown.exact_url||0)+' · تطابق العنوان: '+Number(breakdown.same_headline||0)+' · تشابه الواقعة: '+Number(breakdown.same_incident||0)+'</p><small>لم تُحفظ عينات العناوين لهذه العملية؛ الأرقام مأخوذة من سجل الاستيراد.</small></article></section>';
