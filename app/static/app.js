@@ -5,6 +5,7 @@ async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){l
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
+if($("#refreshPipeline"))$("#refreshPipeline").onclick=refreshPipeline;
 async function check(){
  try{
   await api("/api/me");
@@ -100,7 +101,25 @@ async function initLiveMap(){
     `<p>عدد الأحداث ذات الإحداثيات الصالحة: <strong>${count}</strong></p>`;
 }
 
-async function dashboard(){let d=await api("/api/dashboard");$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
+function renderPipeline(data){
+ const sources=data.sources||{};
+ const labels={RSS:"استيراد الأخبار RSS",GDELT:"الأحداث GDELT",USGS:"الزلازل USGS"};
+ $("#pipelineNote").textContent=data.pipeline_note||"حالة آخر محاولات الاستيعاب ومؤشرات قاعدة البيانات.";
+ $("#pipelineSources").innerHTML=Object.entries(labels).map(([key,label])=>{
+  const row=sources[key]||{};
+  let detail=row.details||"لم تسجل محاولة بعد";
+  try{const parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
+  return '<article class="card"><div><b>'+esc(label)+'</b><p>'+esc(String(detail).slice(0,500))+'</p><small>آخر محاولة: '+esc(row.last_attempt_at||"لا يوجد سجل")+'</small></div><span class="tag">'+esc(row.status==="attempt_recorded"?"سُجلت محاولة":"لم تسجل")+'</span></article>';
+ }).join("");
+ const storage=data.storage||{};
+ const metrics=[["الأحداث المحفوظة",storage.events_total],["أحداث بإحداثيات",storage.geolocated_events],["قائمة المراجعة",storage.review_queue],["مواد منشورة بالشريط",storage.ticker_published]];
+ $("#pipelineStorage").innerHTML=metrics.map(([label,value])=>'<article><span>'+esc(label)+'</span><strong>'+esc(value==null?"—":Number(value).toLocaleString("ar"))+'</strong></article>').join("");
+}
+async function refreshPipeline(){
+ try{const data=await api("/api/ingest/status");renderPipeline(data);}
+ catch(err){$("#pipelineNote").textContent="تعذر تحميل حالة خطوط الاستيعاب: "+(err.message||"خطأ غير معروف");}
+}
+async function dashboard(){let d=await api("/api/dashboard");refreshPipeline();$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
 
 
 function eventCard(e){
