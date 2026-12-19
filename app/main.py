@@ -2968,12 +2968,26 @@ async def ingest_usgs(s: Session = Depends(get_db), u=Depends(admin)):
                 "published_at": published, "url": source_url,
                 "location": props.get("place") or "موقع غير محدد", "magnitude": props.get("mag")})
     s.commit()
-    audit_details = {"summary": f"أضيف {added}؛ فُحص {len(scanned)}؛ مكرر {duplicates}؛ محظور {blocked}؛ بيانات غير مكتملة {invalid}",
-                     "scanned": len(scanned), "added": added, "duplicates": duplicates,
-                     "blocked": blocked, "invalid": invalid, "diagnostics": samples}
+    provider_meta = data.get("metadata") or {}
+    provider_count = provider_meta.get("count")
+    provider_generated = provider_meta.get("generated")
+    query_window = {"starttime": start_time, "endtime": end_time,
+                    "minlatitude": params["minlatitude"], "maxlatitude": params["maxlatitude"],
+                    "minlongitude": params["minlongitude"], "maxlongitude": params["maxlongitude"],
+                    "minmagnitude": params["minmagnitude"], "limit": params["limit"]}
+    result_state = "provider_returned_zero" if len(scanned) == 0 else "records_received"
+    audit_details = {
+        "summary": f"أضيف {added}؛ فُحص {len(scanned)}؛ مكرر {duplicates}؛ محظور {blocked}؛ بيانات غير مكتملة {invalid}",
+        "result_state": result_state, "provider_count": provider_count,
+        "provider_generated": provider_generated, "query_window": query_window,
+        "scanned": len(scanned), "added": added, "duplicates": duplicates,
+        "blocked": blocked, "invalid": invalid, "diagnostics": samples,
+    }
     log(s, "استيراد زلازل USGS", json.dumps(audit_details, ensure_ascii=False, default=str))
     return {"added": added, "scanned": len(scanned), "duplicates": duplicates,
-            "blocked": blocked, "invalid": invalid}
+            "blocked": blocked, "invalid": invalid, "result_state": result_state,
+            "provider_count": provider_count, "provider_generated": provider_generated,
+            "query_window": query_window}
 
 @app.post("/api/cron/ingest")
 async def cron_ingest(key: str = Header(default="", alias="X-Cron-Key")):
