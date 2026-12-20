@@ -1484,7 +1484,10 @@ const TABS = [
 ];
 function renderTabs(){
   $('#tabs').innerHTML = TABS.map(x => `<a class="tab ${S.tab === x.k ? 'on' : ''}" href="#pane-${x.k}" data-tab="${x.k}" aria-controls="pane-${x.k}" aria-current="${S.tab === x.k ? 'page' : 'false'}">${x.i} ${esc(t(x.k))}</a>`).join('');
-  $('.tab').forEach(b => b.onclick = e => { e.preventDefault(); switchTab(b.dataset.tab); });
+  $$('.tab').forEach(b => b.onclick = e => {
+    e.preventDefault();
+    switchTab(b.dataset.tab);
+  });
 }
 function switchTab(k){
   S.tab = k;
