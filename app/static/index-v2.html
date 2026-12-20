@@ -44,6 +44,34 @@ a{color:var(--cyan);text-decoration:none}
 ::-webkit-scrollbar-thumb:hover{background:#2a4a68}
 .mono{font-family:var(--mono);letter-spacing:.02em}
 
+/* ---------- LONG-FORM LIVE HOME DESK ---------- */
+body{overflow-x:hidden;overflow-y:auto}
+.home-desk{max-width:1800px;margin:0 auto;padding:18px clamp(12px,2vw,28px) 48px;background:linear-gradient(180deg,#07111c,#050a11)}
+.home-desk-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.home-desk-head h2{font-size:19px;margin:0;color:#e8f7ff}
+.home-desk-head p{margin:4px 0 0;color:var(--muted);font-size:11px}
+.home-desk-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.home-module{grid-column:span 4;min-width:0;background:linear-gradient(160deg,#0d1a28,#09121c);border:1px solid #1b3043;border-radius:12px;padding:13px;box-shadow:0 8px 26px #0003}
+.home-module.wide{grid-column:span 8}
+.home-module.full{grid-column:1/-1}
+.home-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;margin-bottom:9px;border-bottom:1px solid #1b3043}
+.home-module-head h3{margin:0;font-size:14px;color:#dff6ff}
+.home-module-head a{font-size:11px;color:var(--cyan);white-space:nowrap}
+.home-module-head small{font-size:10px;color:var(--muted)}
+.home-items{display:grid;gap:8px}
+.home-story{display:block;padding:8px 9px;border-radius:8px;background:#0a1520;border:1px solid #14283a;color:var(--txt);cursor:pointer}
+.home-story:hover{border-color:#28728a;background:#0d1d2b}
+.home-story b{display:block;font-size:12px;line-height:1.65;font-weight:650}
+.home-story small{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px;color:var(--muted);font-size:10px}
+.home-empty{padding:12px;color:var(--muted);font-size:11px;border:1px dashed #294054;border-radius:8px}
+.home-live{color:#ff8b8b;font-size:10px;font-weight:800}
+.home-stat-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.home-stat{flex:1;min-width:100px;padding:10px;background:#0a1520;border:1px solid #1b3043;border-radius:8px}
+.home-stat b{display:block;font-size:18px;color:#7de8f5}
+.home-stat span{font-size:10px;color:var(--muted)}
+@media(max-width:1050px){.home-module,.home-module.wide{grid-column:span 6}}
+@media(max-width:650px){.home-desk{padding:12px 9px 32px}.home-desk-grid{grid-template-columns:1fr;gap:10px}.home-module,.home-module.wide,.home-module.full{grid-column:1}.home-desk-head h2{font-size:16px}}
+
 /* ---------- TOP BAR ---------- */
 .topbar{height:var(--hdr);display:flex;align-items:center;gap:14px;padding:0 14px;background:linear-gradient(180deg,#0a1420,#070e17);border-bottom:1px solid var(--line);position:relative;z-index:1200}
 .topbar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.55}
@@ -444,6 +472,26 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
     <div class="panes" id="panes"></div>
   </aside>
 </main>
+
+<section class="home-desk" id="homeDesk" aria-label="واجهة الرصد الرئيسية">
+  <header class="home-desk-head">
+    <div><h2>مركز الرصد · المشهد الآن</h2><p>موجز حي من الأخبار والمصادر والتحليلات والبيانات المفتوحة</p></div>
+    <small id="homeDeskUpdated">يتم تحديث المحتوى تلقائيًا</small>
+  </header>
+  <div class="home-stat-row" id="homeDeskStats"></div>
+  <div class="home-desk-grid">
+    <section class="home-module wide"><div class="home-module-head"><h3>📡 آخر الأخبار والتطورات</h3><a href="#pane-feed" data-home-tab="feed">عرض الكل ←</a></div><div class="home-items" id="homeNews"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>📺 البث التلفزيوني</h3><a href="#pane-broadcast" data-home-tab="broadcast">عرض الكل ←</a></div><div class="home-items" id="homeBroadcasts"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>📷 الكاميرات والمعاينات</h3><a href="#pane-sources" data-home-tab="sources">عرض الكل ←</a></div><div class="home-items" id="homeCameras"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🧭 التحليلات السياسية والعسكرية</h3><a href="#pane-assessments" data-home-tab="assessments">عرض الكل ←</a></div><div class="home-items" id="homeAssessments"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🛡 الأمن السيبراني</h3><a href="#pane-cyber" data-home-tab="cyber">عرض الكل ←</a></div><div class="home-items" id="homeCyber"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🤖 أخبار الذكاء الاصطناعي</h3><a href="#pane-feed" data-home-tab="feed">عرض الكل ←</a></div><div class="home-items" id="homeAI"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🌍 الاقتصاد والطاقة</h3><a href="#pane-fx" data-home-tab="fx">عرض الكل ←</a></div><div class="home-items" id="homeEconomy"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>✈️ الطيران والملاحة</h3><a href="#pane-layers" data-home-tab="layers">عرض الكل ←</a></div><div class="home-items" id="homeAir"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🚢 الرصد البحري</h3><a href="#pane-sources" data-home-tab="sources">عرض الكل ←</a></div><div class="home-items" id="homeSea"></div></section>
+    <section class="home-module"><div class="home-module-head"><h3>🛰 الأقمار والكوارث</h3><a href="#pane-launch" data-home-tab="launch">عرض الكل ←</a></div><div class="home-items" id="homeSpace"></div></section>
+  </div>
+</section>
 
 <div class="modal" id="cmdModal">
   <div class="modal-box" style="max-width:640px">
@@ -1179,10 +1227,10 @@ async function loadEvents(){
   const seenTitles = new Set(withCoords.map(e => e.title));
   const extra = S.geo.filter(g => Number.isFinite(g._lat) && Number.isFinite(g._lng) && !seenTitles.has(g.title));
   S.mapEvents = withCoords.concat(extra);
-  renderEvents(); renderFeed(); renderTicker(); renderKpis(); renderLaunchPane();
+  renderEvents(); renderFeed(); renderTicker(); renderKpis(); renderLaunchPane(); renderHomeDesk();
 }
 async function loadFlights(){
-  try { const d = await api('/api/flights'); S.flights = (d && d.states) || []; renderAircraft(); } catch (e) {}
+  try { const d = await api('/api/flights'); S.flights = (d && d.states) || []; renderAircraft(); renderHomeDesk(); } catch (e) {}
 }
 function clearGlobalAisLayers(){
   if(S.aisGlobalVesselsLayer && map.hasLayer(S.aisGlobalVesselsLayer)) map.removeLayer(S.aisGlobalVesselsLayer);
@@ -1266,7 +1314,7 @@ async function loadShips(){
   renderShips();
 }
 async function loadEonet(){
-  try { const d = await api('/api/live/earth-events'); S.eonet = (d && d.events) || []; renderEonet(); renderKpis(); } catch (e) {}
+  try { const d = await api('/api/live/earth-events'); S.eonet = (d && d.events) || []; renderHomeDesk(); renderEonet(); renderKpis(); } catch (e) {}
 }
 async function loadAssessments(){
   try {
@@ -1279,6 +1327,7 @@ async function loadAssessments(){
   }
 }
 function renderAssessments(){
+  renderHomeDesk();
   const host = $('#publicAssessments');
   if (!host) return;
   const now = Date.now();
@@ -1674,6 +1723,7 @@ function renderSources(){
 
 /* ---------------- cyber ---------------- */
 function renderCyber(){
+  renderHomeDesk();
   const el = $('#cyberList'); if (!el) return;
   el.innerHTML = (S.cyber || []).slice(0, 30).map(c => `<div class="cve">
     <b>${esc(c.cveID)}</b>
@@ -1684,6 +1734,7 @@ function renderCyber(){
 
 /* ---------------- broadcasts ---------------- */
 function renderBroadcasts(){
+  renderHomeDesk();
   const el = $('#bcList'); if (!el) return;
   const live = (S.broadcasts || []).filter(c => c.live).length;
   $('#bcMeta').textContent = live + ' ' + t('liveNow');
@@ -1708,6 +1759,7 @@ function openVideo(vid, name){
 
 /* ---------------- fx ---------------- */
 function renderFx(){
+  renderHomeDesk();
   const tb = $('#fxTable tbody'); if (!tb) return;
   const rates = (S.fx && S.fx.rates) || [];
   $('#fxMeta').textContent = (S.fx && S.fx.date) || '';
@@ -1875,10 +1927,51 @@ function tickClock(){
   } catch (e) { $('#clockAden').textContent = u; }
 }
 
+/* ---------------- home desk live briefings ---------------- */
+function homeStory(title,meta,action){
+  return '<a class="home-story" href="#" '+(action||'')+'><b>'+esc(title||'—')+'</b><small>'+meta+'</small></a>';
+}
+function homeEmpty(msg){return '<div class="home-empty">'+esc(msg)+'</div>';}
+function renderHomeDesk(){
+  const put=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html;};
+  const events=(S.events||[]).slice().sort((a,b)=>(Date.parse(b.published_at||b.event_at)||0)-(Date.parse(a.published_at||a.event_at)||0));
+  const recent=events.slice(0,6);
+  put('homeNews',recent.map(e=>homeStory(e.title,(esc(e.source_name||'مصدر غير محدد')+' · '+esc(ago(e.published_at||e.event_at))), 'data-home-event="'+esc(e.id)+'"')).join('')||homeEmpty('لا توجد أخبار متاحة حاليًا.'));
+  const channels=(S.broadcasts||[]).slice(0,5);
+  put('homeBroadcasts',channels.map(c=>homeStory((c.name||'قناة مباشرة')+' · '+(c.title||c.channel_title||''),(c.live?'<span class="home-live">● مباشر</span>':'غير مؤكد البث')+' · '+esc(c.viewers?c.viewers+' مشاهد':'مصدر القناة'),c.video_id?'data-home-video="'+esc(c.video_id)+'" data-home-name="'+esc(c.name||'بث مباشر')+'"':'')).join('')||homeEmpty('لا توجد قنوات متاحة من المصدر حاليًا.'));
+  const cams=(S.cameras||[]).slice(0,5);
+  put('homeCameras',cams.map(c=>homeStory(c.title||c.name||'معاينة متاحة',[c.source,c.category].filter(Boolean).map(esc).join(' · ')||'كاميرا من مصدر الرصد',c.url?'data-home-url="'+esc(c.url)+'"':'')).join('')||homeEmpty('لا توجد معاينات كاميرات متاحة حاليًا.'));
+  const assessments=(S.assessments||[]).filter(x=>!x.expired&&x.status!=='منتهي').slice(0,4);
+  put('homeAssessments',assessments.map(x=>homeStory(x.title,(esc(x.region||'')+' · '+esc(x.level||'تقدير')+' · '+esc(x.confidence||'الثقة غير محددة'))).join('')||homeEmpty('لا توجد تقييمات نشطة منشورة حاليًا.'));
+  put('homeCyber',(S.cyber||[]).slice(0,4).map(x=>homeStory(x.cveID+' · '+(x.vulnerabilityName||x.shortDescription||''),(esc(x.vendorProject||'')+' · '+esc(x.dateAdded||''))).join('')||homeEmpty('لا تتوفر تنبيهات سيبرانية من المصدر حاليًا.'));
+  const byText=(words)=>events.filter(e=>words.test((e.title||'')+' '+(e.summary||'')+' '+(e.category||''))).slice(0,4);
+  const ai=byText(/ذكاء اصطناعي|الذكاء الاصطناعي|artificial intelligence|\bAI\b|OpenAI|Google DeepMind|Anthropic/i);
+  put('homeAI',ai.map(e=>homeStory(e.title,esc(e.source_name||'مصدر الخبر')+' · '+esc(ago(e.published_at||e.event_at)),'data-home-event="'+esc(e.id)+'"')).join('')||homeEmpty('لا توجد أخبار ذكاء اصطناعي ضمن الأخبار المستوردة حاليًا.'));
+  const economy=byText(/اقتصاد|طاقة|نفط|غاز|أسواق|اقتصادي|اقتصادية|oil|energy|market/i);
+  put('homeEconomy',economy.map(e=>homeStory(e.title,esc(e.source_name||'مصدر الخبر')+' · '+esc(ago(e.published_at||e.event_at)),'data-home-event="'+esc(e.id)+'"')).join('')||homeEmpty('لا توجد مواد اقتصادية حديثة ضمن موجز الأخبار.'));
+  const flights=S.flights||[];
+  put('homeAir',flights.slice(0,4).map(x=>homeStory(x.callsign||x.hex||x.icao24||'هدف جوي مرصود',esc(x.origin_country||x.country||'بيانات ADS-B')+' · رصد من المصدر')).join('')||homeEmpty('لا توجد أهداف جوية متاحة من المصدر حاليًا.'));
+  put('homeSea',(S.ships||[]).slice(0,4).map(x=>homeStory(x.name||x.shipname||x.mmsi||'سفينة مرصودة',esc(x.destination||x.flag||'بيانات AIS من المزود'))).join('')||homeEmpty('لا توجد تقارير سفن متاحة من المزود حاليًا.'));
+  const space=[...(S.quakes||[]).slice(0,2),...(S.eonet||[]).slice(0,2)];
+  put('homeSpace',space.map(x=>homeStory(x.title||x.place||x.name||'حدث بيئي مرصود',esc(x.category||x.mag||x.date||'بيانات المصدر'))).join('')||homeEmpty('لا توجد أحداث فضائية أو بيئية حديثة متاحة حاليًا.'));
+  put('homeDeskStats','<div class="home-stat"><b>'+num(events.length)+'</b><span>مواد في موجز الأخبار</span></div><div class="home-stat"><b>'+num(channels.filter(c=>c.live).length)+'</b><span>قنوات يعلن المصدر بثها مباشرًا</span></div><div class="home-stat"><b>'+num(flights.length)+'</b><span>تقارير جوية مستلمة</span></div><div class="home-stat"><b>'+num((S.ships||[]).length)+'</b><span>تقارير بحرية مستلمة</span></div>');
+  const stamp=document.getElementById('homeDeskUpdated');if(stamp)stamp.textContent='آخر تحديث للواجهة: '+new Date().toLocaleTimeString('ar-YE',{timeZone:'Asia/Aden'});
+}
+function wireHomeDesk(){
+  const host=document.getElementById('homeDesk');if(!host)return;
+  host.addEventListener('click',e=>{
+    const link=e.target.closest('[data-home-tab]');if(link){e.preventDefault();switchTab(link.dataset.homeTab);document.getElementById('side').scrollIntoView({behavior:'smooth',block:'start'});return;}
+    const story=e.target.closest('[data-home-event]');if(story){e.preventDefault();openDetail(Number(story.dataset.homeEvent));return;}
+    const video=e.target.closest('[data-home-video]');if(video){e.preventDefault();openVideo(video.dataset.homeVideo,video.dataset.homeName);return;}
+    const url=e.target.closest('[data-home-url]');if(url){e.preventDefault();window.open(url.dataset.homeUrl,'_blank','noopener');}
+  });
+}
+
 /* ---------------- init ---------------- */
 async function boot(){
   initMap();
   renderRail(); renderTabs(); renderPanes(); renderMapTop(); renderQuick();
+  wireHomeDesk(); renderHomeDesk();
   applyLang();
   tickClock(); setInterval(tickClock, 1000);
   setInterval(updateSats, 1000);
