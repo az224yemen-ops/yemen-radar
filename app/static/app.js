@@ -4,6 +4,71 @@ let IS_ADMIN=false;
 async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){location.replace("/admin");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
 function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+function normalizeAdminSearch(value){
+ return String(value??"").toLowerCase()
+  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
+  .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").trim();
+}
+let adminSearchTimer=null;
+function openAdminSearch(){
+ const modal=$("#adminSearchModal"),input=$("#adminSearchInput");
+ if(!modal||!input)return;
+ modal.classList.remove("hide");input.value="";
+ $("#adminSearchResults").innerHTML='<div class="admin-search-empty">اكتب كلمتين على الأقل لبدء البحث.</div>';input.focus();
+}
+function closeAdminSearch(){$("#adminSearchModal")?.classList.add("hide");}
+async function runAdminGlobalSearch(query){
+ const q=normalizeAdminSearch(query),out=$("#adminSearchResults");
+ if(q.length<2){out.innerHTML='<div class="admin-search-empty">اكتب كلمتين على الأقل لبدء البحث.</div>';return;}
+ out.innerHTML='<div class="admin-search-empty">جارٍ البحث في سجلات المرصد…</div>';
+ try{
+  const [events,sources,checks,alerts,assessments]=await Promise.all([
+   api("/api/events"),api("/api/sources"),api("/api/verifications"),api("/api/alerts"),api("/api/assessments")
+  ]);
+  const groups=[
+   {view:"events",label:"حدث",rows:events,fields:["title","summary","source_name","country","location","category"]},
+   {view:"sources",label:"مصدر",rows:sources,fields:["name","url","source_type","reliability","notes"]},
+   {view:"verify",label:"تحقق",rows:checks,fields:["claim","verdict","evidence","analyst"]},
+   {view:"alerts",label:"تنبيه",rows:alerts,fields:["title","details","severity"]},
+   {view:"assessments",label:"تقييم",rows:assessments,fields:["title","region","status","evidence","confidence"]}
+  ];
+  const results=[];
+  groups.forEach(g=>(Array.isArray(g.rows)?g.rows:[]).forEach(row=>{
+   const hay=normalizeAdminSearch(g.fields.map(k=>row[k]||"").join(" "));
+   if(hay.includes(q)){
+    const title=row.title||row.name||row.claim||"سجل دون عنوان";
+    const detail=row.summary||row.details||row.notes||row.evidence||row.region||row.url||row.verdict||"";
+    results.push({view:g.view,label:g.label,title,detail:String(detail).slice(0,220)});
+   }
+  }));
+  const shown=results.slice(0,40);
+  out.innerHTML=shown.length?shown.map(r=>`
+   <button type="button" class="admin-search-result" data-search-view="${r.view}">
+    <b>${esc(r.title)}</b><small>${esc(r.label)} · ${esc(r.detail||"لا توجد تفاصيل إضافية")}</small>
+   </button>`).join(""):'<div class="admin-search-empty">لا توجد نتائج مطابقة في السجلات المتاحة.</div>';
+  out.querySelectorAll("[data-search-view]").forEach(btn=>btn.addEventListener("click",()=>{
+   const view=btn.dataset.searchView;closeAdminSearch();
+   const nav=document.querySelector('aside button[data-view="'+view+'"]');if(nav)nav.click();
+   if(view==="events"){$("#search").value=query;loadEvents();}
+  }));
+  if(results.length>40)out.insertAdjacentHTML("beforeend",'<div class="admin-search-empty">تظهر أول 40 نتيجة فقط. أضف كلمات أدق لتضييق البحث.</div>');
+ }catch(err){out.innerHTML='<div class="admin-search-empty">تعذر إكمال البحث: '+esc(err.message)+'</div>';}
+}
+$("#adminSearchBtn")?.addEventListener("click",openAdminSearch);
+$("#closeAdminSearch")?.addEventListener("click",closeAdminSearch);
+$("#adminSearchModal")?.addEventListener("click",e=>{if(e.target.id==="adminSearchModal")closeAdminSearch();});
+$("#adminSearchInput")?.addEventListener("input",e=>{
+ clearTimeout(adminSearchTimer);const value=e.target.value;
+ adminSearchTimer=setTimeout(()=>runAdminGlobalSearch(value),220);
+});
+document.addEventListener("keydown",e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&$("#adminSearchModal")){
+  e.preventDefault();openAdminSearch();
+ }
+ if(e.key==="Escape")closeAdminSearch();
+});
+
 $("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
 if($("#refreshPipeline"))$("#refreshPipeline").onclick=refreshPipeline;
 async function check(){
