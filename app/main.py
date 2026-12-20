@@ -637,7 +637,9 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
 def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
     if channel not in ("breaking", "field", "political_economic"):
         raise HTTPException(404, "الشريط غير موجود")
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(("preliminary", "published"))).order_by(Event.id.desc()).limit(500)).all()
+    # Breaking ticker is strictly editorially approved; preliminary/review items never appear here.
+    ticker_states = ("published",) if channel == "breaking" else ("preliminary", "published")
+    rows = s.scalars(select(Event).where(Event.ticker_status.in_(ticker_states)).order_by(Event.id.desc()).limit(500)).all()
     eligible = []
     for x in rows:
         try:
