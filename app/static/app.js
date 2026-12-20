@@ -217,32 +217,107 @@ function auditLabSamples(row){
  ];
  return {d,x,groups};
 }
+
 function renderAuditLab(rows){
  const imports=rows.filter(x=>x.action==="استيراد RSS");
  const latest=imports[0];
- const summary=$("#auditLabSummary"), details=$("#auditLabDetails");
- if(!latest){summary.innerHTML="<span>لا توجد عمليات استيراد RSS مسجلة بعد.</span>";details.innerHTML="";return;}
- const {d,x,groups}=auditLabSamples(latest), breakdown=d.duplicate_breakdown||{};
- const duplicateTotal=Number(breakdown.exact_url||0)+Number(breakdown.same_headline||0)+Number(breakdown.same_incident||0);
- summary.innerHTML=`<div><b>${esc(d.summary||"لا يوجد ملخص")}</b><small>سجل العملية #${esc(latest.id)} · ${esc(latest.created_at||"")}</small></div>
- <div class="audit-metrics"><span>مكرر <b>${duplicateTotal}</b></span><span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span><span>عينات معروضة <b>${groups.reduce((n,g)=>n+g[2].length,0)}</b></span></div>`;
- const chosen=groups.filter(g=>auditLabFilter==="all"||g[0]===auditLabFilter);
- const nonempty=chosen.filter(g=>g[2].length);
- let html=nonempty.map(([key,label,items])=>`<section class="audit-sample-group"><h3>${esc(label)} <span class="tag">${items.length} عينة محفوظة</span></h3>${items.map(item=>{
-  const title=item.title||item.event_title||"مادة دون عنوان";
-  const source=item.source||item.source_name||"مصدر غير محدد";
-  const domain=item.url_domain?'<small>نطاق الرابط الوارد: '+esc(item.url_domain)+(item.aggregator_url?' · رابط وسيط/مجمّع':'')+'</small>':"";
-  const related=item.related_event_title?'<p class="audit-related"><b>الحدث المرتبط:</b> '+esc(item.related_event_title)+' · #'+esc(item.related_event_id||"")+'</p>'+
-   '<small>مصدر الحدث المحفوظ: '+esc(item.related_event_source||"غير محدد")+(item.related_event_domain?' · '+esc(item.related_event_domain):"")+'</small>':"";
-  const url=item.url&&(item.url.startsWith("https://")||item.url.startsWith("http://"))?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة الواردة ↗</a>':"";
-  const relatedUrl=item.related_event_url&&(item.related_event_url.startsWith("https://")||item.related_event_url.startsWith("http://"))?'<a href="'+esc(item.related_event_url)+'" target="_blank" rel="noopener noreferrer">فتح رابط الحدث المحفوظ ↗</a>':"";
-  return '<article class="audit-sample"><b>'+esc(title)+'</b><small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+domain+related+'<div>'+url+' '+relatedUrl+'</div></article>';
- }).join("")}</section>`).join("");
- if(auditLabFilter==="duplicates"&&!nonempty.length&&duplicateTotal){
-  html='<section class="audit-sample-group"><h3>تفصيل المطابقات</h3><article class="audit-sample"><b>إجمالي المواد المكررة: '+duplicateTotal+'</b><p>تطابق الرابط: '+Number(breakdown.exact_url||0)+' · تطابق العنوان: '+Number(breakdown.same_headline||0)+' · تشابه الواقعة: '+Number(breakdown.same_incident||0)+'</p><small>لم تُحفظ عينات العناوين لهذه العملية؛ الأرقام مأخوذة من سجل الاستيراد.</small></article></section>';
+ const summary=$("#auditLabSummary");
+ const details=$("#auditLabDetails");
+
+ if(!latest){
+  summary.innerHTML="<span>لا توجد عمليات استيراد RSS مسجلة بعد.</span>";
+  details.innerHTML="";
+  return;
  }
- details.innerHTML=html||'<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
+
+ const {d,x,groups}=auditLabSamples(latest);
+ const breakdown=d.duplicate_breakdown||{};
+
+ const duplicateTotal=
+  Number(breakdown.exact_url||0)+
+  Number(breakdown.same_headline||0)+
+  Number(breakdown.same_incident||0);
+
+ const chosen=groups.filter(g=>
+  auditLabFilter==="all"||g[0]===auditLabFilter
+ );
+
+ const nonempty=chosen.filter(g=>g[2].length);
+ const visibleSamples=nonempty.reduce((n,g)=>n+g[2].length,0);
+
+ summary.innerHTML=`
+  <div>
+   <b>${esc(d.summary||"لا يوجد ملخص")}</b>
+   <small>سجل العملية #${esc(latest.id)} · ${esc(latest.created_at||"")}</small>
+  </div>
+  <div class="audit-metrics">
+   <span>المكررات <b>${duplicateTotal}</b></span>
+   <span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span>
+   <span>العينات المعروضة <b>${visibleSamples}</b></span>
+  </div>`;
+
+ let html=nonempty.map(([key,label,items])=>`
+  <section class="audit-sample-group">
+   <h3>${esc(label)} <span class="tag">${items.length} عينة</span></h3>
+   ${items.map(item=>{
+    const title=item.title||item.event_title||"مادة دون عنوان";
+    const source=item.source||item.source_name||"مصدر غير محدد";
+
+    const domain=item.url_domain
+     ?'<small>نطاق الرابط الوارد: '+esc(item.url_domain)+
+      (item.aggregator_url?' · رابط وسيط/مجمّع':'')+'</small>'
+     :"";
+
+    const related=item.related_event_title
+     ?'<p class="audit-related"><b>الحدث المرتبط:</b> '+
+      esc(item.related_event_title)+' · #'+
+      esc(item.related_event_id||"")+'</p>'+
+      '<small>مصدر الحدث المحفوظ: '+
+      esc(item.related_event_source||"غير محدد")+
+      (item.related_event_domain?' · '+esc(item.related_event_domain):"")+
+      '</small>'
+     :"";
+
+    const url=item.url&&/^https?:\/\//i.test(item.url)
+     ?'<a href="'+esc(item.url)+
+      '" target="_blank" rel="noopener noreferrer">فتح المادة الواردة ↗</a>'
+     :"";
+
+    const relatedUrl=item.related_event_url&&/^https?:\/\//i.test(item.related_event_url)
+     ?'<a href="'+esc(item.related_event_url)+
+      '" target="_blank" rel="noopener noreferrer">فتح رابط الحدث المحفوظ ↗</a>'
+     :"";
+
+    const duplicateNote=key==="duplicates"&&item.related_event_id
+     ?'<small class="audit-duplicate-note">هذه المادة تطابقت مع حدث محفوظ سابقًا أو أُضيف من مصدر آخر. لا يعني ذلك إنشاء حدث جديد.</small>'
+     :"";
+
+    return '<article class="audit-sample">'+
+     '<b>'+esc(title)+'</b>'+
+     '<small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+
+     domain+related+duplicateNote+
+     '<div>'+url+' '+relatedUrl+'</div>'+
+     '</article>';
+   }).join("")}
+  </section>
+ `).join("");
+
+ if(auditLabFilter==="duplicates"&&!nonempty.length&&duplicateTotal){
+  html='<section class="audit-sample-group">'+
+   '<h3>تفصيل المطابقات</h3>'+
+   '<article class="audit-sample">'+
+   '<b>إجمالي المواد المكررة: '+duplicateTotal+'</b>'+
+   '<p>تطابق الرابط: '+Number(breakdown.exact_url||0)+
+   ' · تطابق العنوان: '+Number(breakdown.same_headline||0)+
+   ' · تشابه الواقعة: '+Number(breakdown.same_incident||0)+'</p>'+
+   '<small>لم تُحفظ عينات العناوين لهذه العملية؛ الأرقام مأخوذة من سجل الاستيراد.</small>'+
+   '</article></section>';
+ }
+
+ details.innerHTML=html||
+  '<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
 }
+
 async function loadAuditLab(){
  const rows=await api("/api/audit");
  auditLabRows=Array.isArray(rows)?rows:[];
