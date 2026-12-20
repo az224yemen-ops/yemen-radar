@@ -253,10 +253,13 @@ html[dir="ltr"] .ev:hover{transform:translateX(2px)}
 .modal-b{padding:16px}
 .palette-input{width:100%;background:#08131f;border:1px solid var(--line2);border-radius:9px;padding:12px 14px;font-size:14px;outline:0}
 .palette-input:focus{border-color:var(--cyan)}
-.pal-list{margin-top:10px;display:flex;flex-direction:column;gap:4px}
+.pal-list{margin-top:10px;display:flex;flex-direction:column;gap:4px;max-height:min(62vh,560px);overflow:auto}
 .pal-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;cursor:pointer;font-size:12.5px;border:1px solid transparent}
 .pal-item:hover,.pal-item.sel{background:#0f2132;border-color:var(--line2)}
 .pal-item .k{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-inline-start:auto;border:1px solid var(--line);border-radius:3px;padding:1px 5px}
+.pal-section{padding:8px 10px 3px;color:var(--cyan);font-size:10px;letter-spacing:.4px;border-top:1px solid var(--line);margin-top:5px}
+.pal-sub{font-size:10px;color:var(--muted);display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-status{font-size:11px;color:var(--muted);padding:8px 10px}
 .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
 .detail-grid div{background:#08131f;border:1px solid var(--line);border-radius:8px;padding:7px 9px}
 .detail-grid span{display:block;font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
@@ -1754,37 +1757,108 @@ const COMMANDS = [
   { k:'tab:fx', t:'fx', icon:'💱' }, { k:'tab:layers', t:'layers', icon:'🗂' },
   { k:'basemap:sat', t:'basemapSat', icon:'🛰' }, { k:'basemap:dark', t:'basemapDark', icon:'🌑' }
 ];
-let palItems = [], palSel = 0;
+let palItems = [], palSel = 0, globalSearchCache = null, globalSearchLoading = false, globalSearchQuery = "";
+function normalizeSearchText(value){
+  return String(value||"").toLowerCase().normalize("NFD").replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
+    .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+}
 function openPalette(){
   $('#cmdModal').classList.add('on');
   const inp = $('#palInput'); inp.value = ''; inp.focus();
   buildPalette('');
 }
-function buildPalette(q){
-  q = q.trim().toLowerCase();
-  palItems = [];
-  COMMANDS.filter(c => !q || t(c.t).toLowerCase().includes(q) || c.k.includes(q)).forEach(c => palItems.push({ type:'cmd', label:t(c.t), icon:c.icon, key:c.k }));
-  if (q) {
-    S.events.filter(e => ((e.title || '') + ' ' + (e.summary || '')).toLowerCase().includes(q)).slice(0, 8)
-      .forEach(e => palItems.push({ type:'event', label:e.title, icon:'📰', id:e.id }));
+async function loadGlobalSearchData(){
+  if(globalSearchCache)return globalSearchCache;
+  if(globalSearchLoading)return null;
+  globalSearchLoading=true;
+  const endpoints=[
+    ["source","المصادر","/api/sources","📡","sources"],
+    ["verification","التحققات","/api/verifications","✓","assessments"],
+    ["alert","التنبيهات","/api/alerts","⚠️","assessments"],
+    ["assessment","التقييمات","/api/assessments","🧭","assessments"]
+  ];
+  const loaded=await Promise.all(endpoints.map(async item=>{
+    try{
+      const response=await fetch(item[2],{headers:{Accept:"application/json"}});
+      if(!response.ok)throw new Error("HTTP "+response.status);
+      const data=await response.json();
+      return {kind:item[0],label:item[1],icon:item[3],tab:item[4],rows:Array.isArray(data)?data:(Array.isArray(data.items)?data.items:[])};
+    }catch(error){return {kind:item[0],label:item[1],icon:item[3],tab:item[4],rows:[],error:true};}
+  }));
+  globalSearchCache=loaded;
+  globalSearchLoading=false;
+  return loaded;
+}
+function searchRowText(row){
+  return [row.title,row.headline,row.name,row.summary,row.details,row.description,row.claim,row.evidence,row.source_name,row.source_url,row.url,row.country,row.location,row.category,row.status,row.verdict,row.analyst,row.domain].filter(Boolean).join(" ");
+}
+function renderPaletteResults(q){
+  const list=$('#palList');
+  const norm=normalizeSearchText(q);
+  const commands=COMMANDS.filter(c=>!norm||normalizeSearchText(t(c.t)+" "+c.k).includes(norm))
+    .map(c=>({type:"cmd",label:t(c.t),icon:c.icon,key:c.k,group:"أوامر ومناطق"}));
+  const results=[];
+  if(norm){
+    S.events.filter(e=>normalizeSearchText(searchRowText(e)).includes(norm)).slice(0,10)
+      .forEach(e=>results.push({type:"event",label:e.title||"حدث دون عنوان",sub:[e.source_name,e.location,e.published_at].filter(Boolean).join(" · "),icon:"📰",id:e.id,group:"الأحداث"}));
+    (globalSearchCache||[]).forEach(group=>group.rows.filter(row=>normalizeSearchText(searchRowText(row)).includes(norm)).slice(0,5)
+      .forEach(row=>results.push({type:"record",kind:group.kind,tab:group.tab,row,label:row.title||row.headline||row.claim||row.name||group.label,sub:[row.source_name||row.analyst||row.domain,row.status||row.verdict,row.location].filter(Boolean).join(" · "),icon:group.icon,group:group.label}));
   }
-  palSel = 0;
-  $('#palList').innerHTML = palItems.map((p, i) => `<div class="pal-item ${i === palSel ? 'sel' : ''}" data-i="${i}">
-    <span>${p.icon}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.label)}</span>
-    <span class="k">${p.type === 'cmd' ? 'CMD' : 'INTEL'}</span></div>`).join('') || `<div class="empty">${esc(t('noResults'))}</div>`;
-  $$('#palList .pal-item').forEach(el => el.onclick = () => runPalette(Number(el.dataset.i)));
+  palItems=commands.concat(results);
+  palSel=0;
+  const sections=[];
+  palItems.forEach((p,i)=>{
+    if(!sections.includes(p.group)){sections.push(p.group); }
+  });
+  let html="";
+  sections.forEach(section=>{
+    html+='<div class="pal-section">'+esc(section)+'</div>';
+    palItems.forEach((p,i)=>{
+      if(p.group!==section)return;
+      html+=`<div class="pal-item ${i===palSel?"sel":""}" data-i="${i}">
+        <span>${p.icon}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.label)}${p.sub?'<small class="pal-sub">'+esc(p.sub)+'</small>':""}</span>
+        <span class="k">${p.type==="cmd"?"CMD":p.type==="event"?"حدث":esc(p.group)}</span></div>`;
+    });
+  });
+  list.innerHTML=html||'<div class="empty">'+esc(norm?"لا توجد نتائج مطابقة":"اكتب للبحث في محتوى المنصة")+'</div>';
+  $$('#palList .pal-item').forEach(el=>el.onclick=()=>runPalette(Number(el.dataset.i)));
+}
+async function buildPalette(q){
+  const query=String(q||"").trim();
+  globalSearchQuery=query;
+  const norm=normalizeSearchText(query);
+  const commandMatches=COMMANDS.filter(c=>!norm||normalizeSearchText(t(c.t)+" "+c.k).includes(norm));
+  palItems=commandMatches.map(c=>({type:"cmd",label:t(c.t),icon:c.icon,key:c.k,group:"أوامر ومناطق"}));
+  if(!norm){renderPaletteResults("");return;}
+  $('#palList').innerHTML='<div class="pal-status">جارٍ البحث في الأحداث والأقسام والسجلات…</div>';
+  await loadGlobalSearchData();
+  if(globalSearchQuery!==query)return;
+  renderPaletteResults(query);
+}
+function openSearchRecord(p){
+  const row=p.row||{};
+  if(p.tab){switchTab(p.tab);openSheet();}
+  const title=row.title||row.headline||row.claim||row.name||"نتيجة بحث";
+  const summary=row.summary||row.details||row.description||row.evidence||row.notes||"لا توجد تفاصيل إضافية محفوظة.";
+  const source=row.source_name||row.analyst||row.domain||"غير محدد";
+  const status=row.status||row.verdict||row.reliability||"غير محددة";
+  const url=row.source_url||row.url||"";
+  $('#detailTitle').textContent=title;
+  $('#detailBody').innerHTML='<div class="detail-grid"><div><span>القسم</span><b>'+esc(p.group)+'</b></div><div><span>المصدر</span><b>'+esc(source)+'</b></div><div><span>الحالة</span><b>'+esc(status)+'</b></div></div><div class="detail-body">'+esc(summary)+'</div>'+
+    (url&&/^https?:\\/\\//i.test(url)?'<p><a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">فتح المصدر الأصلي ↗</a></p>':"");
+  $('#detailModal').classList.add('on');
 }
 function runPalette(i){
-  const p = palItems[i]; if (!p) return;
+  const p=palItems[i];if(!p)return;
   $('#cmdModal').classList.remove('on');
-  if (p.type === 'event') { openDetail(p.id); return; }
-  const [a, b] = p.key.split(':');
-  if (a === 'region') flyTo(b);
-  else if (a === 'tab') { switchTab(b); openSheet(); }
-  else if (a === 'layer') { if (!S.layers[b]) toggleLayer(b); flyTo('yemen'); }
-  else if (a === 'basemap') setBasemap(b);
+  if(p.type==="event"){openDetail(p.id);return;}
+  if(p.type==="record"){openSearchRecord(p);return;}
+  const [a,b]=p.key.split(':');
+  if(a==="region")flyTo(b);
+  else if(a==="tab"){switchTab(b);openSheet();}
+  else if(a==="layer"){if(!S.layers[b])toggleLayer(b);flyTo('yemen');}
+  else if(a==="basemap")setBasemap(b);
 }
-
 /* ---------------- language ---------------- */
 function applyLang(){
   const ar = S.lang === 'ar';
