@@ -1759,8 +1759,8 @@ const COMMANDS = [
 ];
 let palItems = [], palSel = 0, globalSearchCache = null, globalSearchLoading = false, globalSearchQuery = "";
 function normalizeSearchText(value){
-  return String(value||"").toLowerCase().normalize("NFD").replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
-    .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  return String(value||"").toLowerCase().normalize("NFD").replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+    .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 }
 function openPalette(){
   $('#cmdModal').classList.add('on');
@@ -1805,7 +1805,7 @@ function renderPaletteResults(q){
     eventRows.filter(e=>normalizeSearchText(searchRowText(e)).includes(norm)).slice(0,12)
       .forEach(e=>results.push({type:"event",label:e.title||"حدث دون عنوان",sub:[e.source_name,e.location,e.published_at].filter(Boolean).join(" · "),icon:"📰",id:e.id,group:"الأحداث"}));
     (globalSearchCache||[]).filter(group=>group.kind!=="event").forEach(group=>group.rows.filter(row=>normalizeSearchText(searchRowText(row)).includes(norm)).slice(0,5)
-      .forEach(row=>results.push({type:"record",kind:group.kind,tab:group.tab,row,label:row.title||row.headline||row.claim||row.name||group.label,sub:[row.source_name||row.analyst||row.domain,row.status||row.verdict,row.location].filter(Boolean).join(" · "),icon:group.icon,group:group.label}));
+      .forEach(row=>results.push({type:"record",kind:group.kind,tab:group.tab,row,label:row.title||row.headline||row.claim||row.name||group.label,sub:[row.source_name||row.analyst||row.domain,row.status||row.verdict,row.location].filter(Boolean).join(" · "),icon:group.icon,group:group.label})));
   }
   palItems=commands.concat(results);
   palSel=0;
