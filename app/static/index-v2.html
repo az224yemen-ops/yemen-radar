@@ -384,6 +384,17 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
 .page-scroll-controls button{width:42px;height:42px;border:1px solid rgba(34,211,238,.45);border-radius:12px;background:rgba(5,15,25,.94);color:#8cecff;box-shadow:0 5px 20px rgba(0,0,0,.38);font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
 .page-scroll-controls button:hover{background:#103044;border-color:#22d3ee;color:#fff}
 .page-scroll-controls button:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
+/* Compact bounded news panel */
+.home-news{width:calc(100% - 36px);max-width:1500px;margin:16px auto 24px;padding:14px 16px;box-sizing:border-box;overflow:hidden}
+.home-news-head{margin-bottom:10px}
+.home-news-head h2{font-size:18px}
+.home-news-head p{font-size:11px}
+.home-news-grid{max-height:330px;overflow-y:auto;overflow-x:hidden;align-content:start;grid-auto-rows:minmax(120px,auto);padding:2px 3px 6px;scrollbar-width:thin;scrollbar-color:#1c7186 rgba(7,18,28,.6)}
+.home-news-card{padding:11px;min-height:0}
+.home-news-card h3{font-size:12px;line-height:1.55;margin:7px 0}
+.home-news-card p{-webkit-line-clamp:2;font-size:11px}
+.home-news-card-foot{margin-top:8px;padding-top:7px}
+@media(max-width:560px){.home-news{width:calc(100% - 16px);margin:10px 8px 18px;padding:11px}.home-news-grid{max-height:300px;grid-template-columns:1fr;grid-auto-rows:auto}.home-news-card{padding:10px}}
 @media(max-width:700px){.page-scroll-controls{inset-inline-end:10px;bottom:14px}.page-scroll-controls button{width:38px;height:38px}}
 
 </style>
