@@ -356,21 +356,6 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 .ais-check input{accent-color:#22d3ee;width:15px;height:15px}
 #aisCoverageStatus{margin-top:9px;color:#9fe9f7}
 </style>
-
-<style id="yosin-home-news-css">
-.home-news{width:min(1500px,calc(100% - 28px));margin:22px auto 34px;padding:18px;background:linear-gradient(145deg,rgba(10,22,34,.96),rgba(5,12,20,.98));border:1px solid rgba(34,211,238,.2);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.2)}
-.home-news-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-bottom:1px solid rgba(148,163,184,.16);padding-bottom:12px}
-.home-news-head h2{margin:0;color:#e6f7ff;font-size:18px;font-weight:800}.home-news-head p{margin:5px 0 0;color:#8fa8b8;font-size:11px}
-.home-news-count{color:#22d3ee;font:12px monospace;white-space:nowrap}
-.home-news-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.home-news-card{min-width:0;padding:13px;background:rgba(13,28,42,.78);border:1px solid rgba(148,163,184,.15);border-radius:10px;cursor:pointer;transition:border-color .18s,transform .18s}
-.home-news-card:hover{border-color:rgba(34,211,238,.55);transform:translateY(-2px)}
-.home-news-card h3{margin:8px 0;color:#e5eef5;font-size:13px;line-height:1.7;font-weight:700}
-.home-news-meta{display:flex;flex-wrap:wrap;gap:7px;color:#8fa8b8;font-size:10px}.home-news-tag{display:inline-block;border:1px solid rgba(34,211,238,.25);border-radius:20px;padding:2px 7px;color:#67e8f9;font-size:10px}
-.home-news-empty{padding:22px;text-align:center;color:#9aafbd;border:1px dashed rgba(148,163,184,.22);border-radius:9px;font-size:12px}
-@media(max-width:1050px){.home-news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.home-news{width:calc(100% - 18px);padding:12px;margin:12px auto 22px}.home-news-grid{grid-template-columns:1fr}.home-news-head h2{font-size:16px}}
-</style>
 </head>
 <body>
 <header class="topbar">
@@ -459,14 +444,6 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
     <div class="panes" id="panes"></div>
   </aside>
 </main>
-<section class="home-news" id="homeNews" aria-label="موجز الأخبار المباشر">
-  <div class="home-news-head">
-    <div><h2>موجز الأخبار المباشر</h2><p>أحدث المواد المتاحة في موجز الرصد · تُفتح تفاصيل الخبر عند اختياره</p></div>
-    <span class="home-news-count" id="homeNewsCount">—</span>
-  </div>
-  <div class="home-news-grid" id="homeNewsGrid"><div class="home-news-empty">جارٍ تحميل الأخبار من مصادر الرصد…</div></div>
-</section>
-
 
 <div class="modal" id="cmdModal">
   <div class="modal-box" style="max-width:640px">
@@ -1174,35 +1151,6 @@ function clearMeasure(){
 }
 
 /* ---------------- data loading ---------------- */
-
-function renderHomeNews(){
-  const grid = $('#homeNewsGrid');
-  const count = $('#homeNewsCount');
-  if (!grid || !count) return;
-  const rows = (typeof feedEvents === 'function' ? feedEvents() : (S.events || []))
-    .slice()
-    .sort((a,b) => {
-      const da = parseDate(a.published_at || a.event_at);
-      const db = parseDate(b.published_at || b.event_at);
-      return (db ? db.getTime() : 0) - (da ? da.getTime() : 0);
-    });
-  count.textContent = num(rows.length) + ' مادة';
-  if (!rows.length) {
-    grid.innerHTML = '<div class="home-news-empty">لا توجد مواد إخبارية متاحة حاليًا في الموجز. ستظهر هنا تلقائيًا عند وصول بيانات منشورة.</div>';
-    return;
-  }
-  grid.innerHTML = rows.slice(0,8).map(e =>
-    '<article class="home-news-card" data-home-event="'+esc(e.id)+'">'+
-      '<div class="home-news-meta"><span class="home-news-tag">'+esc(catLabel(e.category))+'</span><span>'+esc(e.source_name || 'مصدر غير محدد')+'</span></div>'+
-      '<h3>'+esc(e.title || '—')+'</h3>'+
-      '<div class="home-news-meta"><span>'+esc(ago(e.published_at || e.event_at))+'</span>'+
-      (e.location ? '<span>· '+esc(e.location)+'</span>' : '')+'</div>'+
-    '</article>'
-  ).join('');
-  $$('.home-news-card', grid).forEach(card => {
-    card.onclick = () => openDetail(Number(card.dataset.homeEvent));
-  });
-}
 async function loadEvents(){
   try {
     const d = await api('/api/events');
@@ -1231,7 +1179,7 @@ async function loadEvents(){
   const seenTitles = new Set(withCoords.map(e => e.title));
   const extra = S.geo.filter(g => Number.isFinite(g._lat) && Number.isFinite(g._lng) && !seenTitles.has(g.title));
   S.mapEvents = withCoords.concat(extra);
-  renderEvents(); renderFeed(); renderTicker(); renderKpis(); renderLaunchPane(); renderHomeNews();
+  renderEvents(); renderFeed(); renderTicker(); renderKpis(); renderLaunchPane();
 }
 async function loadFlights(){
   try { const d = await api('/api/flights'); S.flights = (d && d.states) || []; renderAircraft(); } catch (e) {}
