@@ -34,7 +34,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:14px;overflow-x:hidden;overflow-y:auto}
 html[lang="ar"] body{font-family:var(--ar)}
 button,input,select,textarea{font-family:inherit;color:inherit}
 a{color:var(--cyan);text-decoration:none}
@@ -375,6 +375,17 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 @media(max-width:900px){.home-news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-news{margin:14px 10px;padding:15px}}
 @media(max-width:560px){.home-news-grid{grid-template-columns:1fr}.home-news-head{align-items:flex-start;flex-direction:column}.home-news{margin:12px 8px;padding:13px}.home-news-card{padding:13px}}
 
+
+/* Page-level vertical scrolling: preserve the internal map workspace */
+html{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;scroll-behavior:smooth}
+body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
+.home-news{position:relative;z-index:2}
+.page-scroll-controls{position:fixed;inset-inline-end:16px;bottom:20px;z-index:5000;display:flex;flex-direction:column;gap:7px}
+.page-scroll-controls button{width:42px;height:42px;border:1px solid rgba(34,211,238,.45);border-radius:12px;background:rgba(5,15,25,.94);color:#8cecff;box-shadow:0 5px 20px rgba(0,0,0,.38);font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
+.page-scroll-controls button:hover{background:#103044;border-color:#22d3ee;color:#fff}
+.page-scroll-controls button:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
+@media(max-width:700px){.page-scroll-controls{inset-inline-end:10px;bottom:14px}.page-scroll-controls button{width:38px;height:38px}}
+
 </style>
 </head>
 <body>
@@ -472,6 +483,11 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
   </div>
   <div class="home-news-grid" id="homeNewsGrid"><div class="home-news-empty">جارٍ تحميل الموجز…</div></div>
 </section>
+
+<div class="page-scroll-controls" id="pageScrollControls" aria-label="التحكم بتمرير الصفحة">
+  <button type="button" id="pageScrollUp" aria-label="الانتقال إلى أعلى الصفحة" title="أعلى الصفحة">↑</button>
+  <button type="button" id="pageScrollDown" aria-label="الانتقال إلى أسفل الصفحة" title="أسفل الصفحة">↓</button>
+</div>
 
 <div class="modal" id="cmdModal">
   <div class="modal-box" style="max-width:640px">
@@ -1212,6 +1228,14 @@ function renderHomeNews(){
   }).join('');
   $('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
 }
+
+
+/* ---------------- page scroll controls ---------------- */
+(function initPageScrollControls(){
+  const up = $('#pageScrollUp'), down = $('#pageScrollDown');
+  if(up) up.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+  if(down) down.addEventListener('click',()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
+})();
 
 /* ---------------- data loading ---------------- */
 async function loadEvents(){
