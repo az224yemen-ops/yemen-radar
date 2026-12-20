@@ -1772,6 +1772,7 @@ async function loadGlobalSearchData(){
   if(globalSearchLoading)return null;
   globalSearchLoading=true;
   const endpoints=[
+    ["event","الأحداث","/api/events","📰","feed"],
     ["source","المصادر","/api/sources","📡","sources"],
     ["verification","التحققات","/api/verifications","✓","assessments"],
     ["alert","التنبيهات","/api/alerts","⚠️","assessments"],
@@ -1799,9 +1800,11 @@ function renderPaletteResults(q){
     .map(c=>({type:"cmd",label:t(c.t),icon:c.icon,key:c.k,group:"أوامر ومناطق"}));
   const results=[];
   if(norm){
-    S.events.filter(e=>normalizeSearchText(searchRowText(e)).includes(norm)).slice(0,10)
+    const eventGroup=(globalSearchCache||[]).find(group=>group.kind==="event");
+    const eventRows=eventGroup&&eventGroup.rows.length?eventGroup.rows:S.events;
+    eventRows.filter(e=>normalizeSearchText(searchRowText(e)).includes(norm)).slice(0,12)
       .forEach(e=>results.push({type:"event",label:e.title||"حدث دون عنوان",sub:[e.source_name,e.location,e.published_at].filter(Boolean).join(" · "),icon:"📰",id:e.id,group:"الأحداث"}));
-    (globalSearchCache||[]).forEach(group=>group.rows.filter(row=>normalizeSearchText(searchRowText(row)).includes(norm)).slice(0,5)
+    (globalSearchCache||[]).filter(group=>group.kind!=="event").forEach(group=>group.rows.filter(row=>normalizeSearchText(searchRowText(row)).includes(norm)).slice(0,5)
       .forEach(row=>results.push({type:"record",kind:group.kind,tab:group.tab,row,label:row.title||row.headline||row.claim||row.name||group.label,sub:[row.source_name||row.analyst||row.domain,row.status||row.verdict,row.location].filter(Boolean).join(" · "),icon:group.icon,group:group.label}));
   }
   palItems=commands.concat(results);
