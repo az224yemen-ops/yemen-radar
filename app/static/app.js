@@ -288,16 +288,30 @@ function renderAuditLab(rows){
       '" target="_blank" rel="noopener noreferrer">فتح رابط الحدث المحفوظ ↗</a>'
      :"";
 
-    const duplicateNote=key==="duplicates"&&item.related_event_id
-     ?'<small class="audit-duplicate-note">هذه المادة تطابقت مع حدث محفوظ سابقًا أو أُضيف من مصدر آخر. لا يعني ذلك إنشاء حدث جديد.</small>'
+    
+    const matchLabels={
+     exact_url:"تطابق الرابط",
+     same_headline:"تطابق العنوان",
+     same_incident:"تشابه الواقعة"
+    };
+
+    const matchKind=item.match_kind||item.match_reason||"";
+    const matchLabel=matchLabels[matchKind]||"نوع المطابقة غير مسجل في هذا السجل";
+
+    const duplicateNote=key==="duplicates"
+     ?'<div class="audit-duplicate-note">'+
+      '<b>نتيجة فحص التكرار:</b> '+esc(matchLabel)+
+      (!matchKind?'<small>هذه عملية قديمة؛ لا يمكن تحديد نوع المطابقة دون بيانات إضافية.</small>':'')+
+      '</div>'
      :"";
 
     return '<article class="audit-sample">'+
      '<b>'+esc(title)+'</b>'+
-     '<small>المصدر: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+
+     '<small>المصدر الوارد: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+
      domain+related+duplicateNote+
      '<div>'+url+' '+relatedUrl+'</div>'+
      '</article>';
+
    }).join("")}
   </section>
  `).join("");
