@@ -10,6 +10,18 @@
   <style>
     .guest .admin-only{display:none!important}
     .pub-note{font-size:11px;color:#8fa0c0;border:1px dashed #26345a;border-radius:8px;padding:8px 12px;margin:10px 0}
+
+    .admin-search-overlay{position:fixed;inset:0;z-index:9999;background:rgba(2,8,14,.78);display:flex;align-items:flex-start;justify-content:center;padding:10vh 16px 24px}
+    .admin-search-overlay.hide{display:none!important}
+    .admin-search-panel{width:min(720px,100%);max-height:78vh;overflow:auto;background:#101f2d;border:1px solid #2b4659;border-radius:14px;box-shadow:0 24px 80px #0009;padding:18px}
+    .admin-search-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .admin-search-panel input{width:100%;background:#081522;color:#fff;border:1px solid #36566c;border-radius:9px;padding:14px;font:inherit;outline:none}
+    .admin-search-panel input:focus{border-color:#62d2b2}
+    .admin-search-results{display:grid;gap:8px;margin-top:14px}
+    .admin-search-result{display:block;width:100%;text-align:right;background:#142838;color:#e8f1f7;border:1px solid #294456;border-radius:9px;padding:12px;cursor:pointer;font:inherit}
+    .admin-search-result:hover{border-color:#62d2b2;background:#193447}
+    .admin-search-result small{display:block;color:#9db2c2;margin-top:5px;line-height:1.6}
+    .admin-search-empty{color:#a9bac7;padding:16px;text-align:center}
   </style>
 </head>
 <body>
@@ -27,7 +39,7 @@
     <div class="top-status">
       <span class="status-dot"></span>
       <span>لوحة الإدارة</span>
-      <a href="/" style="color:#3dd6e0;font-size:12px;margin:0 8px">← العودة للمنصة العامة</a>
+      <button type="button" id="adminSearchBtn" class="muted" style="margin:0 8px">⌕ بحث شامل</button><a href="/" style="color:#3dd6e0;font-size:12px;margin:0 8px">← العودة للمنصة العامة</a>
       <button id="logout" class="out">خروج</button>
     </div>
   </header>
@@ -390,7 +402,14 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="adminSearchModal" class="admin-search-overlay hide" role="dialog" aria-modal="true" aria-label="البحث الشامل">
+  <div class="admin-search-panel">
+   <div class="admin-search-head"><b>البحث الشامل في مرصد اليمن</b><button type="button" id="closeAdminSearch" class="muted">إغلاق ✕</button></div>
+   <input id="adminSearchInput" type="search" autocomplete="off" placeholder="ابحث في الأحداث والمصادر والتحققات والتنبيهات والتقييمات...">
+   <div id="adminSearchResults" class="admin-search-results"><div class="admin-search-empty">اكتب كلمتين على الأقل لبدء البحث.</div></div>
+  </div>
+ </div>
+ <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/static/app.js"></script>
