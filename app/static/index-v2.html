@@ -426,6 +426,30 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
 }
 @media(max-width:420px){.home-news-card{grid-template-columns:88px minmax(0,1fr);gap:7px;padding:7px}.home-news-visual{padding:6px}.home-news-content h3{font-size:10px}}
 
+
+/* ---------- MAIN INTELLIGENCE ROOM ---------- */
+.home-room{width:100%;padding:8px 18px 30px;box-sizing:border-box;direction:rtl}
+.home-room-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 13px;padding:0 2px}
+.home-room-head h2{margin:0;color:#e7f5fc;font-size:19px;font-weight:850}
+.home-room-head p{margin:4px 0 0;color:#8298aa;font-size:11px}
+.home-room-stamp{color:#86a4b8;font:10px var(--mono);white-space:nowrap}
+.home-room-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}
+.home-room-card{min-width:0;min-height:176px;padding:12px;border:1px solid rgba(34,211,238,.14);border-radius:12px;background:linear-gradient(145deg,rgba(10,23,36,.96),rgba(5,11,18,.97));box-shadow:0 10px 28px rgba(0,0,0,.16);overflow:hidden}
+.home-room-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px solid rgba(148,163,184,.12)}
+.home-room-card-head h3{margin:0;color:#dcecf5;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-room-card-head span{font:10px var(--mono);color:#7e9aaf;white-space:nowrap}
+.home-room-items{display:grid;gap:7px;padding-top:9px}
+.home-room-item{display:block;min-width:0;padding:7px 8px;border:1px solid rgba(148,163,184,.1);border-radius:8px;background:rgba(13,27,40,.55);color:inherit;text-decoration:none;cursor:pointer}
+.home-room-item:hover{border-color:rgba(34,211,238,.42);background:rgba(15,38,54,.8)}
+.home-room-item b{display:block;color:#dcecf5;font-size:11px;line-height:1.55;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-room-item small{display:block;margin-top:4px;color:#8198aa;font-size:9px;line-height:1.5;white-space:normal}
+.home-room-empty{padding:13px 8px;color:#849bad;font-size:10px;line-height:1.7;border:1px dashed rgba(148,163,184,.16);border-radius:8px}
+.home-room-status{display:inline-flex;align-items:center;gap:5px;color:#8fa8b9;font-size:9px}
+.home-room-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#64748b}
+.home-room-status.online:before{background:#22c55e;box-shadow:0 0 7px #22c55e}
+@media(max-width:1100px){.home-room-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.home-room{padding:5px 10px 24px}.home-room-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.home-room-card{min-height:155px;padding:10px}.home-room-head h2{font-size:16px}}
+@media(max-width:440px){.home-room-grid{grid-template-columns:1fr}.home-room-card{min-height:0}.home-room-head{align-items:flex-start;flex-direction:column}}
 @media(max-width:700px){.page-scroll-controls{inset-inline-end:10px;bottom:14px}.page-scroll-controls button{width:38px;height:38px}}
 
 </style>
@@ -536,6 +560,13 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
   <div class="home-aircraft-note" id="homeAircraftNote">المصدر: ADSB.lol · لا تُعرض مواقع تقديرية أو بيانات محاكاة.</div>
 </section>
 </div>
+
+<section class="home-room" id="homeIntelRoom" aria-label="غرفة الرصد الرئيسية">
+  <div class="home-room-head"><div><h2>غرفة الرصد الرئيسية</h2><p>عينات حية من وحدات المنصة · تتجدد عند تحديث بيانات المصادر</p></div><span class="home-room-stamp" id="homeRoomUpdated">بانتظار البيانات</span></div>
+  <div class="home-room-grid" id="homeRoomGrid">
+    <div class="home-room-empty">جارٍ تجهيز وحدات الرصد…</div>
+  </div>
+</section>
 
 <div class="page-scroll-controls" id="pageScrollControls" aria-label="التحكم بتمرير الصفحة">
   <button type="button" id="pageScrollUp" aria-label="الانتقال إلى أعلى الصفحة" title="أعلى الصفحة">↑</button>
@@ -1295,6 +1326,53 @@ function rotateHomeNews(){
   if(rows.length > step){HOME_NEWS_INDEX=(HOME_NEWS_INDEX+step)%rows.length;renderHomeNews();}
 }
 
+
+
+
+/* ---------------- live homepage intelligence room ---------------- */
+function renderHomeRoom(){
+ const host=$('#homeRoomGrid'); if(!host)return;
+ const arr=v=>Array.isArray(v)?v:[];
+ const approved=arr(S.events).filter(e=>e.workflow_status==='approved'&&e.ticker_status==='published');
+ const pick=(rows)=>rows.slice().sort((a,b)=>Date.parse(b.published_at||b.event_at||b.assessed_at||b.dateAdded||b.observed_at||'')-(Date.parse(a.published_at||a.event_at||a.assessed_at||a.dateAdded||a.observed_at||''))).slice(0,2);
+ const rowTitle=x=>x.title||x.name||x.channel_title||x.vulnerabilityName||x.shortDescription||x.cveID||x.headline||x.claim||'مادة رصد';
+ const rowMeta=x=>[x.source_name||x.source||x.vendorProject||x.region||x.country||'',x.published_at||x.event_at||x.assessed_at||x.dateAdded||x.observed_at||''].filter(Boolean).join(' · ');
+ const item=(x)=>{const title=esc(rowTitle(x));const meta=esc(rowMeta(x)||'التوقيت أو المصدر غير متاح');const url=x.source_url||x.url||x.link;const safe=url&&/^https?:\\/\\//i.test(url)?url:'';return safe?'<a class="home-room-item" href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer"><b>'+title+'</b><small>'+meta+' · فتح المصدر ↗</small></a>':'<div class="home-room-item"><b>'+title+'</b><small>'+meta+'</small></div>';};
+ const eventsFor=re=>approved.filter(e=>re.test([e.category,e.title,e.summary,e.source_name].join(' ')));
+ const fx=arr(S.fx&&S.fx.rates).map(x=>({title:(x.quote||'عملة')+' · '+(x.rate==null?'—':x.rate),source:'أسعار الصرف',observed_at:x.date}));
+ const energy=arr(S.energy||S.energyData||S.marketEnergy||S.marketTickers);
+ const ais=arr(S.ships);
+ const aircraft=arr(S.flights).slice(0,2);
+ const broadcasts=arr(S.broadcasts).filter(x=>x.live||x.video_id).slice(0,2);
+ const cameras=arr(S.cameras).slice(0,2);
+ const panels=[
+  ['موجز الأخبار',pick(approved),'مواد معتمدة'],
+  ['البث التلفزيوني',broadcasts.length?broadcasts:arr(S.broadcasts).slice(0,2),'قنوات موثقة'],
+  ['كاميرات المراقبة',cameras,'مصادر الكاميرات'],
+  ['التحليلات والتقييمات',pick(arr(S.assessments)),'سجل التقييمات'],
+  ['الأمن السيبراني',pick(arr(S.cyber)),'تنبيهات وثغرات'],
+  ['أخبار الذكاء الاصطناعي',pick(eventsFor(/ذكاء اصطناعي|artificial intelligence|\bAI\b/i)),'أخبار معتمدة فقط'],
+  ['أخبار الاستخبارات',pick(eventsFor(/استخبارات|intelligence|مخابرات/i)),'مواد منشورة موثقة'],
+  ['الاقتصاد والأسواق',pick(fx),'بيانات العملات المتاحة'],
+  ['الطاقة',pick(energy),'بيانات سوق موثقة'],
+  ['رصد الطيران',aircraft,'ADSB.lol · حسب التغطية'],
+  ['الملاحة البحرية AIS',ais.slice(0,2),'Open Waters AIS'],
+  ['الأقمار الصناعية',arr(S.sats).slice(0,2),'بيانات مدارية متاحة'],
+  ['الكوارث والزلازل',pick(arr(S.quakes).concat(arr(S.eonet))),'USGS · NASA EONET']
+ ];
+ host.innerHTML=panels.map(([name,rows,sub])=>{
+  const list=arr(rows);
+  let empty='لا توجد بيانات جديدة متاحة من المصدر حالياً.';
+  if(name==='أخبار الذكاء الاصطناعي'||name==='أخبار الاستخبارات')empty='لا توجد مادة منشورة ومطابقة لهذا التصنيف حالياً؛ لن نعرض محتوى غير موثق.';
+  if(name==='الملاحة البحرية AIS'&&!list.length&&S.aisMeta&&S.aisMeta.notice)empty=String(S.aisMeta.notice);
+  if(name==='رصد الطيران'&&!list.length&&S.flightMeta&&S.flightMeta.notice)empty=String(S.flightMeta.notice);
+  if(name==='البث التلفزيوني'&&!list.length)empty='لا توجد قناة ذات بث قابل للتحقق حالياً.';
+  if(name==='كاميرات المراقبة'&&!list.length)empty='لا توجد كاميرا متاحة أو لقطة حديثة من المصادر الحالية.';
+  const count=list.length?list.length+' عينة':(name==='الملاحة البحرية AIS'&&S.aisCoverageMode==='global'?'طبقة عالمية':'لا بيانات');
+  return '<article class="home-room-card"><div class="home-room-card-head"><h3>'+esc(name)+'</h3><span>'+esc(count)+'</span></div><div class="home-room-items">'+(list.length?list.map(item).join(''):'<div class="home-room-empty">'+esc(empty)+'</div>')+'</div><div class="home-room-status '+(list.length?'online':'')+'">'+esc(sub)+'</div></article>';
+ }).join('');
+ const stamp=$('#homeRoomUpdated');if(stamp)stamp.textContent='آخر تحديث للعرض: '+new Date().toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
 
 /* ---------------- page scroll controls ---------------- */
 (function initPageScrollControls(){
@@ -2086,6 +2164,8 @@ async function boot(){
   // Fast first paint: load the essential public feed first; defer secondary intelligence panels.
   await Promise.allSettled([loadHealth(), loadEvents(), loadBreakingTicker(), applyTickerSettings(), loadHomeNews()]);
   if(!HOME_NEWS_ROTATOR) HOME_NEWS_ROTATOR = setInterval(rotateHomeNews, 9000);
+  renderHomeRoom();
+  setInterval(renderHomeRoom, 12000);
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
   S.booted = true;
