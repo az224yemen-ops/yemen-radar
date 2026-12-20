@@ -48,15 +48,19 @@ a{color:var(--cyan);text-decoration:none}
 .topbar{height:var(--hdr);display:flex;align-items:center;gap:14px;padding:0 14px;background:linear-gradient(180deg,#0a1420,#070e17);border-bottom:1px solid var(--line);position:relative;z-index:1200}
 .topbar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.55}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand-home{color:inherit;text-decoration:none;position:relative;isolation:isolate}
+.brand-home{color:inherit;text-decoration:none;position:relative;isolation:isolate;border-radius:10px;padding:3px 7px;margin-inline-start:-7px;transition:background .25s,filter .25s}
+.brand-home:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
 .brand-home .logo{position:relative;overflow:hidden}
-.brand-home .logo:after{content:"";position:absolute;top:-45%;bottom:-45%;left:-65%;width:42%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),rgba(34,211,238,.65),transparent);filter:blur(2px);animation:brandFlash 3.8s ease-in-out infinite;pointer-events:none}
-.brand-home .logo:before{content:"";position:absolute;inset:-5px;border-radius:12px;border:1px solid rgba(34,211,238,.45);animation:brandPulse 2.8s ease-out infinite;pointer-events:none}
+.brand-home .logo:after{content:"";position:absolute;top:-45%;bottom:-45%;left:-65%;width:42%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),rgba(34,211,238,.75),transparent);filter:blur(2px);animation:brandFlash 3.8s ease-in-out infinite;pointer-events:none}
+.brand-home .logo:before{content:"";position:absolute;inset:-5px;border-radius:12px;border:1px solid rgba(34,211,238,.55);animation:brandPulse 2.8s ease-out infinite;pointer-events:none}
+.brand-home:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:10px;background:linear-gradient(105deg,transparent 25%,rgba(34,211,238,.10) 43%,rgba(255,255,255,.42) 50%,rgba(34,211,238,.12) 57%,transparent 75%);transform:translateX(-125%);animation:brandSweep 6.2s ease-in-out infinite}
+.brand-home:hover{background:rgba(34,211,238,.055);filter:drop-shadow(0 0 9px rgba(34,211,238,.22))}
 .brand-home:hover .brand-txt b{color:#fff;text-shadow:0 0 12px rgba(34,211,238,.75)}
 .brand-txt b{transition:color .25s,text-shadow .25s}
 @keyframes brandFlash{0%,58%{left:-65%;opacity:0}68%{opacity:1}88%,100%{left:130%;opacity:0}}
+@keyframes brandSweep{0%,62%{transform:translateX(-125%);opacity:0}70%{opacity:1}90%,100%{transform:translateX(125%);opacity:0}}
 @keyframes brandPulse{0%,100%{opacity:.22;box-shadow:0 0 4px rgba(34,211,238,.15)}50%{opacity:.85;box-shadow:0 0 18px rgba(34,211,238,.45)}}
-@media(prefers-reduced-motion:reduce){.brand-home .logo:after,.brand-home .logo:before{animation:none}}
+@media(prefers-reduced-motion:reduce){.brand-home:after,.brand-home .logo:after,.brand-home .logo:before{animation:none}}
 .logo{width:36px;height:36px;flex:0 0 36px;border-radius:9px;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,rgba(34,211,238,.22),rgba(34,211,238,.03));border:1px solid #1c4a5a;box-shadow:0 0 22px rgba(34,211,238,.18) inset}
 .logo svg{width:26px;height:26px}
 .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
@@ -1479,8 +1483,8 @@ const TABS = [
   { k:'cyber', i:'🛡' }, { k:'broadcast', i:'📺' }, { k:'assessments', i:'⚠️' }, { k:'fx', i:'💱' }, { k:'layers', i:'🗂' }
 ];
 function renderTabs(){
-  $('#tabs').innerHTML = TABS.map(x => `<button class="tab ${S.tab === x.k ? 'on' : ''}" data-tab="${x.k}">${x.i} ${esc(t(x.k))}</button>`).join('');
-  $$('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+  $('#tabs').innerHTML = TABS.map(x => `<a class="tab ${S.tab === x.k ? 'on' : ''}" href="#pane-${x.k}" data-tab="${x.k}" aria-controls="pane-${x.k}" aria-current="${S.tab === x.k ? 'page' : 'false'}">${x.i} ${esc(t(x.k))}</a>`).join('');
+  $('.tab').forEach(b => b.onclick = e => { e.preventDefault(); switchTab(b.dataset.tab); });
 }
 function switchTab(k){
   S.tab = k;
@@ -1490,7 +1494,7 @@ function switchTab(k){
 }
 function renderPanes(){
   $('#panes').innerHTML = `
-    <section class="pane ${S.tab === 'feed' ? 'on' : ''}" data-pane="feed">
+    <section class="pane ${S.tab === 'feed' ? 'on' : ''}" id="pane-feed" data-pane="feed">
       <div class="pane-h"><h3>${esc(t('feed'))}</h3><span class="meta" id="feedCount">—</span></div>
       <div class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input id="feedSearch" placeholder="${esc(t('searchPlaceholder'))}" /></div>
@@ -1502,7 +1506,7 @@ function renderPanes(){
       <button class="more" id="moreBtn" style="display:none">${esc(t('loadMore'))}</button>
     </section>
 
-    <section class="pane ${S.tab === 'launch' ? 'on' : ''}" data-pane="launch">
+    <section class="pane ${S.tab === 'launch' ? 'on' : ''}" id="pane-launch" data-pane="launch">
       <div class="pane-h"><h3>${esc(t('launchTitle'))}</h3><span class="meta">OSINT</span></div>
       <div class="note">${t('launchNote')}</div>
       <div class="pane-h"><h3>${esc(t('simulate'))}</h3></div>
@@ -1518,7 +1522,7 @@ function renderPanes(){
       <div id="osintList"></div>
     </section>
 
-        <section class="pane ${S.tab === 'sources' ? 'on' : ''}" data-pane="sources">
+        <section class="pane ${S.tab === 'sources' ? 'on' : ''}" id="pane-sources" data-pane="sources">
       <div class="pane-h"><h3>${esc(t('sourcesTitle'))}</h3><span class="meta" id="srcMeta"></span></div>
       <div class="ais-coverage-box">
         <div class="pane-h"><h3>نطاق تغطية الملاحة AIS</h3><span class="meta">Open Waters</span></div>
@@ -1549,28 +1553,28 @@ function renderPanes(){
       <div id="srcMonitor"></div>
     </section>
 
-    <section class="pane ${S.tab === 'assessments' ? 'on' : ''}" data-pane="assessments">
+    <section class="pane ${S.tab === 'assessments' ? 'on' : ''}" id="pane-assessments" data-pane="assessments">
       <div class="pane-h"><h3>التقييمات والتحذيرات</h3><span class="meta" id="assessmentMeta">—</span></div>
       <div class="note">تقديرات تحليلية وليست حقائق مؤكدة. راجع الأدلة والمصادر وتاريخ انتهاء الصلاحية قبل الاعتماد عليها.</div>
       <div id="publicAssessments"></div>
     </section>
 
-    <section class="pane ${S.tab === 'cyber' ? 'on' : ''}" data-pane="cyber">
+    <section class="pane ${S.tab === 'cyber' ? 'on' : ''}" id="pane-cyber" data-pane="cyber">
       <div class="pane-h"><h3>${esc(t('cyberTitle'))}</h3><span class="meta">CISA KEV</span></div>
       <div id="cyberList"></div>
     </section>
 
-    <section class="pane ${S.tab === 'broadcast' ? 'on' : ''}" data-pane="broadcast">
+    <section class="pane ${S.tab === 'broadcast' ? 'on' : ''}" id="pane-broadcast" data-pane="broadcast">
       <div class="pane-h"><h3>${esc(t('broadcastTitle'))}</h3><span class="meta" id="bcMeta"></span></div>
       <div id="bcList"></div>
     </section>
 
-    <section class="pane ${S.tab === 'fx' ? 'on' : ''}" data-pane="fx">
+    <section class="pane ${S.tab === 'fx' ? 'on' : ''}" id="pane-fx" data-pane="fx">
       <div class="pane-h"><h3>${esc(t('fxTitle'))}</h3><span class="meta" id="fxMeta"></span></div>
       <table class="tbl" id="fxTable"><thead><tr><th>${esc(t('category'))}</th><th>USD →</th><th>${esc(t('time'))}</th></tr></thead><tbody></tbody></table>
     </section>
 
-    <section class="pane ${S.tab === 'layers' ? 'on' : ''}" data-pane="layers">
+    <section class="pane ${S.tab === 'layers' ? 'on' : ''}" id="pane-layers" data-pane="layers">
       <div class="pane-h"><h3>${esc(t('layersTitle'))}</h3><span class="meta">${esc(t('layersHint'))}</span></div>
       <div id="layersList"></div>
       <div class="note" style="margin-top:10px">${esc(t('disclaimer'))}</div>
