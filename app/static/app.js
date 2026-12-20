@@ -232,7 +232,19 @@ function renderAuditLab(rows){
 
  const {d,x,groups}=auditLabSamples(latest);
  const breakdown=d.duplicate_breakdown||{};
-
+const failedSources=Array.isArray(d.failed_sources)?d.failed_sources:[];
+const failedSourcesHtml=failedSources.length
+ ? failedSources.map(item=>`
+   <div class="audit-failure-item">
+    <b>${esc(item.source||"مصدر غير معروف")}</b>
+    <small>الخطأ: ${esc(item.error||"غير محدد")}</small>
+    <small>رمز HTTP: ${esc(item.status_code??"غير متاح")}</small>
+    ${item.retry_in_seconds!=null
+      ?`<small>إعادة المحاولة بعد: ${esc(item.retry_in_seconds)} ثانية</small>`
+      :""}
+   </div>
+ `).join("")
+ :'<p>لا توجد تفاصيل مصادر فاشلة محفوظة.</p>';
  const exactUrl=Number(breakdown.exact_url||0);
  const sameHeadline=Number(breakdown.same_headline||0);
  const sameIncident=Number(breakdown.same_incident||0);
@@ -257,7 +269,11 @@ function renderAuditLab(rows){
    <span>تشابه الواقعة <b>${sameIncident}</b></span>
    <span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span>
    <span>العينات المعروضة <b>${visibleSamples}</b></span>
-  </div>`;
+  </div>
+  <section class="audit-failures">
+   <h4>تفاصيل المصادر الفاشلة (${failedSources.length})</h4>
+   ${failedSourcesHtml}
+  </section>`;
 
  let html=nonempty.map(([key,label,items])=>`
   <section class="audit-sample-group">
