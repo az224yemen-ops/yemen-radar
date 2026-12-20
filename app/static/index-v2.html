@@ -48,6 +48,15 @@ a{color:var(--cyan);text-decoration:none}
 .topbar{height:var(--hdr);display:flex;align-items:center;gap:14px;padding:0 14px;background:linear-gradient(180deg,#0a1420,#070e17);border-bottom:1px solid var(--line);position:relative;z-index:1200}
 .topbar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.55}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-home{color:inherit;text-decoration:none;position:relative;isolation:isolate}
+.brand-home .logo{position:relative;overflow:hidden}
+.brand-home .logo:after{content:"";position:absolute;top:-45%;bottom:-45%;left:-65%;width:42%;transform:skewX(-24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),rgba(34,211,238,.65),transparent);filter:blur(2px);animation:brandFlash 3.8s ease-in-out infinite;pointer-events:none}
+.brand-home .logo:before{content:"";position:absolute;inset:-5px;border-radius:12px;border:1px solid rgba(34,211,238,.45);animation:brandPulse 2.8s ease-out infinite;pointer-events:none}
+.brand-home:hover .brand-txt b{color:#fff;text-shadow:0 0 12px rgba(34,211,238,.75)}
+.brand-txt b{transition:color .25s,text-shadow .25s}
+@keyframes brandFlash{0%,58%{left:-65%;opacity:0}68%{opacity:1}88%,100%{left:130%;opacity:0}}
+@keyframes brandPulse{0%,100%{opacity:.22;box-shadow:0 0 4px rgba(34,211,238,.15)}50%{opacity:.85;box-shadow:0 0 18px rgba(34,211,238,.45)}}
+@media(prefers-reduced-motion:reduce){.brand-home .logo:after,.brand-home .logo:before{animation:none}}
 .logo{width:36px;height:36px;flex:0 0 36px;border-radius:9px;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,rgba(34,211,238,.22),rgba(34,211,238,.03));border:1px solid #1c4a5a;box-shadow:0 0 22px rgba(34,211,238,.18) inset}
 .logo svg{width:26px;height:26px}
 .brand-txt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
@@ -346,7 +355,7 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">
+  <a class="brand brand-home" href="/" aria-label="رادار اليمن | YOSIN Ar — الصفحة الرئيسية">
     <div class="logo">
       <svg viewBox="0 0 32 32" fill="none">
         <circle cx="16" cy="16" r="13" stroke="#22d3ee" stroke-width="1.2" opacity=".45"/>
@@ -358,10 +367,10 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
       </svg>
     </div>
     <div class="brand-txt">
-      <b data-i18n="brand">رادار اليمن</b>
+      <b data-i18n="brand">رادار اليمن | YOSIN Ar</b>
       <span data-i18n="brandSub">YOSIN Ar · منصة استخبارات جيوسياسية عالمية</span>
     </div>
-  </div>
+  </a>
   <div class="topbar-center">
     <button class="cmd" id="cmdBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -473,7 +482,7 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 /* ---------------- i18n ---------------- */
 const I18N = {
   ar: {
-    brand:'رادار اليمن', brandSub:'YOSIN Ar · منصة استخبارات جيوسياسية عالمية',
+    brand:'رادار اليمن | YOSIN Ar', brandSub:'YOSIN Ar · منصة استخبارات جيوسياسية عالمية',
 
     basemap:'الخريطة', layers:'الطبقات', feed:'التغذية', launch:'الإطلاق', sources:'المصادر',
     cyber:'سيبراني', broadcast:'البث', assessments:'التقييمات', fx:'الأسواق', events:'الأحداث', aircraft:'الطيران', uav:'المسيّرات',
