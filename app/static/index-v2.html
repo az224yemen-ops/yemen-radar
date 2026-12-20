@@ -1913,8 +1913,7 @@ async function boot(){
 
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
-  await Promise.all([loadBreakingTicker(), loadMarketTickers(), applyTickerSettings()]);
-  await loadMarketTickers();
+  await Promise.all([loadBreakingTicker(), applyTickerSettings()]);
   loadSats();
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
@@ -1927,7 +1926,6 @@ async function boot(){
   // polling
   setInterval(loadEvents, 30000);
   setInterval(loadBreakingTicker, 15000);
-  setInterval(loadMarketTickers, 60000);
   setInterval(applyTickerSettings, 60000);
   setInterval(loadFlights, 20000);
   setInterval(loadShips, 45000);
