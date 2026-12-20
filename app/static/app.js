@@ -233,10 +233,10 @@ function renderAuditLab(rows){
  const {d,x,groups}=auditLabSamples(latest);
  const breakdown=d.duplicate_breakdown||{};
 
- const duplicateTotal=
-  Number(breakdown.exact_url||0)+
-  Number(breakdown.same_headline||0)+
-  Number(breakdown.same_incident||0);
+ const exactUrl=Number(breakdown.exact_url||0);
+ const sameHeadline=Number(breakdown.same_headline||0);
+ const sameIncident=Number(breakdown.same_incident||0);
+ const duplicateTotal=exactUrl+sameHeadline+sameIncident;
 
  const chosen=groups.filter(g=>
   auditLabFilter==="all"||g[0]===auditLabFilter
@@ -251,7 +251,10 @@ function renderAuditLab(rows){
    <small>سجل العملية #${esc(latest.id)} · ${esc(latest.created_at||"")}</small>
   </div>
   <div class="audit-metrics">
-   <span>المكررات <b>${duplicateTotal}</b></span>
+   <span>إجمالي المكررات <b>${duplicateTotal}</b></span>
+   <span>تطابق الرابط <b>${exactUrl}</b></span>
+   <span>تطابق العنوان <b>${sameHeadline}</b></span>
+   <span>تشابه الواقعة <b>${sameIncident}</b></span>
    <span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span>
    <span>العينات المعروضة <b>${visibleSamples}</b></span>
   </div>`;
