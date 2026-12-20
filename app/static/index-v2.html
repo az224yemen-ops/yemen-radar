@@ -1260,7 +1260,7 @@ function renderHomeNews(){
       '<div class="home-news-card-foot"><span>'+esc(e.source_name || 'مصدر غير محدد')+'</span><time>'+esc(ago(date))+'</time></div></div>'+
     '</article>';
   }).join('');
-  $('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
+  $$('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
 }
 function rotateHomeNews(){
   const rows = HOME_NEWS_ROWS || [];
