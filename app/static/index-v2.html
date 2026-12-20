@@ -91,7 +91,7 @@ a{color:var(--cyan);text-decoration:none}
 .ticker-political .ticker-label i{background:#4ade80;box-shadow:0 0 8px #4ade80}
 .ticker-stack .ticker-track{font-size:11px;animation-duration:150s}
 .ticker-stack .ticker-track:hover{animation-play-state:paused}
-@media(prefers-reduced-motion:reduce){.ticker-stack .ticker-track{animation:none!important}}
+/* Keep operational intelligence tickers moving even when the OS requests reduced motion. */
 .ticker-track span{display:inline-flex;align-items:center;gap:5px}
 .ticker-track a{color:var(--cyan);font-size:10px}
 .ticker-stack .ticker-breaking .ticker-label{color:#ffb1b1}
