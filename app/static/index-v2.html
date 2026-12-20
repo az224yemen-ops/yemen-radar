@@ -2161,11 +2161,12 @@ async function boot(){
   });
   window.addEventListener('resize', () => { if (map) map.invalidateSize(); });
 
+  // Render the intelligence room immediately; data providers must never block its first paint.
+  try { renderHomeRoom(); } catch (e) { console.error('Home room initial render failed', e); }
+  setInterval(() => { try { renderHomeRoom(); } catch (e) { console.error('Home room refresh failed', e); } }, 12000);
   // Fast first paint: load the essential public feed first; defer secondary intelligence panels.
   await Promise.allSettled([loadHealth(), loadEvents(), loadBreakingTicker(), applyTickerSettings(), loadHomeNews()]);
   if(!HOME_NEWS_ROTATOR) HOME_NEWS_ROTATOR = setInterval(rotateHomeNews, 9000);
-  renderHomeRoom();
-  setInterval(renderHomeRoom, 12000);
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
   S.booted = true;
