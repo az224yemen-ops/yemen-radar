@@ -429,6 +429,24 @@ def events(q: str = "", s: Session = Depends(get_db)):
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
 
+@app.get("/api/public/news")
+def public_news(limit: int = 12, s: Session = Depends(get_db)):
+    # Homepage briefing contains only editor-approved records; review and preliminary
+    # items remain out of the public news feed.
+    limit = max(1, min(int(limit), 30))
+    rows = s.scalars(
+        select(Event)
+        .where(Event.workflow_status == "approved", Event.ticker_status == "published")
+        .order_by(Event.id.desc())
+        .limit(500)
+    ).all()
+    rows.sort(key=lambda x: (
+        parse_news_datetime(x.published_at or x.event_at) or datetime.min.replace(tzinfo=timezone.utc),
+        x.id
+    ), reverse=True)
+    return [obj(x, EVENT_KEYS) for x in rows[:limit]]
+
+
 @app.get("/api/ticker/settings")
 def public_ticker_settings(s: Session = Depends(get_db)):
     defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
