@@ -355,6 +355,26 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
 .ais-check{display:flex;align-items:center;gap:8px;margin:9px 0;color:var(--txt);font-size:12px}
 .ais-check input{accent-color:#22d3ee;width:15px;height:15px}
 #aisCoverageStatus{margin-top:9px;color:#9fe9f7}
+
+/* YOSIN AR approved homepage briefing */
+.home-news{max-width:100%;margin:18px 18px 28px;padding:20px;border:1px solid rgba(34,211,238,.18);border-radius:16px;background:linear-gradient(145deg,rgba(8,19,30,.98),rgba(5,10,17,.98));box-shadow:0 14px 40px rgba(0,0,0,.24);direction:rtl}
+.home-news-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.home-news-kicker{font:10px/1.4 monospace;letter-spacing:1.5px;color:#22d3ee}
+.home-news-head h2{margin:5px 0;color:#e8f6fc;font-size:clamp(19px,2.2vw,25px);font-weight:800}
+.home-news-head p{margin:0;color:#8fa6b7;font-size:12px}
+.home-news-meta{display:flex;align-items:center;gap:8px;color:#9db2c2;font-size:11px;white-space:nowrap}
+.home-news-live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e}
+.home-news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-news-card{min-width:0;padding:15px;border:1px solid rgba(148,163,184,.15);border-radius:12px;background:rgba(13,27,40,.78);cursor:pointer;transition:border-color .18s,transform .18s,background .18s}
+.home-news-card:hover{border-color:rgba(34,211,238,.55);background:rgba(14,35,50,.95);transform:translateY(-2px)}
+.home-news-card h3{margin:9px 0 10px;color:#e6f1f8;font-size:14px;line-height:1.7;font-weight:750}
+.home-news-card p{margin:0;color:#9aafbf;font-size:12px;line-height:1.7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-news-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:13px;padding-top:10px;border-top:1px solid rgba(148,163,184,.12);color:#8298aa;font-size:10px}
+.home-news-tag{display:inline-flex;padding:3px 8px;border:1px solid rgba(34,211,238,.28);border-radius:20px;color:#67dff0;font-size:10px}
+.home-news-empty{grid-column:1/-1;padding:24px;text-align:center;color:#91a4b4;border:1px dashed rgba(148,163,184,.2);border-radius:12px;font-size:13px}
+@media(max-width:900px){.home-news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-news{margin:14px 10px;padding:15px}}
+@media(max-width:560px){.home-news-grid{grid-template-columns:1fr}.home-news-head{align-items:flex-start;flex-direction:column}.home-news{margin:12px 8px;padding:13px}.home-news-card{padding:13px}}
+
 </style>
 </head>
 <body>
@@ -444,6 +464,14 @@ html[dir="ltr"] .toasts{transform:translateX(-50%)}
     <div class="panes" id="panes"></div>
   </aside>
 </main>
+
+<section class="home-news" id="homeNews" aria-label="موجز الأخبار المعتمدة">
+  <div class="home-news-head">
+    <div><span class="home-news-kicker">YOSIN AR · INTELLIGENCE BRIEF</span><h2>موجز الأخبار المباشر</h2><p>أحدث الأخبار المعتمدة من مصادرها</p></div>
+    <div class="home-news-meta"><span class="home-news-live-dot"></span><span id="homeNewsCount">جارٍ تحميل الأخبار…</span></div>
+  </div>
+  <div class="home-news-grid" id="homeNewsGrid"><div class="home-news-empty">جارٍ تحميل الموجز…</div></div>
+</section>
 
 <div class="modal" id="cmdModal">
   <div class="modal-box" style="max-width:640px">
@@ -1148,6 +1176,41 @@ function clearMeasure(){
   map.eachLayer(l => { if (l instanceof L.Tooltip) map.removeLayer(l); });
   measureOn = false;
   $('#measureBtn').classList.remove('on');
+}
+
+
+/* ---------------- approved homepage news ---------------- */
+let HOME_NEWS_ROWS = [];
+async function loadHomeNews(){
+  const grid = $('#homeNewsGrid');
+  if(!grid) return;
+  try{
+    const response = await fetch('/api/public/news?limit=12',{cache:'no-store'});
+    if(!response.ok) throw new Error('HTTP '+response.status);
+    const rows = await response.json();
+    HOME_NEWS_ROWS = Array.isArray(rows) ? rows : [];
+    renderHomeNews();
+  }catch(error){
+    grid.innerHTML = '<div class="home-news-empty">تعذر تحديث موجز الأخبار حالياً.</div>';
+    const count = $('#homeNewsCount'); if(count) count.textContent = 'غير متاح مؤقتاً';
+  }
+}
+function renderHomeNews(){
+  const grid = $('#homeNewsGrid'), count = $('#homeNewsCount');
+  if(!grid) return;
+  const rows = HOME_NEWS_ROWS || [];
+  if(count) count.textContent = num(rows.length)+' أخبار معتمدة';
+  if(!rows.length){grid.innerHTML='<div class="home-news-empty">لا توجد أخبار معتمدة للعرض حالياً.</div>';return;}
+  grid.innerHTML = rows.map(e => {
+    const date = e.published_at || e.event_at || e.ticker_published_at;
+    return '<article class="home-news-card" data-home-news-id="'+Number(e.id)+'">'+
+      '<span class="home-news-tag">'+esc(catLabel(e.category))+'</span>'+
+      '<h3>'+esc(e.title || '—')+'</h3>'+
+      '<p>'+esc(e.summary || 'لا يتوفر ملخص إضافي.')+'</p>'+
+      '<div class="home-news-card-foot"><span>'+esc(e.source_name || 'مصدر غير محدد')+'</span><time>'+esc(ago(date))+'</time></div>'+
+    '</article>';
+  }).join('');
+  $('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
 }
 
 /* ---------------- data loading ---------------- */
@@ -1914,6 +1977,7 @@ async function boot(){
   // initial load
   await Promise.all([loadHealth(), loadEvents(), loadFlights(), loadShips(), loadEonet(), loadAssessments(), loadCyber(), loadFx(), loadBroadcasts(), loadCameras(), loadMonitor(), loadIngest(), loadQuakes()]);
   await Promise.all([loadBreakingTicker(), applyTickerSettings()]);
+  await loadHomeNews();
   loadSats();
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
@@ -1925,6 +1989,7 @@ async function boot(){
 
   // polling
   setInterval(loadEvents, 30000);
+  setInterval(loadHomeNews, 30000);
   setInterval(loadBreakingTicker, 15000);
   setInterval(applyTickerSettings, 60000);
   setInterval(loadFlights, 20000);
