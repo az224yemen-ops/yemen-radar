@@ -1334,46 +1334,68 @@ function renderHomeRoom(){
  const host=$('#homeRoomGrid'); if(!host)return;
  const arr=v=>Array.isArray(v)?v:[];
  const approved=arr(S.events).filter(e=>e.workflow_status==='approved'&&e.ticker_status==='published');
- const pick=(rows)=>rows.slice().sort((a,b)=>Date.parse(b.published_at||b.event_at||b.assessed_at||b.dateAdded||b.observed_at||'')-(Date.parse(a.published_at||a.event_at||a.assessed_at||a.dateAdded||a.observed_at||''))).slice(0,2);
- const rowTitle=x=>x.title||x.name||x.channel_title||x.vulnerabilityName||x.shortDescription||x.cveID||x.headline||x.claim||'مادة رصد';
+ const pick=(rows)=>rows.slice().sort((a,b)=>Date.parse(b.published_at||b.event_at||b.assessed_at||b.dateAdded||b.observed_at||'')-Date.parse(a.published_at||a.event_at||a.assessed_at||a.dateAdded||a.observed_at||'')).slice(0,2);
+ const cleanTitle=x=>String(x.title||x.name||x.channel_title||x.vulnerabilityName||x.shortDescription||x.cveID||x.headline||x.claim||'مادة رصد').replace(/\s*https?:\/\/\S+/gi,'').replace(/\s+/g,' ').trim();
  const rowMeta=x=>[x.source_name||x.source||x.vendorProject||x.region||x.country||'',x.published_at||x.event_at||x.assessed_at||x.dateAdded||x.observed_at||''].filter(Boolean).join(' · ');
- const item=(x)=>{const title=esc(rowTitle(x));const meta=esc(rowMeta(x)||'التوقيت أو المصدر غير متاح');const url=x.source_url||x.url||x.link;const safe=url&&(String(url).startsWith('https://')||String(url).startsWith('http://'))?url:'';return safe?'<a class="home-room-item" href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer"><b>'+title+'</b><small>'+meta+' · فتح المصدر ↗</small></a>':'<div class="home-room-item"><b>'+title+'</b><small>'+meta+'</small></div>';};
+ const item=(x,kind)=>{ 
+  let title=cleanTitle(x);
+  let meta=rowMeta(x);
+  if(kind==='broadcast'){
+   if(x.live===true) meta=[ 'مباشر',x.channel_title||x.source||'' ].filter(Boolean).join(' · ');
+   else meta=[ 'رابط بث',x.channel_title||x.source||'' ].filter(Boolean).join(' · ');
+  }
+  if(kind==='camera'&&x.kind==='cluster'){
+   title='مجموعة كاميرات'+(Number(x.count)>0?' · '+Number(x.count)+' كاميرا':'');
+   meta=[x.region||x.location||x.country||x.city||'تغطية مجمعة',x.source||'OpenEye'].filter(Boolean).join(' · ');
+  } else if(kind==='camera') {
+   meta=[x.location||x.region||x.country||x.city||'',x.source||'OpenEye'].filter(Boolean).join(' · ');
+  }
+  if(kind==='satellite') meta=[x.id?'NORAD '+x.id:'', 'بيانات مدارية'].filter(Boolean).join(' · ');
+  if(kind==='fx') meta='أسعار صرف مرجعية · '+(x.observed_at||'');
+  const url=x.source_url||x.url||x.link||(kind==='broadcast'&&x.video_id?'https://www.youtube.com/watch?v='+encodeURIComponent(x.video_id):'');
+  const safe=url&&(String(url).startsWith('https://')||String(url).startsWith('http://'))?url:'';
+  const detail=esc(meta||'التوقيت أو المصدر غير متاح');
+  return safe?'<a class="home-room-item" href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer"><b>'+esc(title)+'</b><small>'+detail+' · فتح المصدر ↗</small></a>':'<div class="home-room-item"><b>'+esc(title)+'</b><small>'+detail+'</small></div>';
+ };
  const eventsFor=re=>approved.filter(e=>re.test([e.category,e.title,e.summary,e.source_name].join(' ')));
  const fx=arr(S.fx&&S.fx.rates).map(x=>({title:(x.quote||'عملة')+' · '+(x.rate==null?'—':x.rate),source:'أسعار الصرف',observed_at:x.date}));
  const energy=arr(S.energy||S.energyData||S.marketEnergy||S.marketTickers);
  const ais=arr(S.ships);
  const aircraft=arr(S.flights).slice(0,2);
- const broadcasts=arr(S.broadcasts).filter(x=>x.live||x.video_id).slice(0,2);
- const cameras=arr(S.cameras).slice(0,2);
+ const broadcasts=arr(S.broadcasts).filter(x=>x.live===true||x.video_id).slice(0,2);
+ const cameraRows=arr(S.cameras);
+ const cameras=cameraRows.filter(x=>x.kind==='camera').slice(0,2);
+ const cameraDisplay=cameras.length?cameras:cameraRows.filter(x=>x.kind==='cluster').slice(0,2);
+ const satellites=arr(S.sats).slice(0,2).map(x=>({title:x.name||('NORAD '+x.id),id:x.id}));
  const panels=[
-  ['موجز الأخبار',pick(approved),'مواد معتمدة'],
-  ['البث التلفزيوني',broadcasts.length?broadcasts:arr(S.broadcasts).slice(0,2),'قنوات موثقة'],
-  ['كاميرات المراقبة',cameras,'مصادر الكاميرات'],
-  ['التحليلات والتقييمات',pick(arr(S.assessments)),'سجل التقييمات'],
-  ['الأمن السيبراني',pick(arr(S.cyber)),'تنبيهات وثغرات'],
-  ['أخبار الذكاء الاصطناعي',pick(eventsFor(/ذكاء اصطناعي|artificial intelligence|\bAI\b/i)),'أخبار معتمدة فقط'],
-  ['أخبار الاستخبارات',pick(eventsFor(/استخبارات|intelligence|مخابرات/i)),'مواد منشورة موثقة'],
-  ['الاقتصاد والأسواق',pick(fx),'بيانات العملات المتاحة'],
-  ['الطاقة',pick(energy),'بيانات سوق موثقة'],
-  ['رصد الطيران',aircraft,'ADSB.lol · حسب التغطية'],
-  ['الملاحة البحرية AIS',ais.slice(0,2),'Open Waters AIS'],
-  ['الأقمار الصناعية',arr(S.sats).slice(0,2),'بيانات مدارية متاحة'],
-  ['الكوارث والزلازل',pick(arr(S.quakes).concat(arr(S.eonet))),'USGS · NASA EONET']
+  ['موجز الأخبار',pick(approved),'مواد معتمدة','news'],
+  ['البث التلفزيوني',broadcasts.length?broadcasts:arr(S.broadcasts).slice(0,2),'قنوات موثقة','broadcast'],
+  ['كاميرات المراقبة',cameraDisplay,'مصادر الكاميرات','camera'],
+  ['التحليلات والتقييمات',pick(arr(S.assessments)),'سجل التقييمات','assessment'],
+  ['الأمن السيبراني',pick(arr(S.cyber)),'تنبيهات وثغرات','cyber'],
+  ['أخبار الذكاء الاصطناعي',pick(eventsFor(/ذكاء اصطناعي|artificial intelligence|\bAI\b/i)),'أخبار معتمدة فقط','news'],
+  ['أخبار الاستخبارات',pick(eventsFor(/استخبارات|intelligence|مخابرات/i)),'مواد منشورة موثقة','news'],
+  ['الاقتصاد والأسواق',pick(fx),'بيانات العملات المتاحة','fx'],
+  ['الطاقة',pick(energy),'بيانات سوق موثقة','energy'],
+  ['رصد الطيران',aircraft,'ADSB.lol · حسب التغطية','aircraft'],
+  ['الملاحة البحرية AIS',ais.slice(0,2),'Open Waters AIS · حداثة البيانات متفاوتة','ais'],
+  ['الأقمار الصناعية',satellites,'بيانات مدارية متاحة','satellite'],
+  ['الكوارث والزلازل',pick(arr(S.quakes).concat(arr(S.eonet))),'USGS · NASA EONET','disaster']
  ];
- host.innerHTML=panels.map(([name,rows,sub])=>{
+ host.innerHTML=panels.map(([name,rows,sub,kind])=>{
   const list=arr(rows);
   let empty='لا توجد بيانات جديدة متاحة من المصدر حالياً.';
   if(name==='أخبار الذكاء الاصطناعي'||name==='أخبار الاستخبارات')empty='لا توجد مادة منشورة ومطابقة لهذا التصنيف حالياً؛ لن نعرض محتوى غير موثق.';
   if(name==='الملاحة البحرية AIS'&&!list.length&&S.aisMeta&&S.aisMeta.notice)empty=String(S.aisMeta.notice);
   if(name==='رصد الطيران'&&!list.length&&S.flightMeta&&S.flightMeta.notice)empty=String(S.flightMeta.notice);
   if(name==='البث التلفزيوني'&&!list.length)empty='لا توجد قناة ذات بث قابل للتحقق حالياً.';
-  if(name==='كاميرات المراقبة'&&!list.length)empty='لا توجد كاميرا متاحة أو لقطة حديثة من المصادر الحالية.';
+  if(name==='كاميرات المراقبة'&&!list.length)empty='لا توجد كاميرا أو مجموعة كاميرات متاحة من المصدر الحالي.';
+  if(name==='الطاقة')empty='مصدر بيانات الطاقة لم يُربط بعد؛ لن نعرض أسعاراً تقديرية.';
   const count=list.length?list.length+' عينة':(name==='الملاحة البحرية AIS'&&S.aisCoverageMode==='global'?'طبقة عالمية':'لا بيانات');
-  return '<article class="home-room-card"><div class="home-room-card-head"><h3>'+esc(name)+'</h3><span>'+esc(count)+'</span></div><div class="home-room-items">'+(list.length?list.map(item).join(''):'<div class="home-room-empty">'+esc(empty)+'</div>')+'</div><div class="home-room-status '+(list.length?'online':'')+'">'+esc(sub)+'</div></article>';
+  return '<article class="home-room-card"><div class="home-room-card-head"><h3>'+esc(name)+'</h3><span>'+esc(count)+'</span></div><div class="home-room-items">'+(list.length?list.map(x=>item(x,kind)).join(''):'<div class="home-room-empty">'+esc(empty)+'</div>')+'</div><div class="home-room-status '+(list.length?'online':'')+'">'+esc(sub)+'</div></article>';
  }).join('');
  const stamp=$('#homeRoomUpdated');if(stamp)stamp.textContent='آخر تحديث للعرض: '+new Date().toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 }
-
 /* ---------------- page scroll controls ---------------- */
 (function initPageScrollControls(){
   const up = $('#pageScrollUp'), down = $('#pageScrollDown');
