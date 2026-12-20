@@ -384,24 +384,30 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
 .page-scroll-controls button{width:42px;height:42px;border:1px solid rgba(34,211,238,.45);border-radius:12px;background:rgba(5,15,25,.94);color:#8cecff;box-shadow:0 5px 20px rgba(0,0,0,.38);font-size:20px;line-height:1;cursor:pointer;backdrop-filter:blur(8px)}
 .page-scroll-controls button:hover{background:#103044;border-color:#22d3ee;color:#fff}
 .page-scroll-controls button:focus-visible{outline:2px solid #22d3ee;outline-offset:3px}
-/* Compact bounded news panel */
-.home-news{width:calc(100% - 36px);max-width:1500px;margin:16px auto 24px;padding:14px 16px;box-sizing:border-box;overflow:hidden}
-.home-news-head{margin-bottom:10px}
-.home-news-head h2{font-size:18px}
-.home-news-head p{font-size:11px}
-.home-news-grid{max-height:286px;overflow-y:auto;overflow-x:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-content:start;padding:2px 3px 6px;scrollbar-width:thin;scrollbar-color:#1c7186 rgba(7,18,28,.6)}
-.home-news-card{display:grid;grid-template-columns:minmax(105px,34%) minmax(0,1fr);gap:10px;align-items:stretch;min-width:0;min-height:104px;padding:8px;border:1px solid rgba(148,163,184,.15);border-radius:10px;background:rgba(13,27,40,.78);cursor:pointer;transition:border-color .18s,background .18s}
-.home-news-visual{position:relative;display:flex;align-items:flex-end;min-height:88px;overflow:hidden;padding:9px;border-radius:7px;background:radial-gradient(circle at 70% 25%,rgba(34,211,238,.26),transparent 42%),linear-gradient(145deg,#173449,#091521 72%);border:1px solid rgba(34,211,238,.16)}
-.home-news-visual:before{content:"";position:absolute;width:95px;height:95px;border:1px solid rgba(103,223,240,.18);border-radius:50%;inset:10px auto auto 12px;box-shadow:0 0 0 12px rgba(34,211,238,.035),0 0 0 25px rgba(34,211,238,.025)}
-.home-news-visual-title{position:relative;z-index:1;color:#f1f8fc;font-size:10px;line-height:1.5;font-weight:800;text-shadow:0 2px 8px #000}
-.home-news-content{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.home-news-content h3{margin:0;color:#e6f1f8;font-size:12px;line-height:1.55;font-weight:750}
-.home-news-card-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:7px;border-top:1px solid rgba(148,163,184,.12);color:#8298aa;font-size:10px}
+/* Bounded rotating news window: centered, leaving room for future modules */
+.home-news-stage{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,48vw) minmax(0,1fr);align-items:start;gap:16px;padding:0 18px;box-sizing:border-box}
+.home-news{grid-column:2;width:100%;max-width:760px;margin:16px auto 24px;padding:13px 14px;box-sizing:border-box;overflow:hidden}
+.home-news-head{margin-bottom:9px}
+.home-news-head h2{font-size:17px}
+.home-news-head p{font-size:10px}
+.home-news-grid{height:126px;overflow:hidden;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:stretch;padding:2px;box-sizing:border-box}
+.home-news-card{display:grid;grid-template-columns:minmax(88px,34%) minmax(0,1fr);gap:8px;align-items:stretch;min-width:0;height:118px;padding:7px;border:1px solid rgba(148,163,184,.15);border-radius:9px;background:rgba(13,27,40,.78);cursor:pointer;overflow:hidden;transition:border-color .18s,background .18s}
+.home-news-visual{position:relative;display:flex;align-items:flex-end;min-height:0;overflow:hidden;padding:7px;border-radius:6px;background:radial-gradient(circle at 70% 25%,rgba(34,211,238,.26),transparent 42%),linear-gradient(145deg,#173449,#091521 72%);border:1px solid rgba(34,211,238,.16)}
+.home-news-visual:before{content:"";position:absolute;width:78px;height:78px;border:1px solid rgba(103,223,240,.18);border-radius:50%;inset:8px auto auto 8px;box-shadow:0 0 0 10px rgba(34,211,238,.035),0 0 0 20px rgba(34,211,238,.025)}
+.home-news-visual-title{position:relative;z-index:1;color:#f1f8fc;font-size:9px;line-height:1.45;font-weight:800;text-shadow:0 2px 8px #000}
+.home-news-content{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;overflow:hidden}
+.home-news-content h3{margin:0;color:#e6f1f8;font-size:11px;line-height:1.5;font-weight:750;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.home-news-card-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:auto;padding-top:6px;border-top:1px solid rgba(148,163,184,.12);color:#8298aa;font-size:9px}
 .home-news-card p{display:none}
-.home-news-tag{align-self:flex-start}
-@media(max-width:760px){.home-news-grid{grid-template-columns:1fr;max-height:300px}.home-news-card{grid-template-columns:110px minmax(0,1fr)}}
-@media(max-width:420px){.home-news-card{grid-template-columns:92px minmax(0,1fr);gap:7px;padding:7px}.home-news-visual{min-height:82px;padding:6px}.home-news-content h3{font-size:11px}}
-@media(max-width:560px){.home-news{width:calc(100% - 16px);margin:10px 8px 18px;padding:11px}.home-news-grid{max-height:300px;grid-template-columns:1fr;grid-auto-rows:auto}.home-news-card{padding:10px}}
+.home-news-tag{align-self:flex-start;font-size:9px;padding:2px 6px}
+@media(max-width:760px){
+ .home-news-stage{display:block;padding:0 10px}
+ .home-news{width:100%;max-width:560px;margin:12px auto 18px}
+ .home-news-grid{height:126px;grid-template-columns:1fr}
+ .home-news-card{grid-template-columns:105px minmax(0,1fr)}
+}
+@media(max-width:420px){.home-news-card{grid-template-columns:88px minmax(0,1fr);gap:7px;padding:7px}.home-news-visual{padding:6px}.home-news-content h3{font-size:10px}}
+
 @media(max-width:700px){.page-scroll-controls{inset-inline-end:10px;bottom:14px}.page-scroll-controls button{width:38px;height:38px}}
 
 </style>
@@ -494,6 +500,7 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
   </aside>
 </main>
 
+<div class="home-news-stage">
 <section class="home-news" id="homeNews" aria-label="موجز الأخبار المعتمدة">
   <div class="home-news-head">
     <div><span class="home-news-kicker">YOSIN AR · INTELLIGENCE BRIEF</span><h2>موجز الأخبار المباشر</h2><p>أحدث الأخبار المعتمدة من مصادرها</p></div>
@@ -501,6 +508,7 @@ body{height:auto;min-height:100vh;overflow-x:hidden;overflow-y:auto}
   </div>
   <div class="home-news-grid" id="homeNewsGrid"><div class="home-news-empty">جارٍ تحميل الموجز…</div></div>
 </section>
+</div>
 
 <div class="page-scroll-controls" id="pageScrollControls" aria-label="التحكم بتمرير الصفحة">
   <button type="button" id="pageScrollUp" aria-label="الانتقال إلى أعلى الصفحة" title="أعلى الصفحة">↑</button>
@@ -1215,6 +1223,8 @@ function clearMeasure(){
 
 /* ---------------- approved homepage news ---------------- */
 let HOME_NEWS_ROWS = [];
+let HOME_NEWS_INDEX = 0;
+let HOME_NEWS_ROTATOR = null;
 async function loadHomeNews(){
   const grid = $('#homeNewsGrid');
   if(!grid) return;
@@ -1235,7 +1245,12 @@ function renderHomeNews(){
   const rows = HOME_NEWS_ROWS || [];
   if(count) count.textContent = num(rows.length)+' أخبار معتمدة';
   if(!rows.length){grid.innerHTML='<div class="home-news-empty">لا توجد أخبار معتمدة للعرض حالياً.</div>';return;}
-  grid.innerHTML = rows.map(e => {
+  const mobile = window.matchMedia && window.matchMedia('(max-width:760px)').matches;
+  const visible = mobile ? 1 : 2;
+  HOME_NEWS_INDEX = HOME_NEWS_INDEX % rows.length;
+  const shown = [];
+  for(let i=0;i<Math.min(visible,rows.length);i++) shown.push(rows[(HOME_NEWS_INDEX+i)%rows.length]);
+  grid.innerHTML = shown.map(e => {
     const date = e.published_at || e.event_at || e.ticker_published_at;
     const title = esc(e.title || '—');
     return '<article class="home-news-card" data-home-news-id="'+Number(e.id)+'">'+
@@ -1245,7 +1260,12 @@ function renderHomeNews(){
       '<div class="home-news-card-foot"><span>'+esc(e.source_name || 'مصدر غير محدد')+'</span><time>'+esc(ago(date))+'</time></div></div>'+
     '</article>';
   }).join('');
-  $$('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
+  $('.home-news-card',grid).forEach(card => card.onclick = () => openDetail(Number(card.dataset.homeNewsId)));
+}
+function rotateHomeNews(){
+  const rows = HOME_NEWS_ROWS || [];
+  const step = window.matchMedia && window.matchMedia('(max-width:760px)').matches ? 1 : 2;
+  if(rows.length > step){HOME_NEWS_INDEX=(HOME_NEWS_INDEX+step)%rows.length;renderHomeNews();}
 }
 
 
@@ -2019,6 +2039,7 @@ async function boot(){
 
   // Fast first paint: load the essential public feed first; defer secondary intelligence panels.
   await Promise.allSettled([loadHealth(), loadEvents(), loadBreakingTicker(), applyTickerSettings(), loadHomeNews()]);
+  if(!HOME_NEWS_ROTATOR) HOME_NEWS_ROTATOR = setInterval(rotateHomeNews, 9000);
   // Existing database records are baseline context, not newly detected alerts.
   S.events.forEach(e => { if (e && e.id != null) S.seenAlerts.add(e.id); });
   S.booted = true;
