@@ -1,4 +1,4 @@
-/* Yemen Observatory for Geopolitical Intelligence — app.js v2
+/* رادار اليمن | YOSIN Ar — Yemen Geopolitical Intelligence Radar — app.js v2
    All 47 layers wired to real sources. Live fetchers use public CORS APIs.
    Layers without a free live API are labelled "مرجعي" (reference) in the UI. */
 (function () {
@@ -33,14 +33,14 @@
 
   var I18N = {
     ar: {
-      breaking: "عاجل", energy: "الطاقة", forecast: "التنبؤ", subtitle: "مرصد اليمن للاستخبارات الجيوسياسية — لوحة العمليات الحية",
+      breaking: "عاجل", energy: "الطاقة", forecast: "التنبؤ", subtitle: "رادار اليمن | YOSIN Ar — منصة الرصد والتحقق والتحليل الجيوسياسي المباشر",
       live: "مباشر", refresh: "تحديث", admin: "الإدارة", layers: "طبقات الخريطة", searchLayers: "ابحث في الطبقات…",
       events: "حدث", activeLayers: "طبقة نشطة", liveSources: "مصدر حي", critical: "حرج", utc: "UTC", local: "محلي",
       eventDetails: "تفاصيل الحدث", newsroom: "غرفة الأخبار الحية", newsroomSub: "آخر الأخبار من مصادر عامة حقيقية — تُحدَّث تلقائياً",
       latestNews: "آخر الأخبار", liveFeeds: "خلاصات مباشرة", liveIntel: "استخبارات مباشرة",
       liveIntelSub: "النشاط العسكري، التهديدات السيبرانية، الشأن النووي، العقوبات، الاستخبارات، الأمن البحري",
       allLayers: "جميع طبقات المنصة", allLayersSub: "قسم منفرد لكل طبقة — اضغط «فتح القسم» لعرض تحديثات الطبقة داخل الموقع",
-      footerNote: "منصة استخبارات مفتوحة المصدر — كل طبقة موصولة بمصدر حقيقي. الطبقات المعلّمة «مرجعي» لا تتوفر لها واجهة برمجية مجانية وتُعرض كبيانات منسّقة موثّقة.",
+      footerNote: "رادار اليمن | YOSIN Ar — منصة استخبارات مفتوحة المصدر. كل طبقة موضّحة بحسب طبيعة مصدرها؛ والطبقات المعلّمة «مرجعي» لا تتوفر لها واجهة برمجية مجانية وتُعرض كبيانات منسّقة موثّقة.",
       disclaimer: "تنبيه: المحتوى لأغراض معلوماتية وتحليلية فقط ولا يُعد نصيحة استثمارية أو أمنية.",
       openSection: "فتح القسم", focus: "تركيز على الخريطة", source: "المصدر", coordinates: "الإحداثيات", severity: "الخطورة",
       layer: "الطبقة", time: "الوقت", close: "إغلاق", noData: "لا توجد بيانات", loading: "جارٍ التحميل…",
@@ -49,14 +49,14 @@
       feedOnly: "عناوين حية (بلا إحداثيات)", globalFeed: "تغذية عالمية — تُعرض في القسم", retry: "إعادة المحاولة"
     },
     en: {
-      breaking: "BREAKING", energy: "ENERGY", forecast: "FORECAST", subtitle: "Yemen Observatory for Geopolitical Intelligence — live operations board",
+      breaking: "BREAKING", energy: "ENERGY", forecast: "FORECAST", subtitle: "Yemen Radar | YOSIN Ar — Live geopolitical monitoring, verification & analysis",
       live: "LIVE", refresh: "Refresh", admin: "Admin", layers: "Map Layers", searchLayers: "Search layers…",
       events: "events", activeLayers: "active layers", liveSources: "live sources", critical: "critical", utc: "UTC", local: "Local",
       eventDetails: "Event Details", newsroom: "Live Newsroom", newsroomSub: "Latest news from real public sources — auto-updated",
       latestNews: "Latest News", liveFeeds: "Live Feeds", liveIntel: "Live Intelligence",
       liveIntelSub: "Military activity, cyber threats, nuclear affairs, sanctions, intelligence, maritime security",
       allLayers: "All Platform Layers", allLayersSub: "A dedicated section per layer — click “Open section” to view layer updates in-site",
-      footerNote: "Open-source intelligence platform — every layer is wired to a real source. Layers marked “REF” have no free live API and are shown as curated, sourced datasets.",
+      footerNote: "Yemen Radar | YOSIN Ar — Open-source intelligence platform. Each layer is identified by its source type; layers marked “REF” have no free live API and are shown as curated, sourced datasets.",
       disclaimer: "Notice: content is for informational and analytical purposes only and is not investment or security advice.",
       openSection: "Open section", focus: "Focus on map", source: "Source", coordinates: "Coordinates", severity: "Severity",
       layer: "Layer", time: "Time", close: "Close", noData: "No data", loading: "Loading…",
