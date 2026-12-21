@@ -916,6 +916,42 @@
     });
   }
 
+  /* ================= RADAR DATABASE BRIDGE ================= */
+  function loadRadarEvents() {
+    return fetchJSON("/api/events", 18000).then(function (rows) {
+      if (!Array.isArray(rows)) return;
+      var layer = layerById("hotspots");
+      if (!layer) return;
+      var mapped = rows.filter(function (r) {
+        return r.latitude != null && r.longitude != null &&
+          isFinite(Number(r.latitude)) && isFinite(Number(r.longitude));
+      });
+      if (!mapped.length) return;
+      clearLayerMarkers(layer.id);
+      mapped.forEach(function (r) {
+        addEvent(layer, {
+          id: "radar-db-" + r.id,
+          lat: Number(r.latitude), lon: Number(r.longitude),
+          name: r.title || r.location || "حدث مرصود",
+          nameEn: r.title || r.location || "Observed event",
+          detail: r.summary || r.location || "",
+          detailEn: r.summary || r.location || "",
+          sev: (r.risk_level || "").toLowerCase() === "critical" ? "critical" :
+               (r.risk_level || "").toLowerCase() === "high" ? "high" :
+               (r.risk_level || "").toLowerCase() === "low" ? "low" : "medium",
+          time: r.published_at || r.event_at || r.ingested_at,
+          source: r.source_name || r.ingestion_source || "قاعدة بيانات رادار اليمن",
+          url: r.source_url || r.publisher_url || ""
+        }, { live: false });
+      });
+      updateCounts();
+      renderLayerList();
+      renderLayerSections();
+    }).catch(function (e) {
+      console.warn("Radar database events unavailable:", e && e.message || e);
+    });
+  }
+
   /* ================= NEWS ================= */
   function rss2json(feedUrl, sourceName) {
     var u = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feedUrl);
