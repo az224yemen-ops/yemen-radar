@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#091522">
   <title>رادار اليمن | YOSIN Ar — لوحة الإدارة</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/observatory/admin.css?v=1">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     .guest .admin-only{display:none!important}
@@ -30,24 +31,21 @@
 
   <header class="topbar">
     <div class="brand">
-      <b class="logo">YR</b>
+      <b class="logo">🛰</b>
       <div>
         <strong>رادار اليمن | YOSIN Ar</strong>
-        <small>YOSIN Ar · YEMEN RADAR ADMIN PANEL</small>
+        <small>YOSIN Ar · PRIVATE INTELLIGENCE ADMIN PORTAL</small>
       </div>
     </div>
     <div class="top-status">
       <span class="status-dot"></span>
-      <span>لوحة الإدارة</span>
+      <span>بوابة المدير الخاصة</span>
       <button type="button" id="adminSearchBtn" class="muted" style="margin:0 8px">⌕ بحث شامل</button><a href="/" style="color:#3dd6e0;font-size:12px;margin:0 8px">← العودة للمنصة العامة</a>
       <button id="logout" class="out">خروج</button>
     </div>
   </header>
 
-  <div class="ticker">
-    <span>YR · ADMIN</span>
-    المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها
-  </div>
+  <div class="ticker"><span>YOSIN AR · SECURE ADMIN</span> الوصول مخصص للمدير — المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها</div>
 
   <div class="shell">
     <aside class="sidebar">
@@ -412,7 +410,7 @@
  <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/admin.js?v=1"></script>
 
 </body>
 </html>
