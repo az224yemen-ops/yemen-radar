@@ -549,7 +549,7 @@ const S = {
   layers: { events:true, aircraft:true, uav:false, ships:true, sats:false, quakes:true, eonet:true, cameras:false, launch:false, tracks:true },
   // Apply admin preferences only to implemented public-map layers.
   (function(){
-    const links={flights:'aircraft',drones:'uav',ships:'ships',orbital:'sats',natural:'quakes',cameras:'cameras',yemenalerts:'events'};
+    const links={flights:'aircraft',drones:'uav',ships:'ships',orbital:'sats',natural:'eonet',cameras:'cameras',yemenalerts:'events'};
     try{
       const prefs=JSON.parse(localStorage.getItem('yosin_admin_layer_visibility_v1')||'{}');
       Object.keys(links).forEach(id=>{if(typeof prefs[id]==='boolean') S.layers[links[id]]=prefs[id];});
