@@ -2429,8 +2429,8 @@ REGIONAL_DEVELOPMENT_TERMS = (
 def normalize_relevance_text(value):
     # Normalize RSS hashtags and punctuation: Bab_al_Mandeb / Bab-al-Mandeb.
     value = str(value or "").casefold().replace("_", " ")
-    value = re.sub(r"[^\\w\\s]", " ", value, flags=re.UNICODE)
-    return re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def is_yemen_regionally_relevant(title, summary=""):
@@ -2456,7 +2456,7 @@ def parse_news_datetime(value):
             raw = str(value).strip()
             if not raw:
                 return None
-            if re.fullmatch(r"\\d{8}T\\d{6}Z?", raw):
+            if re.fullmatch(r"\d{8}T\d{6}Z?", raw):
                 parsed = datetime.strptime(raw.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
             else:
                 try:
@@ -2479,13 +2479,13 @@ def extract_publisher_dates_from_html(html):
         "published": [
             r"<meta[^>]+(?:property|name)=[\"'](?:article:published_time|og:published_time|datePublished|pubdate)[\"'][^>]+content=[\"']([^\"']+)",
             r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:article:published_time|og:published_time|datePublished|pubdate)[\"']",
-            r'"datePublished"\\s*:\\s*"([^"]+)"',
+            r'"datePublished"\s*:\s*"([^"]+)"',
             r"<time[^>]+itemprop=[\"']datePublished[\"'][^>]+datetime=[\"']([^\"']+)"
         ],
         "updated": [
             r"<meta[^>]+(?:property|name)=[\"'](?:article:modified_time|og:updated_time|dateModified|lastmod)[\"'][^>]+content=[\"']([^\"']+)",
             r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+(?:property|name)=[\"'](?:article:modified_time|og:updated_time|dateModified|lastmod)[\"']",
-            r'"dateModified"\\s*:\\s*"([^"]+)"'
+            r'"dateModified"\s*:\s*"([^"]+)"'
         ]
     }
     for kind, expressions in patterns.items():
@@ -2902,7 +2902,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     ]
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
-             "followup_added": 0, "region_filtered": 0, "blocked": 0, "failed_sources": [],
+             "followup_eligible": 0, "followup_added": 0, "followup_duplicates": 0,
+             "region_filtered": 0, "blocked": 0, "failed_sources": [],
              "rate_limited_sources": [], "source_diagnostics": [],
              "duplicate_breakdown": {"exact_url": 0, "same_headline": 0, "same_incident": 0},
              "diagnostic_samples": {"outside_time_window": [], "missing_date": [],
@@ -3017,12 +3018,16 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
                         stats["blocked"] += 1
                         add_diagnostic_sample("blocked", title, original_source_name, published, url)
                         continue
+                    if is_followup:
+                        stats["followup_eligible"] += 1
                     duplicate, match_kind = find_duplicate_event(s, title, url, summary)
                     if duplicate:
                         if not duplicate.summary and summary:
                             duplicate.summary = summary
                         record_additional_source(s, duplicate, original_source_name, url, original_source_url, source_name, published)
                         stats["duplicates_skipped"] += 1
+                        if is_followup:
+                            stats["followup_duplicates"] += 1
                         stats["duplicate_breakdown"][match_kind] += 1
                         add_diagnostic_sample(
                             "duplicates", title, original_source_name,
@@ -3056,7 +3061,8 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     s.commit()
     summary = "؛ ".join([
         f"أضيف {stats['added']}", f"فُحص {stats['scanned']}",
-        f"مكرر {stats['duplicates_skipped']}", f"متابعة حديثة 1–6 ساعات {stats['followup_added']}",
+        f"مكرر {stats['duplicates_skipped']}",
+        f"متابعة مؤهلة 1–6 ساعات {stats['followup_eligible']} (جديد {stats['followup_added']}، مكرر {stats['followup_duplicates']})",
         f"بلا تاريخ صالح {stats['missing_date']}", f"أقدم من 6 ساعات {stats['outside_time_window']}",
         f"خارج النطاق {stats['region_filtered']}", f"محظور {stats['blocked']}",
         f"مصادر فاشلة {len(stats['failed_sources'])}"
