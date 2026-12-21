@@ -144,6 +144,7 @@
   }
   function setLayerActive(layerId, on) {
     state.active[layerId] = on;
+    try { var prefs=JSON.parse(localStorage.getItem("yogi_admin_v1")||"{}"); prefs.layers=prefs.layers||{}; prefs.layers[layerId]=on; prefs.custom=Array.isArray(prefs.custom)?prefs.custom:[]; localStorage.setItem("yogi_admin_v1",JSON.stringify(prefs)); } catch(e) {}
     var layer = layerById(layerId);
     if (!layer) return;
     if (layer.kind === "base") {
@@ -155,6 +156,7 @@
         else if (state.map.hasLayer(m)) state.map.removeLayer(m);
       });
     }
+    if (on && layer.live && !(state.markers[layerId] || []).length && !(state.feeds[layerId] || []).length) loadLayerLive(layer);
     updateCounts();
     renderLayerList();
   }
@@ -1104,8 +1106,12 @@
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
-    LAYERS.forEach(function (l) { state.active[l.id] = true; });
+    // Restore local layer preferences saved by the administration tools.
+    var adminPrefs = null;
+    try { adminPrefs = JSON.parse(localStorage.getItem("yogi_admin_v1") || "null"); } catch (e) {}
+    LAYERS.forEach(function (l) { state.active[l.id] = !(adminPrefs && adminPrefs.layers && adminPrefs.layers[l.id] === false); });
+    if (state.active.satellite && !state.active.terrain) setBase("satellite");
+    if (state.active.daynight) toggleDayNight(true);
 
     // render reference datasets for every layer that has them
     LAYERS.forEach(function (l) {
@@ -1124,7 +1130,7 @@
     } catch (e) {}
 
     // live fetchers for every layer that declares one
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    LAYERS.forEach(function (l) { if (l.live && state.active[l.id]) loadLayerLive(l); });
 
     // news + feeds
     loadNews().then(function () { renderFeeds(); });
