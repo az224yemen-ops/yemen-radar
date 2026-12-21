@@ -4,12 +4,13 @@
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function compactLinks(value){
- const raw=String(value==null?"":value), re=/\\[([^\\]]{1,180})\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>"']+)/g;
+ const raw=String(value==null?"":value), re=/https?:\\/\\/[^\\s<>"']+/g;
  let out="",last=0,m;
  while((m=re.exec(raw))){
   out+=esc(raw.slice(last,m.index));
-  const label=m[1]||"فتح الرابط",url=m[2]||m[3];
-  out+='<a class="admin-compact-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label.length>64?label.slice(0,61)+"…":label)+'</a>';
+  let url=m[0].replace(/[),.;،؛]+$/,"");
+  let suffix=m[0].slice(url.length);
+  out+='<a class="admin-compact-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">فتح الرابط</a>'+esc(suffix);
   last=re.lastIndex;
  }
  return out+esc(raw.slice(last));
