@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة الإدارة — Yemen Observatory</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{background:#070b12}
+  .admin-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:#0b1220;flex-wrap:wrap}
+  .admin-top h1{margin:0;font-size:16px}
+  .admin-top .sub{font-size:11px;color:var(--muted);margin-top:2px}
+  .admin-wrap{max-width:1300px;margin:0 auto;padding:20px}
+  .admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{margin:0 0 4px;font-size:14px}
+  .card .hint{font-size:11.5px;color:var(--muted);margin-bottom:12px;line-height:1.6}
+  .form-row{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .form-row label{font-size:11px;color:var(--muted)}
+  .form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0a111c;color:var(--txt);font-family:inherit;font-size:12.5px}
+  .form-row textarea{min-height:70px;resize:vertical}
+  .form-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .stat-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .stat-box b{display:block;font-family:var(--mono);font-size:20px;color:var(--accent)}
+  .stat-box span{font-size:10.5px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:start;padding:8px 9px;border-bottom:1px solid #1a283c;vertical-align:top}
+  th{color:var(--muted);font-size:10.5px;font-weight:600}
+  td{color:#c9d8ea}
+  .tag{display:inline-block;font-size:9.5px;padding:1px 6px;border-radius:4px;background:#0c2a22;color:#5eead4;border:1px solid #145244}
+  .tag.ref{background:#1a1f2b;color:#8fa3bd;border-color:#2a3446}
+  .tag.base{background:#1b1a2e;color:#b9a7ff;border-color:#332e5c}
+  .tag.off{background:#2a1418;color:#ff8a95;border-color:#5a2530}
+  .switch{position:relative;display:inline-block;width:38px;height:20px}
+  .switch input{opacity:0;width:0;height:0}
+  .slider{position:absolute;cursor:pointer;inset:0;background:#22324a;border-radius:20px;transition:.2s}
+  .slider:before{content:"";position:absolute;height:14px;width:14px;left:3px;top:3px;background:#8fa3bd;border-radius:50%;transition:.2s}
+  .switch input:checked + .slider{background:#0b6e4f}
+  .switch input:checked + .slider:before{transform:translateX(18px);background:#5eead4}
+  .log{font-family:var(--mono);font-size:11px;color:#9fb6d1;background:#0a111c;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:180px;overflow-y:auto;line-height:1.7}
+  .toast{position:fixed;bottom:20px;inset-inline-start:20px;background:#0b6e4f;color:#eafff6;padding:10px 16px;border-radius:8px;font-size:12.5px;z-index:5000;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateY(0)}
+  @media(max-width:900px){.admin-grid{grid-template-columns:1fr}.stat-row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<div class="admin-top">
+  <div>
+    <h1>⚙ لوحة إدارة مرصد اليمن للاستخبارات الجيوسياسية</h1>
+    <div class="sub">Yemen Observatory — Admin Console · إدارة محلية (localStorage) · لا تتطلب خادماً</div>
+  </div>
+  <div class="btn-row">
+    <a class="btn sm" href="index.html">← العودة للوحة</a>
+    <button class="btn sm" id="btnExport">⬇ تصدير JSON</button>
+    <button class="btn sm" id="btnImport">⬆ استيراد JSON</button>
+    <button class="btn sm" id="btnReset">↺ إعادة تعيين</button>
+  </div>
+</div>
+
+<div class="admin-wrap">
+  <div class="stat-row">
+    <div class="stat-box"><b id="sLayers">0</b><span>طبقة</span></div>
+    <div class="stat-box"><b id="sActive">0</b><span>طبقة مفعّلة</span></div>
+    <div class="stat-box"><b id="sEvents">0</b><span>حدث مرجعي</span></div>
+    <div class="stat-box"><b id="sCustom">0</b><span>حدث مخصص</span></div>
+  </div>
+
+  <div class="admin-grid">
+    <!-- Layer control -->
+    <div class="card">
+      <h2>🗂 التحكم بالطبقات</h2>
+      <div class="hint">فعّل أو عطّل الطبقات. الحالة تُحفظ في هذا المتصفح فقط وتُقرأ عند فتح اللوحة.</div>
+      <div style="max-height:420px;overflow-y:auto">
+        <table>
+          <thead><tr><th>الطبقة</th><th>النوع</th><th>المصدر</th><th>مفعّلة</th></tr></thead>
+          <tbody id="layerTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Add event -->
+    <div class="card">
+      <h2>➕ إضافة حدث مخصص</h2>
+      <div class="hint">أضف حدثاً بإحداثيات حقيقية. يُحفظ محلياً ويظهر على الخريطة عند تفعيل طبقته.</div>
+      <div class="form-row">
+        <label>الطبقة</label>
+        <select id="fLayer"></select>
+      </div>
+      <div class="form-2">
+        <div class="form-row"><label>الاسم (عربي)</label><input id="fName" placeholder="مثال: تحرك قوات — مأرب"></div>
+        <div class="form-row"><label>الاسم (إنجليزي)</label><input id="fNameEn" placeholder="Example: Troop movement — Marib"></div>
+      </div>
+      <div class="form-2">
+        <div class="form-row"><label>خط العرض</label><input id="fLat" type="number" step="0.0001" placeholder="15.0000"></div>
+        <div class="form-row"><label>خط الطول</label><input id="fLon" type="number" step="0.0001" placeholder="45.0000"></div>
+      </div>
+      <div class="form-2">
+        <div class="form-row"><label>الخطورة</label>
+          <select id="fSev"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select>
+        </div>
+        <div class="form-row"><label>المصدر</label><input id="fSource" placeholder="OSINT / مصدر"></div>
+      </div>
+      <div class="form-row"><label>التفاصيل</label><textarea id="fDetail" placeholder="وصف الحدث…"></textarea></div>
+      <div class="btn-row">
+        <button class="btn primary sm" id="btnAddEvent">إضافة الحدث</button>
+        <button class="btn sm" id="btnClearForm">تفريغ</button>
+      </div>
+    </div>
+
+    <!-- Custom events list -->
+    <div class="card">
+      <h2>📋 الأحداث المخصصة</h2>
+      <div class="hint">الأحداث التي أضفتها من هذه اللوحة.</div>
+      <div style="max-height:300px;overflow-y:auto">
+        <table>
+          <thead><tr><th>الحدث</th><th>الطبقة</th><th>الإحداثيات</th><th>الخطورة</th><th></th></tr></thead>
+          <tbody id="customTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Sources status -->
+    <div class="card">
+      <h2>📡 حالة المصادر الحية</h2>
+      <div class="hint">فحص مباشر من المتصفح للمصادر العامة المستخدمة في اللوحة.</div>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn primary sm" id="btnTestSources">فحص المصادر الآن</button>
+      </div>
+      <div class="log" id="sourceLog">لم يتم الفحص بعد.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>ℹ️ ملاحظات الإدارة</h2>
+    <div class="hint" style="margin-bottom:0">
+      • هذه اللوحة تعمل بالكامل في المتصفح (localStorage) — لا يوجد خادم ولا قاعدة بيانات، لذا التعديلات تظهر على هذا الجهاز/المتصفح فقط.<br>
+      • لتصدير التعديلات ومشاركتها: استخدم «تصدير JSON» ثم أرسل الملف، أو استورد ملف JSON عبر «استيراد JSON».<br>
+      • المصادر الحية (USGS، NASA EONET، Open-Meteo، Where the ISS at?، World Bank، Spaceflight News) تُجلب مباشرة من المتصفح عبر CORS.<br>
+      • الطبقات المرجعية بيانات منسّقة بإحداثيات حقيقية وقابلة للتوسعة من هذه اللوحة.
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="fileInput" accept="application/json" style="display:none">
+
+<script src="data.js?v=4"></script>
+<script>
+(function(){
+  "use strict";
+  var KEY = "yogi_admin_v1";
+  var L = window.YOGI.LAYERS, D = window.YOGI.DATA, S = window.YOGI.SOURCES;
+  var store = load();
+
+  function load(){
+    try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch(e){}
+    return { layers: {}, custom: [] };
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(store)); } catch(e){} }
+  function toast(msg){ var el=document.getElementById("toast"); el.textContent=msg; el.classList.add("show"); setTimeout(function(){el.classList.remove("show");},2200); }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];}); }
+
+  function renderStats(){
+    document.getElementById("sLayers").textContent = L.length;
+    document.getElementById("sActive").textContent = L.filter(function(l){ return store.layers[l.id] !== false; }).length;
+    var total = 0; Object.keys(D).forEach(function(k){ total += (D[k]||[]).length; });
+    document.getElementById("sEvents").textContent = total;
+    document.getElementById("sCustom").textContent = store.custom.length;
+  }
+
+  function renderLayers(){
+    var tb = document.getElementById("layerTable");
+    tb.innerHTML = L.map(function(l){
+      var on = store.layers[l.id] !== false;
+      var tag = l.kind === "live" ? '<span class="tag">حي</span>' : l.kind === "base" ? '<span class="tag base">أساس</span>' : '<span class="tag ref">مرجعي</span>';
+      return "<tr><td>" + l.icon + " " + esc(l.ar) + "</td><td>" + tag + "</td><td style='font-size:11px;color:#8fa3bd'>" + esc(l.source) + "</td>" +
+        "<td><label class='switch'><input type='checkbox' data-layer='" + l.id + "' " + (on?"checked":"") + "><span class='slider'></span></label></td></tr>";
+    }).join("");
+    tb.querySelectorAll("input[data-layer]").forEach(function(cb){
+      cb.addEventListener("change", function(){
+        store.layers[cb.getAttribute("data-layer")] = cb.checked;
+        save(); renderStats(); toast(cb.checked ? "تم تفعيل الطبقة" : "تم تعطيل الطبقة");
+      });
+    });
+  }
+
+  function renderLayerSelect(){
+    var sel = document.getElementById("fLayer");
+    sel.innerHTML = L.filter(function(l){ return l.kind !== "base"; }).map(function(l){
+      return "<option value='" + l.id + "'>" + l.icon + " " + esc(l.ar) + "</option>";
+    }).join("");
+  }
+
+  function renderCustom(){
+    var tb = document.getElementById("customTable");
+    if (!store.custom.length){ tb.innerHTML = "<tr><td colspan='5' style='color:#8fa3bd'>لا توجد أحداث مخصصة بعد.</td></tr>"; return; }
+    tb.innerHTML = store.custom.map(function(e, i){
+      var layer = L.filter(function(l){ return l.id === e.layerId; })[0] || {ar:e.layerId};
+      return "<tr><td>" + esc(e.name) + "</td><td>" + esc(layer.ar) + "</td><td style='font-family:var(--mono)'>" + Number(e.lat).toFixed(4) + ", " + Number(e.lon).toFixed(4) + "</td><td>" + esc(e.sev) + "</td>" +
+        "<td><button class='btn sm' data-del='" + i + "'>حذف</button></td></tr>";
+    }).join("");
+    tb.querySelectorAll("[data-del]").forEach(function(b){
+      b.addEventListener("click", function(){
+        store.custom.splice(Number(b.getAttribute("data-del")), 1);
+        save(); renderCustom(); renderStats(); toast("تم حذف الحدث");
+      });
+    });
+  }
+
+  document.getElementById("btnAddEvent").addEventListener("click", function(){
+    var name = document.getElementById("fName").value.trim();
+    var lat = parseFloat(document.getElementById("fLat").value);
+    var lon = parseFloat(document.getElementById("fLon").value);
+    if (!name || !isFinite(lat) || !isFinite(lon)) { toast("أدخل الاسم والإحداثيات الصحيحة"); return; }
+    store.custom.push({
+      layerId: document.getElementById("fLayer").value,
+      name: name,
+      nameEn: document.getElementById("fNameEn").value.trim() || name,
+      lat: lat, lon: lon,
+      sev: document.getElementById("fSev").value,
+      source: document.getElementById("fSource").value.trim() || "إدخال إداري",
+      detail: document.getElementById("fDetail").value.trim() || "حدث مخصص أُضيف من لوحة الإدارة.",
+      detailEn: document.getElementById("fDetail").value.trim() || "Custom event added from admin console.",
+      time: new Date().toISOString()
+    });
+    save(); renderCustom(); renderStats(); toast("تمت إضافة الحدث");
+    document.getElementById("btnClearForm").click();
+  });
+
+  document.getElementById("btnClearForm").addEventListener("click", function(){
+    ["fName","fNameEn","fLat","fLon","fSource","fDetail"].forEach(function(id){ document.getElementById(id).value = ""; });
+  });
+
+  document.getElementById("btnExport").addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify(store, null, 2)], {type:"application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "yogi-admin-export.json";
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+    toast("تم تصدير الملف");
+  });
+
+  document.getElementById("btnImport").addEventListener("click", function(){ document.getElementById("fileInput").click(); });
+  document.getElementById("fileInput").addEventListener("change", function(e){
+    var f = e.target.files[0]; if (!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try {
+        var j = JSON.parse(r.result);
+        if (!j || typeof j !== "object") throw new Error("bad");
+        store = { layers: j.layers || {}, custom: Array.isArray(j.custom) ? j.custom : [] };
+        save(); renderLayers(); renderCustom(); renderStats(); toast("تم الاستيراد بنجاح");
+      } catch(err){ toast("ملف JSON غير صالح"); }
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+
+  document.getElementById("btnReset").addEventListener("click", function(){
+    if (!confirm("إعادة تعيين كل إعدادات الإدارة المحلية؟")) return;
+    store = { layers: {}, custom: [] };
+    save(); renderLayers(); renderCustom(); renderStats(); toast("تمت إعادة التعيين");
+  });
+
+  document.getElementById("btnTestSources").addEventListener("click", function(){
+    var log = document.getElementById("sourceLog");
+    log.textContent = "جارٍ الفحص…\n";
+    var entries = Object.keys(S).map(function(k){ return { key:k, name:S[k].name, url:S[k].url }; });
+    entries.forEach(function(en){
+      var t0 = Date.now();
+      fetch(en.url, {cache:"no-store"}).then(function(r){
+        log.textContent += "✓ " + en.name + " — HTTP " + r.status + " (" + (Date.now()-t0) + "ms)\n";
+      }).catch(function(err){
+        log.textContent += "✗ " + en.name + " — " + err.message + "\n";
+      });
+    });
+  });
+
+  renderStats(); renderLayers(); renderLayerSelect(); renderCustom();
+})();
+</script>
+</body>
+</html>
