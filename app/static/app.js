@@ -506,7 +506,7 @@
           detail: "رصد جوي مباشر عبر ADS-B؛ الارتفاع " + (x[7] == null ? "—" : Math.round(x[7])) + " متر، السرعة " + (x[9] == null ? "—" : Math.round(x[9] * 1.94384)) + " عقدة، الاتجاه " + (x[10] == null ? "—" : Math.round(x[10])) + "°.",
           detailEn: "Live ADS-B observation; altitude " + (x[7] == null ? "—" : Math.round(x[7])) + " m, speed " + (x[9] == null ? "—" : Math.round(x[9] * 1.94384)) + " kt, heading " + (x[10] == null ? "—" : Math.round(x[10])) + "°.",
           sev: "low", time: j.updated_at || new Date().toISOString(),
-          source: "ADSB.lol (live)", url: "https://globe.adsb.lol/?icao=" + x[0]
+          source: (j.source || "ADS-B") + " (live)", url: "https://globe.adsb.lol/?icao=" + x[0]
         };
       });
     });
