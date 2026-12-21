@@ -75,6 +75,40 @@ $("#copyMemo")?.addEventListener("click",()=>navigator.clipboard?.writeText($("#
 $("#adminSearchBtn")?.addEventListener("click",()=>{$("#adminSearchModal").classList.remove("hide");$("#adminSearchInput").focus();});
 $("#closeAdminSearch")?.addEventListener("click",()=>$("#adminSearchModal").classList.add("hide"));
 $("#adminSearchInput")?.addEventListener("input",async e=>{let q=e.target.value.trim();if(q.length<2)return;try{let a=await req("/api/events?q="+encodeURIComponent(q));$("#adminSearchResults").innerHTML=a.slice(0,25).map(x=>"<div class='admin-search-result'>"+esc(x.title)+"<small>"+esc(x.source_name)+"</small></div>").join("")||"لا توجد نتائج";}catch(x){$("#adminSearchResults").textContent=x.message;}});
+const LIVE_BROWSER_SOURCES=[
+ {name:"ADSB.lol — تتبع الطيران",url:"https://api.adsb.lol/v2/lat/15/lon/45/dist/250",kind:"json"},
+ {name:"OpenSky Network — تتبع الطيران",url:"https://opensky-network.org/api/states/all?lamin=12&lomin=42&lamax=32&lomax=56",kind:"json"},
+ {name:"NASA EONET — الأحداث الطبيعية",url:"https://eonet.gsfc.nasa.gov/api/v3/events?limit=1",kind:"json"},
+ {name:"USGS — الزلازل",url:"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",kind:"json"},
+ {name:"Digitraffic — AIS البحري",url:"https://meri.digitraffic.fi/api/ais/v1/locations",kind:"json"},
+ {name:"Open-Meteo — الطقس",url:"https://api.open-meteo.com/v1/forecast?latitude=15.5&longitude=47.5&current=temperature_2m",kind:"json"}
+];
+async function probeLiveSource(source){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000),started=performance.now();
+ try{
+  const response=await fetch(source.url,{method:"GET",mode:"cors",cache:"no-store",signal:controller.signal,headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const body=await response.json();
+  if(!body||typeof body!=="object")throw new Error("استجابة غير متوقعة");
+  return {name:source.name,status:"online",detail:"استجابة HTTP "+response.status+" · "+Math.round(performance.now()-started)+" ms"};
+ }catch(error){
+  const detail=error&&error.name==="AbortError"?"انتهت المهلة (8 ثوانٍ)":(error&&error.message==="Failed to fetch"?"تعذر الوصول من المتصفح؛ قد تكون قيود CORS أو الشبكة.":String(error.message||error));
+  return {name:source.name,status:"offline",detail:detail};
+ }finally{clearTimeout(timer);}
+}
+async function checkLiveSources(){
+ const button=$("#checkLiveSources"),status=$("#liveSourceCheckStatus"),host=$("#liveSourceCheckResults");
+ if(!button||!status||!host)return;
+ button.disabled=true;status.textContent="جارٍ فحص المصادر من هذا المتصفح…";host.innerHTML="";
+ try{
+  const results=await Promise.all(LIVE_BROWSER_SOURCES.map(probeLiveSource));
+  host.innerHTML=results.map(x=>"<article class='admin-card live-source-result'><b>"+esc(x.name)+"</b><p>"+esc(x.status==="online"?"متاح من المتصفح":"تعذر الوصول من المتصفح")+"</p><small>"+esc(x.detail)+"</small></article>").join("");
+  const ok=results.filter(x=>x.status==="online").length;
+  status.textContent="اكتمل الفحص: "+ok+" من "+results.length+" مصادر استجابت من المتصفح. هذا اختبار اتصال وليس ضماناً لاستمرارية تدفق البيانات.";
+ }catch(error){status.textContent="تعذر إكمال الفحص: "+String(error.message||error);}
+ finally{button.disabled=false;}
+}
+$("#checkLiveSources")?.addEventListener("click",checkLiveSources);
 async function init(){try{await req("/api/me");$("#app").classList.remove("hide");let v=localStorage.getItem("yr_admin_last_view");view(v&&$("#"+v)?v:"home");}catch(e){location.href="/admin";}}
 init();
 })();
