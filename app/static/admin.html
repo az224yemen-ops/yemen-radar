@@ -72,6 +72,7 @@
       <div class="nav-group nav-system">
         <div class="nav-group-title">إعدادات النظام</div>
         <button data-view="admin"><span class="nav-icon">⚙</span><span>الإدارة وسجل النشاط</span></button>
+        <button data-view="layerTools"><span class="nav-icon">🗂</span><span>التحكم بالطبقات والأحداث</span></button>
       </div>
       <div class="sidebar-note">
         <small>منهجية المرصد</small>
@@ -373,7 +374,18 @@
         </div>
       </section>
 
-      <section id="admin" class="view hide">
+      <section id="layerTools" class="view hide">
+<div class="page-heading"><div><small class="eyebrow">MAP LAYERS & LOCAL EVENTS</small><h1>التحكم بالطبقات والأحداث</h1><p>إدارة محلية للطبقات والأحداث المخصصة — تُحفظ في هذا المتصفح وتُقرأ عند فتح المنصة.</p></div></div>
+<div class="stats"><article><span>إجمالي الطبقات</span><strong id="ltTotal">47</strong></article><article><span>الطبقات المفعّلة</span><strong id="ltActive">47</strong></article><article><span>الأحداث المرجعية</span><strong id="ltReference">—</strong></article><article><span>الأحداث المخصصة</span><strong id="ltCustom">0</strong></article></div>
+<section class="panel"><div class="section-heading"><div><small class="eyebrow">LAYER CONTROL</small><h2>🗂 التحكم بالطبقات</h2><p>فعّل أو عطّل الطبقات. الحالة تُحفظ في هذا المتصفح فقط وتُقرأ عند فتح اللوحة.</p></div><input id="ltSearch" type="search" placeholder="ابحث عن طبقة أو مصدر…"></div><div class="layer-tools-table-wrap"><table class="layer-tools-table"><thead><tr><th>الطبقة</th><th>النوع</th><th>المصدر</th><th>مفعّلة</th></tr></thead><tbody id="ltLayerRows"></tbody></table></div></section>
+<div class="layer-tools-grid">
+<section class="panel"><div class="section-heading"><div><small class="eyebrow">CUSTOM EVENT</small><h2>➕ إضافة حدث مخصص</h2><p>أضف حدثاً بإحداثيات حقيقية. يُحفظ محلياً ويظهر على الخريطة عند تفعيل طبقته.</p></div></div>
+<form id="ltEventForm" class="form layer-tools-form"><label>الطبقة<select id="ltLayer" required></select></label><div class="cols"><label>الاسم (عربي)<input id="ltName" required maxlength="180"></label><label>الاسم (إنجليزي)<input id="ltNameEn" maxlength="180"></label></div><div class="cols"><label>خط العرض<input id="ltLat" type="number" min="-90" max="90" step="any" required></label><label>خط الطول<input id="ltLon" type="number" min="-180" max="180" step="any" required></label></div><div class="cols"><label>الخطورة<select id="ltSeverity"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select></label><label>المصدر<input id="ltSource" maxlength="240"></label></div><label>التفاصيل<textarea id="ltDetail" rows="3" maxlength="2000"></textarea></label><div class="actions"><button type="submit">إضافة الحدث</button><button type="reset" class="muted">تفريغ</button></div></form></section>
+<section class="panel"><div class="section-heading"><div><small class="eyebrow">CUSTOM EVENTS</small><h2>📋 الأحداث المخصصة</h2><p>الأحداث التي أضفتها من هذه اللوحة.</p></div></div><div class="layer-tools-table-wrap"><table class="layer-tools-table"><thead><tr><th>الحدث</th><th>الطبقة</th><th>الإحداثيات</th><th>الخطورة</th><th></th></tr></thead><tbody id="ltCustomRows"></tbody></table></div></section></div>
+<section class="panel"><div class="section-heading"><div><small class="eyebrow">BROWSER CONNECTIVITY CHECK</small><h2>📡 حالة المصادر الحية</h2><p>فحص مباشر من المتصفح للمصادر العامة المرتبطة بالطبقات. قد تمنع بعض المصادر فحص CORS.</p></div><button type="button" id="ltCheckSources">فحص المصادر الآن</button></div><p id="ltSourceStatus" class="muted" aria-live="polite">لم يتم الفحص بعد.</p><div id="ltSourceRows" class="layer-source-grid"></div></section>
+<p class="pub-note">إعدادات الطبقات والأحداث المخصصة محفوظة محلياً في هذا المتصفح فقط، ولا تُرسل إلى قاعدة البيانات.</p></section>
+
+<section id="admin" class="view hide">
         <div class="page-heading">
           <div><small class="eyebrow">SYSTEM ADMINISTRATION</small><h1>الإدارة وسجل النشاط</h1><p>توثيق عمليات النظام ومراجعة النشاط</p></div>
         </div>
@@ -431,7 +443,9 @@
  <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/admin.js?v=5"></script>
+<script src="/static/observatory/data.js?v=1"></script>
+<script src="/static/admin.js?v=6"></script>
+<script src="/static/admin-layer-tools.js?v=1"></script>
 
 </body>
 </html>
