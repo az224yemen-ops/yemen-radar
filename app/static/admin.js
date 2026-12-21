@@ -4,7 +4,7 @@
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function compactLinks(value){
- const raw=String(value==null?"":value), re=/https?:\\/\\/[^\\s<>"']+/g;
+ const raw=String(value==null?"":value), re=new RegExp("https?://[^\\s<>\\\"']+","g");
  let out="",last=0,m;
  while((m=re.exec(raw))){
   out+=esc(raw.slice(last,m.index));
