@@ -4,8 +4,8 @@
   if (window.YOSINGlobalLayers) return;
 
   const ITEMS = [
-    ["terrain","استكشاف الأرض","خرائط أساس","BASE",""],
-    ["satellite","صور الأقمار الصناعية","خرائط أساس","BASE",""],
+    ["terrain","استكشاف الأرض","خرائط أساس","BASE","basemap-light"],
+    ["satellite","صور الأقمار الصناعية","خرائط أساس","BASE","basemap-sat"],
     ["hotspots","بؤر الأحداث","الأحداث","LIVE","events"],
     ["conflict","الأحداث والنزاعات","الأحداث","LIVE","events"],
     ["bases","مواقع عسكرية مرجعية","مراجع جغرافية","PENDING",""],
@@ -94,10 +94,11 @@
     modal.querySelector("#yrCatalogCount").textContent=rows.length+" / 47";
     modal.querySelector("#yrCatalogList").innerHTML=rows.map(x=>{
       const st=STATUS[x.status], canToggle=!!x.liveKey;
-      return '<article class="yr-catalog-row"><div class="yr-catalog-main"><b>'+esc(x.name)+'</b><small>'+esc(x.group)+' · <span class="'+st[1]+'">'+esc(st[0])+'</span></small></div>'+(canToggle?'<button type="button" class="yr-catalog-action" data-layer="'+esc(x.liveKey)+'">عرض / إخفاء</button>':'<span class="yr-catalog-soon">قيد الإتاحة</span>')+'</article>';
+      return '<article class="yr-catalog-row"><div class="yr-catalog-main"><b>'+esc(x.name)+'</b><small>'+esc(x.group)+' · <span class="'+st[1]+'">'+esc(st[0])+'</span></small></div>'+(canToggle?'<button type="button" class="yr-catalog-action" data-layer="'+esc(x.liveKey)+'">'+(x.status==="BASE"?"تفعيل":"عرض / إخفاء")+'</button>':'<span class="yr-catalog-soon">قيد الإتاحة</span>')+'</article>';
     }).join("")||'<p class="yr-catalog-empty">لا توجد طبقات مطابقة.</p>';
     modal.querySelectorAll("[data-layer]").forEach(btn=>btn.addEventListener("click",()=>{
       const key=btn.dataset.layer;
+      if(key==="basemap-light"||key==="basemap-sat"){if(typeof window.setBasemap==="function")window.setBasemap(key==="basemap-light"?"light":"sat");btn.classList.add("active");return;}
       const target=document.querySelector('#rail .rail-btn[data-layer="'+CSS.escape(key)+'"]');
       if(target)target.click();
       else { const row=document.querySelector('#layersList .lay[data-l="'+CSS.escape(key)+'"]'); if(row)row.click(); }
