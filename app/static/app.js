@@ -142,9 +142,11 @@
     (D[layer.id] || []).forEach(function (it) { addEvent(layer, it); });
     updateCounts();
   }
-  function setLayerActive(layerId, on) {
+  function setLayerActive(layerId, on, skipPersist) {
     state.active[layerId] = on;
-    try { var prefs=JSON.parse(localStorage.getItem("yogi_admin_v1")||"{}"); prefs.layers=prefs.layers||{}; prefs.layers[layerId]=on; prefs.custom=Array.isArray(prefs.custom)?prefs.custom:[]; localStorage.setItem("yogi_admin_v1",JSON.stringify(prefs)); } catch(e) {}
+    if (!skipPersist) {
+      try { var prefs=JSON.parse(localStorage.getItem("yogi_admin_v1")||"{}"); prefs.layers=prefs.layers||{}; prefs.layers[layerId]=on; prefs.custom=Array.isArray(prefs.custom)?prefs.custom:[]; localStorage.setItem("yogi_admin_v1",JSON.stringify(prefs)); } catch(e) {}
+    }
     var layer = layerById(layerId);
     if (!layer) return;
     if (layer.kind === "base") {
@@ -1109,11 +1111,30 @@
       try { prefs = JSON.parse(event.newValue || "{}"); } catch (e) {}
       LAYERS.forEach(function (layer) {
         var enabled = !(prefs.layers && prefs.layers[layer.id] === false);
-        if (state.active[layer.id] !== enabled) setLayerActive(layer.id, enabled);
+        if (state.active[layer.id] !== enabled) setLayerActive(layer.id, enabled, true);
       });
-      (prefs.custom || []).forEach(function (custom) {
-        var exists = state.events.some(function (eventItem) { return eventItem.id === custom.layerId + ":" + custom.id; });
+
+      // Reconcile custom markers exactly with the saved admin list (including deletions).
+      var customItems = Array.isArray(prefs.custom) ? prefs.custom : [];
+      var wanted = {};
+      customItems.forEach(function (item) {
+        if (item && item.id && item.layerId) wanted[item.layerId + ":" + item.id] = item;
+      });
+      Object.keys(state.markers).forEach(function (layerId) {
+        state.markers[layerId] = (state.markers[layerId] || []).filter(function (marker) {
+          var ev = marker && marker._ev;
+          if (!ev || !ev.id || ev.id.indexOf(layerId + ":custom-") !== 0 || wanted[ev.id]) return true;
+          if (state.map && state.map.hasLayer(marker)) state.map.removeLayer(marker);
+          return false;
+        });
+      });
+      state.events = state.events.filter(function (item) {
+        return item.id.indexOf(item.layerId + ":custom-") !== 0 || !!wanted[item.id];
+      });
+      customItems.forEach(function (custom) {
         var layer = layerById(custom.layerId);
+        var id = custom.layerId + ":" + custom.id;
+        var exists = state.events.some(function (item) { return item.id === id; });
         if (layer && !exists) addEvent(layer, custom);
       });
       updateCounts();
