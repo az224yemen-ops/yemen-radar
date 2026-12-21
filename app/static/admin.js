@@ -3,6 +3,17 @@
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function compactLinks(value){
+ const raw=String(value==null?"":value), re=/\\[([^\\]]{1,180})\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>"']+)/g;
+ let out="",last=0,m;
+ while((m=re.exec(raw))){
+  out+=esc(raw.slice(last,m.index));
+  const label=m[1]||"فتح الرابط",url=m[2]||m[3];
+  out+='<a class="admin-compact-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label.length>64?label.slice(0,61)+"…":label)+'</a>';
+  last=re.lastIndex;
+ }
+ return out+esc(raw.slice(last));
+}
 const msg=t=>{let x=$("#toast");if(x){x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2400);}};
 async function req(url,method="GET",body){let r=await fetch(url,{method,credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});let t=await r.text(),d={};try{d=t?JSON.parse(t):{};}catch(e){d=t;}if(r.status===401){location.href="/admin";throw Error("انتهت جلسة المدير");}if(!r.ok)throw Error(d.detail||("HTTP "+r.status));return d;}
 const post=(u,d)=>req(u,"POST",d||{}),put=(u,d)=>req(u,"PUT",d||{}),del=u=>req(u,"DELETE");
@@ -56,7 +67,7 @@ async function markets(){try{let [a,s]=await Promise.all([req("/api/admin/ticker
 $("#marketTickerForm")?.addEventListener("submit",async e=>{e.preventDefault();let d=fd(e.currentTarget);if(d.observed_at)d.observed_at=new Date(d.observed_at).toISOString();try{await post("/api/admin/ticker",d);e.currentTarget.reset();markets();msg("تم نشر تحديث السوق");}catch(x){msg(x.message);}});
 $("#saveTickerSettings")?.addEventListener("click",async()=>{let g=p=>({enabled:$("#tick"+p+"Enabled").checked,speed_seconds:+$("#tick"+p+"Speed").value});try{await put("/api/admin/ticker/settings",{breaking:g("Breaking"),field:g("Field"),political_economic:g("Political")});$("#tickerSettingsStatus").textContent="تم الحفظ";msg("تم حفظ إعدادات الأشرطة");}catch(e){msg(e.message);}});
 $("#runRssDryRun")?.addEventListener("click",async()=>{let o=$("#rssDryRunResult");o.textContent="جارٍ الفحص للقراءة فقط…";try{let r=await fetch("/api/qa/rss?feed_url="+encodeURIComponent($("#rssDryRunFeed").value),{method:"POST",credentials:"same-origin"}),d=await r.json();if(!r.ok)throw Error(d.detail||"فشل الفحص");o.innerHTML="<b>محاكاة قراءة فقط — لم يتم الحفظ</b><p>"+esc(d.source)+" · "+d.parsed_count+" مادة</p><p>"+Object.entries(d.counts).map(x=>esc(x[0])+": "+x[1]).join(" · ")+"</p>"+d.items.slice(0,25).map(x=>"<p><b>"+esc(x.decision)+"</b> — "+esc(x.title)+"</p>").join("");}catch(e){o.textContent=e.message;}});
-async function audit(){try{let [a,o]=await Promise.all([req("/api/audit"),req("/api/admin/operations")]);$("#auditList").innerHTML=a.map(x=>"<article class='admin-card'><b>"+esc(x.action)+"</b><p>"+esc(x.details)+"</p><small>"+dt(x.created_at)+"</small></article>").join("");$("#auditLabSummary").textContent="مراجعة: "+o.queue_pending+" · أولي: "+o.ticker_preliminary+" · منشور: "+o.ticker_published+" · مستبعد: "+o.rejected;}catch(e){msg(e.message);}}
+async function audit(){try{let [a,o]=await Promise.all([req("/api/audit"),req("/api/admin/operations")]);$("#auditList").innerHTML=a.map(x=>"<article class='admin-card'><b>"+esc(x.action)+"</b><p>"+compactLinks(x.details)+"</p><small>"+dt(x.created_at)+"</small></article>").join("");$("#auditLabSummary").textContent="مراجعة: "+o.queue_pending+" · أولي: "+o.ticker_preliminary+" · منشور: "+o.ticker_published+" · مستبعد: "+o.rejected;}catch(e){msg(e.message);}}
 $("#refreshAuditLab")?.addEventListener("click",audit);
 $("#assistantPrepare")?.addEventListener("click",()=>{$("#assistantOutput").textContent="موجز إعداد المهمة: "+$("#assistantPrompt").value+"\n\nهذه الصفحة لا تتصل حالياً بمزود ذكاء اصطناعي؛ يلزم ربط آمن قبل تفعيل التوليد.";});
 $("#copyMemo")?.addEventListener("click",()=>navigator.clipboard?.writeText($("#memo").value).then(()=>msg("تم نسخ المذكرة")));
