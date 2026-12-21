@@ -2795,8 +2795,10 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
         raise HTTPException(429, "يرجى الانتظار دقيقة قبل إعادة المحاولة")
     GDELT_LAST_REQUEST = now
     request_started = time.monotonic()
+    r = None
     try:
-        async with httpx.AsyncClient(timeout=25) as c:
+        async with httpx.AsyncClient(timeout=25, follow_redirects=True,
+                                     headers={"Accept": "application/json", "User-Agent": "YemenRadar/1.0"}) as c:
             r = await c.get("https://api.gdeltproject.org/api/v2/doc/doc",
                             params={"query": "Yemen OR Red Sea OR Gulf of Aden OR Houthi",
                                     "mode": "ArtList", "format": "json", "maxrecords": 50, "sort": "DateDesc"})
@@ -2805,13 +2807,21 @@ async def ingest_gdelt(s: Session = Depends(get_db), u=Depends(admin)):
             if not isinstance(data, dict) or not isinstance(data.get("articles", []), list):
                 raise ValueError("GDELT returned an unexpected JSON structure")
     except Exception as e:
-        upstream_status = getattr(getattr(e, "response", None), "status_code", None)
+        upstream_status = (r.status_code if r is not None else
+                           getattr(getattr(e, "response", None), "status_code", None))
         error_type = type(e).__name__
         elapsed = round(time.monotonic() - request_started, 2)
+        response_text = ""
+        content_type = ""
+        if r is not None:
+            content_type = str(r.headers.get("content-type", ""))[:120]
+            response_text = " ".join((r.text or "").split())[:300]
         failure = {
             "summary": "فشل الاتصال أو قراءة استجابة GDELT",
             "error_type": error_type,
             "upstream_status": upstream_status,
+            "content_type": content_type or None,
+            "response_preview": response_text or None,
             "elapsed_seconds": elapsed,
             "attempted_at": utc_stamp(),
         }
