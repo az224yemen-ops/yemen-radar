@@ -44,6 +44,7 @@
       <button data-view="events">◈ قاعدة الأحداث</button>
       <button data-view="verify">✓ مركز التحقق</button>
       <button data-view="sources">▤ المصادر</button>
+      <button data-view="layerManager">▦ إدارة الطبقات</button>
       <button data-view="alerts">♢ التنبيهات</button>
       <button data-view="assessments">◉ التقييمات والتحذيرات</button>
       <button data-view="analysis">⌁ مركز التحليل</button>
@@ -197,6 +198,14 @@
         <div id="sourceList" class="cards"></div>
         <div class="section-heading"><h2>قائمة المصادر المحظورة</h2><p>مصادر لا يسمح النظام باستيراد أخبارها</p></div>
         <div id="sourceBlockList" class="cards"></div>
+        <div class="section-heading"><div><h2>صحة المصادر والاتصالات</h2><p>حالة الاتصال المسجلة في الخادم، وليست ضماناً لتوافر البيانات.</p></div><button type="button" id="refreshSourceHealth">تحديث الفحص</button></div>
+        <p id="sourceHealthUpdated" class="muted" aria-live="polite">لم يُطلب الفحص بعد.</p><div id="sourceHealthList" class="cards" aria-live="polite"></div>
+      </section>
+      <section id="layerManager" class="view hide">
+        <div class="page-heading"><div><small class="eyebrow">LAYER CATALOG</small><h1>إدارة الطبقات</h1><p>فهرس الطبقات الـ47 وتفضيلات عرض محلية لهذه اللوحة.</p></div><button type="button" id="resetLayerPrefs" class="muted">إعادة الافتراضي</button></div>
+        <div class="notice">هذه المفاتيح تحفظ تفضيل العرض في متصفح لوحة الإدارة فقط. لا تغيّر تشغيل طبقات الخريطة العامة ولا إعدادات الخادم، ولا تُنشئ بيانات رصد.</div>
+        <div class="toolbar"><input id="layerSearch" type="search" placeholder="ابحث عن طبقة بالاسم أو المعرّف"><span id="layerCount" class="muted"></span></div>
+        <div id="adminLayerList" class="admin-layer-grid"></div>
       </section>
 
       <section id="alerts" class="view hide">
