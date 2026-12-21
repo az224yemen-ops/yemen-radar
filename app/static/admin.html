@@ -113,6 +113,15 @@
           <div id="pipelineStorage" class="stats"></div>
         </section>
 
+        <section class="panel live-source-check" style="margin:18px 0" aria-labelledby="liveSourceCheckTitle">
+          <div class="section-heading">
+            <div><small class="eyebrow">BROWSER CONNECTIVITY CHECK</small><h2 id="liveSourceCheckTitle">📡 حالة المصادر الحية</h2><p>فحص مباشر من المتصفح للمصادر العامة المستخدمة في اللوحة.</p></div>
+            <button type="button" id="checkLiveSources">فحص المصادر الآن</button>
+          </div>
+          <p id="liveSourceCheckStatus" class="muted" aria-live="polite">لم يتم الفحص بعد.</p>
+          <div id="liveSourceCheckResults" class="cards" aria-live="polite"></div>
+        </section>
+
         <div class="section-heading">
           <div>
             <small class="eyebrow">GEOSPATIAL INTELLIGENCE</small>
@@ -422,7 +431,7 @@
  <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/admin.js?v=4"></script>
+<script src="/static/admin.js?v=5"></script>
 
 </body>
 </html>
