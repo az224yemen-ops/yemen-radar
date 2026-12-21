@@ -1,0 +1,22 @@
+/* YOSIN Ar — global layer catalog */
+.yr-catalog-launch{color:#65dff0!important;border-color:#1b5264!important;margin-top:5px}
+.yr-catalog-backdrop{position:fixed;inset:0;z-index:5000;background:rgba(1,7,13,.78);backdrop-filter:blur(5px);display:grid;place-items:center;padding:16px}
+.yr-catalog-backdrop[hidden]{display:none!important}
+.yr-catalog{width:min(760px,96vw);max-height:min(82vh,820px);display:flex;flex-direction:column;overflow:hidden;background:#091522;border:1px solid #24516a;border-radius:12px;box-shadow:0 24px 90px #000b;color:#dce9f5;font:13px/1.5 "Cairo","Segoe UI",Tahoma,sans-serif}
+.yr-catalog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:linear-gradient(110deg,#10263a,#0a1724);border-bottom:1px solid #203b50}
+.yr-catalog header b{display:block;font-size:16px;color:#8beafa}.yr-catalog header small{display:block;color:#8299ad;font-size:10px;margin-top:3px}
+.yr-catalog-close{width:32px;height:32px;border:1px solid #29465b;border-radius:7px;background:#102337;color:#dce9f5;font-size:23px;line-height:1}
+.yr-catalog-tools{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #1b3042}
+.yr-catalog-tools input,.yr-catalog-tools select{min-width:0;background:#07111c;color:#dce9f5;border:1px solid #29445a;border-radius:6px;padding:8px 9px;font:inherit}
+.yr-catalog-tools input{flex:1}.yr-catalog-tools select{width:170px}.yr-catalog-tools span{white-space:nowrap;color:#8ca5b9;font:11px monospace}
+.yr-catalog-legend{display:flex;flex-wrap:wrap;gap:7px;padding:8px 14px;border-bottom:1px solid #1b3042}
+.yr-catalog-legend span{font-size:10px;padding:3px 8px;border:1px solid #29445a;border-radius:20px}
+.yr-catalog .live{color:#63dfaa}.yr-catalog .base{color:#75dff1}.yr-catalog .limited{color:#f5c66b}.yr-catalog .pending{color:#91a0b0}
+.yr-catalog-list{overflow:auto;padding:4px 14px;overscroll-behavior:contain}
+.yr-catalog-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid #182c3d}
+.yr-catalog-main{min-width:0}.yr-catalog-main b{display:block;font-size:12px;font-weight:600}.yr-catalog-main small{display:block;color:#8097aa;font-size:10px;margin-top:2px}
+.yr-catalog-action,.yr-catalog-soon{flex:0 0 auto;border:1px solid #28546b;border-radius:5px;background:#10283a;color:#8ce7f4;padding:5px 9px;font:10px "Cairo","Segoe UI",sans-serif}
+.yr-catalog-action.active{background:#164338;border-color:#347d61;color:#8ce7b7}.yr-catalog-soon{border-color:#293a49;background:#101c28;color:#8395a6}
+.yr-catalog-empty{padding:24px;text-align:center;color:#90a4b5}
+.yr-catalog footer{padding:10px 14px;background:#07111b;border-top:1px solid #1b3042;color:#8198aa;font-size:10px}
+@media(max-width:600px){.yr-catalog-backdrop{padding:7px}.yr-catalog{width:100%;max-height:88vh}.yr-catalog-tools{flex-wrap:wrap}.yr-catalog-tools input{flex-basis:100%}.yr-catalog-tools select{flex:1;width:auto}.yr-catalog-row{gap:6px}.yr-catalog-action,.yr-catalog-soon{padding:5px 6px}}
