@@ -135,7 +135,7 @@ async function loadSourceHealth(){
   host.innerHTML=rows.map(row=>{
    const status=String(row.status||"unknown").toLowerCase(),url=String(row.source_url||"");
    const safeUrl=/^https?:\/\//i.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">صفحة المصدر ↗</a>':"";
-   const age=Number.isFinite(Number(row.age_seconds))?Math.round(Number(row.age_seconds))+" ثانية":"غير متاح";
+   const age=row.age_seconds!=null&&Number.isFinite(Number(row.age_seconds))?Math.round(Number(row.age_seconds))+" ثانية":"غير متاح";
    return '<article class="card source-health-card"><div><b>'+esc(row.source||"مصدر غير مسمى")+'</b><p>'+esc(row.detail||"لا توجد تفاصيل إضافية")+'</p><small>آخر جلب: '+esc(row.fetched_at||"لم يسجل")+' · عمر الحالة: '+age+'</small><small>عدد السجلات: '+esc(row.count??"غير متاح")+' · الثقة: '+esc(row.confidence||"غير محددة")+'</small><p>'+safeUrl+'</p></div><span class="tag health-'+(sourceHealthClasses[status]||"muted")+'">'+esc(sourceHealthNames[status]||status)+'</span></article>';
   }).join("")||'<p>لم يرجع الخادم أي مصادر.</p>';
   stamp.textContent="وقت قراءة سجل الحالة: "+(payload.fetched_at||"غير متاح")+" · ليست هذه عملية اختبار اتصال جديدة لكل مزود.";
