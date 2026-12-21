@@ -547,6 +547,14 @@ const S = {
   events: [], geo: [], flights: [], ships: [], quakes: [], eonet: [], cyber: [], fx: [],
   broadcasts: [], cameras: [], health: [], monitor: [], alerts: [], assessments: [], ingest: {}, sats: [],
   layers: { events:true, aircraft:true, uav:false, ships:true, sats:false, quakes:true, eonet:true, cameras:false, launch:false, tracks:true },
+  // Apply admin preferences only to implemented public-map layers.
+  (function(){
+    const links={flights:'aircraft',drones:'uav',ships:'ships',orbital:'sats',natural:'quakes',cameras:'cameras',yemenalerts:'events'};
+    try{
+      const prefs=JSON.parse(localStorage.getItem('yosin_admin_layer_visibility_v1')||'{}');
+      Object.keys(links).forEach(id=>{if(typeof prefs[id]==='boolean') S.layers[links[id]]=prefs[id];});
+    }catch(e){ /* Retain defaults if local preferences are malformed. */ }
+  })(),
   filters: { cat:'all', q:'', win:'all' },
   feedLimit: 60, sound: localStorage.getItem('yr_sound') === '1',
   source: 'live', lastUpdate: null, selected: null, sim: null, measure: null,
