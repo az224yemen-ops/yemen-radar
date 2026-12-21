@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رادار اليمن | YOSIN Ar — مرصد الاستخبارات الجيوسياسية</title>
+<meta name="description" content="لوحة استخبارات جيوسياسية في الوقت الفعلي: تتبع عسكري، بحري، جوي، سيبراني، وطبقات خريطة مرتبطة بمصادر بيانات حقيقية.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ TICKERS ============ -->
+<div class="tickers" id="tickers">
+  <div class="ticker">
+    <div class="ticker-label breaking">🔴 <span data-i18n="breaking">عاجل</span></div>
+    <div class="ticker-track" id="tickerBreaking"><div class="ticker-item">جارٍ تحميل الأخبار العاجلة…</div></div>
+  </div>
+  <div class="ticker">
+    <div class="ticker-label energy">⚡ <span data-i18n="energy">الطاقة</span></div>
+    <div class="ticker-track" id="tickerEnergy"><div class="ticker-item">جارٍ تحميل مؤشرات الطاقة…</div></div>
+  </div>
+  <div class="ticker">
+    <div class="ticker-label forecast">📈 <span data-i18n="forecast">التنبؤ</span></div>
+    <div class="ticker-track" id="tickerForecast"><div class="ticker-item">جارٍ تحميل التنبؤات…</div></div>
+  </div>
+</div>
+
+<!-- ============ HEADER ============ -->
+<header class="top">
+  <div class="brand">
+    <div class="brand-mark">🛰</div>
+    <div>
+      <h1>رادار اليمن | YOSIN Ar</h1>
+      <p data-i18n="subtitle">مرصد اليمن للاستخبارات الجيوسياسية — لوحة العمليات الحية</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="pill"><span class="live-dot"></span><span data-i18n="live">مباشر</span> · <span id="lastUpdate">—</span></span>
+    <button class="btn sm" id="btnRefresh">⟳ <span data-i18n="refresh">تحديث</span></button>
+    <button class="btn sm" id="btnLang">🌐 English</button>
+    <a class="btn sm" href="/admin" target="_blank" rel="noopener">⚙ <span data-i18n="admin">الإدارة</span></a>
+  </div>
+</header>
+
+<!-- ============ LAYOUT ============ -->
+<div class="layout">
+  <aside class="sidebar">
+    <h2><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></h2>
+    <input class="layer-search" id="layerSearch" type="search" placeholder="ابحث في الطبقات…" data-i18n-ph="searchLayers">
+    <div class="layer-list" id="layerList"></div>
+  </aside>
+
+  <main class="map-wrap">
+    <div id="map"></div>
+    <div class="map-overlay map-stats">
+      <div class="stat"><b id="statEvents">0</b><span data-i18n="events">حدث</span></div>
+      <div class="stat"><b id="statLayers">0</b><span data-i18n="activeLayers">طبقة نشطة</span></div>
+      <div class="stat"><b id="statLive">0</b><span data-i18n="liveSources">مصدر حي</span></div>
+      <div class="stat"><b id="statCritical">0</b><span data-i18n="critical">حرج</span></div>
+    </div>
+    <div class="map-overlay map-legend" id="mapLegend"></div>
+    <div class="map-overlay map-clock"><span data-i18n="utc">UTC</span> <b id="clockUtc">--:--:--</b> · <span data-i18n="local">محلي</span> <b id="clockLocal">--:--:--</b></div>
+  </main>
+</div>
+
+<!-- ============ EVENT DRAWER ============ -->
+<div class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h3 data-i18n="eventDetails">تفاصيل الحدث</h3>
+    <button class="btn sm ghost" id="drawerClose">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</div>
+
+<!-- ============ BELOW MAP ============ -->
+<div class="below">
+
+  <!-- Live newsroom -->
+  <section class="section" id="newsroom">
+    <div class="section-head">
+      <div>
+        <h2>📰 <span data-i18n="newsroom">غرفة الأخبار الحية</span></h2>
+        <p data-i18n="newsroomSub">آخر الأخبار من مصادر عامة حقيقية — تُحدَّث تلقائياً</p>
+      </div>
+      <span class="meta" id="newsMeta">—</span>
+    </div>
+    <div class="newsroom">
+      <div class="news-feed">
+        <div class="news-feed-head">
+          <h3>🔴 <span data-i18n="latestNews">آخر الأخبار</span></h3>
+          <span class="meta" id="newsCount">0</span>
+        </div>
+        <div class="news-list" id="newsList"><div class="news-empty">جارٍ تحميل الأخبار…</div></div>
+      </div>
+      <div class="news-feed">
+        <div class="news-feed-head">
+          <h3>🛰 <span data-i18n="liveFeeds">خلاصات مباشرة</span></h3>
+          <span class="meta" id="feedCount">0</span>
+        </div>
+        <div class="news-list" id="feedList"><div class="news-empty">جارٍ تحميل الخلاصات…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live intelligence -->
+  <section class="section" id="live-intel">
+    <div class="section-head">
+      <div>
+        <h2>🕵️ <span data-i18n="liveIntel">استخبارات مباشرة</span></h2>
+        <p data-i18n="liveIntelSub">النشاط العسكري، التهديدات السيبرانية، الشأن النووي، العقوبات، الاستخبارات، الأمن البحري</p>
+      </div>
+      <span class="meta" id="intelMeta">—</span>
+    </div>
+    <div class="intel-grid" id="intelGrid"></div>
+  </section>
+
+  <!-- All layer sections -->
+  <section class="section" id="all-layers">
+    <div class="section-head">
+      <div>
+        <h2>🗂 <span data-i18n="allLayers">جميع طبقات المنصة</span></h2>
+        <p data-i18n="allLayersSub">قسم منفرد لكل طبقة — اضغط «فتح القسم» لعرض تحديثات الطبقة داخل الموقع</p>
+      </div>
+      <span class="meta" id="layersMeta">—</span>
+    </div>
+    <div class="layer-sections" id="layerSections"></div>
+  </section>
+
+  <footer class="foot">
+    <b>Yemen Observatory for Geopolitical Intelligence</b><br>
+    <span data-i18n="footerNote">منصة استخبارات مفتوحة المصدر — البيانات من مصادر عامة حقيقية (USGS، NASA EONET، Open-Meteo، World Bank، OpenSky، Where the ISS at?). الطبقات المرجعية بيانات منسّقة قابلة للتحديث من لوحة الإدارة.</span><br>
+    <span data-i18n="disclaimer">تنبيه: المحتوى لأغراض معلوماتية وتحليلية فقط ولا يُعد نصيحة استثمارية أو أمنية.</span>
+  </footer>
+</div>
+
+<!-- ============ MODAL ============ -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modal">
+    <button class="btn sm ghost close" id="modalClose">✕</button>
+    <h3 id="modalTitle">—</h3>
+    <div class="m-sub" id="modalSub">—</div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="data.js?v=4"></script>
+<script src="osm_snapshot.js?v=1"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>
