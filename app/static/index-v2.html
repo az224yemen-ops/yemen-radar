@@ -203,6 +203,29 @@ footer.foot b{color:#c9d8ea}
   .ticker-label{padding:0 9px;font-size:10.5px}
   .ticker-item{font-size:11.5px;padding:0 14px}
 }
+
+/* Live newsroom: grouped briefing with clear hierarchy and responsive metadata. */
+.news-list{min-width:0}
+.news-group+.news-group{border-top:1px solid #26384b}
+.news-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#0b1725;border-bottom:1px solid #203247;color:#9fb5ca;font-size:11px;font-weight:700}
+.news-group-head b{min-width:23px;padding:2px 7px;border-radius:20px;background:#17283a;color:#d8e8f5;text-align:center;font:11px var(--mono)}
+.news-group-yemen .news-group-head{color:#ffd27a;border-inline-start:3px solid #ffb020}
+.news-group-maritime .news-group-head{color:#67d9ed;border-inline-start:3px solid #00cde8}
+.news-group-regional .news-group-head{color:#b8c8e0;border-inline-start:3px solid #6b86a5}
+.news-group-world .news-group-head{color:#a5b0c0;border-inline-start:3px solid #536579}
+.news-item{min-width:0;padding:12px 14px}
+.news-item .t{overflow-wrap:anywhere;font-size:13px;line-height:1.75;font-weight:600}
+.news-item .t a{color:inherit;text-decoration:none}
+.news-item .t a:hover{color:#ffd27a;text-decoration:underline;text-underline-offset:3px}
+.news-item .m{align-items:center;justify-content:space-between;gap:5px 12px;direction:rtl}
+.news-item .src{font-family:inherit;font-weight:700}
+.news-item .news-date{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:760px){
+ .newsroom{grid-template-columns:1fr}
+ .news-list{max-height:460px}
+ .news-item{padding:11px 12px}
+ .news-item .m{font-size:10px}
+}
 </style>
 <style>
 /* v3 additions */
@@ -1684,13 +1707,54 @@ YOGI.SOURCES = {
       return state.news;
     });
   }
+  function newsCategory(item) {
+    var title = String(item.title || "").toLowerCase();
+    if (/(اليمن|يمني|اليمنية|الحوث|أنصار الله|صنعاء|عدن|تعز|مأرب|الحديدة|حضرموت|شبوة|سقطرى|المهرة|صعدة|الجوف|yemen|yemeni|houthi|sanaa|aden|taiz|marib|hodeidah)/i.test(title)) return "yemen";
+    if (/(البحر الأحمر|باب المندب|خليج عدن|مضيق هرمز|الملاحة البحرية|السفن التجارية|red sea|bab el.?mandeb|gulf of aden|strait of hormuz|shipping)/i.test(title)) return "maritime";
+    if (/(السعودية|الإمارات|قطر|البحرين|الكويت|عمان|إيران|العراق|سوريا|لبنان|فلسطين|إسرائيل|الأردن|مصر|السودان|تركيا|ليبيا|السعودية|saudi|iran|iraq|syria|lebanon|palestine|israel|jordan|egypt|sudan|turkey)/i.test(title)) return "regional";
+    return "world";
+  }
+  function newsSourceLabel(value) {
+    var raw = String(value || "").trim();
+    if (!/^https?:\\/\\//i.test(raw)) return raw || "مصدر إخباري";
+    try {
+      var host = new URL(raw).hostname.replace(/^www\\./i, "").toLowerCase();
+      if (host.indexOf("sabanew.net") >= 0) return "وكالة الأنباء اليمنية (سبأ)";
+      if (host.indexOf("2dec.net") >= 0) return "وكالة 2 ديسمبر";
+      if (host.indexOf("okaz.com.sa") >= 0) return "عكاظ";
+      if (host.indexOf("aawsat.com") >= 0) return "الشرق الأوسط";
+      return host;
+    } catch (e) { return "مصدر إخباري"; }
+  }
   function renderNews() {
     var host = document.getElementById("newsList");
     if (!state.news.length) { host.innerHTML = '<div class="news-empty">' + t("noData") + "</div>"; return; }
-    host.innerHTML = state.news.map(function (n) {
-      return '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
-        '<div class="t">' + esc(n.title) + "</div>" +
-        '<div class="m"><span class="src">' + esc(n.source || "") + "</span><span>" + esc(n.date ? fmtDate(n.date) + " " + fmtTime(n.date) : "") + "</span></div></a>";
+    var labels = state.lang === "ar"
+      ? { yemen: "أخبار اليمن", maritime: "البحر الأحمر والممرات البحرية", regional: "أخبار المنطقة", world: "أخبار دولية" }
+      : { yemen: "Yemen", maritime: "Red Sea & Maritime", regional: "Regional", world: "International" };
+    var order = ["yemen", "maritime", "regional", "world"], groups = { yemen: [], maritime: [], regional: [], world: [] };
+    state.news.forEach(function (item) { groups[newsCategory(item)].push(item); });
+    order.forEach(function (key) {
+      groups[key].sort(function (x, y) {
+        var dx = x.date ? new Date(x.date).getTime() : 0, dy = y.date ? new Date(y.date).getTime() : 0;
+        if (!isFinite(dx)) dx = 0;
+        if (!isFinite(dy)) dy = 0;
+        return dy - dx;
+      });
+    });
+    host.innerHTML = order.filter(function (key) { return groups[key].length; }).map(function (key) {
+      var cards = groups[key].map(function (n) {
+        var url = /^https?:\\/\\//i.test(String(n.url || "")) ? String(n.url) : "";
+        var title = esc(n.title || "عنوان بلا نص");
+        var titleHtml = url
+          ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + title + "</a>"
+          : title;
+        var dateText = n.date ? fmtDate(n.date) + " " + fmtTime(n.date) : "وقت النشر غير متاح";
+        return '<article class="news-item"><div class="t">' + titleHtml + '</div>' +
+          '<div class="m"><span class="src">' + esc(newsSourceLabel(n.source)) + '</span><span class="news-date">' + esc(dateText) + "</span></div></article>";
+      }).join("");
+      return '<section class="news-group news-group-' + key + '"><div class="news-group-head"><span>' +
+        esc(labels[key]) + '</span><b>' + groups[key].length + "</b></div>" + cards + "</section>";
     }).join("");
     document.getElementById("newsCount").textContent = state.news.length;
     document.getElementById("newsMeta").textContent = t("updated") + ": " + fmtTime(new Date());
