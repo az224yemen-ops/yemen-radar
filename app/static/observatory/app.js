@@ -464,14 +464,14 @@
   };
 
   LIVE.orbital = function () {
-    return fetchJSON(S.iss.url).then(function (j) {
+    return fetchJSON("/api/orbital/iss", 16000).then(function (j) {
       state.live.iss = j;
       return [{
-        id: "iss", lat: j.latitude, lon: j.longitude,
+        id: "iss", lat: Number(j.latitude), lon: Number(j.longitude),
         name: "محطة الفضاء الدولية (ISS)", nameEn: "International Space Station (ISS)",
-        detail: "الارتفاع " + Math.round(j.altitude) + " كم، السرعة " + Math.round(j.velocity) + " كم/س، الرؤية: " + j.visibility + ".",
-        detailEn: "Altitude " + Math.round(j.altitude) + " km, velocity " + Math.round(j.velocity) + " km/h, visibility: " + j.visibility + ".",
-        sev: "low", time: new Date(j.timestamp * 1000).toISOString(), source: "Where the ISS at?", url: "https://wheretheiss.at"
+        detail: "الارتفاع " + Math.round(Number(j.altitude)) + " كم، السرعة " + Math.round(Number(j.velocity)) + " كم/س، الرؤية: " + (j.visibility || "—") + (j.stale ? " — آخر قراءة مخزنة" : "") + ".",
+        detailEn: "Altitude " + Math.round(Number(j.altitude)) + " km, velocity " + Math.round(Number(j.velocity)) + " km/h, visibility: " + (j.visibility || "—") + (j.stale ? " — cached last reading" : "") + ".",
+        sev: "low", time: new Date(Number(j.timestamp) * 1000).toISOString(), source: "Where the ISS at? via YOSIN Ar server", url: "https://wheretheiss.at"
       }];
     });
   };
