@@ -48,22 +48,34 @@
   <div class="ticker"><span>YOSIN AR · SECURE ADMIN</span> الوصول مخصص للمدير — المعلومات الأولية ليست حقائق مؤكدة حتى التحقق منها</div>
 
   <div class="shell">
-    <aside class="sidebar">
-      <div class="sidebar-heading">مركز القيادة</div>
-      <button data-view="home" class="sel">◫ نظرة عامة</button>
-      <button data-view="events">◈ قاعدة الأحداث</button>
-      <button data-view="verify">✓ مركز التحقق</button>
-      <button data-view="sources">▤ المصادر</button>
-      <button data-view="alerts">♢ التنبيهات</button>
-      <button data-view="assessments">◉ التقييمات والتحذيرات</button>
-      <button data-view="analysis">⌁ مركز التحليل</button>
-      <button data-view="workflow">⇄ تدفق الأخبار والنشر</button>
-      <button data-view="markets">📊 شرائط الأسواق</button>
-      <button data-view="assistant">✦ مساعد YOSIN Ar</button>
-      <button data-view="admin">⚙ الإدارة</button>
+    <aside class="sidebar" aria-label="أقسام بوابة المدير">
+      <div class="sidebar-heading"><span>مركز القيادة</span><small>ADMIN WORKSPACE</small></div>
+      <div class="nav-group">
+        <div class="nav-group-title">الرصد والمتابعة</div>
+        <button data-view="home" class="sel"><span class="nav-icon">◫</span><span>نظرة عامة</span></button>
+        <button data-view="events"><span class="nav-icon">◈</span><span>قاعدة الأحداث</span></button>
+        <button data-view="workflow"><span class="nav-icon">⇄</span><span>مراجعة الأخبار والنشر</span></button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">التحقق والإنذار</div>
+        <button data-view="verify"><span class="nav-icon">✓</span><span>مركز التحقق</span></button>
+        <button data-view="assessments"><span class="nav-icon">◉</span><span>التقييمات والتحذيرات</span></button>
+        <button data-view="alerts"><span class="nav-icon">♢</span><span>التنبيهات</span></button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">التحليل والبيانات</div>
+        <button data-view="analysis"><span class="nav-icon">⌁</span><span>مركز التحليل</span></button>
+        <button data-view="assistant"><span class="nav-icon">✦</span><span>مساعد YOSIN Ar</span></button>
+        <button data-view="sources"><span class="nav-icon">▤</span><span>دليل المصادر</span></button>
+        <button data-view="markets"><span class="nav-icon">▥</span><span>شرائط الأسواق</span></button>
+      </div>
+      <div class="nav-group nav-system">
+        <div class="nav-group-title">إعدادات النظام</div>
+        <button data-view="admin"><span class="nav-icon">⚙</span><span>الإدارة وسجل النشاط</span></button>
+      </div>
       <div class="sidebar-note">
         <small>منهجية المرصد</small>
-        <p>افصل الوقائع عن الادعاءات، ودوّن فجوات المعلومات، ولا تعتمد على مصدر منفرد.</p>
+        <p>افصل الوقائع عن الادعاءات، وثّق فجوات المعلومات، ولا تعتمد على مصدر منفرد.</p>
       </div>
       <div class="sidebar-footer">YOSIN Ar · INTELLIGENCE OPERATIONS</div>
     </aside>
