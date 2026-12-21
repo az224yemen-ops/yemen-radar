@@ -1716,9 +1716,9 @@ YOGI.SOURCES = {
   }
   function newsSourceLabel(value) {
     var raw = String(value || "").trim();
-    if (!/^https?:\\/\\//i.test(raw)) return raw || "مصدر إخباري";
+    if (!/^https?:\/\//i.test(raw)) return raw || "مصدر إخباري";
     try {
-      var host = new URL(raw).hostname.replace(/^www\\./i, "").toLowerCase();
+      var host = new URL(raw).hostname.replace(/^www\./i, "").toLowerCase();
       if (host.indexOf("sabanew.net") >= 0) return "وكالة الأنباء اليمنية (سبأ)";
       if (host.indexOf("2dec.net") >= 0) return "وكالة 2 ديسمبر";
       if (host.indexOf("okaz.com.sa") >= 0) return "عكاظ";
@@ -1744,7 +1744,7 @@ YOGI.SOURCES = {
     });
     host.innerHTML = order.filter(function (key) { return groups[key].length; }).map(function (key) {
       var cards = groups[key].map(function (n) {
-        var url = /^https?:\\/\\//i.test(String(n.url || "")) ? String(n.url) : "";
+        var url = /^https?:\/\//i.test(String(n.url || "")) ? String(n.url) : "";
         var title = esc(n.title || "عنوان بلا نص");
         var titleHtml = url
           ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + title + "</a>"
