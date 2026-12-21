@@ -1103,6 +1103,21 @@
 
   /* ================= BOOT ================= */
   function boot() {
+    window.addEventListener("storage", function (event) {
+      if (event.key !== "yogi_admin_v1") return;
+      var prefs = {};
+      try { prefs = JSON.parse(event.newValue || "{}"); } catch (e) {}
+      LAYERS.forEach(function (layer) {
+        var enabled = !(prefs.layers && prefs.layers[layer.id] === false);
+        if (state.active[layer.id] !== enabled) setLayerActive(layer.id, enabled);
+      });
+      (prefs.custom || []).forEach(function (custom) {
+        var exists = state.events.some(function (eventItem) { return eventItem.id === custom.layerId + ":" + custom.id; });
+        var layer = layerById(custom.layerId);
+        if (layer && !exists) addEvent(layer, custom);
+      });
+      updateCounts();
+    });
     window.__yogi = state;
     initMap();
 
@@ -1141,7 +1156,7 @@
     document.getElementById("layerSearch").addEventListener("input", renderLayerList);
     document.getElementById("btnLang").addEventListener("click", function () { state.lang = state.lang === "ar" ? "en" : "ar"; applyLang(); });
     document.getElementById("btnRefresh").addEventListener("click", function () {
-      LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+      LAYERS.forEach(function (l) { if (l.live && state.active[l.id]) loadLayerLive(l); });
       loadNews(); loadSpaceflightFeed(); updateCounts();
     });
     document.getElementById("drawerClose").addEventListener("click", closeDrawer);
@@ -1156,7 +1171,7 @@
 
     // auto refresh every 3 minutes
     setInterval(function () {
-      LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+      LAYERS.forEach(function (l) { if (l.live && state.active[l.id]) loadLayerLive(l); });
       loadNews();
     }, 180000);
   }
