@@ -146,17 +146,26 @@ const ADMIN_LAYER_CATALOG=[
  ["terrain","استكشاف الأرض"],["satellite","صور الأقمار الصناعية"],["hotspots","بؤر الاهتمام"],["conflict","السياق النزاعي"],["bases","مواقع مرجعية"],["nuclear","الملف النووي"],["gamma","مصادر أشعة غاما"],["radiation","مؤشرات الإشعاع"],["spaceports","موانئ الفضاء"],["cables","الكابلات البحرية"],["pipelines","خطوط الأنابيب"],["storage","مرافق التخزين"],["fuel","الوقود والطاقة"],["datacenters","مراكز البيانات"],["milactivity","نشاط عسكري — سياق عام"],["ships","حركة بحرية عامة"],["shipping","الملاحة التجارية"],["flights","حركة الطيران العامة"],["missiles","ملف الصواريخ — معلومات عامة"],["drones","ملف المسيّرات — معلومات عامة"],["flightdelays","تأخيرات الرحلات"],["airemergency","بلاغات الطيران العامة"],["protests","الاحتجاجات"],["ucdp","بيانات النزاعات المنشورة"],["displacement","النزوح"],["climate","المناخ"],["weather","الطقس"],["roads","شبكة الطرق"],["yemenalerts","تنبيهات اليمن"],["netoutages","انقطاعات الشبكة"],["cyberthreats","تهديدات سيبرانية منشورة"],["cyberincidents","حوادث سيبرانية"],["natural","الأحداث الطبيعية"],["fires","الحرائق"],["straits","المضائق البحرية"],["economy","الاقتصاد"],["minerals","المعادن"],["jamming","التشويش — مؤشرات عامة"],["orbital","الأجسام المدارية العامة"],["fragility","مؤشرات الهشاشة"],["resilience","مؤشرات المرونة"],["sanctions","العقوبات"],["industry","الصناعة"],["water","المياه"],["daynight","خط النهار والليل"],["cameras","الكاميرات العامة"],["disease","الأمراض والصحة العامة"]
 ];
 const ADMIN_LAYER_PREF_KEY="yosin_admin_layer_visibility_v1";
+const ADMIN_LAYER_LINKS={flights:"aircraft",drones:"uav",ships:"ships",orbital:"sats",natural:"quakes",cameras:"cameras",yemenalerts:"events"};
+const ADMIN_LAYER_DEFAULTS={flights:true,drones:false,ships:true,orbital:false,natural:true,cameras:false,yemenalerts:true};
 function getAdminLayerPrefs(){try{return JSON.parse(localStorage.getItem(ADMIN_LAYER_PREF_KEY)||"{}")||{}}catch{return {};}}
 function loadAdminLayers(){
  const host=$("#adminLayerList");if(!host)return;
  const prefs=getAdminLayerPrefs(),q=($("#layerSearch")?.value||"").trim().toLowerCase();
  const rows=ADMIN_LAYER_CATALOG.filter(([id,name])=>!q||(id+" "+name).toLowerCase().includes(q));
  $("#layerCount").textContent=rows.length+" من "+ADMIN_LAYER_CATALOG.length+" طبقة";
- host.innerHTML=rows.map(([id,name])=>'<label class="admin-layer-item"><span><b>'+esc(name)+'</b><small>'+esc(id)+'</small></span><input type="checkbox" data-admin-layer="'+esc(id)+'" '+(prefs[id]===false?"":"checked")+' aria-label="تفضيل عرض '+esc(name)+'"></label>').join("")||"<p>لا توجد نتائج مطابقة.</p>";
- host.querySelectorAll("[data-admin-layer]").forEach(input=>input.addEventListener("change",()=>{
-  const next=getAdminLayerPrefs();next[input.dataset.adminLayer]=input.checked;
-  try{localStorage.setItem(ADMIN_LAYER_PREF_KEY,JSON.stringify(next));}catch{toast("تعذر حفظ التفضيل المحلي");}
- }));
+  host.innerHTML=rows.map(([id,name])=>{
+   const linked=Object.prototype.hasOwnProperty.call(ADMIN_LAYER_LINKS,id);
+   const checked=prefs[id]===undefined?!!ADMIN_LAYER_DEFAULTS[id]:prefs[id]===true;
+   return '<label class="admin-layer-item '+(linked?'is-linked':'is-reference')+'"><span><b>'+esc(name)+'</b><small>'+esc(id)+' · '+(linked?'موصولة بالخريطة':'غير موصولة بعد')+'</small></span><input type="checkbox" data-admin-layer="'+esc(id)+'" '+(checked?'checked ':'')+(linked?'':'disabled ')+'aria-label="تفضيل عرض '+esc(name)+'"></label>';
+  }).join("")||"<p>لا توجد نتائج مطابقة.</p>";
+ host.querySelectorAll("[data-admin-layer]:not(:disabled)").forEach(input=>input.addEventListener("change",()=>{
+   const layerId=input.dataset.adminLayer;
+   if(!Object.prototype.hasOwnProperty.call(ADMIN_LAYER_LINKS,layerId))return;
+   const next=getAdminLayerPrefs();next[layerId]=input.checked;
+   try{localStorage.setItem(ADMIN_LAYER_PREF_KEY,JSON.stringify(next));toast("حُفظ تفضيل الطبقة؛ سيُطبق عند فتح الخريطة العامة في هذا المتصفح.");}catch{toast("تعذر حفظ التفضيل المحلي");}
+  }));
+
 }
 $("#layerSearch")?.addEventListener("input",loadAdminLayers);
 $("#resetLayerPrefs")?.addEventListener("click",()=>{try{localStorage.removeItem(ADMIN_LAYER_PREF_KEY);loadAdminLayers();toast("أعيدت تفضيلات الطبقات الافتراضية");}catch{toast("تعذر إعادة التفضيلات");}});
