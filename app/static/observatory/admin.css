@@ -151,3 +151,13 @@ table{width:100%;border-collapse:collapse}th{color:#8faec2!important}td,th{borde
  .view .cols,.view .cards{grid-template-columns:1fr}
  .view .toolbar{padding:9px}
 }
+
+
+/* Compact, resilient ingestion status cards: never let diagnostic URLs stretch the dashboard. */
+#pipelineSources{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:stretch;min-width:0}
+#pipelineSources .admin-card{min-width:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;gap:3px}
+#pipelineSources .admin-card b{display:block;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+#pipelineSources .admin-card p{min-width:0;overflow-wrap:anywhere;line-height:1.65}
+#pipelineSources .admin-card small{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;line-height:1.6}
+#pipelineSources .admin-card small:last-child{margin-top:auto;padding-top:5px;color:#6f8ba0}
+@media(max-width:760px){#pipelineSources{grid-template-columns:1fr}#pipelineSources .admin-card{padding:12px}}
