@@ -26,7 +26,9 @@ function sourceDetailText(value){
     if(data.diagnostics&&typeof data.diagnostics.summary==="string")return data.diagnostics.summary;
     return "سُجلت المحاولة؛ تفاصيل العينات محفوظة في سجل التشخيص.";
   }
-  const text=String(data||"").replace(/https?:\\/\\/\\S+/gi,"[رابط مخفي]").replace(/news\\.google\\.com\\/rss\\/articles\\/\\S+/gi,"[رابط خبر مختصر]").replace(/\\s+/g," ").trim();
+  let text=String(data||"").trim();
+  const urlStart=text.indexOf("https://");
+  if(urlStart>=0)text=text.slice(0,urlStart)+"[رابط مخفي]";
   return text?text.slice(0,180):"لا توجد تفاصيل إضافية.";
 }
 async function dashboard(){try{let [d,o,p]=await Promise.all([req("/api/dashboard"),req("/api/admin/operations"),req("/api/ingest/status")]);["events","sources","verifications","alerts"].forEach((k,i)=>$("#"+["nEvents","nSources","nVerify","nAlerts"][i]).textContent=d[k]||0);$("#latest").innerHTML=(d.latest||[]).map(x=>"<article class='admin-card'><b>"+esc(x.title)+"</b><p>"+esc(x.summary)+"</p><small>"+esc(x.source_name)+" · "+dt(x.published_at)+"</small></article>").join("")||"<p class='muted'>لا توجد أحداث مسجلة.</p>";$("#pipelineNote").textContent=(p.pipeline_note||"حالة الاستيعاب")+" · "+dt(p.server_time);$("#pipelineSources").innerHTML=Object.entries(p.sources||{}).map(([k,v])=>"<article class='admin-card'><b>"+esc(k)+"</b><p>"+esc(v.status==="attempt_recorded"?"آخر محاولة مسجلة":"لم تسجل محاولة بعد")+"</p><small>"+esc(sourceDetailText(v.details))+"</small><small>"+dt(v.last_attempt_at)+"</small></article>").join("");$("#pipelineStorage").innerHTML=[["إجمالي الأحداث",p.storage?.events_total],["ذات إحداثيات",p.storage?.geolocated_events],["بانتظار المراجعة",o.queue_pending],["رصد أولي",o.ticker_preliminary],["منشور",o.ticker_published],["مستبعد",o.rejected]].map(x=>"<article><span>"+x[0]+"</span><strong>"+(x[1]??0)+"</strong></article>").join("");}catch(e){msg(e.message);}}
