@@ -119,10 +119,47 @@ function eventCard(e){
  </article>`;
 }
 
-const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
+const ADMIN_VIEWS=["events","verify","sources","layerManager","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
 async function load(v){
  if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")loadFactChecks();if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+ if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")loadFactChecks();if(v==="sources"){loadSources();loadSourceHealth();}if(v==="layerManager")loadAdminLayers();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")$("#auditList").innerHTML=(await api("/api/audit")).map(eventCard).join("")}
+
+
+const sourceHealthNames={online:"متصل",partial:"متصل جزئياً",stale:"بيانات الفحص قديمة",offline:"غير متصل",unconfigured:"غير مضبوط",unknown:"لم يُفحص"};
+const sourceHealthClasses={online:"ok",partial:"warn",stale:"warn",offline:"bad",unconfigured:"muted",unknown:"muted"};
+async function loadSourceHealth(){
+ const host=$("#sourceHealthList"),stamp=$("#sourceHealthUpdated");if(!host)return;
+ host.innerHTML='<p class="muted">جارٍ تحميل حالة المصادر…</p>';
+ try{
+  const payload=await api("/api/sources/health"),rows=Array.isArray(payload.sources)?payload.sources:[];
+  host.innerHTML=rows.map(row=>{
+   const status=String(row.status||"unknown").toLowerCase(),url=String(row.source_url||"");
+   const safeUrl=/^https?:\/\//i.test(url)?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">صفحة المصدر ↗</a>':"";
+   const age=Number.isFinite(Number(row.age_seconds))?Math.round(Number(row.age_seconds))+" ثانية":"غير متاح";
+   return '<article class="card source-health-card"><div><b>'+esc(row.source||"مصدر غير مسمى")+'</b><p>'+esc(row.detail||"لا توجد تفاصيل إضافية")+'</p><small>آخر جلب: '+esc(row.fetched_at||"لم يسجل")+' · عمر الحالة: '+age+'</small><small>عدد السجلات: '+esc(row.count??"غير متاح")+' · الثقة: '+esc(row.confidence||"غير محددة")+'</small><p>'+safeUrl+'</p></div><span class="tag health-'+(sourceHealthClasses[status]||"muted")+'">'+esc(sourceHealthNames[status]||status)+'</span></article>';
+  }).join("")||'<p>لم يرجع الخادم أي مصادر.</p>';
+  stamp.textContent="وقت قراءة سجل الحالة: "+(payload.fetched_at||"غير متاح")+" · ليست هذه عملية اختبار اتصال جديدة لكل مزود.";
+ }catch(err){host.innerHTML='<p class="notice">تعذر قراءة حالة المصادر: '+esc(err.message)+'</p>';stamp.textContent="فشل تحديث الفحص.";}
+}
+$("#refreshSourceHealth")?.addEventListener("click",loadSourceHealth);
+const ADMIN_LAYER_CATALOG=[
+ ["terrain","استكشاف الأرض"],["satellite","صور الأقمار الصناعية"],["hotspots","بؤر الاهتمام"],["conflict","السياق النزاعي"],["bases","مواقع مرجعية"],["nuclear","الملف النووي"],["gamma","مصادر أشعة غاما"],["radiation","مؤشرات الإشعاع"],["spaceports","موانئ الفضاء"],["cables","الكابلات البحرية"],["pipelines","خطوط الأنابيب"],["storage","مرافق التخزين"],["fuel","الوقود والطاقة"],["datacenters","مراكز البيانات"],["milactivity","نشاط عسكري — سياق عام"],["ships","حركة بحرية عامة"],["shipping","الملاحة التجارية"],["flights","حركة الطيران العامة"],["missiles","ملف الصواريخ — معلومات عامة"],["drones","ملف المسيّرات — معلومات عامة"],["flightdelays","تأخيرات الرحلات"],["airemergency","بلاغات الطيران العامة"],["protests","الاحتجاجات"],["ucdp","بيانات النزاعات المنشورة"],["displacement","النزوح"],["climate","المناخ"],["weather","الطقس"],["roads","شبكة الطرق"],["yemenalerts","تنبيهات اليمن"],["netoutages","انقطاعات الشبكة"],["cyberthreats","تهديدات سيبرانية منشورة"],["cyberincidents","حوادث سيبرانية"],["natural","الأحداث الطبيعية"],["fires","الحرائق"],["straits","المضائق البحرية"],["economy","الاقتصاد"],["minerals","المعادن"],["jamming","التشويش — مؤشرات عامة"],["orbital","الأجسام المدارية العامة"],["fragility","مؤشرات الهشاشة"],["resilience","مؤشرات المرونة"],["sanctions","العقوبات"],["industry","الصناعة"],["water","المياه"],["daynight","خط النهار والليل"],["cameras","الكاميرات العامة"],["disease","الأمراض والصحة العامة"]
+];
+const ADMIN_LAYER_PREF_KEY="yosin_admin_layer_visibility_v1";
+function getAdminLayerPrefs(){try{return JSON.parse(localStorage.getItem(ADMIN_LAYER_PREF_KEY)||"{}")||{}}catch{return {};}}
+function loadAdminLayers(){
+ const host=$("#adminLayerList");if(!host)return;
+ const prefs=getAdminLayerPrefs(),q=($("#layerSearch")?.value||"").trim().toLowerCase();
+ const rows=ADMIN_LAYER_CATALOG.filter(([id,name])=>!q||(id+" "+name).toLowerCase().includes(q));
+ $("#layerCount").textContent=rows.length+" من "+ADMIN_LAYER_CATALOG.length+" طبقة";
+ host.innerHTML=rows.map(([id,name])=>'<label class="admin-layer-item"><span><b>'+esc(name)+'</b><small>'+esc(id)+'</small></span><input type="checkbox" data-admin-layer="'+esc(id)+'" '+(prefs[id]===false?"":"checked")+' aria-label="تفضيل عرض '+esc(name)+'"></label>').join("")||"<p>لا توجد نتائج مطابقة.</p>";
+ host.querySelectorAll("[data-admin-layer]").forEach(input=>input.addEventListener("change",()=>{
+  const next=getAdminLayerPrefs();next[input.dataset.adminLayer]=input.checked;
+  try{localStorage.setItem(ADMIN_LAYER_PREF_KEY,JSON.stringify(next));}catch{toast("تعذر حفظ التفضيل المحلي");}
+ }));
+}
+$("#layerSearch")?.addEventListener("input",loadAdminLayers);
+$("#resetLayerPrefs")?.addEventListener("click",()=>{try{localStorage.removeItem(ADMIN_LAYER_PREF_KEY);loadAdminLayers();toast("أعيدت تفضيلات الطبقات الافتراضية");}catch{toast("تعذر إعادة التفضيلات");}});
 
 async function loadEvents(){
  let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
