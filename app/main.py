@@ -876,6 +876,77 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
         raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B؛ لم تُعرض مواقع طائرات تقديرية")
 
 
+# ===== ADS-B military feed server-side proxy =====
+MILITARY_AIRCRAFT_CACHE = {"expires": 0, "payload": None}
+
+@app.get("/api/live/military")
+async def live_military_aircraft():
+    global AIRCRAFT_BACKOFF_UNTIL
+    now = time.time()
+    cached = MILITARY_AIRCRAFT_CACHE.get("payload")
+    if cached and MILITARY_AIRCRAFT_CACHE.get("expires", 0) > now:
+        return cached
+    if now < AIRCRAFT_BACKOFF_UNTIL:
+        if cached and cached.get("count"):
+            stale = dict(cached)
+            stale.update({"status": "stale", "cached": True, "notice": "تعرض آخر بيانات ADS-B المحفوظة مؤقتاً بسبب مهلة المصدر."})
+            return stale
+        return {"ac": [], "count": 0, "source": "ADSB.lol", "status": "rate_limited",
+                "notice": "مصدر ADS-B يفرض مهلة مؤقتة؛ لم تُعرض مواقع تقديرية."}
+    try:
+        async with httpx.AsyncClient(timeout=12, follow_redirects=True) as client:
+            response = await client.get(
+                "https://api.adsb.lol/v2/mil",
+                headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"}
+            )
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After")
+            try:
+                pause = max(AIRCRAFT_BACKOFF_SECONDS, min(1800, int(retry_after)))
+            except (TypeError, ValueError):
+                pause = AIRCRAFT_BACKOFF_SECONDS
+            AIRCRAFT_BACKOFF_UNTIL = time.time() + pause
+            if cached and cached.get("count"):
+                stale = dict(cached)
+                stale.update({"status": "stale", "cached": True, "notice": "مصدر ADS-B يفرض مهلة؛ تعرض آخر بيانات محفوظة."})
+                return stale
+            return {"ac": [], "count": 0, "source": "ADSB.lol", "status": "rate_limited",
+                    "retry_after_seconds": pause, "notice": "مصدر ADS-B يفرض مهلة مؤقتة؛ لم تُعرض مواقع تقديرية."}
+        response.raise_for_status()
+        data = response.json()
+        aircraft = data.get("ac") or data.get("aircraft") or []
+        regional = []
+        for item in aircraft:
+            try:
+                lat, lon = float(item.get("lat")), float(item.get("lon"))
+                if not (8 < lat < 42 and 20 < lon < 70):
+                    continue
+                regional.append({
+                    "hex": item.get("hex"), "flight": item.get("flight"), "r": item.get("r"),
+                    "t": item.get("t"), "lat": lat, "lon": lon,
+                    "alt_baro": item.get("alt_baro"), "gs": item.get("gs"),
+                    "track": item.get("track"), "emergency": item.get("emergency")
+                })
+            except (TypeError, ValueError):
+                continue
+        payload = {
+            "ac": regional[:100], "count": min(len(regional), 100), "source": "ADSB.lol",
+            "source_url": "https://www.adsb.lol/docs/open-data/api",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "status": "online", "cached": False
+        }
+        MILITARY_AIRCRAFT_CACHE.update({"expires": time.time() + 45, "payload": payload})
+        AIRCRAFT_BACKOFF_UNTIL = 0
+        return payload
+    except Exception as exc:
+        print("MILITARY AIRCRAFT SOURCE ERROR:", repr(exc))
+        if cached and cached.get("count"):
+            stale = dict(cached)
+            stale.update({"status": "stale", "cached": True, "notice": "تعذر تحديث المصدر؛ تعرض آخر بيانات محفوظة."})
+            return stale
+        raise HTTPException(502, "تعذر الوصول إلى مصدر ADS-B العسكري؛ لم تُعرض مواقع تقديرية")
+
+
 
 # ===== Provider adapters: normalized AIS contract =====
 AIS_CACHE = {"expires": 0, "payload": None}
