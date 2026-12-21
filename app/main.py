@@ -423,6 +423,30 @@ def dashboard(s: Session = Depends(get_db)):
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
             "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
 
+# ===== Public orbital telemetry proxy (ISS) =====
+_iss_cache = {"at": 0.0, "data": None}
+
+@app.get("/api/orbital/iss")
+async def orbital_iss():
+    # Cache briefly to respect the upstream service's approximate 1 req/sec limit.
+    now = time.monotonic()
+    cached = _iss_cache.get("data")
+    if cached and now - _iss_cache["at"] < 8:
+        return cached
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+            response = await client.get("https://api.wheretheiss.at/v1/satellites/25544")
+            response.raise_for_status()
+            data = response.json()
+        required = ("latitude", "longitude", "altitude", "velocity", "timestamp")
+        if not isinstance(data, dict) or any(k not in data for k in required):
+            raise ValueError("Invalid ISS telemetry response")
+        _iss_cache.update({"at": now, "data": data})
+        return data
+    except Exception:
+        if cached:
+            return dict(cached, stale=True)
+        raise HTTPException(status_code=502, detail="ISS telemetry source temporarily unavailable")
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
