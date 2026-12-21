@@ -965,10 +965,12 @@
       rss2json("https://feeds.bbci.co.uk/news/world/rss.xml", "BBC World"),
       rss2json("https://www.aljazeera.com/xml/rss/all.xml", "Al Jazeera"),
       rss2json("https://www.iaea.org/feeds/news", "IAEA"),
-      rss2json("https://www.who.int/rss-feeds/news-english.xml", "WHO")
+      rss2json("https://www.who.int/rss-feeds/news-english.xml", "WHO"),
+      fetchJSON("/api/public/news?limit=30", 18000).catch(function () { return []; })
     ];
     return Promise.all(jobs).then(function (res) {
-      var all = [].concat.apply([], res);
+      var dbItems = (Array.isArray(res[4]) ? res[4] : []).map(function (r) { return { title: r.title, url: r.source_url || r.publisher_url || "", date: r.published_at || r.event_at || r.ingested_at, source: r.source_name || "رادار اليمن" }; });
+      var all = dbItems.concat([].concat.apply([], res.slice(0, 4)));
       var seen = {}, uniq = [];
       all.forEach(function (n) { if (n.title && !seen[n.title]) { seen[n.title] = 1; uniq.push(n); } });
       if (uniq.length) state.news = uniq.slice(0, 30);
@@ -1164,7 +1166,8 @@
     // live fetchers for every layer that declares one
     LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
 
-    // news + feeds
+    // Existing Yemen Radar database + public feeds
+    loadRadarEvents();
     loadNews().then(function () { renderFeeds(); });
     loadSpaceflightFeed();
 
