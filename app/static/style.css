@@ -698,3 +698,17 @@ input:focus, select:focus, textarea:focus { border-color: #00e5ff !important; }
 #login { background: radial-gradient(circle at 50% 35%,#10243a,#05090f 72%) !important; }
 .login-box { background: #0b1420 !important; border-color: #1e3a52 !important; box-shadow: 0 22px 70px #0009; }
 .login-box button { background: #00e5c3 !important; color: #04131b !important; }
+
+/* YOSIN Ar admin: source health and layer catalog */
+.admin-layer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:14px}
+.admin-layer-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid #1e3a52;border-radius:12px;background:#0b1725;color:#dceaf6;cursor:pointer}
+.admin-layer-item span{display:grid;gap:4px;min-width:0}
+.admin-layer-item small{color:#7793ad;font:11px monospace}
+.admin-layer-item input{width:18px;height:18px;accent-color:#00d7c0;flex:0 0 auto}
+.source-health-card{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.source-health-card small{display:block;color:#8fa3bd;margin-top:5px}
+.health-ok{color:#2dff8a!important;border-color:#1e805f!important}
+.health-warn{color:#ffb020!important;border-color:#8b6420!important}
+.health-bad{color:#ff7777!important;border-color:#8d3434!important}
+.health-muted{color:#9aacc0!important}
+@media(max-width:640px){.source-health-card{grid-template-columns:1fr}.admin-layer-grid{grid-template-columns:1fr}}
