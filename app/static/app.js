@@ -1,738 +1,1169 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let map=null, pins=[];
-let IS_ADMIN=false;
-async function api(url,opts={}){let r=await fetch(url,opts);if(r.status===401){location.replace("/admin");throw Error("انتهت الجلسة")}if(!r.ok){let j={};try{j=await r.json()}catch{}throw Error(j.detail||"حدث خطأ")}return (r.headers.get("content-type")||"").includes("json")?r.json():r.text()}
-function toast(t){let x=$("#toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2500)}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+/* Yemen Observatory for Geopolitical Intelligence — app.js v2
+   All 47 layers wired to real sources. Live fetchers use public CORS APIs.
+   Layers without a free live API are labelled "مرجعي" (reference) in the UI. */
+(function () {
+  "use strict";
 
-function normalizeAdminSearch(value){
- return String(value??"").toLowerCase()
-  .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g,"")
-  .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").trim();
-}
-let adminSearchTimer=null;
-function openAdminSearch(){
- const modal=$("#adminSearchModal"),input=$("#adminSearchInput");
- if(!modal||!input)return;
- modal.classList.remove("hide");input.value="";
- $("#adminSearchResults").innerHTML='<div class="admin-search-empty">اكتب كلمتين على الأقل لبدء البحث.</div>';input.focus();
-}
-function closeAdminSearch(){$("#adminSearchModal")?.classList.add("hide");}
-async function runAdminGlobalSearch(query){
- const q=normalizeAdminSearch(query),out=$("#adminSearchResults");
- if(q.length<2){out.innerHTML='<div class="admin-search-empty">اكتب كلمتين على الأقل لبدء البحث.</div>';return;}
- out.innerHTML='<div class="admin-search-empty">جارٍ البحث في سجلات المرصد…</div>';
- try{
-  const [events,sources,checks,alerts,assessments]=await Promise.all([
-   api("/api/events"),api("/api/sources"),api("/api/verifications"),api("/api/alerts"),api("/api/assessments")
-  ]);
-  const groups=[
-   {view:"events",label:"حدث",rows:events,fields:["title","summary","source_name","country","location","category"]},
-   {view:"sources",label:"مصدر",rows:sources,fields:["name","url","source_type","reliability","notes"]},
-   {view:"verify",label:"تحقق",rows:checks,fields:["claim","verdict","evidence","analyst"]},
-   {view:"alerts",label:"تنبيه",rows:alerts,fields:["title","details","severity"]},
-   {view:"assessments",label:"تقييم",rows:assessments,fields:["title","region","status","evidence","confidence"]}
-  ];
-  const results=[];
-  groups.forEach(g=>(Array.isArray(g.rows)?g.rows:[]).forEach(row=>{
-   const hay=normalizeAdminSearch(g.fields.map(k=>row[k]||"").join(" "));
-   if(hay.includes(q)){
-    const title=row.title||row.name||row.claim||"سجل دون عنوان";
-    const detail=row.summary||row.details||row.notes||row.evidence||row.region||row.url||row.verdict||"";
-    results.push({view:g.view,label:g.label,title,detail:String(detail).slice(0,220)});
-   }
-  }));
-  const shown=results.slice(0,40);
-  out.innerHTML=shown.length?shown.map(r=>`
-   <button type="button" class="admin-search-result" data-search-view="${r.view}">
-    <b>${esc(r.title)}</b><small>${esc(r.label)} · ${esc(r.detail||"لا توجد تفاصيل إضافية")}</small>
-   </button>`).join(""):'<div class="admin-search-empty">لا توجد نتائج مطابقة في السجلات المتاحة.</div>';
-  out.querySelectorAll("[data-search-view]").forEach(btn=>btn.addEventListener("click",()=>{
-   const view=btn.dataset.searchView;closeAdminSearch();
-   const nav=document.querySelector('aside button[data-view="'+view+'"]');if(nav)nav.click();
-   if(view==="events"){$("#search").value=query;loadEvents();}
-  }));
-  if(results.length>40)out.insertAdjacentHTML("beforeend",'<div class="admin-search-empty">تظهر أول 40 نتيجة فقط. أضف كلمات أدق لتضييق البحث.</div>');
- }catch(err){out.innerHTML='<div class="admin-search-empty">تعذر إكمال البحث: '+esc(err.message)+'</div>';}
-}
-$("#adminSearchBtn")?.addEventListener("click",openAdminSearch);
-$("#closeAdminSearch")?.addEventListener("click",closeAdminSearch);
-$("#adminSearchModal")?.addEventListener("click",e=>{if(e.target.id==="adminSearchModal")closeAdminSearch();});
-$("#adminSearchInput")?.addEventListener("input",e=>{
- clearTimeout(adminSearchTimer);const value=e.target.value;
- adminSearchTimer=setTimeout(()=>runAdminGlobalSearch(value),220);
-});
-document.addEventListener("keydown",e=>{
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&$("#adminSearchModal")){
-  e.preventDefault();openAdminSearch();
- }
- if(e.key==="Escape")closeAdminSearch();
-});
+  var LAYERS = window.YOGI.LAYERS;
+  var D = window.YOGI.DATA;
+  var S = window.YOGI.SOURCES;
 
-$("#logout").onclick=()=>fetch("/api/logout",{method:"POST"}).then(()=>location.reload());
-if($("#refreshPipeline"))$("#refreshPipeline").onclick=refreshPipeline;
-async function check(){
- try{
-  await api("/api/me");
-  IS_ADMIN=true;
-  $("#app").classList.remove("hide");
-  document.body.classList.remove("guest");
-  await dashboard();
- }catch(err){
-  IS_ADMIN=false;
-  // Authentication is handled only by the server-side /admin gate.
-  // Never display a second login overlay inside the admin application.
-  location.replace("/admin");
- }
-}
-$$("aside button[data-view]").forEach(b=>{
-  b.onclick=()=>{
-    $$("aside button").forEach(x=>x.classList.remove("sel"));
-    b.classList.add("sel");
+  var state = {
+    lang: "ar",
+    active: {},
+    markers: {},
+    events: [],
+    live: {},
+    feeds: {},          // layerId -> non-geo live items
+    status: {},         // layerId -> {state:'live'|'ref'|'error'|'loading', count, at, note}
+    news: [],
+    selected: null,
+    map: null,
+    baseLayers: {},
+    currentBase: "terrain",
+    dayNight: false
+  };
 
-    $$(".view").forEach(x=>x.classList.add("hide"));
-    $("#"+b.dataset.view).classList.remove("hide");
+  var SEV = {
+    critical: { ar: "حرج", en: "Critical", color: "#ff2d55" },
+    high: { ar: "مرتفع", en: "High", color: "#ff6b35" },
+    medium: { ar: "متوسط", en: "Medium", color: "#ffb703" },
+    low: { ar: "منخفض", en: "Low", color: "#2dd4a7" }
+  };
 
-    load(b.dataset.view);
-
-    if(b.dataset.view==="home"){
-      setTimeout(()=>{
-        if(map) map.invalidateSize();
-      },500);
+  var I18N = {
+    ar: {
+      breaking: "عاجل", energy: "الطاقة", forecast: "التنبؤ", subtitle: "مرصد اليمن للاستخبارات الجيوسياسية — لوحة العمليات الحية",
+      live: "مباشر", refresh: "تحديث", admin: "الإدارة", layers: "طبقات الخريطة", searchLayers: "ابحث في الطبقات…",
+      events: "حدث", activeLayers: "طبقة نشطة", liveSources: "مصدر حي", critical: "حرج", utc: "UTC", local: "محلي",
+      eventDetails: "تفاصيل الحدث", newsroom: "غرفة الأخبار الحية", newsroomSub: "آخر الأخبار من مصادر عامة حقيقية — تُحدَّث تلقائياً",
+      latestNews: "آخر الأخبار", liveFeeds: "خلاصات مباشرة", liveIntel: "استخبارات مباشرة",
+      liveIntelSub: "النشاط العسكري، التهديدات السيبرانية، الشأن النووي، العقوبات، الاستخبارات، الأمن البحري",
+      allLayers: "جميع طبقات المنصة", allLayersSub: "قسم منفرد لكل طبقة — اضغط «فتح القسم» لعرض تحديثات الطبقة داخل الموقع",
+      footerNote: "منصة استخبارات مفتوحة المصدر — كل طبقة موصولة بمصدر حقيقي. الطبقات المعلّمة «مرجعي» لا تتوفر لها واجهة برمجية مجانية وتُعرض كبيانات منسّقة موثّقة.",
+      disclaimer: "تنبيه: المحتوى لأغراض معلوماتية وتحليلية فقط ولا يُعد نصيحة استثمارية أو أمنية.",
+      openSection: "فتح القسم", focus: "تركيز على الخريطة", source: "المصدر", coordinates: "الإحداثيات", severity: "الخطورة",
+      layer: "الطبقة", time: "الوقت", close: "إغلاق", noData: "لا توجد بيانات", loading: "جارٍ التحميل…",
+      liveTag: "حي", refTag: "مرجعي", baseTag: "أساس", items: "عنصر", updated: "آخر تحديث",
+      statusTitle: "حالة المصادر الحية", liveOk: "حي ✓", liveErr: "تعذّر الاتصال", refNote: "مرجعي — لا واجهة حية مجانية",
+      feedOnly: "عناوين حية (بلا إحداثيات)", globalFeed: "تغذية عالمية — تُعرض في القسم", retry: "إعادة المحاولة"
+    },
+    en: {
+      breaking: "BREAKING", energy: "ENERGY", forecast: "FORECAST", subtitle: "Yemen Observatory for Geopolitical Intelligence — live operations board",
+      live: "LIVE", refresh: "Refresh", admin: "Admin", layers: "Map Layers", searchLayers: "Search layers…",
+      events: "events", activeLayers: "active layers", liveSources: "live sources", critical: "critical", utc: "UTC", local: "Local",
+      eventDetails: "Event Details", newsroom: "Live Newsroom", newsroomSub: "Latest news from real public sources — auto-updated",
+      latestNews: "Latest News", liveFeeds: "Live Feeds", liveIntel: "Live Intelligence",
+      liveIntelSub: "Military activity, cyber threats, nuclear affairs, sanctions, intelligence, maritime security",
+      allLayers: "All Platform Layers", allLayersSub: "A dedicated section per layer — click “Open section” to view layer updates in-site",
+      footerNote: "Open-source intelligence platform — every layer is wired to a real source. Layers marked “REF” have no free live API and are shown as curated, sourced datasets.",
+      disclaimer: "Notice: content is for informational and analytical purposes only and is not investment or security advice.",
+      openSection: "Open section", focus: "Focus on map", source: "Source", coordinates: "Coordinates", severity: "Severity",
+      layer: "Layer", time: "Time", close: "Close", noData: "No data", loading: "Loading…",
+      liveTag: "LIVE", refTag: "REF", baseTag: "BASE", items: "items", updated: "Last update",
+      statusTitle: "Live source status", liveOk: "LIVE ✓", liveErr: "Connection failed", refNote: "Reference — no free live API",
+      feedOnly: "Live headlines (no coordinates)", globalFeed: "Global feed — shown in section", retry: "Retry"
     }
   };
-});function initMap(){
-  const container = document.getElementById("map");
-  if(!container) return;
 
-  if(!map){
-    map = L.map("map", {
-      zoomControl: true,
-      scrollWheelZoom: true
-    }).setView([15.5, 45.5], 5);
+  function t(k) { return (I18N[state.lang] && I18N[state.lang][k]) || k; }
+  function layerName(l) { return state.lang === "ar" ? l.ar : l.en; }
+  function itemName(it) { return state.lang === "ar" ? (it.name || it.nameEn) : (it.nameEn || it.name); }
+  function itemDetail(it) { return state.lang === "ar" ? (it.detail || it.detailEn || "") : (it.detailEn || it.detail || ""); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  function fmtTime(d) { try { return new Date(d).toLocaleTimeString(state.lang === "ar" ? "ar-YE" : "en-GB", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  function fmtDate(d) { try { return new Date(d).toLocaleDateString(state.lang === "ar" ? "ar-YE" : "en-GB", { day: "2-digit", month: "short", year: "numeric" }); } catch (e) { return ""; } }
+  function layerById(id) { return LAYERS.filter(function (l) { return l.id === id; })[0]; }
 
-    L.tileLayer(
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-  {
-    attribution: "Tiles © Esri",
-    maxZoom: 19
+  /* ================= MAP ================= */
+  function initMap() {
+    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
+    state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
+    state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
+    state.baseLayers.terrain.addTo(state.map);
+    state.map.on("click", function () { closeDrawer(); });
   }
-).addTo(map);
-
-    setTimeout(() => {
-    map.invalidateSize();
-  }, 300);
+  function setBase(id) {
+    if (!state.baseLayers[id]) return;
+    Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
+    state.baseLayers[id].addTo(state.map);
+    state.currentBase = id;
   }
-}
-let liveMap = null;
-
-async function initLiveMap(){
-  const container = document.getElementById("liveMap");
-  if(!container) return;
-
-  if(!liveMap){
-    liveMap = L.map("liveMap").setView([15.5,45.5],5);
-
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
-      attribution:"© OpenStreetMap"
-    }).addTo(liveMap);
-
-    liveMarkers = L.layerGroup().addTo(liveMap);
+  function toggleDayNight(on) {
+    state.dayNight = on;
+    document.getElementById("map").style.filter = on ? "brightness(.55) saturate(.7) hue-rotate(190deg)" : "";
   }
 
-  setTimeout(()=>liveMap.invalidateSize(),200);
-
-  const rows = await api("/api/events");
-  liveMarkers.clearLayers();
-
-  let count = 0;
-
-  rows.forEach(e=>{
-    const lat = Number(e.latitude);
-    const lng = Number(e.longitude);
-
-    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    if(lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
-    if(!e.latitude || !e.longitude) return;
-
-    L.marker([lat,lng])
-      .bindPopup(`<strong>${esc(e.title)}</strong><br>${esc(e.country || "")}<br>${esc(e.location || "")}`)
-      .addTo(liveMarkers);
-
-    count++;
-  });
-
-  document.getElementById("liveMapInfo").innerHTML =
-    `<p>عدد الأحداث ذات الإحداثيات الصالحة: <strong>${count}</strong></p>`;
-}
-
-function renderPipeline(data){
- const sources=data.sources||{};
- const labels={RSS:"استيراد الأخبار RSS",GDELT:"الأحداث GDELT",USGS:"الزلازل USGS"};
- $("#pipelineNote").textContent=data.pipeline_note||"حالة آخر محاولات الاستيعاب ومؤشرات قاعدة البيانات.";
- $("#pipelineSources").innerHTML=Object.entries(labels).map(([key,label])=>{
-  const row=sources[key]||{};
-  let detail=row.details||"لم تسجل محاولة بعد";
-  let parsed=null;
-  try{parsed=JSON.parse(detail);if(parsed&&parsed.summary)detail=parsed.summary;}catch{}
-  let extra="";
-  if(key==="USGS"&&parsed){
-   const stateLabels={provider_returned_zero:"لا نتائج ضمن شروط الاستعلام الإقليمي",count_positive_geojson_empty:"العدد موجب لكن GeoJSON فارغ",records_received:"استقبلنا سجلات من USGS",geojson_empty_count_unavailable:"GeoJSON فارغ وعدد المزوّد غير متاح"};
-   const state=stateLabels[parsed.result_state]||"لا تتوفر حالة تشخيصية";
-   const window=parsed.query_window||{};
-   const countStatus=parsed.count_check_status==="success"?"نجح فحص Count API":parsed.count_check_status==="failed"?"فشل فحص Count API":parsed.count_check_status==="invalid_response"?"استجابة Count API غير صالحة":"لم يُفحص Count API";
-   const line=(s)=>'<small style="display:block;margin-top:4px;line-height:1.6">'+s+'</small>';
-   extra=line('عدد USGS المستقل: '+esc(parsed.provider_count==null?"غير متاح":parsed.provider_count)+' · '+esc(countStatus))+
-    (parsed.count_check_error?line('تفاصيل فحص العدد: '+esc(parsed.count_check_error)):"")+
-    line('عدد metadata داخل GeoJSON: '+esc(parsed.geojson_metadata_count==null?"غير متاح":parsed.geojson_metadata_count))+
-    (parsed.diagnostic_counts?line('فحص دون استيراد — نفس النطاق: M2.0 '+esc(parsed.diagnostic_counts.same_area_mag_2_0??"غير متاح")+' · M1.5 '+esc(parsed.diagnostic_counts.same_area_mag_1_5??"غير متاح")+' · M1.0 '+esc(parsed.diagnostic_counts.same_area_mag_1_0??"غير متاح"))+
-     line('النطاق الإقليمي الأوسع عند M2.5: '+esc(parsed.diagnostic_counts.wider_area_mag_2_5??"غير متاح"))+
-     line('النطاق العالمي عند M2.5 — فحص فقط: '+esc(parsed.diagnostic_counts.global_area_mag_2_5??"لم يُنفذ")):"")+
-    line('حالة الاستجابة: '+esc(state)+' · السجلات المستلمة: '+esc(parsed.scanned??"—"))+
-    (window.starttime&&window.endtime?line('الفترة: '+esc(window.starttime)+' إلى '+esc(window.endtime)):"")+
-    (window.minmagnitude!=null?line('الحد الأدنى للقوة: '+esc(window.minmagnitude)+' · الحد الأقصى للنتائج: '+esc(window.limit??"—")):"");
-
+  /* ================= MARKERS ================= */
+  function sevColor(sev) { return (SEV[sev] || SEV.medium).color; }
+  function makeIcon(layer, sev, selected) {
+    var c = sevColor(sev);
+    var size = sev === "critical" ? 26 : sev === "high" ? 22 : 18;
+    var html = '<div class="ev-marker' + (sev === "critical" || sev === "high" ? " pulse" : "") + (selected ? " selected" : "") +
+      '" style="width:' + size + 'px;height:' + size + 'px;background:' + c + ';color:#fff;box-shadow:0 0 0 4px rgba(0,0,0,.25),0 0 14px ' + c + ';font-size:' + (size - 8) + 'px">' +
+      (layer.icon || "•") + "</div>";
+    return L.divIcon({ html: html, className: "", iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] });
   }
-  return '<article class="card"><div><b>'+esc(label)+'</b><p>'+esc(String(detail).slice(0,500))+'</p>'+extra+'<small>آخر محاولة: '+esc(row.last_attempt_at||"لا يوجد سجل")+'</small></div><span class="tag">'+esc(row.status==="attempt_recorded"?"سُجلت محاولة":"لم تسجل")+'</span></article>';
- }).join("");
- const storage=data.storage||{};
- const metrics=[["الأحداث المحفوظة",storage.events_total],["أحداث بإحداثيات",storage.geolocated_events],["قائمة المراجعة",storage.review_queue],["مواد منشورة بالشريط",storage.ticker_published]];
- $("#pipelineStorage").innerHTML=metrics.map(([label,value])=>'<article><span>'+esc(label)+'</span><strong>'+esc(value==null?"—":Number(value).toLocaleString("ar"))+'</strong></article>').join("");
-}
-async function refreshPipeline(){
- try{const data=await api("/api/ingest/status");renderPipeline(data);}
- catch(err){$("#pipelineNote").textContent="تعذر تحميل حالة خطوط الاستيعاب: "+(err.message||"خطأ غير معروف");}
-}
-async function dashboard(){let d=await api("/api/dashboard");refreshPipeline();$("#nEvents").textContent=d.events;$("#nSources").textContent=d.sources;$("#nVerify").textContent=d.verifications;$("#nAlerts").textContent=d.alerts;$("#latest").innerHTML=d.latest.map(eventCard).join("")||"لا توجد أحداث مسجلة بعد.";initMap();pins.forEach(p=>map.removeLayer(p));pins=[];d.latest.forEach(e=>{let a=Number(e.latitude),b=Number(e.longitude);if(Number.isFinite(a)&&Number.isFinite(b)&&e.latitude!==""&&e.longitude!=="")pins.push(L.marker([a,b]).addTo(map).bindPopup(esc(e.title)))})}
-
-
-function eventCard(e){
- let link = "";
- if(e.source_url && /^https?:\/\//i.test(e.source_url)){
-  link = `<a href="${esc(e.source_url)}" target="_blank" rel="noopener noreferrer">قراءة الخبر ↗</a>`;
- }
- return `<article class="card">
-  <div>
-   <b>${esc(e.title||e.claim||e.name||e.action||"حدث دون عنوان")}</b>
-   <p>${esc(e.summary||e.evidence||e.notes||e.details||"لا يوجد ملخص متاح.")}</p>
-   <small>المصدر: ${esc(e.source_name||"غير محدد")}</small>
-   <p>${link}</p>
-  </div>
-  <span class="tag">${esc(e.status||e.verdict||e.reliability||e.severity||"قيد المراجعة")}</span>
- </article>`;
-}
-function auditActivityCard(row){
- let d=parseAuditDetails(row.details);
- // Some older audit rows stored the JSON payload as a JSON-encoded summary.
- if(typeof d.summary==="string" && /^\s*\{/.test(d.summary)){
-  const nested=parseAuditDetails(d.summary);
-  if(nested && typeof nested==="object" && nested.summary) d=nested;
- }
- if(row.action==="استيراد GDELT" && d.summary){
-  return '<article class="audit-activity-card"><header><b>استيراد GDELT</b><span class="tag">سجل تدقيق</span></header>'+
-   '<p class="audit-activity-summary">'+esc(d.summary)+'</p>'+
-   '<div class="audit-activity-grid">'+
-   '<div><small>أضيفت</small><b>'+Number(d.added||0)+'</b></div>'+
-   '<div><small>فُحصت</small><b>'+Number(d.scanned||0)+'</b></div>'+
-   '<div><small>مكررة</small><b>'+Number(d.duplicates_skipped||0)+'</b></div>'+
-   '<div><small>مستبعدة زمنياً / جغرافياً</small><b>'+Number(d.outside_time_window||0)+' / '+Number(d.region_filtered||0)+'</b></div>'+
-   '</div><footer><span>مدة الطلب: '+esc(d.request_elapsed_seconds==null?"غير متاحة":d.request_elapsed_seconds+" ث")+'</span><time>'+esc(row.created_at||"")+'</time></footer></article>';
- }
- if(row.action==="استيراد زلازل USGS" && d.summary){
-  return '<article class="audit-activity-card"><header><b>استيراد زلازل USGS</b><span class="tag">سجل تدقيق</span></header>'+
-   '<p class="audit-activity-summary">'+esc(d.summary)+'</p>'+
-   '<div class="audit-activity-grid">'+
-   '<div><small>أضيفت</small><b>'+Number(d.added||0)+'</b></div>'+
-   '<div><small>فُحصت</small><b>'+Number(d.scanned||0)+'</b></div>'+
-   '<div><small>مكررة</small><b>'+Number(d.duplicates||0)+'</b></div>'+
-   '<div><small>محظورة / غير مكتملة</small><b>'+Number(d.blocked||0)+' / '+Number(d.invalid||0)+'</b></div>'+
-   '</div><footer><time>'+esc(row.created_at||"")+'</time></footer></article>';
- }
- if(row.action!=="استيراد RSS" || !d.summary) return eventCard(row);
- const b=d.duplicate_breakdown||{}, sources=Array.isArray(d.source_diagnostics)?d.source_diagnostics:[];
- const failed=Array.isArray(d.failed_sources)?d.failed_sources.length:0;
- const count=k=>Number(b[k]||0);
- return `<article class="audit-activity-card">
-  <header><b>استيراد RSS</b><span class="tag">سجل تدقيق</span></header>
-  <p class="audit-activity-summary">${esc(d.summary)}</p>
-  <div class="audit-activity-grid">
-   <div><small>تطابق الرابط</small><b>${count("exact_url")}</b></div>
-   <div><small>تطابق العنوان</small><b>${count("same_headline")}</b></div>
-   <div><small>تشابه الواقعة</small><b>${count("same_incident")}</b></div>
-   <div><small>مصادر فاشلة</small><b>${failed}</b></div>
-  </div>
-  <footer><span>${sources.length} مصادر جرى فحصها</span><time>${esc(row.created_at||"")}</time></footer>
- </article>`;
-}
-
-let auditLabFilter = "all";
-let auditLabRows = [];
-function parseAuditDetails(raw){
- try{return typeof raw==="string"?JSON.parse(raw):raw||{}}catch{return {raw:String(raw||"")}}
-}
-function auditLabSamples(row){
- const d=parseAuditDetails(row.details), x=parseAuditDetails(d.diagnostics);
- const groups=[
-  ["duplicates","المكررات",Array.isArray(x.duplicates)?x.duplicates:[]],
-  ["region_filtered","خارج النطاق الجغرافي",Array.isArray(x.region_filtered)?x.region_filtered:[]],
-  ["outside_time_window","أقدم من 6 ساعات",Array.isArray(x.outside_time_window)?x.outside_time_window:[]],
-  ["missing_date","بلا تاريخ صالح",Array.isArray(x.missing_date)?x.missing_date:[]],
-  ["blocked","مصادر محظورة",Array.isArray(x.blocked)?x.blocked:[]],
-  ["added","مواد أضيفت",Array.isArray(x.added)?x.added:[]]
- ];
- return {d,x,groups};
-}
-
-function renderAuditLab(rows){
- const imports=rows.filter(x=>x.action==="استيراد RSS");
- const latest=imports[0];
- const summary=$("#auditLabSummary");
- const details=$("#auditLabDetails");
-
- if(!latest){
-  summary.innerHTML="<span>لا توجد عمليات استيراد RSS مسجلة بعد.</span>";
-  details.innerHTML="";
-  return;
- }
-
- const {d,x,groups}=auditLabSamples(latest);
- const breakdown=d.duplicate_breakdown||{};
-const failedSources=Array.isArray(d.failed_sources)?d.failed_sources:[];
-const failedSourcesHtml=failedSources.length
- ? failedSources.map(item=>`
-   <div class="audit-failure-item">
-    <b>${esc(item.source||"مصدر غير معروف")}</b>
-    <small>الخطأ: ${esc(item.error||"غير محدد")}</small>
-    <small>رمز HTTP: ${esc(item.status_code??"غير متاح")}</small>
-    ${item.retry_in_seconds!=null
-      ?`<small>إعادة المحاولة بعد: ${esc(item.retry_in_seconds)} ثانية</small>`
-      :""}
-   </div>
- `).join("")
- :'<p>لا توجد تفاصيل مصادر فاشلة محفوظة.</p>';
- const exactUrl=Number(breakdown.exact_url||0);
- const sameHeadline=Number(breakdown.same_headline||0);
- const sameIncident=Number(breakdown.same_incident||0);
- const duplicateTotal=exactUrl+sameHeadline+sameIncident;
-
- const chosen=groups.filter(g=>
-  auditLabFilter==="all"||g[0]===auditLabFilter
- );
-
- const nonempty=chosen.filter(g=>g[2].length);
- const visibleSamples=nonempty.reduce((n,g)=>n+g[2].length,0);
-
- summary.innerHTML=`
-  <div>
-   <b>${esc(d.summary||"لا يوجد ملخص")}</b>
-   <small>سجل العملية #${esc(latest.id)} · ${esc(latest.created_at||"")}</small>
-  </div>
-  <div class="audit-metrics">
-   <span>إجمالي المكررات <b>${duplicateTotal}</b></span>
-   <span>تطابق الرابط <b>${exactUrl}</b></span>
-   <span>تطابق العنوان <b>${sameHeadline}</b></span>
-   <span>تشابه الواقعة <b>${sameIncident}</b></span>
-   <span>خارج النطاق <b>${(x.region_filtered||[]).length}</b></span>
-   <span>العينات المعروضة <b>${visibleSamples}</b></span>
-  </div>
-  <section class="audit-failures">
-   <h4>تفاصيل المصادر الفاشلة (${failedSources.length})</h4>
-   ${failedSourcesHtml}
-  </section>`;
-
- let html=nonempty.map(([key,label,items])=>`
-  <section class="audit-sample-group">
-   <h3>${esc(label)} <span class="tag">${items.length} عينة</span></h3>
-   ${items.map(item=>{
-    const title=item.title||item.event_title||"مادة دون عنوان";
-    const source=item.source||item.source_name||"مصدر غير محدد";
-
-    const domain=item.url_domain
-     ?'<small>نطاق الرابط الوارد: '+esc(item.url_domain)+
-      (item.aggregator_url?' · رابط وسيط/مجمّع':'')+'</small>'
-     :"";
-
-    const related=item.related_event_title
-     ?'<p class="audit-related"><b>الحدث المرتبط:</b> '+
-      esc(item.related_event_title)+' · #'+
-      esc(item.related_event_id||"")+'</p>'+
-      '<small>مصدر الحدث المحفوظ: '+
-      esc(item.related_event_source||"غير محدد")+
-      (item.related_event_domain?' · '+esc(item.related_event_domain):"")+
-      '</small>'
-     :"";
-
-    const url=item.url&&/^https?:\/\//i.test(item.url)
-     ?'<a href="'+esc(item.url)+
-      '" target="_blank" rel="noopener noreferrer">فتح المادة الواردة ↗</a>'
-     :"";
-
-    const relatedUrl=item.related_event_url&&/^https?:\/\//i.test(item.related_event_url)
-     ?'<a href="'+esc(item.related_event_url)+
-      '" target="_blank" rel="noopener noreferrer">فتح رابط الحدث المحفوظ ↗</a>'
-     :"";
-
-    
-    const matchLabels={
-     exact_url:"تطابق الرابط",
-     same_headline:"تطابق العنوان",
-     same_incident:"تشابه الواقعة"
+  function addEvent(layer, item, opts) {
+    opts = opts || {};
+    var ev = {
+      id: layer.id + ":" + (item.id || item.name || Math.random().toString(36).slice(2)),
+      layerId: layer.id, layer: layer,
+      lat: Number(item.lat), lon: Number(item.lon),
+      name: item.name || item.nameEn || "", nameEn: item.nameEn || item.name || "",
+      detail: item.detail || item.detailEn || "", detailEn: item.detailEn || item.detail || "",
+      sev: item.sev || "medium", time: item.time || opts.time || new Date().toISOString(),
+      source: item.source || layer.source, url: item.url || layer.url || "", live: !!opts.live
     };
+    if (!isFinite(ev.lat) || !isFinite(ev.lon)) return null;
+    var marker = L.marker([ev.lat, ev.lon], { icon: makeIcon(layer, ev.sev, false), title: ev.name });
+    marker.on("click", function (e) { L.DomEvent.stopPropagation(e); openDrawer(ev, marker); });
+    marker.bindPopup(popupHtml(ev), { maxWidth: 300 });
+    marker._ev = ev;
+    if (!state.markers[layer.id]) state.markers[layer.id] = [];
+    state.markers[layer.id].push(marker);
+    state.events.push(ev);
+    if (state.active[layer.id]) marker.addTo(state.map);
+    return marker;
+  }
+  function popupHtml(ev) {
+    return '<div class="pop-title">' + esc(state.lang === "ar" ? ev.name : ev.nameEn) + "</div>" +
+      '<div class="pop-meta">' + esc(layerName(ev.layer)) + " · " + esc((SEV[ev.sev] || SEV.medium)[state.lang]) + "</div>" +
+      '<div class="pop-detail">' + esc(state.lang === "ar" ? ev.detail : ev.detailEn) + "</div>" +
+      '<div class="pop-coord">📍 ' + ev.lat.toFixed(4) + ", " + ev.lon.toFixed(4) + "</div>";
+  }
+  function clearLayerMarkers(layerId) {
+    (state.markers[layerId] || []).forEach(function (m) { if (state.map.hasLayer(m)) state.map.removeLayer(m); });
+    state.markers[layerId] = [];
+    state.events = state.events.filter(function (e) { return e.layerId !== layerId; });
+  }
+  function renderLayer(layer) {
+    clearLayerMarkers(layer.id);
+    (D[layer.id] || []).forEach(function (it) { addEvent(layer, it); });
+    updateCounts();
+  }
+  function setLayerActive(layerId, on) {
+    state.active[layerId] = on;
+    var layer = layerById(layerId);
+    if (!layer) return;
+    if (layer.kind === "base") {
+      if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
+      if (layerId === "daynight") toggleDayNight(on);
+    } else {
+      (state.markers[layerId] || []).forEach(function (m) {
+        if (on) { if (!state.map.hasLayer(m)) m.addTo(state.map); }
+        else if (state.map.hasLayer(m)) state.map.removeLayer(m);
+      });
+    }
+    updateCounts();
+    renderLayerList();
+  }
 
-    const matchKind=item.match_kind||item.match_reason||"";
-    const matchLabel=matchLabels[matchKind]||"نوع المطابقة غير مسجل في هذا السجل";
+  /* ================= SIDEBAR ================= */
+  function statusBadge(l) {
+    var st = state.status[l.id];
+    if (l.kind === "base") return '<span class="tag base">' + t("baseTag") + "</span>";
+    if (l.kind === "reference") return '<span class="tag ref">' + t("refTag") + "</span>";
+    if (!st) return '<span class="tag">…</span>';
+    if (st.state === "live") return '<span class="tag">' + t("liveTag") + " ✓</span>";
+    if (st.state === "error") return '<span class="tag err">' + t("liveErr") + "</span>";
+    return '<span class="tag">' + t("liveTag") + "</span>";
+  }
+  function renderLayerList() {
+    var q = (document.getElementById("layerSearch").value || "").trim().toLowerCase();
+    var host = document.getElementById("layerList");
+    var html = "";
+    var groups = [
+      { key: "base", title: state.lang === "ar" ? "طبقات الأساس" : "Base layers" },
+      { key: "live", title: state.lang === "ar" ? "طبقات حية" : "Live layers" },
+      { key: "hybrid", title: state.lang === "ar" ? "طبقات هجينة (حي + مرجعي)" : "Hybrid layers (live + reference)" },
+      { key: "reference", title: state.lang === "ar" ? "طبقات مرجعية" : "Reference layers" }
+    ];
+    groups.forEach(function (g) {
+      var rows = LAYERS.filter(function (l) {
+        if (l.kind !== g.key) return false;
+        if (!q) return true;
+        return (l.ar + " " + l.en + " " + l.id).toLowerCase().indexOf(q) >= 0;
+      });
+      if (!rows.length) return;
+      html += '<div class="layer-group-title">' + esc(g.title) + "</div>";
+      rows.forEach(function (l) {
+        var cnt = (state.markers[l.id] || []).length + (state.feeds[l.id] || []).length;
+        html += '<div class="layer-row' + (state.active[l.id] ? " active" : "") + '" data-layer="' + l.id + '">' +
+          '<span class="ic">' + l.icon + "</span>" +
+          '<span class="sw" style="background:' + l.color + '"></span>' +
+          '<span class="nm">' + esc(layerName(l)) + "</span>" + statusBadge(l) +
+          '<span class="cnt">' + cnt + "</span></div>";
+      });
+    });
+    host.innerHTML = html;
+    host.querySelectorAll(".layer-row").forEach(function (row) {
+      row.addEventListener("click", function () {
+        var id = row.getAttribute("data-layer");
+        setLayerActive(id, !state.active[id]);
+      });
+    });
+    document.getElementById("layerCount").textContent = LAYERS.length;
+  }
+  function updateCounts() {
+    var activeCount = Object.keys(state.active).filter(function (k) { return state.active[k]; }).length;
+    var visible = state.events.filter(function (e) { return state.active[e.layerId]; });
+    document.getElementById("statEvents").textContent = visible.length;
+    document.getElementById("statLayers").textContent = activeCount;
+    document.getElementById("statLive").textContent = Object.keys(state.status).filter(function (k) { return state.status[k].state === "live"; }).length;
+    document.getElementById("statCritical").textContent = visible.filter(function (e) { return e.sev === "critical"; }).length;
+    document.getElementById("lastUpdate").textContent = fmtTime(new Date());
+  }
 
-    const duplicateNote=key==="duplicates"
-     ?'<div class="audit-duplicate-note">'+
-      '<b>نتيجة فحص التكرار:</b> '+esc(matchLabel)+
-      (!matchKind?'<small>هذه عملية قديمة؛ لا يمكن تحديد نوع المطابقة دون بيانات إضافية.</small>':'')+
-      '</div>'
-     :"";
+  /* ================= DRAWER ================= */
+  function openDrawer(ev, marker) {
+    state.selected = ev;
+    var sev = SEV[ev.sev] || SEV.medium;
+    document.getElementById("drawerBody").innerHTML =
+      '<span class="detail-badge" style="background:' + sev.color + '22;color:' + sev.color + ';border:1px solid ' + sev.color + '55">' +
+      ev.layer.icon + " " + esc(layerName(ev.layer)) + " · " + esc(sev[state.lang]) + "</span>" +
+      '<h2 class="detail-title">' + esc(state.lang === "ar" ? ev.name : ev.nameEn) + "</h2>" +
+      '<div class="detail-sub">' + esc(state.lang === "ar" ? ev.nameEn : ev.name) + "</div>" +
+      '<div class="detail-grid">' +
+      '<div class="detail-cell"><span>' + t("coordinates") + "</span><b>" + ev.lat.toFixed(5) + ", " + ev.lon.toFixed(5) + "</b></div>" +
+      '<div class="detail-cell"><span>' + t("severity") + "</span><b>" + esc(sev[state.lang]) + "</b></div>" +
+      '<div class="detail-cell"><span>' + t("layer") + "</span><b>" + esc(layerName(ev.layer)) + "</b></div>" +
+      '<div class="detail-cell"><span>' + t("time") + "</span><b>" + esc(fmtDate(ev.time) + " " + fmtTime(ev.time)) + "</b></div>" +
+      '<div class="detail-cell" style="grid-column:1/-1"><span>' + t("source") + "</span><b>" + esc(ev.source || "—") + "</b></div>" +
+      "</div>" +
+      '<div class="detail-desc">' + esc(state.lang === "ar" ? ev.detail : ev.detailEn) + "</div>" +
+      '<div class="detail-actions">' +
+      '<button class="btn primary sm" id="drawerFocus">🎯 ' + t("focus") + "</button>" +
+      (ev.url ? '<a class="btn sm" href="' + esc(ev.url) + '" target="_blank" rel="noopener">🔗 ' + t("source") + "</a>" : "") +
+      "</div>";
+    document.getElementById("drawer").classList.add("open");
+    document.getElementById("drawer").setAttribute("aria-hidden", "false");
+    var f = document.getElementById("drawerFocus");
+    if (f) f.addEventListener("click", function () {
+      state.map.flyTo([ev.lat, ev.lon], Math.max(state.map.getZoom(), 9), { duration: 0.8 });
+      if (marker) marker.openPopup();
+    });
+  }
+  function closeDrawer() {
+    document.getElementById("drawer").classList.remove("open");
+    document.getElementById("drawer").setAttribute("aria-hidden", "true");
+  }
 
-    return '<article class="audit-sample">'+
-     '<b>'+esc(title)+'</b>'+
-     '<small>المصدر الوارد: '+esc(source)+' · '+esc(item.published_at||"تاريخ غير متاح")+'</small>'+
-     domain+related+duplicateNote+
-     '<div>'+url+' '+relatedUrl+'</div>'+
-     '</article>';
+  /* ================= FETCH HELPERS ================= */
+  function fetchJSON(url, timeout) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = new AbortController();
+      var to = setTimeout(function () { ctrl.abort(); }, timeout || 25000);
+      fetch(url, { signal: ctrl.signal, cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { clearTimeout(to); resolve(j); })
+        .catch(function (e) { clearTimeout(to); reject(e); });
+    });
+  }
+  function fetchText(url, timeout) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = new AbortController();
+      var to = setTimeout(function () { ctrl.abort(); }, timeout || 30000);
+      fetch(url, { signal: ctrl.signal, cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+        .then(function (x) { clearTimeout(to); resolve(x); })
+        .catch(function (e) { clearTimeout(to); reject(e); });
+    });
+  }
+  var jinaChain = Promise.resolve();
+  function jina(url, timeout) {
+    var run = function () {
+      return fetchText("https://r.jina.ai/" + url, timeout || 45000).then(function (txt) {
+        var i = txt.indexOf("Markdown Content:");
+        if (i < 0) throw new Error("jina: no content");
+        return txt.slice(i + "Markdown Content:".length).trim();
+      });
+    };
+    var p = jinaChain.then(function () { return new Promise(function (r) { setTimeout(r, 1200); }); }).then(run);
+    jinaChain = p.catch(function () {});
+    return p;
+  }
+  function jinaJSON(url, timeout) { return jina(url, timeout).then(function (s) { return JSON.parse(s); }); }
 
-   }).join("")}
-  </section>
- `).join("");
+  function wb(indicator) {
+    var u = "https://api.worldbank.org/v2/country/YEM/indicator/" + indicator + "?format=json&per_page=1";
+    return fetchJSON(u, 20000).catch(function () { return jinaJSON(u, 40000); })
+      .catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }); })
+      .then(function (v) { return v || fetchJSON(u, 20000).catch(function () { return jinaJSON(u, 40000); }); });
+  }
 
- if(auditLabFilter==="duplicates"&&!nonempty.length&&duplicateTotal){
-  html='<section class="audit-sample-group">'+
-   '<h3>تفصيل المطابقات</h3>'+
-   '<article class="audit-sample">'+
-   '<b>إجمالي المواد المكررة: '+duplicateTotal+'</b>'+
-   '<p>تطابق الرابط: '+Number(breakdown.exact_url||0)+
-   ' · تطابق العنوان: '+Number(breakdown.same_headline||0)+
-   ' · تشابه الواقعة: '+Number(breakdown.same_incident||0)+'</p>'+
-   '<small>لم تُحفظ عينات العناوين لهذه العملية؛ الأرقام مأخوذة من سجل الاستيراد.</small>'+
-   '</article></section>';
- }
+  function adsb(url, timeout) {
+    return fetchJSON(url, timeout || 25000).catch(function () { return jinaJSON(url, 50000); });
+  }
 
- details.innerHTML=html||
-  '<p class="audit-empty">لا توجد عينات محفوظة ضمن هذا التصنيف في آخر عملية RSS. قد تكون هناك عناصر أكثر من حد العينات المحفوظ.</p>';
-}
+  /* Overpass via mail.ru mirror (CORS *), fallback to jina */
+  var OP_KEY = {
+    'nwr["military"]': "bases", 'nwr["plant:source"="nuclear"]': "nuclear",
+    'way["man_made"="pipeline"]': "pipelines", 'nwr["man_made"="storage_tank"]': "storage",
+    'nwr["building"="data_center"]': "datacenters", 'way["highway"="trunk"]': "roads",
+    'nwr["landuse"="industrial"]': "industry", 'nwr["landuse"="quarry"]': "minerals"
+  };
+  function snapshotFor(query) {
+    var snap = window.YOGI && window.YOGI.OSM_SNAPSHOT;
+    if (!snap) return null;
+    for (var k in OP_KEY) { if (query.indexOf(k) >= 0) return snap[OP_KEY[k]] || null; }
+    return null;
+  }
+  function overpass(query) {
+    var u = "https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=" + encodeURIComponent(query);
+    var live = fetchJSON(u, 12000).then(function (r) {
+      if (r && r.elements && r.elements.length) return r;
+      throw new Error("empty");
+    });
+    var snap = function () {
+      var sn = snapshotFor(query);
+      if (sn && sn.elements && sn.elements.length) { var c = JSON.parse(JSON.stringify(sn)); c._snapshot = true; return c; }
+      return { elements: [] };
+    };
+    return live.catch(function () { return snap(); });
+  }
+  function osmItems(res, layerId, sev, kindLabel) {
+    var out = [];
+    var snap = !!res._snapshot;
+    (res.elements || []).forEach(function (el) {
+      var lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+      var lon = el.lon != null ? el.lon : (el.center && el.center.lon);
+      if (lat == null || lon == null) return;
+      var tg = el.tags || {};
+      var nm = tg.name || tg["name:en"] || tg["name:ar"] || tg.operator || (kindLabel + " #" + el.id);
+      var nmEn = tg["name:en"] || tg.name || (kindLabel + " #" + el.id);
+      var extra = [];
+      if (tg.military) extra.push("military=" + tg.military);
+      if (tg.operator) extra.push("operator=" + tg.operator);
+      if (tg["plant:source"]) extra.push("source=" + tg["plant:source"]);
+      if (tg.ref) extra.push("ref=" + tg.ref);
+      out.push({
+        id: "osm" + el.id, lat: lat, lon: lon, name: nm, nameEn: nmEn,
+        detail: "OpenStreetMap — " + (extra.join(", ") || kindLabel) + ".",
+        detailEn: "OpenStreetMap — " + (extra.join(", ") || kindLabel) + ".",
+        sev: sev, time: new Date().toISOString(), source: snap ? "OpenStreetMap (snapshot — live fetch unavailable)" : "OpenStreetMap Overpass (live)",
+        url: "https://www.openstreetmap.org/" + el.type + "/" + el.id
+      });
+    });
+    return out;
+  }
 
-async function loadAuditLab(){
- const rows=await api("/api/audit");
- auditLabRows=Array.isArray(rows)?rows:[];
- renderAuditLab(auditLabRows);
- $("#auditList").innerHTML=auditLabRows.map(auditActivityCard).join("");
-}
-$("#refreshAuditLab")?.addEventListener("click",()=>loadAuditLab().catch(e=>toast(e.message)));
-$("#auditFilters")?.addEventListener("click",e=>{
- const b=e.target.closest("[data-audit-filter]");if(!b)return;
- auditLabFilter=b.dataset.auditFilter;
- $("#auditFilters button").forEach(x=>x.classList.toggle("sel",x===b));
- if(auditLabRows.length) renderAuditLab(auditLabRows);
- else loadAuditLab().catch(err=>toast(err.message));
-});
-const ADMIN_VIEWS=["events","verify","sources","alerts","assessments","admin","monitorSources","workflow","markets","assistant"];
-async function load(v){
- if(ADMIN_VIEWS.includes(v)&&!IS_ADMIN){location.replace("/admin");return}
- if(v==="home")dashboard();if(v==="live-map")await initLiveMap();if(v==="events")loadEvents();if(v==="verify")loadFactChecks();if(v==="sources")loadSources();if(v==="monitorSources")loadMonitorSources();if(v==="alerts")loadAlerts();if(v==="assessments")loadAssessments();if(v==="workflow")loadWorkflow();if(v==="markets"){loadMarketTicker();loadTickerSettings();}if(v==="assistant")initAssistant();if(v==="admin")await loadAuditLab()}
+  /* ================= LIVE FETCHERS ================= */
+  var LIVE = {};
 
-async function loadEvents(){
- let rows=await api("/api/events?q="+encodeURIComponent($("#search").value));
+  LIVE.usgs = function () {
+    return fetchJSON(S.usgs.url).then(function (j) {
+      state.live.usgs = (j.features || []).slice(0, 40);
+      return state.live.usgs.map(function (f) {
+        var c = f.geometry && f.geometry.coordinates; if (!c) return null;
+        var mag = f.properties.mag || 0;
+        return {
+          id: f.id, lat: c[1], lon: c[0],
+          name: "زلزال " + mag.toFixed(1) + " — " + (f.properties.place || ""),
+          nameEn: "M" + mag.toFixed(1) + " earthquake — " + (f.properties.place || ""),
+          detail: "قوة " + mag.toFixed(1) + " على مقياس ريختر، العمق " + (c[2] || 0) + " كم. " + (f.properties.place || ""),
+          detailEn: "Magnitude " + mag.toFixed(1) + ", depth " + (c[2] || 0) + " km. " + (f.properties.place || ""),
+          sev: mag >= 6 ? "critical" : mag >= 5 ? "high" : "medium",
+          time: new Date(f.properties.time).toISOString(), source: "USGS", url: f.properties.url
+        };
+      }).filter(Boolean);
+    });
+  };
 
- $("#eventTable").innerHTML=`
- <div class="table">
- <table>
- <thead>
- <tr>
- <th>العنوان</th>
- <th>الدولة</th>
- <th>التصنيف</th>
- <th>الحالة</th>
- <th>إجراء</th>
- </tr>
- </thead>
- <tbody>
- ${rows.map(e=>`
- <tr>
- <td class="event-title-cell">
- <div class="event-title-text">${esc(e.title)}</div>
- </td>
- <td>${esc(e.country)}</td>
- <td>${esc(e.category)}</td>
- <td>${esc(e.status)}</td>
- <td class="event-actions">
- <button onclick="editEvent(${e.id})">تعديل</button>
- <button class="muted" onclick="removeEvent(${e.id})">حذف</button>
- </td>
- </tr>
- `).join("")}
- </tbody>
- </table>
- </div>`;
-}$("#search").oninput=()=>loadEvents();
-$("#newEvent").onclick=()=>{$("#eventForm").reset();$("#eventForm").elements.id.value="";$("#eventForm").classList.remove("hide")};
-$("#cancel").onclick=()=>$("#eventForm").classList.add("hide");
-$("#eventForm").onsubmit=async e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target)),id=d.id;delete d.id;await api(id?"/api/events/"+id:"/api/events",{method:id?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});e.target.classList.add("hide");toast("تم حفظ الحدث");loadEvents();dashboard()};
-window.editEvent=async id=>{let e=(await api("/api/events")).find(x=>x.id===id),f=$("#eventForm");Object.keys(e).forEach(k=>{if(f.elements[k])f.elements[k].value=e[k]??""});f.classList.remove("hide");f.scrollIntoView({behavior:"smooth"})};
-window.removeEvent=async id=>{if(confirm("حذف الحدث؟")){await api("/api/events/"+id,{method:"DELETE"});loadEvents();dashboard()}};
-const factCheckForm=$("#factCheckForm");
-let editingFactCheckId=null;
-async function loadFactChecks(){
- const rows=await api("/api/admin/fact-checks");
- $("#verifyList").innerHTML=rows.map(x=>`<article class="card">
-  <div><b>${esc(x.claim)}</b><p>${esc(x.verdict)} · ${esc(x.publication_status==="published"?"منشور":"مسودة")} · ${esc(x.slug)}</p>
-  <p>${esc((x.report||"").slice(0,260))}</p>
-  <div class="actions"><button type="button" onclick="editFactCheck(${x.id})">فتح وتحرير</button>
-  ${x.publication_status==="published"?`<a class="btn" href="/fact-check/${encodeURIComponent(x.slug)}" target="_blank" rel="noopener">فتح المادة العامة</a><button type="button" class="muted" onclick="unpublishFactCheck(${x.id})">إلغاء النشر</button>`:`<button type="button" onclick="researchFactCheck(${x.id})">ابدأ البحث الآلي والتوثيق</button><button type="button" ${x.research_status!=="completed"?"disabled":""} onclick="publishFactCheck(${x.id})">نشر التقرير النهائي</button>`}</div></div></article>`).join("")||"<p>لا توجد مواد تحقق بعد.</p>";
-}
-function factSources(text){
- return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-  const p=line.split("|").map(x=>x.trim());
-  return {title:p[0]||"مصدر",url:p[1]||"",publisher:p[2]||"",notes:p[3]||"",source_type:(p[4]||"secondary").toLowerCase()==="primary"?"primary":"secondary",comparison:p.slice(5).join(" | ")};
- });
-}
-window.editFactCheck=async id=>{
- const x=(await api("/api/admin/fact-checks")).find(y=>y.id===id);if(!x)return;
- editingFactCheckId=id;
- const f=factCheckForm;f.elements.claim.value=x.claim||"";f.elements.verdict.value=x.verdict||"غير محسوم";
- f.elements.confirmed_facts.value=x.confirmed_facts||"";f.elements.unverified_claims.value=x.unverified_claims||"";
- f.elements.missing_evidence.value=x.missing_evidence||"";f.elements.report.value=x.report||"";f.elements.evidence.value=x.evidence||"";
- f.elements.sources_text.value=(x.sources||[]).map(s=>[s.title,s.url,s.publisher,s.notes,s.source_type||"secondary",s.comparison||""].join(" | ")).join("\n");
- $("#factCheckStatus").textContent="تحرير المادة: "+x.slug;f.scrollIntoView({behavior:"smooth"});
-};
-window.researchFactCheck=async id=>{if(!confirm("سيبدأ النظام البحث الآلي عن مواد منشورة حول الادعاء. النتائج الأولية لا تثبت صحته أو زيفه. متابعة البحث؟"))return;try{const r=await api("/api/admin/fact-checks/"+id+"/research",{method:"POST"});toast("اكتمل البحث الأولي: "+r.sources_found+" مادة مكتشفة. يلزم مراجعة المصادر الأصلية قبل النشر.");await loadFactChecks();await window.editFactCheck(id)}catch(e){toast(e.message||"تعذر تنفيذ البحث الآلي")}};
-window.publishFactCheck=async id=>{try{await api("/api/admin/fact-checks/"+id+"/publish",{method:"POST"});toast("تم نشر مادة التحقق");loadFactChecks()}catch(e){toast(e.message)}};
-window.unpublishFactCheck=async id=>{if(!confirm("إلغاء نشر هذه المادة؟"))return;await api("/api/admin/fact-checks/"+id+"/unpublish",{method:"POST"});loadFactChecks()};
-factCheckForm.onsubmit=async e=>{
- e.preventDefault();const f=e.target,d=Object.fromEntries(new FormData(f));
- const payload={claim:d.claim,verdict:d.verdict,confirmed_facts:d.confirmed_facts,unverified_claims:d.unverified_claims,missing_evidence:d.missing_evidence,report:d.report,evidence:d.evidence,sources:factSources(d.sources_text)};
- try{
-  if(editingFactCheckId){await api("/api/admin/fact-checks/"+editingFactCheckId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});toast("تم تحديث مسودة التحقق")}
-  else{const created=await api("/api/admin/fact-checks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});editingFactCheckId=created.id;toast("تم إنشاء ملف التحقق. يمكنك الآن بدء البحث الآلي.")}
-  if(editingFactCheckId){$("#factCheckStatus").textContent="رقم الملف: "+editingFactCheckId+" — جاهز لبدء البحث الآلي.";}else{f.reset();$("#factCheckStatus").textContent=""}loadFactChecks();
- }catch(err){toast(err.message||"تعذر حفظ ملف التحقق")}
-};
-$("#newFactCheck").onclick=()=>{factCheckForm.reset();editingFactCheckId=null;$("#factCheckStatus").textContent="مسودة جديدة";$("#factCheckAudit").textContent=""};
-$("#auditFactCheck").onclick=async()=>{
- if(!editingFactCheckId){toast("احفظ المسودة أولاً ثم شغّل فحص الاكتمال");return}
- try{
-  const result=await api("/api/admin/fact-checks/"+editingFactCheckId+"/audit",{method:"POST"});
-  $("#factCheckAudit").innerHTML="<b>فحص اكتمال الملف: "+result.passed+"/"+result.total+"</b><ul>"+result.checks.map(x=>"<li>"+(x.passed?"✓ ":"⚠ ")+esc(x.label)+"</li>").join("")+"</ul><p>"+esc(result.notice)+"</p>";
- }catch(err){toast(err.message||"تعذر فحص الملف")}
-};
+  LIVE.gdacs = function () {
+    var d = new Date(), from = new Date(d.getTime() - 30 * 864e5);
+    var u = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?fromDate=" + from.toISOString().slice(0, 10) + "&toDate=" + d.toISOString().slice(0, 10);
+    return fetchJSON(u).then(function (j) {
+      return (j.features || []).map(function (f) {
+        var p = f.properties || {}, c = f.geometry && f.geometry.coordinates;
+        if (!c) return null;
+        return {
+          id: "gdacs" + p.eventid, lat: c[1], lon: c[0],
+          name: (p.name || p.eventtype) + " — " + (p.country || ""),
+          nameEn: (p.name || p.eventtype) + " — " + (p.country || ""),
+          detail: (p.htmldescription || p.description || "") + " (GDACS " + (p.alertlevel || "") + ")",
+          detailEn: (p.htmldescription || p.description || "") + " (GDACS " + (p.alertlevel || "") + ")",
+          sev: p.alertlevel === "Red" ? "critical" : p.alertlevel === "Orange" ? "high" : "medium",
+          time: p.fromdate || new Date().toISOString(), source: "GDACS", url: (p.url && p.url.report) || "https://www.gdacs.org"
+        };
+      }).filter(Boolean);
+    });
+  };
 
-const assessmentForm=$("#assessmentForm");
-if(assessmentForm){
- assessmentForm.onsubmit=async e=>{
-  e.preventDefault();
-  const raw=Object.fromEntries(new FormData(e.target));
-  const localToIso=value=>value?new Date(value).toISOString():"";
-  raw.assessed_at=localToIso(raw.assessed_at);
-  raw.expires_at=localToIso(raw.expires_at);
-  raw.source_urls=String(raw.source_urls||"").split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
-  try{
-   await api("/api/assessments",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});
-   e.target.reset();loadAssessments();toast("تم حفظ التقييم الموثق");
-  }catch(err){toast(err.message||"تعذر حفظ التقييم");}
- };
-}
-async function loadAssessments(){
- const rows=await api("/api/assessments");
- const host=$("#assessmentList");
- if(!host)return;
- host.innerHTML=rows.map(x=>{
-  const expired=!!x.expired||x.status==="منتهي";
-  const urls=(x.source_urls||[]).map(url=>/^https?:\/\//i.test(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a>`:"").filter(Boolean).join(" · ");
-  return `<article class="card assessment-card">
-   <div><b>${esc(x.title)}</b><p>${esc(x.region)} · ${esc(x.level)} · الثقة: ${esc(x.confidence)}</p>
-   <p>${esc(x.evidence)}</p><small>تاريخ التقييم: ${esc(x.assessed_at||"غير متاح")} · ينتهي: ${esc(x.expires_at||"غير محدد")}</small>
-   <p>${urls}</p></div>
-   <span class="tag">${expired?"منتهي":esc(x.status)}</span>
-  </article>`;
- }).join("")||"<p>لا توجد تقييمات مسجلة بعد.</p>";
-}
-const monitorSourceForm=$("#monitorSourceForm");
-if(monitorSourceForm){monitorSourceForm.onsubmit=async e=>{e.preventDefault();try{await api("/api/admin/monitor-sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadMonitorSources();toast("تم تسجيل المصدر");}catch(err){toast(err.message)}};}
-async function loadMonitorSources(){let rows=await api("/api/admin/monitor-sources");$("#monitorSourceList").innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.kind)} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></p><small>${esc(x.description||"لا توجد ملاحظات")}</small></div><span class="tag">${x.active?"نشط":"متوقف"}</span><button onclick="toggleMonitorSource(${x.id},${!x.active})">${x.active?"إيقاف النشر":"تفعيل النشر"}</button><button class="muted" onclick="deleteMonitorSource(${x.id})">حذف</button></article>`).join("")||"<p>لا توجد مصادر مسجلة بعد.</p>"}
-window.toggleMonitorSource=async(id,active)=>{await api("/api/admin/monitor-sources/"+id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({active})});loadMonitorSources()};
-window.deleteMonitorSource=async id=>{if(confirm("حذف هذا المصدر نهائياً؟")){await api("/api/admin/monitor-sources/"+id,{method:"DELETE"});loadMonitorSources()}};
-$("#sourceForm").onsubmit=async e=>{e.preventDefault();await api("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadSources();dashboard();toast("أُضيف المصدر")};
-async function loadSources(){let a=await api("/api/sources");$("#sourceList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.name)}</b><p>${esc(x.url)} · ${esc(x.source_type)}</p></div><span class="tag">${esc(x.reliability)}</span><button class="muted" onclick="removeSource(${x.id})">حذف</button></article>`).join("");await loadSourceBlocks()}
-async function loadSourceBlocks(){
- const host=$("#sourceBlockList");if(!host)return;
- const rows=await api("/api/admin/source-blocks");
- host.innerHTML=rows.map(x=>`<article class="card"><div><b>${esc(x.source_name||x.domain||"مصدر غير مسمى")}</b><p>${esc(x.domain||"لا يوجد نطاق محدد")} · ${esc(x.reason||"بلا سبب مسجل")}</p><small>حظر بواسطة: ${esc(x.created_by||"الأدمن")} · ${esc(x.created_at||"")}</small></div><button class="muted" onclick="unblockNewsSource(${x.id})">رفع الحظر</button></article>`).join("")||"<p>لا توجد مصادر محظورة.</p>";
-}
-window.unblockNewsSource=async id=>{
- if(!confirm("رفع الحظر عن هذا المصدر؟ قد تعود أخباره للظهور عند الاستيراد التالي."))return;
- try{await api("/api/admin/source-blocks/"+id,{method:"DELETE"});toast("تم رفع الحظر");await loadSourceBlocks();}catch(e){toast(e.message||"تعذر رفع الحظر");}
-};
-window.removeSource=async id=>{if(confirm("حذف المصدر؟")){await api("/api/sources/"+id,{method:"DELETE"});loadSources();dashboard()}};
-$("#alertForm").onsubmit=async e=>{e.preventDefault();await api("/api/alerts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();loadAlerts();dashboard();toast("تم إنشاء التنبيه")};
-async function loadAlerts(){let a=await api("/api/alerts");$("#alertList").innerHTML=a.map(x=>`<article class="card"><div><b>${esc(x.title)}</b><p>${esc(x.details)}</p><span class="tag">${esc(x.severity)} · ${x.acknowledged?"مغلق":"مفتوح"}</span></div>${x.acknowledged?"":`<button onclick="ackAlert(${x.id})">تأكيد الاطلاع</button>`}</article>`).join("")}
-window.ackAlert=async id=>{await api(`/api/alerts/${id}/ack`,{method:"POST"});loadAlerts();dashboard()};
-const dryRunButton=$("#runRssDryRun");
-if(dryRunButton){
- dryRunButton.onclick=async()=>{
-  const feed=$("#rssDryRunFeed").value, host=$("#rssDryRunResult");
-  dryRunButton.disabled=true; host.textContent="جارٍ جلب الخلاصة وفحصها في وضع القراءة فقط…";
-  try{
-   const result=await api("/api/qa/rss?feed_url="+encodeURIComponent(feed),{method:"POST"});
-   const counts=result.counts||{};
-   const metric=(label,value)=>'<div><small>'+label+'</small><b>'+Number(value||0).toLocaleString("ar")+'</b></div>';
-   const cards=(result.items||[]).map(item=>{
-    const issues=(item.quality_issues||[]).map(x=>'<li>'+esc(x)+'</li>').join("");
-    const matched=item.matched_event_title?'<p>الحدث المطابق: '+esc(item.matched_event_title)+' · #'+esc(item.matched_event_id)+'</p>':"";
-    const url=item.url&&/^https?:\/\//i.test(item.url)?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">فتح المادة ↗</a>':"";
-    return '<article class="dry-run-item"><b>'+esc(item.title)+'</b><span class="tag">'+esc(item.decision)+'</span>'+
-     '<small>نتيجة منع التكرار: '+esc(item.dedup_status)+'</small>'+matched+
-     (issues?'<ul>'+issues+'</ul>':"")+'<div>'+url+'</div></article>';
-   }).join("");
-   host.innerHTML='<p><b>محاكاة قراءة فقط</b> · '+esc(result.source)+' · '+esc(result.elapsed_seconds)+' ثانية</p>'+
-    '<div class="dry-run-metrics">'+metric("مواد محللة",counts.parsed)+metric("مؤهلة للحفظ",counts.would_be_saved)+metric("مكررة",counts.duplicates)+metric("مرفوضة للجودة",counts.quality_rejected)+metric("خارج النافذة",counts.outside_time_window)+metric("خارج النطاق",counts.region_filtered)+metric("مصادر محظورة",counts.blocked)+'</div>'+
-    (result.feed_parse_warning?'<p>تحذير تحليل الخلاصة: '+esc(result.feed_parse_warning)+'</p>':"")+
-    '<div class="dry-run-list">'+cards+'</div><p class="dry-run-notice">'+esc(result.notice)+'</p>';
-  }catch(err){host.textContent="تعذر تنفيذ المحاكاة: "+(err.message||"خطأ غير معروف");}
-  finally{dryRunButton.disabled=false;}
- };
-}
-$("#ingest").onclick=async()=>{try{let d=await api("/api/ingest/gdelt",{method:"POST"});toast("تم استيراد "+d.added+" مادة");dashboard()}catch(e){toast(e.message)}};
-$("#ingestRss").onclick=async()=>{
- try{
-  let d=await api("/api/ingest/rss",{method:"POST"});
-  const failed=Array.isArray(d.failed_sources)?d.failed_sources:[];
-  toast("RSS: أضيف "+(d.added||0)+" · مكرر "+(d.duplicates_skipped||0)+" · فشل مصادر "+failed.length);
-  const details=[
-   "نتيجة فحص RSS",
-   "المواد المفحوصة: "+(d.scanned||0),
-   "المواد المضافة: "+(d.added||0),
-   "المكررات: "+(d.duplicates_skipped||0),
-   "أضيفت كمتابعة حديثة (من ساعة إلى 6 ساعات): "+(d.followup_added||0),
-   "أقدم من 6 ساعات: "+(d.outside_time_window||0),
-   "بلا تاريخ صالح: "+(d.missing_date||0),
-   "بلا رابط أو عنوان: "+(d.missing_date_or_link||0),
-   "خارج النطاق الجغرافي: "+(d.region_filtered||0),
-   "مصادر محظورة: "+(d.blocked||0),
-   "مصادر فشل اتصالها: "+failed.length,
-   ...failed.map(x=>"• "+x.source+": "+x.error+(x.status_code?" (HTTP "+x.status_code+")":""))
-  ];
-  alert(details.join("\n"));
-  dashboard();
- }catch(e){
-  toast(e.message);
- }
-};
-$("#ingestUSGS").onclick=async()=>{
- try{
-  let d=await api("/api/ingest/usgs",{method:"POST"});
-  toast("تم استيراد "+d.added+" حدث زلزالي من USGS");
-  dashboard();
- }catch(e){
-  toast(e.message);
- }
-};
+  LIVE.eonet = function () {
+    return fetchJSON(S.eonet.url).then(function (j) {
+      state.live.eonet = (j.events || []).slice(0, 30);
+      return state.live.eonet.map(function (e) {
+        var g = e.geometry && e.geometry[e.geometry.length - 1];
+        if (!g || !g.coordinates) return null;
+        var coords = g.coordinates;
+        var lat = Array.isArray(coords[0]) ? coords[0][1] : coords[1];
+        var lon = Array.isArray(coords[0]) ? coords[0][0] : coords[0];
+        var cat = (e.categories && e.categories[0] && e.categories[0].title) || "Natural event";
+        return {
+          id: e.id, lat: lat, lon: lon, name: cat + " — " + e.title, nameEn: cat + " — " + e.title,
+          detail: "حدث طبيعي مرصود عبر NASA EONET. النوع: " + cat + ". التاريخ: " + (g.date || ""),
+          detailEn: "Natural event tracked via NASA EONET. Type: " + cat + ". Date: " + (g.date || ""),
+          sev: /fire|volcano|severe/i.test(cat) ? "high" : "medium",
+          time: g.date || new Date().toISOString(), source: "NASA EONET", url: e.link || "https://eonet.gsfc.nasa.gov"
+        };
+      }).filter(Boolean);
+    });
+  };
 
-async function loadWorkflow(){
- const [rows,metrics]=await Promise.all([api("/api/admin/workflow"),api("/api/admin/operations")]);
- $("#wfPending").textContent=metrics.queue_pending;
- $("#wfPreliminary").textContent=metrics.ticker_preliminary;
- $("#wfPublished").textContent=metrics.ticker_published;
- $("#wfRejected").textContent=metrics.rejected;
- $("#workflowList").innerHTML=rows.map(x=>{
-  const state={review:"بانتظار المراجعة",approved:"مقبول تحريرياً",rejected:"مستبعد",hold:"موقوف"}[x.workflow_status]||"غير محدد";
-  const ticker=x.ticker_status==="preliminary"?"رصد أولي":x.ticker_status==="published"?"منشور":"غير منشور";
-  const selected=Array.isArray(x.ticker_channels)?x.ticker_channels:["breaking"];
-  const channelChecks=[["breaking","عاجل · تطورات فورية"],["field","رصد ميداني · الخريطة"],["political_economic","متابعة سياسية واقتصادية"]].map(([key,label])=>'<label style="display:inline-flex;gap:6px;margin:5px 10px 5px 0"><input type="checkbox" id="wf-channel-'+x.id+'-'+key+'" '+(selected.includes(key)?"checked":"")+' '+(key==="field"&&!(Number(x.latitude)>=-90&&Number(x.latitude)<=90&&Number(x.longitude)>=-180&&Number(x.longitude)<=180)?"title=\"يتطلب إحداثيات صحيحة\"":"")+'>'+label+'</label>').join("");
-  const source=x.source_url&&/^https?:\/\//i.test(x.source_url)?'<a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">فتح رابط الوصول ↗</a>':"لا يوجد رابط وصول";
-  const publisher=x.publisher_url&&/^https?:\/\//i.test(x.publisher_url)?'<a href="'+esc(x.publisher_url)+'" target="_blank" rel="noopener noreferrer">موقع الناشر ↗</a>':"رابط الناشر الأصلي غير متاح";
-  const dateBasis=x.published_date_basis==="updated_fallback"?"وقت التحديث (بديل لغياب تاريخ النشر)":x.published_date_basis==="unknown"?"تاريخ غير محدد":"وقت النشر الأصلي حسب RSS";
-   return '<article class="card"><div><b>'+esc(x.title)+'</b><p>'+esc(x.summary||"لا يوجد ملخص")+'</p><small>الناشر الأصلي: '+esc(x.source_name||"غير محدد")+'</small><p>'+publisher+'</p><small>بوابة وصول الخبر: '+esc(x.ingestion_source||"غير محددة")+'</small><p>'+source+'</p><small>وقت النشر: '+esc(x.published_at||"غير متاح")+' · '+esc(dateBasis)+'</small><small>آخر تحديث لدى الناشر: '+esc(x.source_updated_at||"غير متوفر")+'</small><small>وقت وصول المادة إلى المرصد: '+esc(x.ingested_at||"غير متوفر")+'</small><small>تاريخ صفحة الناشر: '+esc(x.publisher_verified_published_at||"لم يُفحص / غير متاح")+'</small><small>تحديث صفحة الناشر: '+esc(x.publisher_verified_updated_at||"غير متاح")+'</small><small>حالة فحص صفحة الناشر: '+esc(({found:"عُثر على تاريخ",not_found:"لم يُعثر على تاريخ",error:"تعذر الفحص",not_checked:"لم يُفحص"})[x.publisher_date_status||"not_checked"]||"غير محدد")+' · وقت الفحص: '+esc(x.publisher_date_checked_at||"—")+'</small><small>حالة المراجعة: '+esc(state)+' · الشريط: '+esc(ticker)+' · الثقة: '+esc(x.confidence||"غير متحقق")+'</small><label>قنوات النشر — اختر شريطاً أو أكثر</label><div>'+channelChecks+'</div><label>ملاحظات المراجع<textarea id="wf-note-'+x.id+'" rows="2">'+esc(x.review_notes||"")+'</textarea></label></div><div class="actions"><button class="muted" onclick="checkPublisherDate('+x.id+')">فحص تاريخ صفحة الناشر</button><button onclick="reviewWorkflow('+x.id+',\'preliminary\')">رصد أولي بالشريط</button><button onclick="reviewWorkflow('+x.id+',\'approve\')">اعتماد ونشر نهائي</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'hold\')">إيقاف</button><button class="muted" onclick="reviewWorkflow('+x.id+',\'reject\')">استبعاد</button><button class="muted" onclick="deleteWorkflowEvent('+x.id+')">حذف الخبر</button><button class="danger" onclick="blockWorkflowSource('+x.id+')">حظر المصدر وحذف أخباره</button></div></article>';
- }).join("")||"<p>لا توجد أحداث في قائمة المراجعة.</p>";
-}
-window.checkPublisherDate=async id=>{
- if(!confirm("سيجلب المرصد صفحة الناشر لهذا الخبر لاستخراج تاريخ النشر والتحديث المعلن فيها. لن يتغير قرار المراجعة أو حالة النشر. متابعة؟"))return;
- try{
-  const result=await api("/api/admin/events/"+id+"/check-publisher-date",{method:"POST"});
-  toast(result.message||"اكتمل فحص صفحة الناشر");
-  await loadWorkflow();
- }catch(e){toast(e.message||"تعذر فحص صفحة الناشر");}
-};
-window.reviewWorkflow=async(id,decision)=>{
- const notes=$("#wf-note-"+id)?.value||"";
- const channels=["breaking","field","political_economic"].filter(key=>$("#wf-channel-"+id+"-"+key)?.checked);
- const labels={preliminary:"رصد أولي",approve:"اعتماد ونشر نهائي",hold:"إيقاف",reject:"استبعاد"};
- if(!confirm("تأكيد قرار: "+labels[decision]+"؟"))return;
- try{await api("/api/admin/events/"+id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision,notes,channels})});toast("تم تسجيل القرار");await loadWorkflow();}
- catch(e){toast(e.message||"تعذر تنفيذ القرار");}
-};
-$("#refreshWorkflow")?.addEventListener("click",()=>loadWorkflow().catch(e=>toast(e.message)));
-window.deleteWorkflowEvent=async id=>{
- if(!confirm("تأكيد حذف هذا الخبر نهائياً من قاعدة بيانات المنصة؟"))return;
- try{await api("/api/events/"+id,{method:"DELETE"});toast("تم حذف الخبر");await loadWorkflow();await dashboard();}catch(e){toast(e.message||"تعذر حذف الخبر");}
-};
-window.blockWorkflowSource=async id=>{
- const reason=prompt("سبب حظر المصدر؟ سيتم منع جلبه مستقبلاً وحذف الأخبار الموجودة منه.");
- if(reason===null)return;
- if(!confirm("تأكيد حظر المصدر وحذف أخباره الحالية؟"))return;
- try{const result=await api("/api/admin/source-blocks/from-event/"+id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reason,remove_existing:true})});toast("تم حظر المصدر وحذف "+result.removed_events+" خبر");await loadWorkflow();await dashboard();if(typeof loadSourceBlocks==="function")await loadSourceBlocks();}catch(e){toast(e.message||"تعذر حظر المصدر");}
-};
+  LIVE.weather = function () {
+    return fetchJSON(S.weather.url).then(function (j) {
+      state.live.weather = j;
+      var c = j.current || {}, d = j.daily || {};
+      var out = [{
+        id: "weather-sanaa", lat: 15.35, lon: 44.2,
+        name: "طقس صنعاء الآن: " + (c.temperature_2m != null ? c.temperature_2m + "°C" : "—"),
+        nameEn: "Sanaa weather now: " + (c.temperature_2m != null ? c.temperature_2m + "°C" : "—"),
+        detail: "الحرارة " + c.temperature_2m + "°م، الرطوبة " + c.relative_humidity_2m + "%، الرياح " + c.wind_speed_10m + " كم/س، الهطول " + c.precipitation + " مم. المصدر: Open-Meteo.",
+        detailEn: "Temp " + c.temperature_2m + "°C, humidity " + c.relative_humidity_2m + "%, wind " + c.wind_speed_10m + " km/h, precipitation " + c.precipitation + " mm. Source: Open-Meteo.",
+        sev: (c.wind_speed_10m > 40 || c.precipitation > 5) ? "high" : "low",
+        time: new Date().toISOString(), source: "Open-Meteo", url: "https://open-meteo.com"
+      }];
+      if (d.time && d.precipitation_sum) {
+        for (var i = 0; i < Math.min(3, d.time.length); i++) {
+          out.push({
+            id: "wfc" + i, lat: 12.79, lon: 45.02,
+            name: "توقع عدن " + d.time[i] + ": " + d.temperature_2m_max[i] + "° / " + d.temperature_2m_min[i] + "°",
+            nameEn: "Aden forecast " + d.time[i] + ": " + d.temperature_2m_max[i] + "° / " + d.temperature_2m_min[i] + "°",
+            detail: "أمطار متوقعة " + d.precipitation_sum[i] + " مم، رياح قصوى " + d.wind_speed_10m_max[i] + " كم/س.",
+            detailEn: "Expected rain " + d.precipitation_sum[i] + " mm, max wind " + d.wind_speed_10m_max[i] + " km/h.",
+            sev: d.precipitation_sum[i] > 10 ? "high" : "low",
+            time: d.time[i], source: "Open-Meteo", url: "https://open-meteo.com"
+          });
+        }
+      }
+      return out;
+    });
+  };
 
+  LIVE.climate = function () {
+    var d = new Date(), end = new Date(d.getTime() - 2 * 864e5), start = new Date(d.getTime() - 32 * 864e5);
+    var u = "https://archive-api.open-meteo.com/v1/archive?latitude=15.35&longitude=44.2&start_date=" + start.toISOString().slice(0, 10) + "&end_date=" + end.toISOString().slice(0, 10) + "&daily=temperature_2m_mean&timezone=auto";
+    return fetchJSON(u).then(function (j) {
+      var arr = (j.daily && j.daily.temperature_2m_mean) || [];
+      var vals = arr.filter(function (v) { return v != null; });
+      if (!vals.length) return [];
+      var mean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+      var last = vals[vals.length - 1];
+      var anom = last - mean;
+      return [{
+        id: "climate-sanaa", lat: 15.35, lon: 44.2,
+        name: "شذوذ حراري — صنعاء: " + (anom >= 0 ? "+" : "") + anom.toFixed(1) + "°م",
+        nameEn: "Thermal anomaly — Sanaa: " + (anom >= 0 ? "+" : "") + anom.toFixed(1) + "°C",
+        detail: "آخر قراءة " + last.toFixed(1) + "°م مقابل متوسط 30 يوماً " + mean.toFixed(1) + "°م (Open-Meteo Archive).",
+        detailEn: "Latest " + last.toFixed(1) + "°C vs 30-day mean " + mean.toFixed(1) + "°C (Open-Meteo Archive).",
+        sev: Math.abs(anom) > 3 ? "high" : "medium", time: new Date().toISOString(),
+        source: "Open-Meteo Archive", url: "https://open-meteo.com"
+      }];
+    });
+  };
 
-const marketForm=$("#marketTickerForm");
-if(marketForm)marketForm.onsubmit=async e=>{
- e.preventDefault();
- const raw=Object.fromEntries(new FormData(e.target));
- raw.observed_at=raw.observed_at?new Date(raw.observed_at).toISOString():new Date().toISOString();
- try{await api("/api/admin/ticker",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(raw)});e.target.reset();toast("تم نشر تحديث السوق");loadMarketTicker();}
- catch(err){toast(err.message||"تعذر نشر التحديث");}
-};
-async function loadTickerSettings(){
- const cfg=await api("/api/admin/ticker/settings");
- for(const [key,prefix] of [["breaking","tickBreaking"],["field","tickField"],["political_economic","tickPolitical"]]){
-  const row=cfg[key]||{};
-  const enabled=$("#"+prefix+"Enabled"),speed=$("#"+prefix+"Speed");
-  if(enabled)enabled.checked=!!row.enabled;
-  if(speed)speed.value=row.speed_seconds||150;
- }
-}
-$("#saveTickerSettings")?.addEventListener("click",async()=>{
- const payload={
-  breaking:{enabled:$("#tickBreakingEnabled").checked,speed_seconds:Number($("#tickBreakingSpeed").value)},
-  field:{enabled:$("#tickFieldEnabled").checked,speed_seconds:Number($("#tickFieldSpeed").value)},
-  political_economic:{enabled:$("#tickPoliticalEnabled").checked,speed_seconds:Number($("#tickPoliticalSpeed").value)}
- };
- const status=$("#tickerSettingsStatus");if(status)status.textContent="جارٍ الحفظ…";
- try{
-  await api("/api/admin/ticker/settings",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-  if(status)status.textContent="تم حفظ الإعدادات.";
-  toast("تم حفظ إعدادات الأشرطة");
- }catch(e){if(status)status.textContent=e.message;toast(e.message||"تعذر حفظ الإعدادات");}
-});
-async function loadMarketTicker(){
- const rows=await api("/api/admin/ticker");
- const host=$("#marketTickerList");if(!host)return;
- host.innerHTML=rows.map(x=>'<article class="card"><div><b>'+esc(x.channel==="energy"?"أسواق الطاقة":"أسواق التنبؤ")+' · '+esc(x.headline)+'</b><p>'+esc(x.value||"")+' '+esc(x.change_text||"")+'</p><small>'+esc(x.source_name)+' · '+esc(x.observed_at)+'</small><p><a href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">المصدر ↗</a></p></div><button class="muted" onclick="deleteMarketTicker('+x.id+')">حذف التحديث</button></article>').join("")||"<p>لا توجد تحديثات سوقية.</p>";
-}
-window.deleteMarketTicker=async id=>{if(!confirm("حذف تحديث السوق؟"))return;try{await api("/api/admin/ticker/"+id,{method:"DELETE"});loadMarketTicker();toast("تم حذف التحديث");}catch(e){toast(e.message)}};
+  LIVE.orbital = function () {
+    return fetchJSON(S.iss.url).then(function (j) {
+      state.live.iss = j;
+      return [{
+        id: "iss", lat: j.latitude, lon: j.longitude,
+        name: "محطة الفضاء الدولية (ISS)", nameEn: "International Space Station (ISS)",
+        detail: "الارتفاع " + Math.round(j.altitude) + " كم، السرعة " + Math.round(j.velocity) + " كم/س، الرؤية: " + j.visibility + ".",
+        detailEn: "Altitude " + Math.round(j.altitude) + " km, velocity " + Math.round(j.velocity) + " km/h, visibility: " + j.visibility + ".",
+        sev: "low", time: new Date(j.timestamp * 1000).toISOString(), source: "Where the ISS at?", url: "https://wheretheiss.at"
+      }];
+    });
+  };
 
-let assistantPrepared=false;
-function initAssistant(){
- const b=$("#assistantPrepare");if(!b||assistantPrepared)return;assistantPrepared=true;
- b.onclick=async()=>{
-  const prompt=$("#assistantPrompt").value.trim();if(prompt.length<8){toast("اكتب سؤالاً أو مهمة أوضح");return;}
-  const out=$("#assistantOutput");out.textContent="يجري إعداد موجز من قاعدة المرصد…";
-  try{
-   const [events,verifications,assessments]=await Promise.all([api("/api/events"),api("/api/verifications"),api("/api/assessments")]);
-   const terms=prompt.toLowerCase().split(/\s+/).filter(x=>x.length>2);
-   const score=x=>terms.reduce((n,t)=>n+(((x.title||"")+" "+(x.summary||"")+" "+(x.claim||"")+" "+(x.evidence||"")).toLowerCase().includes(t)?1:0),0);
-   const related=events.map(x=>({kind:"حدث",row:x,score:score(x)})).concat(verifications.map(x=>({kind:"تحقق",row:x,score:score(x)}))).concat(assessments.map(x=>({kind:"تقييم",row:x,score:score(x)}))).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,12);
-   const report=["موجز مساعد YOSIN Ar","المهمة: "+prompt,"","تنبيه: موجز آلي محلي يعتمد مطابقة كلمات مع السجلات المتاحة؛ ليس نموذج ذكاء اصطناعي توليدي ولا تحققاً مستقلاً.","","السجلات ذات الصلة:"];
-   if(!related.length)report.push("لم أعثر على سجلات مطابقة مباشرة في قاعدة المرصد.");
-   related.forEach((x,i)=>report.push((i+1)+". ["+x.kind+"] "+(x.row.title||x.row.claim||"تقييم")+"\n   المصدر: "+(x.row.source_name||x.row.analyst||"غير محدد")+"\n   الحالة: "+(x.row.status||x.row.verdict||"غير محددة")+"\n   الملخص: "+(x.row.summary||x.row.evidence||"غير متوفر")+"\n   الرابط: "+(x.row.source_url||"غير متوفر")));
-   report.push("","فجوات التحقق: يلزم فتح المصادر الأصلية، ومقارنة توقيت النشر، والبحث عن مصدر مستقل ثانٍ قبل أي اعتماد تحريري.");
-   out.textContent=report.join("\n");
-  }catch(err){out.textContent="تعذر إعداد الموجز: "+err.message;}
- };
-}
+  LIVE.adsbMil = function () {
+    return adsb("https://api.adsb.lol/v2/mil", 30000).then(function (j) {
+      var ac = j.ac || [];
+      state.live.mil = ac;
+      return ac.filter(function (a) {
+        return a.lat != null && a.lon != null && a.lat > 8 && a.lat < 42 && a.lon > 20 && a.lon < 70;
+      }).slice(0, 60).map(function (a) {
+        return {
+          id: a.hex, lat: a.lat, lon: a.lon,
+          name: (a.r || a.t || a.hex) + " — " + (a.t || "military"),
+          nameEn: (a.r || a.t || a.hex) + " — " + (a.t || "military"),
+          detail: "طائرة عسكرية: " + (a.t || "—") + "، الارتفاع " + (a.alt_baro || "—") + " قدم، السرعة " + (a.gs || "—") + " عقدة، الاتجاه " + (a.track || "—") + "°.",
+          detailEn: "Military aircraft: " + (a.t || "—") + ", altitude " + (a.alt_baro || "—") + " ft, speed " + (a.gs || "—") + " kt, track " + (a.track || "—") + "°.",
+          sev: a.emergency && a.emergency !== "none" ? "critical" : "medium",
+          time: new Date().toISOString(), source: "adsb.lol (live)", url: "https://globe.adsb.lol/?icao=" + a.hex
+        };
+      });
+    });
+  };
 
-$("#copyMemo").onclick=async()=>{await navigator.clipboard.writeText($("#memo").value);toast("تم نسخ المذكرة")};
-check();
+  LIVE.adsbRegion = function () {
+    return adsb("https://api.adsb.lol/v2/lat/15/lon/45/dist/250", 30000).then(function (j) {
+      var ac = j.ac || [];
+      state.live.flights = ac;
+      return ac.filter(function (a) { return a.lat != null && a.lon != null; }).slice(0, 80).map(function (a) {
+        return {
+          id: a.hex, lat: a.lat, lon: a.lon,
+          name: (a.flight || a.r || a.hex) + " — " + (a.t || "aircraft"),
+          nameEn: (a.flight || a.r || a.hex) + " — " + (a.t || "aircraft"),
+          detail: "الارتفاع " + (a.alt_baro || "—") + " قدم، السرعة " + (a.gs || "—") + " عقدة، الاتجاه " + (a.track || "—") + "°.",
+          detailEn: "Altitude " + (a.alt_baro || "—") + " ft, speed " + (a.gs || "—") + " kt, track " + (a.track || "—") + "°.",
+          sev: a.emergency && a.emergency !== "none" ? "critical" : "low",
+          time: new Date().toISOString(), source: "adsb.lol (live)", url: "https://globe.adsb.lol/?icao=" + a.hex
+        };
+      });
+    });
+  };
+
+  LIVE.adsbEmergency = function () {
+    var urls = ["https://api.adsb.lol/v2/squawk/7700", "https://api.adsb.lol/v2/squawk/7600", "https://api.adsb.lol/v2/squawk/7500"];
+    return Promise.all(urls.map(function (u) { return adsb(u, 20000).catch(function () { return { ac: [] }; }); })).then(function (res) {
+      var out = [];
+      res.forEach(function (r) {
+        (r.ac || []).forEach(function (a) {
+          if (a.lat == null || a.lon == null) return;
+          out.push({
+            id: a.hex, lat: a.lat, lon: a.lon,
+            name: "طوارئ جوية " + (a.squawk || "") + " — " + (a.flight || a.hex),
+            nameEn: "Aviation emergency " + (a.squawk || "") + " — " + (a.flight || a.hex),
+            detail: "رمز الطوارئ " + (a.squawk || "—") + "، النوع " + (a.t || "—") + "، الارتفاع " + (a.alt_baro || "—") + " قدم.",
+            detailEn: "Squawk " + (a.squawk || "—") + ", type " + (a.t || "—") + ", altitude " + (a.alt_baro || "—") + " ft.",
+            sev: "critical", time: new Date().toISOString(), source: "adsb.lol (live)", url: "https://globe.adsb.lol/?icao=" + a.hex
+          });
+        });
+      });
+      return out;
+    });
+  };
+
+  LIVE.metar = function () {
+    return fetchJSON("https://aviationweather.gov/api/data/metar?ids=OYSN,OYAA,OYRN,OYHD&format=json", 25000).catch(function () { return jinaJSON("https://aviationweather.gov/api/data/metar?ids=OYSN,OYAA,OYRN,OYHD&format=json", 50000); }).then(function (j) {
+      var coords = { OYSN: [15.35, 44.2], OYAA: [12.83, 45.03], OYRN: [14.66, 49.35], OYHD: [14.75, 42.95] };
+      return (j || []).map(function (m) {
+        var c = coords[m.icaoId] || [15, 45];
+        var bad = (m.visib != null && m.visib < 5) || (m.wspd != null && m.wspd > 25);
+        return {
+          id: m.icaoId, lat: c[0], lon: c[1],
+          name: "METAR " + m.icaoId + " — " + (m.temp != null ? m.temp + "°C" : "—"),
+          nameEn: "METAR " + m.icaoId + " — " + (m.temp != null ? m.temp + "°C" : "—"),
+          detail: "الرؤية " + (m.visib != null ? m.visib + " كم" : "—") + "، الرياح " + (m.wspd || 0) + " عقدة، الضغط " + (m.altim || "—") + " hPa. " + (m.rawOb || ""),
+          detailEn: "Visibility " + (m.visib != null ? m.visib + " km" : "—") + ", wind " + (m.wspd || 0) + " kt, altimeter " + (m.altim || "—") + " hPa. " + (m.rawOb || ""),
+          sev: bad ? "high" : "low", time: m.reportTime || new Date().toISOString(),
+          source: "NOAA Aviation Weather (live)", url: "https://aviationweather.gov/data/obs/"
+        };
+      });
+    });
+  };
+
+  LIVE.cables = function () {
+    return jinaJSON("https://www.submarinecablemap.com/api/v3/cable/cable-geo.json", 60000).then(function (j) {
+      var out = [];
+      (j.features || []).forEach(function (f) {
+        var geom = f.geometry || {}, coords = geom.coordinates || [];
+        var pts = [];
+        if (geom.type === "LineString") pts = coords;
+        else if (geom.type === "MultiLineString") coords.forEach(function (l) { pts = pts.concat(l); });
+        var hit = pts.filter(function (p) { return p[0] > 30 && p[0] < 60 && p[1] > 8 && p[1] < 32; });
+        if (!hit.length) return;
+        var mid = hit[Math.floor(hit.length / 2)];
+        out.push({
+          id: f.properties.id, lat: mid[1], lon: mid[0],
+          name: "كابل " + f.properties.name, nameEn: "Cable " + f.properties.name,
+          detail: "كابل بحري (TeleGeography). عدد النقاط في نطاق اليمن/البحر الأحمر: " + hit.length + ".",
+          detailEn: "Submarine cable (TeleGeography). Points in Yemen/Red Sea bbox: " + hit.length + ".",
+          sev: "high", time: new Date().toISOString(), source: "TeleGeography (live)",
+          url: "https://www.submarinecablemap.com/submarine-cable/" + f.properties.id
+        });
+      });
+      return out.slice(0, 40);
+    });
+  };
+
+  LIVE.osmMilitary = function () {
+    return overpass('[out:json][timeout:25];nwr["military"](12,42,19,54);out center 40;').then(function (r) { return osmItems(r, "bases", "high", "Military site"); });
+  };
+  LIVE.osmNuclear = function () {
+    return overpass('[out:json][timeout:25];nwr["plant:source"="nuclear"](10,30,35,60);out center 20;').then(function (r) { return osmItems(r, "nuclear", "medium", "Nuclear site"); });
+  };
+  LIVE.osmPipelines = function () {
+    return overpass('[out:json][timeout:25];way["man_made"="pipeline"](12,42,19,54);out center 30;').then(function (r) { return osmItems(r, "pipelines", "high", "Pipeline"); });
+  };
+  LIVE.osmStorage = function () {
+    return overpass('[out:json][timeout:25];nwr["man_made"="storage_tank"](12,42,19,54);out center 30;').then(function (r) { return osmItems(r, "storage", "medium", "Storage tank"); });
+  };
+  LIVE.osmDatacenters = function () {
+    return overpass('[out:json][timeout:25];nwr["building"="data_center"](12,42,19,54);out center 20;').then(function (r) { return osmItems(r, "datacenters", "medium", "Data center"); });
+  };
+  LIVE.osmRoads = function () {
+    return overpass('[out:json][timeout:25];way["highway"="trunk"](12,42,19,54);out center 30;').then(function (r) { return osmItems(r, "roads", "medium", "Trunk road"); });
+  };
+  LIVE.osmIndustry = function () {
+    return overpass('[out:json][timeout:25];nwr["landuse"="industrial"](12,42,19,54);out center 30;').then(function (r) { return osmItems(r, "industry", "medium", "Industrial area"); });
+  };
+  LIVE.osmMinerals = function () {
+    return overpass('[out:json][timeout:25];nwr["landuse"="quarry"](12,42,19,54);out center 30;').then(function (r) { return osmItems(r, "minerals", "medium", "Quarry"); });
+  };
+
+  LIVE.safecast = function () {
+    return jinaJSON("https://api.safecast.org/measurements.json?limit=100", 45000).then(function (arr) {
+      return (arr || []).filter(function (m) {
+        return m.latitude != null && m.longitude != null && m.latitude > 5 && m.latitude < 45 && m.longitude > 20 && m.longitude < 75;
+      }).slice(0, 40).map(function (m) {
+        return {
+          id: "sc" + m.id, lat: m.latitude, lon: m.longitude,
+          name: "قراءة إشعاع " + m.value + " " + (m.unit || "cpm"),
+          nameEn: "Radiation reading " + m.value + " " + (m.unit || "cpm"),
+          detail: "قياس من شبكة Safecast، الجهاز " + (m.device_id || "—") + "، التاريخ " + (m.captured_at || "").slice(0, 10) + ".",
+          detailEn: "Safecast network measurement, device " + (m.device_id || "—") + ", date " + (m.captured_at || "").slice(0, 10) + ".",
+          sev: m.value > 100 ? "high" : "low", time: m.captured_at || new Date().toISOString(),
+          source: "Safecast (live)", url: "https://safecast.org"
+        };
+      });
+    });
+  };
+
+  LIVE.spaceflight = function () {
+    return fetchJSON(S.spaceflight.url).then(function (j) {
+      state.live.spaceflight = (j.results || []).slice(0, 8);
+      return [];
+    }).catch(function () { return []; });
+  };
+
+  LIVE.wbFuel = function () {
+    return wb("EG.ELC.ACCS.ZS").then(function (j) {
+      var v = j[1] && j[1][0];
+      if (!v || v.value == null) {
+        return [{
+          id: "fuel-ref", lat: 15.37, lon: 44.19,
+          name: "نقص الوقود — صنعاء (مؤشر مرجعي)", nameEn: "Fuel shortage — Sanaa (reference indicator)",
+          detail: "لا تتوفر قراءة حديثة لمؤشر الكهرباء في البنك الدولي؛ يُعرض الموقع المرجعي فقط.",
+          detailEn: "No recent World Bank electricity reading available; reference location shown only.",
+          sev: "high", time: new Date().toISOString(), source: "World Bank (no recent value)", url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YE"
+        }];
+      }
+      return [{
+        id: "wb-elec", lat: 15.37, lon: 44.19,
+        name: "الوصول للكهرباء في اليمن: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
+        nameEn: "Yemen electricity access: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
+        detail: "مؤشر البنك الدولي EG.ELC.ACCS.ZS لسنة " + v.date + " — مؤشر على ضعف إمداد الطاقة.",
+        detailEn: "World Bank indicator EG.ELC.ACCS.ZS for " + v.date + " — proxy for energy supply stress.",
+        sev: v.value != null && v.value < 70 ? "high" : "medium", time: new Date().toISOString(),
+        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YE"
+      }];
+    });
+  };
+
+  LIVE.wbEconomy = function () {
+    return wb("NY.GDP.MKTP.CD").then(function (j) {
+      state.live.worldbank = j;
+      var v = j[1] && j[1][0];
+      if (!v) return [];
+      return [{
+        id: "wb-gdp", lat: 15.37, lon: 44.19,
+        name: "الناتج المحلي لليمن: " + (v.value ? (v.value / 1e9).toFixed(1) + " مليار دولار" : "—"),
+        nameEn: "Yemen GDP: " + (v.value ? (v.value / 1e9).toFixed(1) + " billion USD" : "—"),
+        detail: "البنك الدولي NY.GDP.MKTP.CD لسنة " + v.date + ".",
+        detailEn: "World Bank NY.GDP.MKTP.CD for " + v.date + ".",
+        sev: "medium", time: new Date().toISOString(), source: "World Bank (live)", url: "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=YE"
+      }];
+    });
+  };
+
+  LIVE.wbFragility = function () {
+    return wb("SP.DYN.LE00.IN").then(function (j) {
+      var v = j[1] && j[1][0];
+      if (!v) return [];
+      return [{
+        id: "wb-life", lat: 15.37, lon: 44.19,
+        name: "متوسط العمر المتوقع: " + (v.value != null ? v.value.toFixed(1) + " سنة" : "—"),
+        nameEn: "Life expectancy: " + (v.value != null ? v.value.toFixed(1) + " yrs" : "—"),
+        detail: "مؤشر البنك الدولي SP.DYN.LE00.IN لسنة " + v.date + " — مؤشر هشاشة بشرية.",
+        detailEn: "World Bank SP.DYN.LE00.IN for " + v.date + " — human fragility proxy.",
+        sev: v.value != null && v.value < 68 ? "high" : "medium", time: new Date().toISOString(),
+        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=YE"
+      }];
+    });
+  };
+
+  LIVE.wbResilience = function () {
+    return wb("IT.NET.USER.ZS").then(function (j) {
+      var v = j[1] && j[1][0];
+      if (!v) return [];
+      return [{
+        id: "wb-net", lat: 15.37, lon: 44.19,
+        name: "مستخدمو الإنترنت: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
+        nameEn: "Internet users: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
+        detail: "مؤشر البنك الدولي IT.NET.USER.ZS لسنة " + v.date + " — مؤشر مرونة رقمية.",
+        detailEn: "World Bank IT.NET.USER.ZS for " + v.date + " — digital resilience proxy.",
+        sev: v.value != null && v.value < 40 ? "high" : "medium", time: new Date().toISOString(),
+        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/IT.NET.USER.ZS?locations=YE"
+      }];
+    });
+  };
+
+  LIVE.water = function () {
+    return Promise.all([
+      fetchJSON("https://marine-api.open-meteo.com/v1/marine?latitude=13&longitude=45&current=wave_height").catch(function () { return null; }),
+      wb("ER.H2O.FWTL.ZS").catch(function () { return null; })
+    ]).then(function (res) {
+      var out = [];
+      if (res[0] && res[0].current) {
+        out.push({
+          id: "wave", lat: 13, lon: 45,
+          name: "ارتفاع الموج — خليج عدن: " + res[0].current.wave_height + " م",
+          nameEn: "Wave height — Gulf of Aden: " + res[0].current.wave_height + " m",
+          detail: "قياس حي من Open-Meteo Marine API.",
+          detailEn: "Live reading from Open-Meteo Marine API.",
+          sev: res[0].current.wave_height > 2.5 ? "high" : "low", time: new Date().toISOString(),
+          source: "Open-Meteo Marine (live)", url: "https://open-meteo.com"
+        });
+      }
+      if (res[1] && res[1][1] && res[1][1][0]) {
+        var v = res[1][1][0];
+        out.push({
+          id: "wb-water", lat: 15.37, lon: 44.19,
+          name: "سحب المياه العذبة: " + (v.value != null ? v.value.toFixed(1) + "% من الموارد" : "—"),
+          nameEn: "Freshwater withdrawal: " + (v.value != null ? v.value.toFixed(1) + "% of resources" : "—"),
+          detail: "البنك الدولي ER.H2O.FWTL.ZS لسنة " + v.date + ".",
+          detailEn: "World Bank ER.H2O.FWTL.ZS for " + v.date + ".",
+          sev: v.value != null && v.value > 100 ? "high" : "medium", time: new Date().toISOString(),
+          source: "World Bank (live)", url: "https://data.worldbank.org/indicator/ER.H2O.FWTL.ZS?locations=YE"
+        });
+      }
+      return out;
+    });
+  };
+
+  LIVE.ioda = function () {
+    var now = Math.floor(Date.now() / 1000), from = now - 7 * 86400;
+    return fetchJSON("https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?from=" + from + "&until=" + now + "&limit=20").then(function (j) {
+      var data = j.data || [];
+      state.live.ioda = data;
+      return data.map(function (e) {
+        var loc = e.location || "";
+        var isCountry = loc.indexOf("country/") === 0;
+        var cc = isCountry ? loc.split("/")[1] : "";
+        var coords = { YE: [15.5, 47.5], SA: [24, 45], AE: [24, 54], EG: [26, 30], DJ: [11.5, 43], ER: [15, 39], SO: [5, 46], OM: [21, 57] }[cc];
+        if (!coords) return null;
+        return {
+          id: "ioda" + e.start + loc, lat: coords[0], lon: coords[1],
+          name: "انقطاع إنترنت — " + (e.location_name || loc),
+          nameEn: "Internet outage — " + (e.location_name || loc),
+          detail: "المدة " + Math.round((e.duration || 0) / 60) + " دقيقة، المصدر " + (e.datasource || "—") + "، الحالة " + (e.status || "—") + ".",
+          detailEn: "Duration " + Math.round((e.duration || 0) / 60) + " min, source " + (e.datasource || "—") + ", status " + (e.status || "—") + ".",
+          sev: (e.duration || 0) > 3600 ? "high" : "medium",
+          time: new Date((e.start || now) * 1000).toISOString(), source: "IODA (live)", url: "https://ioda.inetintel.cc.gatech.edu"
+        };
+      }).filter(Boolean);
+    });
+  };
+
+  LIVE.cisaKev = function () {
+    return jinaJSON("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", 60000).catch(function () {
+      return fetchJSON("https://api.first.org/data/v1/epss?cve=CVE-2024-3400", 20000).then(function () { return { vulnerabilities: [] }; });
+    }).then(function (j) {
+      var v = (j.vulnerabilities || []).slice(-15).reverse();
+      state.live.kev = v;
+      return v.map(function (x) {
+        return {
+          id: x.cveID, lat: 15.37, lon: 44.19,
+          name: "CVE مستغل فعلياً: " + x.cveID + " — " + (x.vendorProject || ""),
+          nameEn: "Actively exploited CVE: " + x.cveID + " — " + (x.vendorProject || ""),
+          detail: (x.vulnerabilityName || "") + " | " + (x.product || "") + " | أُضيف " + (x.dateAdded || "") + " | مهلة " + (x.dueDate || "") + ".",
+          detailEn: (x.vulnerabilityName || "") + " | " + (x.product || "") + " | added " + (x.dateAdded || "") + " | due " + (x.dueDate || "") + ".",
+          sev: "high", time: x.dateAdded || new Date().toISOString(),
+          source: "CISA KEV (live)", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+        };
+      });
+    });
+  };
+
+  LIVE.nvd = function () {
+    return fetchJSON("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=10&pubStartDate=" + new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 19) + ".000&pubEndDate=" + new Date().toISOString().slice(0, 19) + ".000", 30000).then(function (j) {
+      var v = j.vulnerabilities || [];
+      state.live.nvd = v;
+      return v.map(function (x) {
+        var c = x.cve || {};
+        var desc = (c.descriptions || []).filter(function (d) { return d.lang === "en"; })[0];
+        return {
+          id: c.id, lat: 15.37, lon: 44.19,
+          name: "ثغرة جديدة: " + c.id, nameEn: "New CVE: " + c.id,
+          detail: (desc && desc.value || "").slice(0, 240),
+          detailEn: (desc && desc.value || "").slice(0, 240),
+          sev: "medium", time: c.published || new Date().toISOString(),
+          source: "NIST NVD (live)", url: "https://nvd.nist.gov/vuln/detail/" + c.id
+        };
+      });
+    });
+  };
+
+  LIVE.sanctions = function () {
+    return jina("https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.CSV", 60000).then(function (csv) {
+      var lines = csv.split("\n").filter(function (l) { return /yemen/i.test(l); }).slice(0, 25);
+      state.live.sanctions = lines;
+      return lines.map(function (l, i) {
+        var parts = l.split(",");
+        var nm = (parts[1] || parts[0] || "").replace(/"/g, "").trim();
+        return {
+          id: "ofac" + i, lat: 15.37, lon: 44.19,
+          name: "عقوبات OFAC — " + nm, nameEn: "OFAC sanctions — " + nm,
+          detail: "قائمة OFAC (CONS_PRIM) — سطر يحتوي اليمن: " + l.slice(0, 180),
+          detailEn: "OFAC list (CONS_PRIM) — Yemen-related entry: " + l.slice(0, 180),
+          sev: "high", time: new Date().toISOString(), source: "OFAC (live)",
+          url: "https://sanctionssearch.ofac.treas.gov"
+        };
+      });
+    });
+  };
+
+  LIVE.disease = function () {
+    return Promise.all([
+      fetchJSON("https://disease.sh/v3/covid-19/countries/YEM").catch(function () { return null; }),
+      fetchJSON("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://www.who.int/rss-feeds/news-english.xml"), 30000).catch(function () { return null; })
+    ]).then(function (res) {
+      var out = [];
+      if (res[0]) {
+        var d = res[0];
+        out.push({
+          id: "covid-ye", lat: 15.37, lon: 44.19,
+          name: "كوفيد-19 في اليمن: " + d.cases + " حالة",
+          nameEn: "COVID-19 in Yemen: " + d.cases + " cases",
+          detail: "الوفيات " + d.deaths + "، المتعافون " + d.recovered + "، آخر تحديث " + new Date(d.updated).toISOString().slice(0, 10) + ".",
+          detailEn: "Deaths " + d.deaths + ", recovered " + d.recovered + ", updated " + new Date(d.updated).toISOString().slice(0, 10) + ".",
+          sev: "medium", time: new Date(d.updated).toISOString(), source: "disease.sh (live)", url: "https://disease.sh"
+        });
+      }
+      if (res[1] && res[1].items) {
+        res[1].items.slice(0, 5).forEach(function (it, i) {
+          out.push({
+            id: "who" + i, lat: 15.37, lon: 44.19,
+            name: "WHO: " + it.title, nameEn: "WHO: " + it.title,
+            detail: "نشرة منظمة الصحة العالمية — " + (it.pubDate || ""),
+            detailEn: "WHO news release — " + (it.pubDate || ""),
+            sev: "medium", time: it.pubDate || new Date().toISOString(),
+            source: "WHO RSS (live)", url: it.link
+          });
+        });
+      }
+      return out;
+    });
+  };
+
+  LIVE.unhcr = function () {
+    return fetchJSON("https://api.unhcr.org/population/v1/population/?limit=2&year=2024&coo=YEM").then(function (j) {
+      var it = (j.items || [])[0];
+      if (!it) return [];
+      return [{
+        id: "unhcr-ye", lat: 15.37, lon: 44.19,
+        name: "نازحون داخلياً في اليمن: " + (it.idps || 0).toLocaleString(),
+        nameEn: "IDPs in Yemen: " + (it.idps || 0).toLocaleString(),
+        detail: "لاجئون " + (it.refugees || 0).toLocaleString() + "، طالبو لجوء " + (it.asylum_seekers || 0).toLocaleString() + "، سنة " + it.year + " (UNHCR).",
+        detailEn: "Refugees " + (it.refugees || 0).toLocaleString() + ", asylum seekers " + (it.asylum_seekers || 0).toLocaleString() + ", year " + it.year + " (UNHCR).",
+        sev: "high", time: new Date().toISOString(), source: "UNHCR (live)", url: "https://www.unhcr.org/countries/yemen"
+      }];
+    });
+  };
+
+  /* GDELT headline feeds — no coordinates, shown in layer section */
+  var gdeltQueue = Promise.resolve();
+  function gdelt(query) {
+    var u = "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(query) + "&mode=artlist&maxrecords=8&format=json&timespan=7d";
+    var run = function () {
+      return fetchJSON(u, 25000).catch(function () { return jinaJSON(u, 50000); }).then(function (j) {
+        return (j.articles || []).map(function (a, i) {
+        return {
+          id: "gdelt" + i, name: a.title, nameEn: a.title,
+          detail: "GDELT — " + (a.domain || "") + " — " + (a.seendate || ""),
+          detailEn: "GDELT — " + (a.domain || "") + " — " + (a.seendate || ""),
+          time: a.seendate || new Date().toISOString(), source: "GDELT (live)", url: a.url
+        };
+      });
+      }).catch(function () { return []; });
+    };
+    var p = gdeltQueue.then(function () { return new Promise(function (res) { setTimeout(res, 5200); }); }).then(run);
+    gdeltQueue = p.catch(function () {});
+    return p;
+  }
+  LIVE.gdeltHotspots = function () { return gdelt("Yemen (Houthi OR Sanaa OR Aden)"); };
+  LIVE.gdeltConflict = function () { return gdelt("Yemen (clashes OR fighting OR front)"); };
+  LIVE.gdeltMissiles = function () { return gdelt("Yemen (missile OR ballistic)"); };
+  LIVE.gdeltDrones = function () { return gdelt("Yemen (drone OR UAV)"); };
+  LIVE.gdeltProtests = function () { return gdelt("Yemen (protest OR demonstration)"); };
+  LIVE.gdeltYemen = function () { return gdelt("Yemen (alert OR warning OR security)"); };
+  LIVE.gdeltJamming = function () { return gdelt("Yemen (GPS jamming OR interference)"); };
+
+  /* ================= LIVE LOADER ================= */
+  function loadLayerLive(layer) {
+    if (!layer.live || !LIVE[layer.live]) return Promise.resolve();
+    state.status[layer.id] = { state: "loading", count: 0, at: new Date().toISOString() };
+    renderLayerList();
+    return LIVE[layer.live]().then(function (items) {
+      items = items || [];
+      var geo = items.filter(function (it) { return it.lat != null && it.lon != null; });
+      var feed = items.filter(function (it) { return it.lat == null || it.lon == null; });
+      geo.forEach(function (it) { addEvent(layer, it, { live: true }); });
+      state.feeds[layer.id] = feed;
+      state.status[layer.id] = { state: "live", count: geo.length + feed.length, at: new Date().toISOString() };
+      updateCounts();
+      renderLayerList();
+      renderLayerSections();
+      renderIntel();
+      return items;
+    }).catch(function (e) {
+      state.status[layer.id] = { state: "error", count: 0, at: new Date().toISOString(), note: String(e && e.message || e) };
+      renderLayerList();
+      renderLayerSections();
+      return [];
+    });
+  }
+
+  /* ================= NEWS ================= */
+  function rss2json(feedUrl, sourceName) {
+    var u = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(feedUrl);
+    return fetchJSON(u, 25000).then(function (j) {
+      if (!j || j.status !== "ok" || !j.items) return [];
+      return j.items.map(function (it) { return { title: it.title, url: it.link, date: it.pubDate, source: sourceName }; });
+    }).catch(function () { return []; });
+  }
+  function loadNews() {
+    var jobs = [
+      rss2json("https://feeds.bbci.co.uk/news/world/rss.xml", "BBC World"),
+      rss2json("https://www.aljazeera.com/xml/rss/all.xml", "Al Jazeera"),
+      rss2json("https://www.iaea.org/feeds/news", "IAEA"),
+      rss2json("https://www.who.int/rss-feeds/news-english.xml", "WHO")
+    ];
+    return Promise.all(jobs).then(function (res) {
+      var all = [].concat.apply([], res);
+      var seen = {}, uniq = [];
+      all.forEach(function (n) { if (n.title && !seen[n.title]) { seen[n.title] = 1; uniq.push(n); } });
+      if (uniq.length) state.news = uniq.slice(0, 30);
+      renderNews(); renderTickers();
+      return state.news;
+    });
+  }
+  function renderNews() {
+    var host = document.getElementById("newsList");
+    if (!state.news.length) { host.innerHTML = '<div class="news-empty">' + t("noData") + "</div>"; return; }
+    host.innerHTML = state.news.map(function (n) {
+      return '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+        '<div class="t">' + esc(n.title) + "</div>" +
+        '<div class="m"><span class="src">' + esc(n.source || "") + "</span><span>" + esc(n.date ? fmtDate(n.date) + " " + fmtTime(n.date) : "") + "</span></div></a>";
+    }).join("");
+    document.getElementById("newsCount").textContent = state.news.length;
+    document.getElementById("newsMeta").textContent = t("updated") + ": " + fmtTime(new Date());
+  }
+  function renderFeeds() {
+    var host = document.getElementById("feedList");
+    var items = [];
+    (state.live.usgs || []).slice(0, 6).forEach(function (f) {
+      items.push({ title: "M" + (f.properties.mag || 0).toFixed(1) + " — " + (f.properties.place || ""), url: f.properties.url, source: "USGS", date: new Date(f.properties.time).toISOString() });
+    });
+    (state.live.eonet || []).slice(0, 6).forEach(function (e) {
+      items.push({ title: e.title, url: e.link || "https://eonet.gsfc.nasa.gov", source: "NASA EONET", date: (e.geometry && e.geometry[e.geometry.length - 1] && e.geometry[e.geometry.length - 1].date) || "" });
+    });
+    (state.live.spaceflight || []).slice(0, 5).forEach(function (a) {
+      items.push({ title: a.title, url: a.url, source: a.news_site || "Spaceflight", date: a.published_at });
+    });
+    if (!items.length) { host.innerHTML = '<div class="news-empty">' + t("noData") + "</div>"; return; }
+    host.innerHTML = items.map(function (n) {
+      return '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
+        '<div class="t">' + esc(n.title) + "</div>" +
+        '<div class="m"><span class="src">' + esc(n.source) + "</span><span>" + esc(n.date ? fmtDate(n.date) + " " + fmtTime(n.date) : "") + "</span></div></a>";
+    }).join("");
+    document.getElementById("feedCount").textContent = items.length;
+  }
+
+  /* ================= TICKERS ================= */
+  function tickerItem(text, cls) { return '<span class="ticker-item">' + (cls ? '<span class="dot"></span>' : "") + text + "</span>"; }
+  function renderTickers() {
+    var breaking = state.news.slice(0, 10).map(function (n) { return tickerItem("<b>" + esc(n.source || "") + "</b> " + esc(n.title), true); });
+    if (!breaking.length) breaking = [tickerItem("لا توجد عناوين متاحة حالياً")];
+    var bHtml = breaking.join("");
+    document.getElementById("tickerBreaking").innerHTML = bHtml + bHtml;
+
+    var w = state.live.weather && state.live.weather.current;
+    var energy = [];
+    if (w) energy.push(tickerItem("<b>صنعاء</b> 🌡 " + w.temperature_2m + "°م · 💨 " + w.wind_speed_10m + " كم/س · 🌧 " + w.precipitation + " مم"));
+    var wb = state.live.worldbank;
+    if (wb && wb[1] && wb[1][0]) {
+      var gdp = wb[1][0].value;
+      energy.push(tickerItem("<b>اليمن</b> 💰 الناتج المحلي " + (gdp ? (gdp / 1e9).toFixed(1) + " مليار دولار" : "—") + " (" + wb[1][0].date + ")"));
+    }
+    energy.push(tickerItem("<b>الطاقة</b> 🛢 خط مأرب–بلحاف · ⚡ نقص الوقود في صنعاء وعدن"));
+    energy.push(tickerItem("<b>الطاقة</b> 🔌 كابلات SEA-ME-WE 5 وAAE-1 عبر باب المندب"));
+    var eHtml = energy.join("");
+    document.getElementById("tickerEnergy").innerHTML = eHtml + eHtml;
+
+    var forecast = [];
+    if (w) forecast.push(tickerItem("<b>تنبؤ</b> 🌤 صنعاء: " + w.temperature_2m + "°م — الرياح " + w.wind_speed_10m + " كم/س"));
+    var usgs = state.live.usgs || [];
+    forecast.push(tickerItem("<b>تنبؤ زلزالي</b> 🌋 " + usgs.length + " حدث بقوة 2.5+ خلال 24 ساعة (USGS)"));
+    var iss = state.live.iss;
+    if (iss) forecast.push(tickerItem("<b>مدار</b> 🛰 ISS عند " + iss.latitude.toFixed(1) + "°, " + iss.longitude.toFixed(1) + "° — ارتفاع " + Math.round(iss.altitude) + " كم"));
+    forecast.push(tickerItem("<b>تنبؤ</b> 📈 مؤشرات المخاطر: اليمن — هشاشة مرتفعة / مرونة منخفضة"));
+    var fHtml = forecast.join("");
+    document.getElementById("tickerForecast").innerHTML = fHtml + fHtml;
+  }
+
+  /* ================= LIVE INTEL ================= */
+  function renderIntel() {
+    var groups = [
+      { id: "milactivity", icon: "⚔️", ar: "النشاط العسكري", en: "Military Activity" },
+      { id: "cyberthreats", icon: "🔓", ar: "التهديدات السيبرانية", en: "Cyber Threats" },
+      { id: "nuclear", icon: "☢️", ar: "الشأن النووي", en: "Nuclear Affairs" },
+      { id: "sanctions", icon: "🚫", ar: "العقوبات", en: "Sanctions" },
+      { id: "hotspots", icon: "🕵️", ar: "الاستخبارات", en: "Intelligence" },
+      { id: "ships", icon: "🚢", ar: "الأمن البحري", en: "Maritime Security" }
+    ];
+    var host = document.getElementById("intelGrid");
+    host.innerHTML = groups.map(function (g) {
+      var liveItems = state.events.filter(function (e) { return e.layerId === g.id; }).slice(0, 4);
+      var feedItems = (state.feeds[g.id] || []).slice(0, 3);
+      var lis = liveItems.map(function (e) { return "<li>" + esc(state.lang === "ar" ? e.name : e.nameEn) + " — " + esc((state.lang === "ar" ? e.detail : e.detailEn).slice(0, 90)) + "</li>"; }).join("");
+      lis += feedItems.map(function (f) { return "<li>" + esc(f.name) + "</li>"; }).join("");
+      return '<div class="intel-card"><h3>' + g.icon + " " + esc(state.lang === "ar" ? g.ar : g.en) + "</h3>" +
+        "<ul>" + (lis || "<li>" + t("noData") + "</li>") + "</ul>" +
+        '<span class="stamp">' + t("updated") + ": " + fmtTime(new Date()) + "</span></div>";
+    }).join("");
+    document.getElementById("intelMeta").textContent = t("updated") + ": " + fmtTime(new Date());
+  }
+
+  /* ================= LAYER SECTIONS ================= */
+  function renderLayerSections() {
+    var host = document.getElementById("layerSections");
+    host.innerHTML = LAYERS.map(function (l) {
+      var cnt = (state.markers[l.id] || []).length;
+      var feedCnt = (state.feeds[l.id] || []).length;
+      var st = state.status[l.id];
+      var kindLabel = l.kind === "live" ? t("liveTag") : l.kind === "base" ? t("baseTag") : l.kind === "hybrid" ? (t("liveTag") + " + " + t("refTag")) : t("refTag");
+      var stTxt = l.kind === "reference" ? t("refNote") : (st ? (st.state === "live" ? t("liveOk") : st.state === "error" ? t("liveErr") : "…") : "…");
+      return '<div class="layer-card" data-layer="' + l.id + '">' +
+        '<div class="lc-head"><div class="lc-ic">' + l.icon + '</div><div><h3>' + esc(layerName(l)) + '</h3>' +
+        '<div class="lc-sub">' + esc(l.id) + " · " + kindLabel + " · " + esc(stTxt) + "</div></div></div>" +
+        "<p>" + esc(l.source) + "</p>" +
+        '<div class="lc-foot"><span class="lc-count">' + (l.kind === "base" ? (state.lang === "ar" ? "طبقة أساس" : "base layer") : cnt + " " + t("items") + (feedCnt ? " + " + feedCnt + " " + t("feedOnly") : "")) + "</span>" +
+        '<a href="#" data-open="' + l.id + '">' + t("openSection") + " →</a></div></div>";
+    }).join("");
+    host.querySelectorAll("[data-open]").forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); openLayerModal(a.getAttribute("data-open")); });
+    });
+    document.getElementById("layersMeta").textContent = LAYERS.length + " " + (state.lang === "ar" ? "طبقة" : "layers");
+  }
+
+  function openLayerModal(layerId) {
+    var layer = layerById(layerId);
+    if (!layer) return;
+    var items = state.events.filter(function (e) { return e.layerId === layerId; });
+    var feed = state.feeds[layerId] || [];
+    var st = state.status[layerId];
+    document.getElementById("modalTitle").textContent = layer.icon + " " + layerName(layer);
+    document.getElementById("modalSub").textContent = layer.source + " · " + items.length + " " + t("items") +
+      (st ? " · " + (st.state === "live" ? t("liveOk") : st.state === "error" ? t("liveErr") : "…") : "");
+    var rows = items.map(function (e) {
+      return "<tr><td>" + esc(state.lang === "ar" ? e.name : e.nameEn) + "</td><td>" + e.lat.toFixed(4) + ", " + e.lon.toFixed(4) +
+        "</td><td>" + esc((SEV[e.sev] || SEV.medium)[state.lang]) + "</td><td>" + esc(fmtTime(e.time)) + "</td></tr>";
+    }).join("");
+    var feedHtml = "";
+    if (feed.length) {
+      feedHtml = '<h4 style="margin:16px 0 8px">' + t("feedOnly") + "</h4><ul class=\"feed-list\">" +
+        feed.map(function (f) {
+          return "<li>" + (f.url ? '<a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.name) + "</a>" : esc(f.name)) +
+            ' <span class="meta">' + esc(f.source || "") + "</span></li>";
+        }).join("") + "</ul>";
+    }
+    document.getElementById("modalBody").innerHTML =
+      '<table><thead><tr><th>' + (state.lang === "ar" ? "الحدث" : "Event") + "</th><th>" + t("coordinates") + "</th><th>" + t("severity") + "</th><th>" + t("time") + "</th></tr></thead><tbody>" +
+      (rows || '<tr><td colspan="4">' + t("noData") + "</td></tr>") + "</tbody></table>" + feedHtml +
+      '<div style="margin-top:14px"><button class="btn primary sm" id="modalFocus">🎯 ' + t("focus") + "</button></div>";
+    document.getElementById("modalBack").classList.add("open");
+    var mf = document.getElementById("modalFocus");
+    if (mf) mf.addEventListener("click", function () {
+      if (items.length) {
+        var b = window.L.latLngBounds(items.map(function (e) { return [e.lat, e.lon]; }));
+        state.map.fitBounds(b.pad(0.3));
+      }
+      document.getElementById("modalBack").classList.remove("open");
+    });
+  }
+
+  /* ================= I18N ================= */
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n");
+      if (I18N[state.lang][k]) el.textContent = I18N[state.lang][k];
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
+      var k = el.getAttribute("data-i18n-ph");
+      if (I18N[state.lang][k]) el.setAttribute("placeholder", I18N[state.lang][k]);
+    });
+    document.getElementById("btnLang").textContent = state.lang === "ar" ? "🌐 English" : "🌐 العربية";
+    renderLayerList(); renderLayerSections(); renderIntel(); renderNews(); renderTickers(); updateCounts();
+  }
+
+  /* ================= BOOT ================= */
+  function boot() {
+    window.__yogi = state;
+    initMap();
+
+    // ALL 47 layers active by default
+    LAYERS.forEach(function (l) { state.active[l.id] = true; });
+
+    // render reference datasets for every layer that has them
+    LAYERS.forEach(function (l) {
+      if (l.kind === "reference" || l.kind === "hybrid") renderLayer(l);
+    });
+
+    // admin custom events
+    try {
+      var admin = JSON.parse(localStorage.getItem("yogi_admin_v1") || "null");
+      if (admin) {
+        (admin.custom || []).forEach(function (c) {
+          var layer = layerById(c.layerId);
+          if (layer) addEvent(layer, c);
+        });
+      }
+    } catch (e) {}
+
+    // live fetchers for every layer that declares one
+    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+
+    // news + feeds
+    loadNews().then(function () { renderFeeds(); });
+    loadSpaceflightFeed();
+
+    renderLayerList(); renderLayerSections(); renderIntel(); updateCounts();
+
+    document.getElementById("layerSearch").addEventListener("input", renderLayerList);
+    document.getElementById("btnLang").addEventListener("click", function () { state.lang = state.lang === "ar" ? "en" : "ar"; applyLang(); });
+    document.getElementById("btnRefresh").addEventListener("click", function () {
+      LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+      loadNews(); loadSpaceflightFeed(); updateCounts();
+    });
+    document.getElementById("drawerClose").addEventListener("click", closeDrawer);
+    document.getElementById("modalClose").addEventListener("click", function () { document.getElementById("modalBack").classList.remove("open"); });
+    document.getElementById("modalBack").addEventListener("click", function (e) { if (e.target === this) this.classList.remove("open"); });
+
+    setInterval(function () {
+      var now = new Date();
+      document.getElementById("clockUtc").textContent = now.toISOString().slice(11, 19);
+      document.getElementById("clockLocal").textContent = now.toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }, 1000);
+
+    // auto refresh every 3 minutes
+    setInterval(function () {
+      LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+      loadNews();
+    }, 180000);
+  }
+
+  function loadSpaceflightFeed() {
+    fetchJSON(S.spaceflight.url).then(function (j) {
+      state.live.spaceflight = (j.results || []).slice(0, 8);
+      renderFeeds(); renderTickers();
+    }).catch(function () {});
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
