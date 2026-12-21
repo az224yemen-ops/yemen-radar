@@ -161,3 +161,23 @@ table{width:100%;border-collapse:collapse}th{color:#8faec2!important}td,th{borde
 #pipelineSources .admin-card small{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;line-height:1.6}
 #pipelineSources .admin-card small:last-child{margin-top:auto;padding-top:5px;color:#6f8ba0}
 @media(max-width:760px){#pipelineSources{grid-template-columns:1fr}#pipelineSources .admin-card{padding:12px}}
+
+
+/* Keep long diagnostic URLs compact and readable inside admin cards. */
+#pipelineSources .admin-compact-link,
+#auditList .admin-compact-link{
+ display:inline-block;max-width:100%;padding:2px 7px;margin:2px 0;
+ border:1px solid rgba(34,211,238,.24);border-radius:6px;
+ color:#67d9ed;background:rgba(34,211,238,.06);
+ text-decoration:none;direction:ltr;unicode-bidi:embed;
+ white-space:normal;overflow-wrap:anywhere;word-break:break-word;
+}
+#pipelineSources .admin-compact-link:hover,
+#auditList .admin-compact-link:hover{text-decoration:underline;background:rgba(34,211,238,.12)}
+#pipelineSources .admin-card,
+#pipelineSources .admin-card *,
+#auditList .admin-card,
+#auditList .admin-card *{min-width:0;max-width:100%;box-sizing:border-box}
+#pipelineSources .admin-card small,
+#auditList .admin-audit-details{overflow-wrap:anywhere;word-break:break-word;line-height:1.75}
+#auditList .admin-audit-details{white-space:pre-wrap}
