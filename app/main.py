@@ -803,6 +803,54 @@ def aircraft_stale_payload(key, radius, reason=""):
         "status": "rate_limited", "notice": "مصدر الطيران يفرض حالياً مهلة للطلبات؛ لم تُعرض مواقع تقديرية."
     }
 
+async def fetch_opensky_fallback(lat: float, lon: float, radius: int):
+    """Fallback to OpenSky Network when ADSB.lol is unavailable or rate-limited."""
+    import math
+    lat_delta = radius / 60.0
+    cos_lat = max(0.2, abs(math.cos(math.radians(lat))))
+    lon_delta = min(180.0, radius / (60.0 * cos_lat))
+    params = {
+        "lamin": max(-90.0, lat - lat_delta),
+        "lomin": max(-180.0, lon - lon_delta),
+        "lamax": min(90.0, lat + lat_delta),
+        "lomax": min(180.0, lon + lon_delta)
+    }
+    auth_user = os.getenv("OPENSKY_USERNAME", "").strip()
+    auth_pass = os.getenv("OPENSKY_PASSWORD", "").strip()
+    auth = (auth_user, auth_pass) if auth_user and auth_pass else None
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            response = await client.get(
+                "https://opensky-network.org/api/states/all",
+                params=params, auth=auth,
+                headers={"User-Agent": "YOSIN-Ar-Open-Source-Monitor/1.0"}
+            )
+            response.raise_for_status()
+            data = response.json()
+        states = []
+        for item in data.get("states") or []:
+            try:
+                if item[5] is None or item[6] is None:
+                    continue
+                states.append([
+                    item[0], item[1], item[2], item[3], item[4],
+                    float(item[5]), float(item[6]), item[7], item[8],
+                    item[9], item[10]
+                ])
+            except (IndexError, TypeError, ValueError):
+                continue
+        return {
+            "states": states, "count": len(states), "source": "OpenSky Network",
+            "source_url": "https://opensky-network.org/",
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "coverage_radius_nm": radius, "status": "online", "cached": False,
+            "notice": "البيانات من OpenSky Network؛ قد تختلف التغطية والتأخير حسب المنطقة."
+        }
+    except Exception as exc:
+        print("OPENSKY FALLBACK ERROR:", repr(exc))
+        return None
+
+
 @app.get("/api/live/aircraft")
 @app.get("/api/flights")
 async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
@@ -816,6 +864,11 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
     if AIRCRAFT_CACHE["key"] == key and AIRCRAFT_CACHE["expires"] > now:
         return AIRCRAFT_CACHE["payload"]
     if now < AIRCRAFT_BACKOFF_UNTIL:
+        fallback = await fetch_opensky_fallback(lat, lon, radius)
+        if fallback is not None:
+            AIRCRAFT_CACHE.update({"key": key, "expires": time.time() + 45, "payload": fallback})
+            record_source_health("OpenSky Network", fallback["source_url"], "online", "source-reported", fallback["updated_at"], fallback["updated_at"], fallback["count"])
+            return fallback
         payload = aircraft_stale_payload(key, radius)
         record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), payload.get("notice"))
         return payload
@@ -831,6 +884,11 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
                     pause = AIRCRAFT_BACKOFF_SECONDS
                 AIRCRAFT_BACKOFF_UNTIL = time.time() + pause
                 print(f"AIRCRAFT SOURCE RATE LIMITED: HTTP 429; pausing upstream requests for {pause}s")
+                fallback = await fetch_opensky_fallback(lat, lon, radius)
+                if fallback is not None:
+                    AIRCRAFT_CACHE.update({"key": key, "expires": time.time() + 45, "payload": fallback})
+                    record_source_health("OpenSky Network", fallback["source_url"], "online", "source-reported", fallback["updated_at"], fallback["updated_at"], fallback["count"], "ADSB.lol HTTP 429; OpenSky fallback")
+                    return fallback
                 payload = aircraft_stale_payload(key, radius)
                 payload["retry_after_seconds"] = pause
                 record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), "HTTP 429; upstream polling paused")
@@ -869,6 +927,11 @@ async def live_aircraft(lat: float = 24, lon: float = 45, radius: int = 150):
         return payload
     except Exception as exc:
         print("AIRCRAFT SOURCE ERROR:", repr(exc))
+        fallback = await fetch_opensky_fallback(lat, lon, radius)
+        if fallback is not None:
+            AIRCRAFT_CACHE.update({"key": key, "expires": time.time() + 45, "payload": fallback})
+            record_source_health("OpenSky Network", fallback["source_url"], "online", "source-reported", fallback["updated_at"], fallback["updated_at"], fallback["count"], "ADSB.lol fallback: " + str(exc))
+            return fallback
         payload = aircraft_stale_payload(key, radius)
         record_source_health("ADSB.lol", AIRCRAFT_SOURCE_URL, "stale" if payload.get("count") else "offline", "cached" if payload.get("count") else "none", payload.get("updated_at"), datetime.now(timezone.utc).isoformat(), payload.get("count"), str(exc))
         if payload.get("count"):
