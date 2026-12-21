@@ -477,38 +477,36 @@
   };
 
   LIVE.adsbMil = function () {
-    return adsb("https://api.adsb.lol/v2/mil", 30000).then(function (j) {
+    return fetchJSON("/api/live/military", 18000).then(function (j) {
       var ac = j.ac || [];
       state.live.mil = ac;
-      return ac.filter(function (a) {
-        return a.lat != null && a.lon != null && a.lat > 8 && a.lat < 42 && a.lon > 20 && a.lon < 70;
-      }).slice(0, 60).map(function (a) {
+      return ac.filter(function (x) { return x.lat != null && x.lon != null; }).map(function (x) {
         return {
-          id: a.hex, lat: a.lat, lon: a.lon,
-          name: (a.r || a.t || a.hex) + " — " + (a.t || "military"),
-          nameEn: (a.r || a.t || a.hex) + " — " + (a.t || "military"),
-          detail: "طائرة عسكرية: " + (a.t || "—") + "، الارتفاع " + (a.alt_baro || "—") + " قدم، السرعة " + (a.gs || "—") + " عقدة، الاتجاه " + (a.track || "—") + "°.",
-          detailEn: "Military aircraft: " + (a.t || "—") + ", altitude " + (a.alt_baro || "—") + " ft, speed " + (a.gs || "—") + " kt, track " + (a.track || "—") + "°.",
-          sev: a.emergency && a.emergency !== "none" ? "critical" : "medium",
-          time: new Date().toISOString(), source: "adsb.lol (live)", url: "https://globe.adsb.lol/?icao=" + a.hex
+          id: x.hex, lat: x.lat, lon: x.lon,
+          name: (x.r || x.t || x.hex || "Military aircraft") + " — " + (x.t || "military"),
+          nameEn: (x.r || x.t || x.hex || "Military aircraft") + " — " + (x.t || "military"),
+          detail: "طائرة عسكرية مرصودة عبر ADS-B؛ النوع " + (x.t || "غير محدد") + "، الارتفاع " + (x.alt_baro || "—") + " قدم، السرعة " + (x.gs || "—") + " عقدة.",
+          detailEn: "Military aircraft observed via ADS-B; type " + (x.t || "unknown") + ", altitude " + (x.alt_baro || "—") + " ft, speed " + (x.gs || "—") + " kt.",
+          sev: x.emergency && x.emergency !== "none" ? "critical" : "medium",
+          time: j.updated_at || new Date().toISOString(), source: "ADSB.lol (live)", url: "https://globe.adsb.lol/?icao=" + x.hex
         };
       });
     });
   };
 
   LIVE.adsbRegion = function () {
-    return adsb("https://api.adsb.lol/v2/lat/15/lon/45/dist/250", 30000).then(function (j) {
-      var ac = j.ac || [];
-      state.live.flights = ac;
-      return ac.filter(function (a) { return a.lat != null && a.lon != null; }).slice(0, 80).map(function (a) {
+    return fetchJSON("/api/live/aircraft?lat=15&lon=45&radius=250", 18000).then(function (j) {
+      var states = j.states || [];
+      state.live.flights = states;
+      return states.filter(function (x) { return x[5] != null && x[6] != null; }).map(function (x) {
         return {
-          id: a.hex, lat: a.lat, lon: a.lon,
-          name: (a.flight || a.r || a.hex) + " — " + (a.t || "aircraft"),
-          nameEn: (a.flight || a.r || a.hex) + " — " + (a.t || "aircraft"),
-          detail: "الارتفاع " + (a.alt_baro || "—") + " قدم، السرعة " + (a.gs || "—") + " عقدة، الاتجاه " + (a.track || "—") + "°.",
-          detailEn: "Altitude " + (a.alt_baro || "—") + " ft, speed " + (a.gs || "—") + " kt, track " + (a.track || "—") + "°.",
-          sev: a.emergency && a.emergency !== "none" ? "critical" : "low",
-          time: new Date().toISOString(), source: "adsb.lol (live)", url: "https://globe.adsb.lol/?icao=" + a.hex
+          id: x[0], lat: Number(x[6]), lon: Number(x[5]),
+          name: (String(x[1] || "").trim() || x[0] || "Aircraft"),
+          nameEn: (String(x[1] || "").trim() || x[0] || "Aircraft"),
+          detail: "رصد جوي مباشر عبر ADS-B؛ الارتفاع " + (x[7] == null ? "—" : Math.round(x[7])) + " متر، السرعة " + (x[9] == null ? "—" : Math.round(x[9] * 1.94384)) + " عقدة، الاتجاه " + (x[10] == null ? "—" : Math.round(x[10])) + "°.",
+          detailEn: "Live ADS-B observation; altitude " + (x[7] == null ? "—" : Math.round(x[7])) + " m, speed " + (x[9] == null ? "—" : Math.round(x[9] * 1.94384)) + " kt, heading " + (x[10] == null ? "—" : Math.round(x[10])) + "°.",
+          sev: "low", time: j.updated_at || new Date().toISOString(),
+          source: "ADSB.lol (live)", url: "https://globe.adsb.lol/?icao=" + x[0]
         };
       });
     });
