@@ -631,6 +631,8 @@ async def fetch_auto_prediction_items(client: httpx.AsyncClient):
         raise ValueError("لم يُعثر على أسواق تنبؤ جيوسياسية نشطة مطابقة؛ تم الإبقاء على آخر بيانات منشورة")
     return unique
 
+AUTO_TICKER_RATE_LIMIT_COOLDOWN_SECONDS = 15 * 60
+
 async def run_auto_ticker_channel(channel: str):
     if channel not in AUTO_TICKER_CHANNELS:
         raise HTTPException(400, "قناة التحديث غير صالحة")
@@ -639,11 +641,21 @@ async def run_auto_ticker_channel(channel: str):
         try:
             settings = ensure_auto_ticker_settings(db)
             setting = settings[channel]
+            previous_attempt = _auto_ticker_time(setting.last_attempt_at)
+            if "429" in str(setting.last_error or "") and previous_attempt:
+                remaining = AUTO_TICKER_RATE_LIMIT_COOLDOWN_SECONDS - (datetime.now(timezone.utc) - previous_attempt).total_seconds()
+                if remaining > 0:
+                    return {
+                        "channel": channel, "ok": False, "cooldown": True, "items": 0,
+                        "last_attempt_at": setting.last_attempt_at,
+                        "last_success_at": setting.last_success_at,
+                        "error": "المصدر فرض حدّ الطلبات (HTTP 429). أوقفنا إعادة المحاولة مؤقتاً لتجنب زيادة الحظر؛ أعد المحاولة بعد " + str(max(1, int(remaining // 60) + 1)) + " دقيقة."
+                    }
             setting.last_attempt_at = utc_stamp()
             setting.last_error = ""
             db.commit()
             try:
-                async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), headers={"User-Agent": "YemenRadar/1.0", "Accept": "application/json"}) as client:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(18.0), headers={"User-Agent": "Mozilla/5.0 (compatible; YemenRadar/1.0)", "Accept": "application/json"}) as client:
                     items = await (fetch_auto_energy_items(client) if channel == "energy" else fetch_auto_prediction_items(client))
                 if not items:
                     raise ValueError("المصدر لم يُرجع عناصر قابلة للنشر")
