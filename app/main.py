@@ -543,36 +543,67 @@ def _auto_ticker_time(value):
         return None
 
 async def fetch_auto_energy_items(client: httpx.AsyncClient):
-    symbols = (("BZ=F", "خام برنت", "Brent Crude"), ("CL=F", "خام غرب تكساس", "WTI Crude"), ("NG=F", "الغاز الطبيعي", "Natural Gas"))
-    items = []
-    for symbol, label, english in symbols:
-        url = "https://query1.finance.yahoo.com/v8/finance/chart/" + symbol
-        response = await client.get(url, params={"range": "5d", "interval": "1d"})
-        response.raise_for_status()
+    api_key = os.getenv("EIA_API_KEY", "").strip()
+    if not api_key:
+        raise ValueError("مفتاح EIA_API_KEY غير مضبوط في متغيرات Render؛ لم تتم محاولة الاتصال بـ Yahoo Finance.")
+    params = [
+        ("api_key", api_key),
+        ("frequency", "daily"),
+        ("data[0]", "value"),
+        ("facets[series][]", "RBRTE"),
+        ("facets[series][]", "RWTC"),
+        ("sort[0][column]", "period"),
+        ("sort[0][direction]", "desc"),
+        ("length", "10"),
+    ]
+    response = await client.get("https://api.eia.gov/v2/petroleum/pri/spt/data/", params=params)
+    if response.status_code >= 400:
+        # Do not include the request URL in errors: it contains the private API key.
+        raise ValueError("EIA API أعاد HTTP " + str(response.status_code))
+    try:
         payload = response.json()
-        result = ((payload.get("chart") or {}).get("result") or [None])[0]
-        if not result:
-            raise ValueError("Yahoo Finance لم يُرجع بيانات لـ " + symbol)
-        meta = result.get("meta") or {}
-        price = meta.get("regularMarketPrice")
-        previous = meta.get("previousClose") or meta.get("chartPreviousClose")
-        if price is None:
-            quotes = ((result.get("indicators") or {}).get("quote") or [{}])[0]
-            closes = quotes.get("close") or []
-            price = next((v for v in reversed(closes) if v is not None), None)
-        if price is None:
-            raise ValueError("السعر غير متاح لـ " + symbol)
-        change = ((float(price) - float(previous)) / float(previous) * 100) if previous not in (None, 0) else None
-        currency = str(meta.get("currency") or "USD")
-        stamp = meta.get("regularMarketTime")
-        observed = datetime.fromtimestamp(int(stamp), timezone.utc).isoformat() if stamp else utc_stamp()
+    except ValueError:
+        raise ValueError("EIA API أعاد استجابة غير صالحة بصيغة JSON")
+    if payload.get("error"):
+        error = payload.get("error")
+        if isinstance(error, dict):
+            error = error.get("message") or error.get("code") or "خطأ غير محدد"
+        raise ValueError("EIA API: " + str(error)[:250])
+    rows = ((payload.get("response") or {}).get("data") or [])
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("EIA API لم يُرجع بيانات أسعار يومية لبرنت وغرب تكساس")
+    series_config = {
+        "RBRTE": ("خام برنت", "Brent crude", "https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
+        "RWTC": ("خام غرب تكساس", "WTI crude", "https://www.eia.gov/dnav/pet/hist/RWTC D.htm".replace(" ", "")),
+    }
+    grouped = {key: [] for key in series_config}
+    for row in rows:
+        code = str(row.get("series") or "")
+        if code not in grouped:
+            continue
+        try:
+            value = float(row.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(value):
+            continue
+        grouped[code].append((str(row.get("period") or ""), value))
+    items = []
+    for code, (label, english, source_url) in series_config.items():
+        observations = sorted(set(grouped[code]), key=lambda pair: pair[0], reverse=True)
+        if not observations:
+            raise ValueError("EIA API لم يُرجع سعراً صالحاً للسلسلة " + code)
+        period, price = observations[0]
+        previous = observations[1][1] if len(observations) > 1 else None
+        change = ((price - previous) / previous * 100) if previous not in (None, 0) else None
         items.append({
-            "channel": "energy", "headline": label + " (" + english + ")",
-            "value": f"{float(price):,.2f} {currency}" + ("/MMBtu" if symbol == "NG=F" else "/برميل"),
-            "change_text": (f"{change:+.2f}% مقارنة بالإغلاق السابق" if change is not None else "التغير غير متاح"),
-            "source_name": "Yahoo Finance · بيانات العقود الآجلة",
-            "source_url": "https://finance.yahoo.com/quote/" + symbol,
-            "observed_at": observed
+            "channel": "energy",
+            "headline": label + " (" + english + ")",
+            "value": f"{price:,.2f} USD/برميل",
+            "change_text": (f"{change:+.2f}% مقارنة بالقراءة السابقة" if change is not None else "التغير غير متاح"),
+            "source_name": "U.S. Energy Information Administration (EIA) · السعر الفوري اليومي",
+            "source_url": source_url,
+            "observed_at": period + "T00:00:00+00:00"
         })
     return items
 
