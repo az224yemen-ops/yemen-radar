@@ -15,3 +15,5 @@ services:
         sync: false
       - key: CRON_KEY
         sync: false
+      - key: EIA_API_KEY
+        sync: false
