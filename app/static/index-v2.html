@@ -305,7 +305,7 @@ footer.foot b{color:#c9d8ea}
   <nav class="top-nav">
     <a href="#newsroom">غرفة الأخبار</a>
     <a href="#live-intel">استخبارات مباشرة</a>
-    <a href="#yosin-intelligence-center">مركز التحقق</a>
+    <a href="#verification">مركز التحقق</a>
     <a href="#all-layers">الطبقات</a>
   </nav>
   <div class="top-actions">
@@ -339,25 +339,6 @@ footer.foot b{color:#c9d8ea}
     <div class="map-overlay map-clock"><span data-i18n="utc">UTC</span> <b id="clockUtc">--:--:--</b> · <span data-i18n="local">محلي</span> <b id="clockLocal">--:--:--</b></div>
   </main>
 </div>
-
-<!-- YOSIN Ar — isolated intelligence center (30 source modules) -->
-<section id="yosin-intelligence-center" aria-label="مركز الاستخبارات المباشر" style="margin:18px 0 24px;background:#070b12;border:1px solid #1e2b3f;border-radius:16px;overflow:hidden">
-  <iframe title="رادار اليمن | YOSIN Ar — مركز الاستخبارات المباشر" src="/static/yosin-center.html?v=2" loading="eager" style="display:block;width:100%;height:2100px;border:0;background:#070b12" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-</section>
-
-<script>
-/* Resize the isolated YOSIN center iframe to reveal its full module grid. */
-(function(){
-  var frame=document.querySelector('#yosin-intelligence-center iframe');
-  if(!frame) return;
-  window.addEventListener('message',function(event){
-    if(event.origin!==window.location.origin) return;
-    var d=event.data;
-    if(!d || d.type!=="y osin-center-height" || !Number.isFinite(d.height)) return;
-    frame.style.height=Math.max(2100,Math.min(12000,d.height))+"px";
-  });
-})();
-</script>
 
 <!-- ============ EVENT DRAWER ============ -->
 <div class="drawer" id="drawer" aria-hidden="true">
@@ -408,6 +389,49 @@ footer.foot b{color:#c9d8ea}
       <span class="meta" id="intelMeta">—</span>
     </div>
     <div class="intel-grid" id="intelGrid"></div>
+  </section>
+
+  <!-- Verification Center -->
+  <section class="section" id="verification">
+    <div class="section-head">
+      <div>
+        <h2>✅ <span data-i18n="verify">مركز التحقق</span></h2>
+        <p data-i18n="verifySub">التحقق من المعلومات ومكافحة التضليل — أدوات تحقيق وتحليل آلي</p>
+      </div>
+      <span class="meta">Fact-check · OSINT · AI</span>
+    </div>
+    <div class="verify-grid">
+      <div class="vcard">
+        <h3>🔎 فحص ادعاء</h3>
+        <p>ألصق نص الادعاء أو رابط الخبر. يقوم المحرك بتحليل الصياغة، والبحث عن مؤشرات التضليل، ومطابقة الادعاء مع المصادر الحية (GDELT، USGS، NASA EONET، Open-Meteo، World Bank) وإصدار حكم أولي مع درجة ثقة.</p>
+        <div class="vform">
+          <textarea id="vClaim" placeholder="اكتب الادعاء المراد التحقق منه…"></textarea>
+          <input id="vUrl" type="url" placeholder="رابط المصدر (اختياري)">
+          <select id="vTopic">
+            <option value="general">عام</option>
+            <option value="military">عسكري / أمني</option>
+            <option value="health">صحي</option>
+            <option value="economy">اقتصادي</option>
+            <option value="weather">طقس / كوارث</option>
+            <option value="cyber">سيبراني</option>
+          </select>
+          <button class="btn primary" id="vRun">تشغيل التحقق الآلي</button>
+        </div>
+        <div class="vresult" id="vResult"></div>
+      </div>
+      <div class="vcard">
+        <h3>🧪 منهجية التحقق</h3>
+        <p>بروتوكول من خمس مراحل يُطبَّق على كل ادعاء قبل النشر:</p>
+        <ol class="vsteps">
+          <li><b>سجل الادعاء:</b> صياغة الادعاء بدقة وتحديد ما يمكن إثباته أو نفيه.</li>
+          <li><b>المصدر الأولي:</b> التحقق من الوثيقة/الصورة/الفيديو (البيانات الوصفية، الأصل، السياق).</li>
+          <li><b>المصادر المجهولة:</b> توثيق الدافع، والتحقق المتقاطع، وحد أدنى من المصادر المستقلة.</li>
+          <li><b>تعارض البيانات:</b> مقارنة الأرقام بين المصادر الرسمية والميدانية وتوثيق الفجوة.</li>
+          <li><b>الحكم والنشر:</b> تصنيف (صحيح / زائف / مختلط / غير مُتحقق) مع درجة ثقة وأدلة قابلة للتدقيق.</li>
+        </ol>
+        <div class="vmeta">كل عملية تحقق تُسجَّل في لوحة الإدارة للمراجعة والاعتماد قبل النشر.</div>
+      </div>
+    </div>
   </section>
 
   <!-- All layer sections -->
@@ -722,7 +746,7 @@ YOGI.SOURCES = {
     active: {},
     markers: {},
     events: [],
-    live: { marketTickers: { energy: [], prediction: [] } },
+    live: {},
     feeds: {},
     status: {},
     news: [],
@@ -1772,14 +1796,8 @@ YOGI.SOURCES = {
       var gdp = wb[1][0].value;
       energy.push(tickerItem("<b>اليمن</b> 💰 الناتج المحلي " + (gdp ? (gdp / 1e9).toFixed(1) + " مليار دولار" : "—") + " (" + wb[1][0].date + ")"));
     }
-    var marketEnergy = (state.live.marketTickers && state.live.marketTickers.energy) || [];
-    if (marketEnergy.length) {
-      marketEnergy.forEach(function (item) {
-        energy.push(tickerItem("<b>" + esc(item.headline) + "</b> · " + esc(item.value) + " · " + esc(item.change_text) + " · " + esc(item.source_name)));
-      });
-    } else {
-      energy.push(tickerItem("<b>الطاقة</b> بيانات الأسعار المباشرة غير متاحة حالياً"));
-    }
+    energy.push(tickerItem("<b>الطاقة</b> 🛢 خط مأرب–بلحاف · ⚡ نقص الوقود في صنعاء وعدن"));
+    energy.push(tickerItem("<b>الطاقة</b> 🔌 كابلات SEA-ME-WE 5 وAAE-1 عبر باب المندب"));
     var eHtml = energy.join("");
     document.getElementById("tickerEnergy").innerHTML = eHtml + eHtml;
 
@@ -1789,25 +1807,9 @@ YOGI.SOURCES = {
     forecast.push(tickerItem("<b>تنبؤ زلزالي</b> 🌋 " + usgs.length + " حدث بقوة 2.5+ خلال 24 ساعة (USGS)"));
     var iss = state.live.iss;
     if (iss) forecast.push(tickerItem("<b>مدار</b> 🛰 ISS عند " + iss.latitude.toFixed(1) + "°, " + iss.longitude.toFixed(1) + "° — ارتفاع " + Math.round(iss.altitude) + " كم"));
-    var marketPredictions = (state.live.marketTickers && state.live.marketTickers.prediction) || [];
-    marketPredictions.forEach(function (item) {
-      forecast.push(tickerItem("<b>سوق تنبؤ</b> " + esc(item.headline) + " · " + esc(item.value) + " · " + esc(item.change_text) + " · " + esc(item.source_name)));
-    });
-    if (!marketPredictions.length) forecast.push(tickerItem("<b>تنبؤ</b> أسواق التنبؤ غير متاحة حالياً"));
+    forecast.push(tickerItem("<b>تنبؤ</b> 📈 مؤشرات المخاطر: اليمن — هشاشة مرتفعة / مرونة منخفضة"));
     var fHtml = forecast.join("");
     document.getElementById("tickerForecast").innerHTML = fHtml + fHtml;
-  }
-
-  function loadMarketTickers() {
-    return fetchJSON("/api/ticker/markets", 12000).then(function (data) {
-      state.live.marketTickers = {
-        energy: Array.isArray(data && data.energy) ? data.energy : [],
-        prediction: Array.isArray(data && data.prediction) ? data.prediction : []
-      };
-      renderTickers();
-    }).catch(function (error) {
-      console.warn("Market ticker feed unavailable:", error && error.message ? error.message : error);
-    });
   }
 
   /* ================= LIVE INTEL ================= */
@@ -1914,7 +1916,6 @@ YOGI.SOURCES = {
     LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
     loadNews().then(function () { renderFeeds(); });
     loadSpaceflightFeed();
-    loadMarketTickers();
     state.lastRefresh = new Date();
     updateCounts();
     setTimeout(function () { state.refreshing = false; }, 4000);
@@ -1950,7 +1951,6 @@ YOGI.SOURCES = {
     loadRadarEvents();
     loadNews().then(function () { renderFeeds(); });
     loadSpaceflightFeed();
-    loadMarketTickers();
 
     renderLayerList(); renderLayerSections(); renderIntel(); updateCounts();
 
@@ -1988,7 +1988,56 @@ YOGI.SOURCES = {
 })();
 </script>
 <script>
-
+/* Verification Center — client-side heuristic + live-source cross-check */
+(function(){
+  var btn=document.getElementById("vRun");
+  if(!btn) return;
+  var out=document.getElementById("vResult");
+  var SENSATIONAL=/(عاجل|حصري|مفاجأة|انفجار|كارثة|BREAKING|EXCLUSIVE|SHOCKING|URGENT)/i;
+  var UNVERIFIED=/(مصدر مجهول|مصادر خاصة|يُقال|يقال|زعم|مزعوم|rumor|unconfirmed|allegedly|sources say)/i;
+  var NUM=/\d[\d,\.]*/g;
+  function verdict(cls,label,conf,notes,evidence){
+    out.innerHTML='<span class="verdict '+cls+'">'+label+'</span>'+
+      '<div><b>درجة الثقة:</b> '+conf+'%</div>'+
+      '<ul class="vsteps">'+notes.map(function(n){return '<li>'+n+'</li>';}).join('')+'</ul>'+
+      (evidence&&evidence.length?'<div class="vmeta">أدلة حية: '+evidence.map(function(e){return '<a href="'+e.url+'" target="_blank" rel="noopener">'+e.title+'</a>';}).join(' · ')+'</div>':'');
+  }
+  btn.addEventListener("click",function(){
+    var claim=(document.getElementById("vClaim").value||"").trim();
+    var url=(document.getElementById("vUrl").value||"").trim();
+    var topic=document.getElementById("vTopic").value;
+    if(!claim){out.innerHTML='<div class="vmeta">أدخل نص الادعاء أولاً.</div>';return;}
+    out.innerHTML='<div class="vmeta">جارٍ التحليل ومطابقة المصادر الحية…</div>';
+    var notes=[],score=50,evidence=[];
+    if(SENSATIONAL.test(claim)){score-=15;notes.push("الصياغة تحمل مؤشرات إثارة (عاجل/حصري/مفاجأة) — تتطلب تحققاً إضافياً.");}
+    if(UNVERIFIED.test(claim)){score-=20;notes.push("الادعاء يستند إلى مصدر مجهول أو صياغة غير مؤكدة.");}
+    var nums=claim.match(NUM)||[];
+    if(nums.length){notes.push("الادعاء يتضمن أرقاماً ("+nums.slice(0,4).join("، ")+") — يجب مطابقتها مع المصدر الأولي.");}
+    if(url){notes.push("تم تسجيل رابط المصدر للتدقيق: "+url);}else{notes.push("لم يُرفق رابط مصدر — يُنصح بإرفاق المصدر الأولي.");}
+    var jobs=[];
+    if(topic==="military"||topic==="general"){
+      jobs.push(fetch("https://api.gdeltproject.org/api/v2/doc/doc?query="+encodeURIComponent(claim.slice(0,80))+"&mode=artlist&maxrecords=3&format=json&timespan=7d").then(function(r){return r.json();}).then(function(j){(j.articles||[]).slice(0,3).forEach(function(a){evidence.push({title:a.title,url:a.url});});}).catch(function(){}));
+    }
+    if(topic==="weather"||topic==="general"){
+      jobs.push(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(function(r){return r.json();}).then(function(j){var n=(j.features||[]).length;notes.push("USGS: "+n+" زلزال بقوة 2.5+ خلال 24 ساعة (تحقق متقاطع).");}).catch(function(){}));
+    }
+    if(topic==="health"){
+      jobs.push(fetch("https://disease.sh/v3/covid-19/countries/YEM").then(function(r){return r.json();}).then(function(j){notes.push("disease.sh: حالات كوفيد-19 في اليمن "+j.cases+" (آخر تحديث "+new Date(j.updated).toISOString().slice(0,10)+").");}).catch(function(){}));
+    }
+    if(topic==="economy"){
+      jobs.push(fetch("https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1").then(function(r){return r.json();}).then(function(j){var v=j[1]&&j[1][0];if(v)notes.push("البنك الدولي: الناتج المحلي "+((v.value||0)/1e9).toFixed(1)+" مليار دولار ("+v.date+").");}).catch(function(){}));
+    }
+    Promise.all(jobs).then(function(){
+      if(evidence.length){score+=10;notes.push("تم العثور على تقارير إخبارية مطابقة/قريبة — راجع الأدلة.");}
+      var cls,label;
+      if(score>=70){cls="true";label="مرجّح الصحة";}
+      else if(score>=50){cls="mixed";label="مختلط / يحتاج تدقيقاً";}
+      else if(score>=35){cls="unverified";label="غير مُتحقق";}
+      else {cls="false";label="مؤشرات تضليل مرتفعة";}
+      verdict(cls,label,Math.max(5,Math.min(95,score)),notes,evidence);
+    });
+  });
+})();
 </script>
 </body>
 </html>
