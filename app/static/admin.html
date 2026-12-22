@@ -352,6 +352,30 @@
           <button type="button" id="saveTickerSettings">حفظ إعدادات الأشرطة</button>
           <small id="tickerSettingsStatus" aria-live="polite"></small>
         </div>
+        <section class="panel" id="autoMarketTickerPanel">
+          <h3>⏱ التحديث التلقائي لشريطي الطاقة والتنبؤ</h3>
+          <p class="pub-note">يجلب شريط الطاقة أسعار عقود برنت وغرب تكساس والغاز من Yahoo Finance، ويجلب شريط التنبؤ أسواقاً جيوسياسية نشطة واحتمالاتها من Polymarket. يعمل الجدول من الخادم حتى عند إغلاق لوحة الإدارة. عند الفشل تبقى آخر بيانات ناجحة ولا تُستبدل ببيانات وهمية.</p>
+          <div class="cols">
+            <label><input type="checkbox" id="autoEnergyEnabled"> تفعيل التحديث التلقائي لشريط الطاقة</label>
+            <label><input type="checkbox" id="autoPredictionEnabled"> تفعيل التحديث التلقائي لشريط التنبؤ</label>
+          </div>
+          <div class="cols">
+            <label>الفاصل الزمني لكل شريط
+              <select id="autoTickerInterval">
+                <option value="15">كل 15 دقيقة</option><option value="30">كل 30 دقيقة</option>
+                <option value="60" selected>كل ساعة</option><option value="120">كل ساعتين</option><option value="240">كل 4 ساعات</option>
+              </select>
+            </label>
+            <label>حالة الأداة
+              <input id="autoTickerStatus" type="text" value="جارٍ تحميل الإعدادات…" readonly>
+            </label>
+          </div>
+          <div class="cols">
+            <button type="button" id="saveAutoTickerSettings">حفظ إعدادات التحديث</button>
+            <button type="button" id="runAutoTickerNow">تشغيل التحديث الآن</button>
+          </div>
+          <div id="autoTickerResults" class="cards" aria-live="polite"></div>
+        </section>
         <form id="marketTickerForm" class="form">
           <h3>نشر تحديث سوقي</h3>
           <label>الشريط<select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></label>
