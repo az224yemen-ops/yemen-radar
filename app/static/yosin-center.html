@@ -110,27 +110,44 @@ button.act{background:var(--teal);color:#04211d;border:none;border-radius:8px;pa
  </div>
 </section>
 
+<!-- مركز التحقق الكامل — أسفل المحكمة الاستراتيجية في المساحة اليسرى -->
+<section class="card s4 verify-full" id="c-verify">
+ <header><h3>مركز التحقق</h3><span class="pill p-amber">Fact-check · OSINT · AI</span></header>
+ <div class="body">
+  <div class="verify-grid">
+   <div class="vcard">
+    <h4>🔎 فحص ادعاء</h4>
+    <p>ألصق نص الادعاء أو رابط الخبر. يحلل النظام الصياغة ويبحث عن مؤشرات التضليل ويطابق الادعاء مع المصادر المتاحة، ومنها GDELT وUSGS وبيانات البنك الدولي. النتائج مؤشرات أولية وليست حكماً نهائياً.</p>
+    <div class="vform">
+     <textarea id="vClaim" maxlength="4000" placeholder="اكتب الادعاء المراد التحقق منه…"></textarea>
+     <input id="vUrl" type="url" placeholder="رابط المصدر (اختياري)">
+     <select id="vTopic">
+      <option value="general">عام</option><option value="military">عسكري / أمني</option><option value="health">صحي</option><option value="economy">اقتصادي</option><option value="weather">طقس / كوارث</option><option value="cyber">سيبراني</option>
+     </select>
+     <button class="act" id="vRun" type="button">تشغيل التحقق الآلي</button>
+    </div>
+    <div class="vresult" id="vResult" aria-live="polite"></div>
+   </div>
+   <div class="vcard">
+    <h4>🧪 منهجية التحقق</h4>
+    <p>بروتوكول من خمس مراحل يُطبَّق على كل ادعاء قبل اعتماده:</p>
+    <ol class="vsteps">
+     <li><b>سجل الادعاء:</b> صياغة الادعاء بدقة وتحديد ما يمكن إثباته أو نفيه.</li>
+     <li><b>المصدر الأولي:</b> التحقق من الوثيقة أو الصورة أو الفيديو والأصل والسياق.</li>
+     <li><b>التحقق المتقاطع:</b> مراجعة مصادر مستقلة وتوثيق المصدر والوقت.</li>
+     <li><b>تعارض البيانات:</b> مقارنة الأرقام بين المصادر الرسمية والميدانية وتوثيق الفجوة.</li>
+     <li><b>الحكم والمراجعة:</b> تصنيف أولي مع درجة ثقة وأدلة قابلة للتدقيق قبل الاعتماد.</li>
+    </ol>
+    <div class="vmeta">النتيجة آلية أولية؛ يلزم تدقيق المحلل قبل اعتمادها أو نشرها.</div>
+   </div>
+  </div>
+ </div>
+</section>
+
 <!-- 3 المحكمة الاستراتيجية -->
 <section class="card s4 court-compact" id="c-court">
  <header><h3>المحكمة الاستراتيجية</h3><span class="live">LIVE</span><span class="src">GDELT</span><time></time></header>
  <div class="body" id="court"></div>
-</section>
-
-<!-- مركز التحقق — moved into the open space below the strategic court -->
-<section class="card s4 verify-compact" id="c-verify">
- <header><h3>مركز التحقق</h3><span class="pill p-amber">Fact-check · OSINT</span></header>
- <div class="body">
-  <p class="verify-intro">افحص الادعاءات بمراجعة مؤشرات الصياغة ومطابقتها مع تقارير المصادر المفتوحة. النتيجة أولية وليست حكماً نهائياً.</p>
-  <div class="vform">
-   <textarea id="centerClaim" rows="3" maxlength="2000" placeholder="اكتب الادعاء المراد التحقق منه…"></textarea>
-   <input id="centerClaimUrl" type="url" placeholder="رابط المصدر (اختياري)">
-   <select id="centerClaimTopic">
-    <option value="general">عام</option><option value="military">عسكري / أمني</option><option value="health">صحي</option><option value="economy">اقتصادي</option><option value="weather">طقس / كوارث</option>
-   </select>
-   <button class="act" id="centerVerifyRun" type="button">تشغيل التحقق</button>
-  </div>
-  <div class="vresult" id="centerVerifyResult" aria-live="polite"></div>
- </div>
 </section>
 
 <!-- 4 عدم استقرار الدول -->
@@ -375,7 +392,27 @@ function initCams(){const w=$('#cams');
   }})));
   setCardState('c-cams','reference','بث خارجي غير مفحوص');}
 
-.court-compact{min-height:0;align-self:start}.court-compact .body{padding:7px 10px}.court-compact .row{padding:4px 0;gap:6px}.court-compact .row>div:first-child>div:first-child{font-size:11.5px!important}.court-compact .bar{height:5px;margin-top:4px}.court-compact .note{margin-top:4px;font-size:9px}.verify-compact{min-height:0;align-self:start}.verify-compact .body{padding:8px 10px}.verify-intro{font-size:10.5px;color:var(--dim);line-height:1.45;margin-bottom:7px}.verify-compact .vform{display:grid;grid-template-columns:1fr 1fr;gap:6px}.verify-compact .vform textarea{grid-column:1/-1;min-height:66px;resize:vertical}.verify-compact .vform input,.verify-compact .vform select,.verify-compact .vform textarea{width:100%;min-width:0;background:#0a1120;border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px;font:inherit;font-size:11px}.verify-compact .vform button{grid-column:1/-1;padding:7px}.verify-compact .vresult{font-size:10.5px;line-height:1.5;margin-top:7px}.verify-compact .vresult:empty{display:none}.verify-compact .vresult ul{padding-inline-start:18px;margin:5px 0}.verify-compact .vresult a{color:var(--teal)}@media(max-width:720px){.verify-compact .vform{grid-template-columns:1fr}.verify-compact .vform textarea,.verify-compact .vform button{grid-column:1}}
+.court-compact{min-height:0;align-self:start}.court-compact .body{padding:7px 10px}.court-compact .row{padding:4px 0;gap:6px}.court-compact .row>div:first-child>div:first-child{font-size:11.5px!important}.court-compact .bar{height:5px;margin-top:4px}.court-compact .note{margin-top:4px;font-size:9px}
+/* Full verification center — anchored below the strategic court on the left */
+.verify-full{grid-column:9 / span 4;grid-row:2;align-self:start;min-height:0}
+.verify-full .body{padding:12px}
+.verify-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.verify-full .vcard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px}
+.verify-full .vcard h4{font-size:12px;margin:0 0 7px}
+.verify-full .vcard p{font-size:11px;color:var(--dim);line-height:1.65;margin:0 0 9px}
+.verify-full .vform{display:flex;flex-direction:column;gap:7px}
+.verify-full .vform textarea{width:100%;min-height:100px;resize:vertical;background:#0a1120;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:9px;font:inherit;font-size:12px}
+.verify-full .vform input,.verify-full .vform select{width:100%;min-width:0;background:#0a1120;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px;font:inherit;font-size:12px}
+.verify-full .vform button{width:100%}
+.verify-full .vresult{font-size:11px;line-height:1.7;margin-top:10px;overflow-wrap:anywhere}
+.verify-full .vresult:empty{display:none}
+.verify-full .vresult ul,.verify-full .vsteps{padding-inline-start:19px;margin:7px 0;color:var(--text)}
+.verify-full .vresult a{color:var(--teal);overflow-wrap:anywhere}
+.verify-full .vmeta{font-size:10px;color:var(--dim);margin-top:8px;line-height:1.6}
+.verify-full .vsteps{font-size:11px;line-height:1.75}
+@media(max-width:1100px){.verify-full{grid-column:span 6;grid-row:auto}}
+@media(max-width:720px){.verify-full{grid-column:span 12!important;grid-row:auto}.verify-full .body{padding:10px}}
+
 
 /* ================= 3 المحكمة الاستراتيجية (GDELT) ================= */
 const COURT_CASES=[
@@ -648,10 +685,10 @@ document.addEventListener('DOMContentLoaded',()=>{boot();
   setInterval(()=>{if(!centerRefreshRunning){loadWires();loadNewsGroup();loadEvents();}},300000);
   setInterval(()=>{if(!centerRefreshRunning){loadCourt();loadInstab();loadStrategic();loadSecIntel();loadExposure();loadClimate();loadMulti();loadUcdp();loadUnhcr();}},600000);
 });
-/* مركز التحقق — heuristic indicators plus live source cross-check */
+/* Full verification center — live-source cross-check */
 (function(){
- const btn=document.getElementById('centerVerifyRun');if(!btn)return;
- const claimEl=document.getElementById('centerClaim'),urlEl=document.getElementById('centerClaimUrl'),topicEl=document.getElementById('centerClaimTopic'),out=document.getElementById('centerVerifyResult');
+ const btn=document.getElementById('vRun');if(!btn)return;
+ const claimEl=document.getElementById('vClaim'),urlEl=document.getElementById('vUrl'),topicEl=document.getElementById('vTopic'),out=document.getElementById('vResult');
  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  const safeUrl=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch(e){return ''}};
  btn.addEventListener('click',async()=>{
@@ -669,13 +706,14 @@ document.addEventListener('DOMContentLoaded',()=>{boot();
    jobs.push(fetch('/api/public/gdelt-timeline?'+params).then(r=>{if(!r.ok)throw Error('GDELT '+r.status);return r.json()}).then(j=>(j.articles||[]).slice(0,4).forEach(a=>{const link=safeUrl(a.url);if(link)evidence.push({title:a.title||'تقرير GDELT',url:link})})).catch(()=>notes.push('تعذر الوصول إلى نتائج GDELT في هذه المحاولة.')));
   }
   if(topic==='weather'||topic==='general')jobs.push(fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson').then(r=>r.json()).then(j=>notes.push('USGS: '+((j.features||[]).length)+' زلزالاً بقوة 2.5+ خلال آخر 24 ساعة؛ هذا مؤشر سياقي وليس إثباتاً للادعاء.')).catch(()=>notes.push('تعذر جلب بيانات USGS.')));
+  if(topic==='cyber')notes.push('يتطلب الادعاء السيبراني سجلات تقنية موثقة ومصدراً أولياً؛ لا يكفي التطابق الإخباري لإثباته.');
   if(topic==='health')notes.push('يتطلب الادعاء الصحي مراجعة بيانات صحية رسمية ومصدر أولي مستقل؛ لم يُصدر النظام حكماً طبياً.');
   if(topic==='economy')jobs.push(fetch('https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1').then(r=>r.json()).then(j=>{const v=j[1]&&j[1][0];if(v)notes.push('البنك الدولي: آخر قيمة متاحة للناتج المحلي لليمن '+((v.value||0)/1e9).toFixed(1)+' مليار دولار ('+v.date+').')}).catch(()=>notes.push('تعذر جلب مؤشر البنك الدولي.')));
   try{await Promise.all(jobs);if(evidence.length){score+=10;notes.push('عُثر على تقارير ذات صلة؛ وجودها لا يثبت صحة الادعاء.');}
    const label=score>=65?'مؤشرات أولية داعمة — يلزم التحقق':score>=45?'غير حاسم — يحتاج تدقيقاً':'مؤشرات تستدعي الحذر — لا يكفي ذلك لإثبات الزيف)';
    const html='<b>'+label+'</b><div>مؤشر أولي: '+Math.max(5,Math.min(95,score))+'% (ليس احتمال صحة إحصائياً)</div><ul>'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+(evidence.length?'<div>تقارير ذات صلة: '+evidence.map(e=>'<a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.title)+'</a>').join(' · ')+'</div>':'');
    out.innerHTML=html;
-  }catch(e){out.textContent='تعذر إكمال الفحص: '+String(e.message||e)}finally{btn.disabled=false;btn.textContent='تشغيل التحقق';}
+  }catch(e){out.textContent='تعذر إكمال الفحص: '+String(e.message||e)}finally{btn.disabled=false;btn.textContent='تشغيل التحقق الآلي';}
  });
 })();
 
