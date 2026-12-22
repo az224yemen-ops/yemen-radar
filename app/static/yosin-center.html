@@ -94,22 +94,10 @@ button.act{background:var(--teal);color:#04211d;border:none;border-radius:8px;pa
 
 .yr-center-brand{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:13px 16px;background:linear-gradient(110deg,#101d2e,#0b1420);border:1px solid #1e3850;border-right:3px solid #00d7ef;border-radius:13px;color:#e6edf7}.yr-brand-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #00d7ef;border-radius:10px;color:#00d7ef;font-weight:900;letter-spacing:1px}.yr-center-brand strong{display:block;font-size:15px}.yr-center-brand small{display:block;color:#8fa3bd;margin-top:3px}.yr-brand-state{margin-inline-start:auto;color:#f5b544;border:1px solid #59451d;border-radius:20px;padding:4px 10px;font-size:10px}@media(max-width:600px){.yr-center-brand{align-items:flex-start;flex-wrap:wrap}.yr-brand-state{margin-inline-start:50px}}
 
-.source-health{margin:0 0 14px;padding:12px 14px;background:#0d1524;border:1px solid #1f2c44;border-radius:13px}
-.source-health-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.source-health-head h2{font-size:13px}.source-health-head button{background:#2dd4bf;color:#04211d;border:0;border-radius:8px;padding:6px 12px;font:700 11px 'Segoe UI',Tahoma;cursor:pointer}
-#sourceHealthList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
-#sourceHealthList .row{min-width:0}#sourceHealthList b{overflow-wrap:anywhere}
-@media(max-width:720px){#sourceHealthList{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header class="yr-center-brand"><div class="yr-brand-mark">YR</div><div><strong>رادار اليمن | YOSIN Ar</strong><small>مركز الاستخبارات المباشر · رصد وتحليل من مصادر مفتوحة</small></div><span class="yr-brand-state">مركز الوحدات · 30 وحدة</span></header>
-<section class="source-health" aria-live="polite">
- <div class="source-health-head"><div><h2>حالة اتصال المصادر</h2><div class="mut" id="sourceHealthMeta">بانتظار أول استجابة من المصادر…</div></div>
- <button type="button" id="centerRefresh">تحديث وحدات المركز الآن</button></div>
- <div id="sourceHealthList"><div class="off">جارٍ بدء فحص المصادر عند تحميل المركز.</div></div>
- <div class="note">الحالة تعكس آخر طلب HTTP مسجل لكل نطاق؛ نجاح الطلب لا يضمن اكتمال البيانات أو صحة محتواها. تعذّر التحقق من تشغيل بث YouTube داخل الإطار.</div>
-</section>
 <div class="mgrid" id="root">
 
 <!-- 1+2 كاميرات مباشرة ومناشير -->
@@ -340,7 +328,7 @@ function spark(data,color,w,h){w=w||96;h=h||28;if(!data||data.length<2)return'';
   return '<svg width="'+w+'" height="'+h+'" style="display:block"><polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.6"/></svg>';}
 const SOURCE_HEALTH=Object.create(null);
 function sourceUrl(url){let value=String(url||'');try{const parsed=new URL(value),wrapped=parsed.searchParams.get('url');if(wrapped)value=wrapped;}catch(e){}try{return new URL(value).hostname.replace(/^www\\./,'');}catch(e){return 'مصدر غير معروف';}}
-function recordSource(url,ok,error){const host=sourceUrl(url),now=Date.now(),item=SOURCE_HEALTH[host]||{checks:0,ok:0,fail:0,lastSuccess:null};item.checks++;item.lastAttempt=now;item.state=ok?'connected':'error';if(ok){item.ok++;item.lastSuccess=now;item.error='';}else{item.fail++;item.error=String(error||'فشل الطلب').slice(0,100);}SOURCE_HEALTH[host]=item;renderSourceHealth();}
+function recordSource(url,ok,error){const host=sourceUrl(url),now=Date.now(),item=SOURCE_HEALTH[host]||{checks:0,ok:0,fail:0,lastSuccess:null};item.checks++;item.lastAttempt=now;item.state=ok?'connected':'error';if(ok){item.ok++;item.lastSuccess=now;item.error='';}else{item.fail++;item.error=String(error||'فشل الطلب').slice(0,100);}SOURCE_HEALTH[host]=item;try{localStorage.setItem('yr_center_source_health_v1',JSON.stringify({savedAt:now,sources:SOURCE_HEALTH}));}catch(e){}renderSourceHealth();}
 function renderSourceHealth(){const host=document.getElementById('sourceHealthList');if(!host)return;const rows=Object.keys(SOURCE_HEALTH).sort().map(k=>{const x=SOURCE_HEALTH[k],ok=x.state==='connected',success=x.lastSuccess?new Date(x.lastSuccess).toLocaleTimeString('en-GB'):'لم ينجح بعد',attempt=new Date(x.lastAttempt).toLocaleTimeString('en-GB');return '<div class="row"><div style="flex:1;min-width:0"><b>'+escHTML(k)+'</b><div class="mut">آخر نجاح: '+success+' · آخر محاولة: '+attempt+'</div><div class="mut">نجاح '+x.ok+' / فشل '+x.fail+(x.error?' · '+escHTML(x.error):'')+'</div></div><span class="pill '+(ok?'p-green':'p-red')+'">'+(ok?'متصل':'متعثر')+'</span></div>';});host.innerHTML=rows.length?rows.join(''):'<div class="off">لم تُسجّل استجابات بعد.</div>';const n=Object.keys(SOURCE_HEALTH).length,good=Object.values(SOURCE_HEALTH).filter(x=>x.state==='connected').length,meta=document.getElementById('sourceHealthMeta');if(meta)meta.textContent='مصادر مفحوصة: '+n+' · استجابات ناجحة في آخر محاولة: '+good+' · '+new Date().toLocaleTimeString('en-GB');}
 async function fetchWithTimeout(url,options,timeoutMs){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs||12000);try{return await fetch(url,Object.assign({},options||{},{signal:controller.signal}));}finally{clearTimeout(timer);}}
 async function jget(url,useProxy){const target=useProxy?proxy(url):url;try{const r=await fetchWithTimeout(target,{headers:{'Accept':'application/json'}},12000);if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();recordSource(url,true);return data;}catch(e){recordSource(url,false,e.name==='AbortError'?'انتهت مهلة الاتصال':e.message);throw e;}}
@@ -635,11 +623,9 @@ function boot(){document.querySelectorAll('#root .card').forEach(card=>{const b=
   loadPoly();loadCrypto();loadAir();loadUcdp();loadStable();loadEtf();
   loadExposure();loadClimate();loadUnhcr();loadMulti();loadMyWatch();}
 let centerRefreshRunning=false;
-async function refreshCenter(){if(centerRefreshRunning)return;centerRefreshRunning=true;const button=document.getElementById('centerRefresh');if(button){button.disabled=true;button.textContent='جارٍ تحديث الوحدات…';}try{await Promise.allSettled([loadCourt(),loadInstab(),loadStrategic(),loadSecIntel(),loadEvents(),loadWires(),loadNewsGroup(),loadMarkets(),loadSectors(),loadRadar(),loadPoly(),loadCrypto(),loadAir(),loadUcdp(),loadStable(),loadEtf(),loadExposure(),loadClimate(),loadUnhcr(),loadMulti()]);loadMyWatch();}finally{centerRefreshRunning=false;if(button){button.disabled=false;button.textContent='تحديث وحدات المركز الآن';}}}
+async function refreshCenter(){if(centerRefreshRunning)return;centerRefreshRunning=true;try{await Promise.allSettled([loadCourt(),loadInstab(),loadStrategic(),loadSecIntel(),loadEvents(),loadWires(),loadNewsGroup(),loadMarkets(),loadSectors(),loadRadar(),loadPoly(),loadCrypto(),loadAir(),loadUcdp(),loadStable(),loadEtf(),loadExposure(),loadClimate(),loadUnhcr(),loadMulti()]);loadMyWatch();}finally{centerRefreshRunning=false;}}
 
 document.addEventListener('DOMContentLoaded',()=>{boot();
-  const refreshButton=document.getElementById('centerRefresh');
-  if(refreshButton)refreshButton.addEventListener('click',refreshCenter);
   setInterval(loadClock,1000);
   setInterval(()=>{if(!centerRefreshRunning){loadMarkets();loadSectors();loadRadar();loadCrypto();loadStable();loadEtf();loadPoly();loadAir();}},90000);
   setInterval(()=>{if(!centerRefreshRunning){loadWires();loadNewsGroup();loadEvents();}},300000);
