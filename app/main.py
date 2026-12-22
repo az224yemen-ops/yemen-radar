@@ -507,6 +507,35 @@ async def public_google_news(
             return dict(cached["payload"], stale=True)
         raise HTTPException(502, "Google News RSS temporarily unavailable") from exc
 
+# ===== Public Yahoo Finance chart proxy =====
+_yahoo_chart_cache = {}
+
+@app.get("/api/public/yahoo-chart")
+async def public_yahoo_chart(symbol: str):
+    symbol = (symbol or "").strip()[:24]
+    if not symbol or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789^=.-" for ch in symbol):
+        raise HTTPException(400, "Invalid Yahoo Finance symbol")
+    now = time.monotonic()
+    cached = _yahoo_chart_cache.get(symbol)
+    if cached and now - cached["at"] < 120:
+        return cached["payload"]
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + quote(symbol, safe="^=.-") + "?interval=1d&range=1mo"
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True,
+                                     headers={"User-Agent": "Mozilla/5.0 YOSIN-Ar/1.0"}) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            payload = response.json()
+        result = payload.get("chart", {}).get("result") or []
+        if not result:
+            raise ValueError("Yahoo Finance returned no chart data")
+        _yahoo_chart_cache[symbol] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return cached["payload"]
+        raise HTTPException(502, "Yahoo Finance temporarily unavailable") from exc
+
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
