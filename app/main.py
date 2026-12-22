@@ -459,6 +459,54 @@ async def orbital_iss():
         if cached:
             return dict(cached, stale=True)
         raise HTTPException(status_code=502, detail="ISS telemetry source temporarily unavailable")
+# ===== Public Google News RSS proxy for the intelligence center =====
+_google_news_cache = {}
+
+@app.get("/api/public/google-news")
+async def public_google_news(
+    q: str,
+    hl: str = "en-US",
+    gl: str = "US",
+    ceid: str = "US:en",
+    limit: int = 8,
+):
+    query = (q or "").strip()[:500]
+    if not query:
+        raise HTTPException(400, "Google News query is required")
+    limit = max(1, min(int(limit), 20))
+    cache_key = (query, hl[:20], gl[:8], ceid[:20], limit)
+    now = time.monotonic()
+    cached = _google_news_cache.get(cache_key)
+    if cached and now - cached["at"] < 180:
+        return cached["payload"]
+    feed_url = "https://news.google.com/rss/search?" + str(httpx.QueryParams({
+        "q": query, "hl": hl[:20], "gl": gl[:8], "ceid": ceid[:20]
+    }))
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-News-Radar/1.0"}) as client:
+            response = await client.get(feed_url)
+            response.raise_for_status()
+        parsed = feedparser.parse(response.content)
+        if getattr(parsed, "bozo", False) and not parsed.entries:
+            raise ValueError("Google News RSS returned invalid XML")
+        items = []
+        for entry in parsed.entries[:limit]:
+            source = getattr(entry, "source", {}) or {}
+            items.append({
+                "title": str(getattr(entry, "title", "") or ""),
+                "link": str(getattr(entry, "link", "") or ""),
+                "date": str(getattr(entry, "published", "") or ""),
+                "src": str(source.get("title", "") if isinstance(source, dict) else "")[:200],
+            })
+        payload = {"items": items, "stale": False}
+        _google_news_cache[cache_key] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return dict(cached["payload"], stale=True)
+        raise HTTPException(502, "Google News RSS temporarily unavailable") from exc
+
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
