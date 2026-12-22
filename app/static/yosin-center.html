@@ -356,10 +356,14 @@ async function gnews(query,hl,gl,ceid,n){try{
       date:it.querySelector('pubDate').textContent,
       src:(it.getElementsByTagNameNS('*','source')[0]||{}).textContent||''});});
   return out;}catch(e){throw e;}}
-function tabs(el,defs,active){el.innerHTML='';const panel=el.nextElementSibling;
+function tabs(el,defs,active){if(!el)return;el.innerHTML='';const panel=el.nextElementSibling;
+  if(!Array.isArray(defs)||!defs.length||!panel){if(panel)panel.innerHTML='<div class="off">لا توجد وحدات متاحة للعرض.</div>';return;}
+  active=Number.isInteger(active)&&active>=0&&active<defs.length?active:0;
   defs.forEach((d,i)=>{const b=document.createElement('button');b.textContent=d.label;
     if(i===active)b.classList.add('on');b.onclick=()=>{tabs(el,defs,i);};el.appendChild(b);});
-  defs[active].render(panel);}
+  if(typeof defs[active].render==='function')defs[active].render(panel);
+  else panel.innerHTML='<div class="off">تعذر تحميل محتوى هذه الوحدة.</div>';
+}
 
 /* ================= 1+2 كاميرات ومناشير ================= */
 function initCams(){const w=$('#cams');
