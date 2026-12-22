@@ -377,36 +377,6 @@ function initCams(){const w=$('#cams');
 
 .court-compact{min-height:0;align-self:start}.court-compact .body{padding:7px 10px}.court-compact .row{padding:4px 0;gap:6px}.court-compact .row>div:first-child>div:first-child{font-size:11.5px!important}.court-compact .bar{height:5px;margin-top:4px}.court-compact .note{margin-top:4px;font-size:9px}.verify-compact{min-height:0;align-self:start}.verify-compact .body{padding:8px 10px}.verify-intro{font-size:10.5px;color:var(--dim);line-height:1.45;margin-bottom:7px}.verify-compact .vform{display:grid;grid-template-columns:1fr 1fr;gap:6px}.verify-compact .vform textarea{grid-column:1/-1;min-height:66px;resize:vertical}.verify-compact .vform input,.verify-compact .vform select,.verify-compact .vform textarea{width:100%;min-width:0;background:#0a1120;border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px;font:inherit;font-size:11px}.verify-compact .vform button{grid-column:1/-1;padding:7px}.verify-compact .vresult{font-size:10.5px;line-height:1.5;margin-top:7px}.verify-compact .vresult:empty{display:none}.verify-compact .vresult ul{padding-inline-start:18px;margin:5px 0}.verify-compact .vresult a{color:var(--teal)}@media(max-width:720px){.verify-compact .vform{grid-template-columns:1fr}.verify-compact .vform textarea,.verify-compact .vform button{grid-column:1}}
 
-/* مركز التحقق — heuristic indicators plus live source cross-check */
-(function(){
- const btn=document.getElementById('centerVerifyRun');if(!btn)return;
- const claimEl=document.getElementById('centerClaim'),urlEl=document.getElementById('centerClaimUrl'),topicEl=document.getElementById('centerClaimTopic'),out=document.getElementById('centerVerifyResult');
- const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
- const safeUrl=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch(e){return ''}};
- btn.addEventListener('click',async()=>{
-  const claim=claimEl.value.trim(),url=safeUrl(urlEl.value.trim()),topic=topicEl.value;
-  if(!claim){out.textContent='أدخل نص الادعاء أولاً.';return;}
-  btn.disabled=true;btn.textContent='جارٍ الفحص…';out.textContent='جارٍ تحليل الصياغة ومراجعة المصادر…';
-  const notes=[],evidence=[];let score=50;
-  if(/(عاجل|حصري|مفاجأة|انفجار|كارثة|BREAKING|EXCLUSIVE|SHOCKING|URGENT)/i.test(claim)){score-=15;notes.push('الصياغة تتضمن مؤشرات إثارة وتحتاج إلى تحقق إضافي.');}
-  if(/(مصدر مجهول|مصادر خاصة|يقال|زعم|مزعوم|rumor|unconfirmed|allegedly|sources say)/i.test(claim)){score-=20;notes.push('توجد صياغة منسوبة إلى مصدر غير محدد أو غير مؤكدة.');}
-  const nums=claim.match(/\d[\d,\.]*/g)||[];if(nums.length)notes.push('يتضمن الادعاء أرقاماً ('+nums.slice(0,4).join('، ')+') يجب مطابقتها مع المصدر الأولي.');
-  notes.push(url?'تم إرفاق رابط المصدر للفحص.':'لم يُرفق رابط مصدر أولي.');
-  const jobs=[];
-  if(topic==='military'||topic==='general'){
-   const params=new URLSearchParams({q:claim.slice(0,160),mode:'artlist',timespan:'7d'});
-   jobs.push(fetch('/api/public/gdelt-timeline?'+params).then(r=>{if(!r.ok)throw Error('GDELT '+r.status);return r.json()}).then(j=>(j.articles||[]).slice(0,4).forEach(a=>{const link=safeUrl(a.url);if(link)evidence.push({title:a.title||'تقرير GDELT',url:link})})).catch(()=>notes.push('تعذر الوصول إلى نتائج GDELT في هذه المحاولة.')));
-  }
-  if(topic==='weather'||topic==='general')jobs.push(fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson').then(r=>r.json()).then(j=>notes.push('USGS: '+((j.features||[]).length)+' زلزالاً بقوة 2.5+ خلال آخر 24 ساعة؛ هذا مؤشر سياقي وليس إثباتاً للادعاء.')).catch(()=>notes.push('تعذر جلب بيانات USGS.')));
-  if(topic==='health')notes.push('يتطلب الادعاء الصحي مراجعة بيانات صحية رسمية ومصدر أولي مستقل؛ لم يُصدر النظام حكماً طبياً.');
-  if(topic==='economy')jobs.push(fetch('https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1').then(r=>r.json()).then(j=>{const v=j[1]&&j[1][0];if(v)notes.push('البنك الدولي: آخر قيمة متاحة للناتج المحلي لليمن '+((v.value||0)/1e9).toFixed(1)+' مليار دولار ('+v.date+').')}).catch(()=>notes.push('تعذر جلب مؤشر البنك الدولي.')));
-  try{await Promise.all(jobs);if(evidence.length){score+=10;notes.push('عُثر على تقارير ذات صلة؛ وجودها لا يثبت صحة الادعاء.');}
-   const label=score>=65?'مؤشرات أولية داعمة — يلزم التحقق':score>=45?'غير حاسم — يحتاج تدقيقاً':'مؤشرات تستدعي الحذر — لا يكفي ذلك لإثبات الزيف)';
-   const html='<b>'+label+'</b><div>مؤشر أولي: '+Math.max(5,Math.min(95,score))+'% (ليس احتمال صحة إحصائياً)</div><ul>'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+(evidence.length?'<div>تقارير ذات صلة: '+evidence.map(e=>'<a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.title)+'</a>').join(' · ')+'</div>':'');
-   out.innerHTML=html;
-  }catch(e){out.textContent='تعذر إكمال الفحص: '+String(e.message||e)}finally{btn.disabled=false;btn.textContent='تشغيل التحقق';}
- });
-})();
 /* ================= 3 المحكمة الاستراتيجية (GDELT) ================= */
 const COURT_CASES=[
   {q:'تصعيد عسكري في إيران',for:'(ضربات OR تصعيد OR هجوم)',against:'(تهدئة OR اتفاق OR مفاوضات)'},
@@ -678,6 +648,37 @@ document.addEventListener('DOMContentLoaded',()=>{boot();
   setInterval(()=>{if(!centerRefreshRunning){loadWires();loadNewsGroup();loadEvents();}},300000);
   setInterval(()=>{if(!centerRefreshRunning){loadCourt();loadInstab();loadStrategic();loadSecIntel();loadExposure();loadClimate();loadMulti();loadUcdp();loadUnhcr();}},600000);
 });
+/* مركز التحقق — heuristic indicators plus live source cross-check */
+(function(){
+ const btn=document.getElementById('centerVerifyRun');if(!btn)return;
+ const claimEl=document.getElementById('centerClaim'),urlEl=document.getElementById('centerClaimUrl'),topicEl=document.getElementById('centerClaimTopic'),out=document.getElementById('centerVerifyResult');
+ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const safeUrl=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch(e){return ''}};
+ btn.addEventListener('click',async()=>{
+  const claim=claimEl.value.trim(),url=safeUrl(urlEl.value.trim()),topic=topicEl.value;
+  if(!claim){out.textContent='أدخل نص الادعاء أولاً.';return;}
+  btn.disabled=true;btn.textContent='جارٍ الفحص…';out.textContent='جارٍ تحليل الصياغة ومراجعة المصادر…';
+  const notes=[],evidence=[];let score=50;
+  if(/(عاجل|حصري|مفاجأة|انفجار|كارثة|BREAKING|EXCLUSIVE|SHOCKING|URGENT)/i.test(claim)){score-=15;notes.push('الصياغة تتضمن مؤشرات إثارة وتحتاج إلى تحقق إضافي.');}
+  if(/(مصدر مجهول|مصادر خاصة|يقال|زعم|مزعوم|rumor|unconfirmed|allegedly|sources say)/i.test(claim)){score-=20;notes.push('توجد صياغة منسوبة إلى مصدر غير محدد أو غير مؤكدة.');}
+  const nums=claim.match(/\d[\d,\.]*/g)||[];if(nums.length)notes.push('يتضمن الادعاء أرقاماً ('+nums.slice(0,4).join('، ')+') يجب مطابقتها مع المصدر الأولي.');
+  notes.push(url?'تم إرفاق رابط المصدر للفحص.':'لم يُرفق رابط مصدر أولي.');
+  const jobs=[];
+  if(topic==='military'||topic==='general'){
+   const params=new URLSearchParams({q:claim.slice(0,160),mode:'artlist',timespan:'7d'});
+   jobs.push(fetch('/api/public/gdelt-timeline?'+params).then(r=>{if(!r.ok)throw Error('GDELT '+r.status);return r.json()}).then(j=>(j.articles||[]).slice(0,4).forEach(a=>{const link=safeUrl(a.url);if(link)evidence.push({title:a.title||'تقرير GDELT',url:link})})).catch(()=>notes.push('تعذر الوصول إلى نتائج GDELT في هذه المحاولة.')));
+  }
+  if(topic==='weather'||topic==='general')jobs.push(fetch('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson').then(r=>r.json()).then(j=>notes.push('USGS: '+((j.features||[]).length)+' زلزالاً بقوة 2.5+ خلال آخر 24 ساعة؛ هذا مؤشر سياقي وليس إثباتاً للادعاء.')).catch(()=>notes.push('تعذر جلب بيانات USGS.')));
+  if(topic==='health')notes.push('يتطلب الادعاء الصحي مراجعة بيانات صحية رسمية ومصدر أولي مستقل؛ لم يُصدر النظام حكماً طبياً.');
+  if(topic==='economy')jobs.push(fetch('https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1').then(r=>r.json()).then(j=>{const v=j[1]&&j[1][0];if(v)notes.push('البنك الدولي: آخر قيمة متاحة للناتج المحلي لليمن '+((v.value||0)/1e9).toFixed(1)+' مليار دولار ('+v.date+').')}).catch(()=>notes.push('تعذر جلب مؤشر البنك الدولي.')));
+  try{await Promise.all(jobs);if(evidence.length){score+=10;notes.push('عُثر على تقارير ذات صلة؛ وجودها لا يثبت صحة الادعاء.');}
+   const label=score>=65?'مؤشرات أولية داعمة — يلزم التحقق':score>=45?'غير حاسم — يحتاج تدقيقاً':'مؤشرات تستدعي الحذر — لا يكفي ذلك لإثبات الزيف)';
+   const html='<b>'+label+'</b><div>مؤشر أولي: '+Math.max(5,Math.min(95,score))+'% (ليس احتمال صحة إحصائياً)</div><ul>'+notes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul>'+(evidence.length?'<div>تقارير ذات صلة: '+evidence.map(e=>'<a href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">'+esc(e.title)+'</a>').join(' · ')+'</div>':'');
+   out.innerHTML=html;
+  }catch(e){out.textContent='تعذر إكمال الفحص: '+String(e.message||e)}finally{btn.disabled=false;btn.textContent='تشغيل التحقق';}
+ });
+})();
+
 </script>
 
 <script>
