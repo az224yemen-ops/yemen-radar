@@ -670,5 +670,24 @@ document.addEventListener('DOMContentLoaded',()=>{boot();
   setInterval(()=>{loadCourt();loadInstab();loadStrategic();loadSecIntel();loadExposure();loadClimate();loadMulti();loadUcdp();loadUnhcr();},600000);
 });
 </script>
+
+<script>
+/* Keep the embedded intelligence center tall enough to show every module. */
+(function(){
+  function reportHeight(){
+    var h=Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0);
+    parent.postMessage({type:"y osin-center-height",height:h+24},"*");
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",reportHeight);
+  else reportHeight();
+  if(window.ResizeObserver){
+    new ResizeObserver(reportHeight).observe(document.documentElement);
+    if(document.body) new ResizeObserver(reportHeight).observe(document.body);
+  }
+  window.addEventListener("load",reportHeight);
+  setTimeout(reportHeight,300);
+  setTimeout(reportHeight,1200);
+})();
+</script>
 </body>
 </html>
