@@ -765,7 +765,7 @@ YOGI.SOURCES = {
     active: {},
     markers: {},
     events: [],
-    live: {},
+    live: { marketTickers: { energy: [], prediction: [] } },
     feeds: {},
     status: {},
     news: [],
@@ -1815,8 +1815,14 @@ YOGI.SOURCES = {
       var gdp = wb[1][0].value;
       energy.push(tickerItem("<b>اليمن</b> 💰 الناتج المحلي " + (gdp ? (gdp / 1e9).toFixed(1) + " مليار دولار" : "—") + " (" + wb[1][0].date + ")"));
     }
-    energy.push(tickerItem("<b>الطاقة</b> 🛢 خط مأرب–بلحاف · ⚡ نقص الوقود في صنعاء وعدن"));
-    energy.push(tickerItem("<b>الطاقة</b> 🔌 كابلات SEA-ME-WE 5 وAAE-1 عبر باب المندب"));
+    var marketEnergy = (state.live.marketTickers && state.live.marketTickers.energy) || [];
+    if (marketEnergy.length) {
+      marketEnergy.forEach(function (item) {
+        energy.push(tickerItem("<b>" + esc(item.headline) + "</b> · " + esc(item.value) + " · " + esc(item.change_text) + " · " + esc(item.source_name)));
+      });
+    } else {
+      energy.push(tickerItem("<b>الطاقة</b> بيانات الأسعار المباشرة غير متاحة حالياً"));
+    }
     var eHtml = energy.join("");
     document.getElementById("tickerEnergy").innerHTML = eHtml + eHtml;
 
@@ -1826,9 +1832,25 @@ YOGI.SOURCES = {
     forecast.push(tickerItem("<b>تنبؤ زلزالي</b> 🌋 " + usgs.length + " حدث بقوة 2.5+ خلال 24 ساعة (USGS)"));
     var iss = state.live.iss;
     if (iss) forecast.push(tickerItem("<b>مدار</b> 🛰 ISS عند " + iss.latitude.toFixed(1) + "°, " + iss.longitude.toFixed(1) + "° — ارتفاع " + Math.round(iss.altitude) + " كم"));
-    forecast.push(tickerItem("<b>تنبؤ</b> 📈 مؤشرات المخاطر: اليمن — هشاشة مرتفعة / مرونة منخفضة"));
+    var marketPredictions = (state.live.marketTickers && state.live.marketTickers.prediction) || [];
+    marketPredictions.forEach(function (item) {
+      forecast.push(tickerItem("<b>سوق تنبؤ</b> " + esc(item.headline) + " · " + esc(item.value) + " · " + esc(item.change_text) + " · " + esc(item.source_name)));
+    });
+    if (!marketPredictions.length) forecast.push(tickerItem("<b>تنبؤ</b> أسواق التنبؤ غير متاحة حالياً"));
     var fHtml = forecast.join("");
     document.getElementById("tickerForecast").innerHTML = fHtml + fHtml;
+  }
+
+  function loadMarketTickers() {
+    return fetchJSON("/api/ticker/markets", 12000).then(function (data) {
+      state.live.marketTickers = {
+        energy: Array.isArray(data && data.energy) ? data.energy : [],
+        prediction: Array.isArray(data && data.prediction) ? data.prediction : []
+      };
+      renderTickers();
+    }).catch(function (error) {
+      console.warn("Market ticker feed unavailable:", error && error.message ? error.message : error);
+    });
   }
 
   /* ================= LIVE INTEL ================= */
@@ -1935,6 +1957,7 @@ YOGI.SOURCES = {
     LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
     loadNews().then(function () { renderFeeds(); });
     loadSpaceflightFeed();
+    loadMarketTickers();
     state.lastRefresh = new Date();
     updateCounts();
     setTimeout(function () { state.refreshing = false; }, 4000);
@@ -1970,6 +1993,7 @@ YOGI.SOURCES = {
     loadRadarEvents();
     loadNews().then(function () { renderFeeds(); });
     loadSpaceflightFeed();
+    loadMarketTickers();
 
     renderLayerList(); renderLayerSections(); renderIntel(); updateCounts();
 
