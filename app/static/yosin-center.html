@@ -331,7 +331,7 @@ function sourceUrl(url){
   const marker='?url=';
   const at=value.indexOf(marker);
   if(at>=0){try{value=decodeURIComponent(value.slice(at+marker.length));}catch(e){}}
-  try{return new URL(value).hostname.replace(/^www\\./,'');}catch(e){return 'مصدر غير معروف';}
+  try{return new URL(value).hostname.replace(/^www\./,'');}catch(e){return 'مصدر غير معروف';}
 }
 function recordSource(url,ok,error){
   const host=sourceUrl(url), now=Date.now(), item=SOURCE_HEALTH[host]||{checks:0,ok:0,fail:0};
