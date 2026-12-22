@@ -51,7 +51,7 @@ $("#search")?.addEventListener("input",e=>renderEvents(ev.filter(x=>(x.title+" "
 $("#newEvent")?.addEventListener("click",()=>{$("#eventForm").reset();$("#eventForm").elements.id.value="";$("#eventForm").classList.remove("hide");});
 $("#cancel")?.addEventListener("click",()=>$("#eventForm").classList.add("hide"));
 $("#eventForm")?.addEventListener("submit",async e=>{e.preventDefault();let d=fd(e.currentTarget),id=d.id;delete d.id;try{await req(id?"/api/events/"+id:"/api/events",id?"PUT":"POST",d);msg("تم حفظ الحدث");e.currentTarget.classList.add("hide");events();dashboard();}catch(x){msg(x.message);}});
-async function sources(){try{let [a,b]=await Promise.all([req("/api/sources"),req("/api/admin/source-blocks")]);$("#sourceList").innerHTML=a.map(x=>"<article class='admin-card'><b>"+esc(x.name)+"</b><p>"+esc(x.url)+"</p><small>"+esc(x.source_type)+" · "+esc(x.reliability)+"</small><button class='danger' data-srcdel='"+x.id+"'>حذف</button></article>").join("");$("#sourceBlockList").innerHTML=b.map(x=>"<article class='admin-card'><b>"+esc(x.domain||x.source_name)+"</b><p>"+esc(x.reason)+"</p><button data-unblock='"+x.id+"'>رفع الحظر</button></article>").join("");$$("[data-srcdel]").forEach(x=>x.onclick=async()=>{try{await del("/api/sources/"+x.dataset.srcdel);sources();}catch(e){msg(e.message);}});$$("[data-unblock]").forEach(x=>x.onclick=async()=>{try{await del("/api/admin/source-blocks/"+x.dataset.unblock);sources();}catch(e){msg(e.message);}});}catch(e){msg(e.message);}}
+async function sources(){renderCenterSourceHealth();try{let [a,b]=await Promise.all([req("/api/sources"),req("/api/admin/source-blocks")]);$("#sourceList").innerHTML=a.map(x=>"<article class='admin-card'><b>"+esc(x.name)+"</b><p>"+esc(x.url)+"</p><small>"+esc(x.source_type)+" · "+esc(x.reliability)+"</small><button class='danger' data-srcdel='"+x.id+"'>حذف</button></article>").join("");$("#sourceBlockList").innerHTML=b.map(x=>"<article class='admin-card'><b>"+esc(x.domain||x.source_name)+"</b><p>"+esc(x.reason)+"</p><button data-unblock='"+x.id+"'>رفع الحظر</button></article>").join("");$$("[data-srcdel]").forEach(x=>x.onclick=async()=>{try{await del("/api/sources/"+x.dataset.srcdel);sources();}catch(e){msg(e.message);}});$$("[data-unblock]").forEach(x=>x.onclick=async()=>{try{await del("/api/admin/source-blocks/"+x.dataset.unblock);sources();}catch(e){msg(e.message);}});}catch(e){msg(e.message);}}
 $("#sourceForm")?.addEventListener("submit",async e=>{e.preventDefault();try{await post("/api/sources",fd(e.currentTarget));e.currentTarget.reset();sources();msg("تمت إضافة المصدر");}catch(x){msg(x.message);}});
 async function alerts(){try{let a=await req("/api/alerts");$("#alertList").innerHTML=a.map(x=>"<article class='admin-card'><b>"+esc(x.title)+"</b><p>"+esc(x.details)+"</p><small>"+esc(x.severity)+"</small>"+(!x.acknowledged?" <button data-ack='"+x.id+"'>إغلاق</button>":" · مغلق")+"</article>").join("");$$("[data-ack]").forEach(b=>b.onclick=async()=>{try{await post("/api/alerts/"+b.dataset.ack+"/ack");alerts();}catch(e){msg(e.message);}});}catch(e){msg(e.message);}}
 $("#alertForm")?.addEventListener("submit",async e=>{e.preventDefault();try{await post("/api/alerts",fd(e.currentTarget));e.currentTarget.reset();alerts();msg("تم إنشاء التنبيه");}catch(x){msg(x.message);}});
@@ -96,6 +96,25 @@ async function probeLiveSource(source){
   return {name:source.name,status:"offline",detail:detail};
  }finally{clearTimeout(timer);}
 }
+function renderCenterSourceHealth(){
+ const meta=$("#centerSourceHealthMeta"),host=$("#centerSourceHealthList");if(!meta||!host)return;
+ let snapshot=null;try{snapshot=JSON.parse(localStorage.getItem("yr_center_source_health_v1")||"null");}catch(e){}
+ host.replaceChildren();
+ if(!snapshot||!snapshot.sources||typeof snapshot.sources!=="object"||!Object.keys(snapshot.sources).length){meta.textContent="لم تصل بيانات مراقبة من المركز بعد. افتح الواجهة العامة واترك مركز الاستخبارات يكمل فحص الوحدات أولاً.";host.textContent="لا توجد نتائج مسجلة حتى الآن.";return;}
+ const saved=Number(snapshot.savedAt)||0,stale=saved>0&&Date.now()-saved>30*60*1000;
+ const fmt=t=>t?new Date(t).toLocaleString("ar-YE",{hour12:false}):"لم ينجح بعد";
+ const entries=Object.entries(snapshot.sources).sort((a,b)=>a[0].localeCompare(b[0]));
+ const good=entries.filter(([,v])=>v.state==="connected").length;
+ meta.textContent="آخر تسجيل: "+(saved?fmt(saved):"غير معروف")+" · مصادر: "+entries.length+" · ناجحة في آخر محاولة: "+good+(stale?" · البيانات قديمة":"");
+ entries.forEach(([name,item])=>{
+  const card=document.createElement("article");card.className="admin-card";
+  const title=document.createElement("b");title.textContent=name;card.appendChild(title);
+  const detail=document.createElement("p");detail.textContent="آخر نجاح: "+fmt(item.lastSuccess)+" · آخر محاولة: "+fmt(item.lastAttempt);card.appendChild(detail);
+  const counts=document.createElement("small");counts.textContent="نجاح "+(Number(item.ok)||0)+" · فشل "+(Number(item.fail)||0)+(item.error?" · "+String(item.error).slice(0,140):"");card.appendChild(counts);
+  const state=document.createElement("p");state.className="pub-note";state.textContent=item.state==="connected"?"متصل في آخر محاولة":"متعثر في آخر محاولة";card.appendChild(state);host.appendChild(card);
+ });
+}
+$("#refreshCenterSourceHealth")?.addEventListener("click",renderCenterSourceHealth);
 async function checkLiveSources(){
  const button=$("#checkLiveSources"),status=$("#liveSourceCheckStatus"),host=$("#liveSourceCheckResults");
  if(!button||!status||!host)return;
