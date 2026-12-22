@@ -16,9 +16,9 @@
 <title>رادار اليمن | YOSIN Ar — مركز الاستخبارات</title>
 <style>
 :root{
-  --bg:#070b14; --panel:#0d1524; --panel2:#111a2b; --line:#1f2c44;
-  --text:#e6edf7; --dim:#8b9bb4; --teal:#2dd4bf; --red:#f87171;
-  --green:#34d399; --amber:#fbbf24; --blue:#60a5fa;
+  --bg:#05090f; --panel:#0b1420; --panel2:#111a29; --line:#1e2b3f;
+  --text:#e6edf7; --dim:#8fa3bd; --teal:#00d7ef; --red:#ff4d5f;
+  --green:#22c55e; --amber:#f5b544; --blue:#60a5fa;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:13.5px;padding:14px}
@@ -29,7 +29,13 @@ body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Tahoma,Arial,
 .card .body{padding:10px 12px;flex:1;overflow:auto}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
 .live{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;color:var(--green);border:1px solid rgba(52,211,153,.4);padding:1px 7px;border-radius:20px}
-.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.6s infinite}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.6s infinite}
+.live.state-pending{color:var(--dim);border-color:var(--line)}
+.live.state-ok{color:var(--green);border-color:rgba(34,197,94,.4)}
+.live.state-error{color:var(--red);border-color:rgba(255,77,95,.4)}
+.live.state-reference{color:var(--amber);border-color:rgba(245,181,68,.4)}
+.live.state-local{color:var(--blue);border-color:rgba(96,165,250,.4)}
+.card>header .live{white-space:nowrap}
 @keyframes blink{50%{opacity:.25}}
 .src{font-size:9.5px;color:var(--dim);border:1px solid var(--line);padding:1px 7px;border-radius:20px}
 .card time{margin-inline-start:auto;font-size:10px;color:var(--dim)}
@@ -85,7 +91,9 @@ button.act{background:var(--teal);color:#04211d;border:none;border-radius:8px;pa
 .note{font-size:10px;color:var(--dim);margin-top:6px;line-height:1.5}
 @media(max-width:1100px){.s3,.s4,.s5{grid-column:span 6}}
 @media(max-width:720px){.mgrid>*{grid-column:span 12!important}.camgrid{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}}
-\n.yr-center-brand{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:13px 16px;background:linear-gradient(110deg,#101d2e,#0b1420);border:1px solid #1e3850;border-right:3px solid #00d7ef;border-radius:13px;color:#e6edf7}.yr-brand-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #00d7ef;border-radius:10px;color:#00d7ef;font-weight:900;letter-spacing:1px}.yr-center-brand strong{display:block;font-size:15px}.yr-center-brand small{display:block;color:#8fa3bd;margin-top:3px}.yr-brand-state{margin-inline-start:auto;color:#f5b544;border:1px solid #59451d;border-radius:20px;padding:4px 10px;font-size:10px}@media(max-width:600px){.yr-center-brand{align-items:flex-start;flex-wrap:wrap}.yr-brand-state{margin-inline-start:50px}}\n
+
+.yr-center-brand{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:13px 16px;background:linear-gradient(110deg,#101d2e,#0b1420);border:1px solid #1e3850;border-right:3px solid #00d7ef;border-radius:13px;color:#e6edf7}.yr-brand-mark{display:grid;place-items:center;width:38px;height:38px;border:1px solid #00d7ef;border-radius:10px;color:#00d7ef;font-weight:900;letter-spacing:1px}.yr-center-brand strong{display:block;font-size:15px}.yr-center-brand small{display:block;color:#8fa3bd;margin-top:3px}.yr-brand-state{margin-inline-start:auto;color:#f5b544;border:1px solid #59451d;border-radius:20px;padding:4px 10px;font-size:10px}@media(max-width:600px){.yr-center-brand{align-items:flex-start;flex-wrap:wrap}.yr-brand-state{margin-inline-start:50px}}
+
 .source-health{margin:0 0 14px;padding:12px 14px;background:#0d1524;border:1px solid #1f2c44;border-radius:13px}
 .source-health-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .source-health-head h2{font-size:13px}.source-health-head button{background:#2dd4bf;color:#04211d;border:0;border-radius:8px;padding:6px 12px;font:700 11px 'Segoe UI',Tahoma;cursor:pointer}
@@ -106,7 +114,7 @@ button.act{background:var(--teal);color:#04211d;border:none;border-radius:8px;pa
 
 <!-- 1+2 كاميرات مباشرة ومناشير -->
 <section class="card s8" id="c-cams">
- <header><h3>كاميرات مباشرة</h3><span class="src">فحص المصدر</span><span class="src">YouTube Live</span><time></time></header>
+ <header><h3>كاميرات مباشرة</h3><span class="live state-reference">بث خارجي غير مفحوص</span><span class="src">YouTube Live</span><time></time></header>
  <div class="body"><div class="camgrid" id="cams"></div>
  <div class="tabs" id="broadTabs" style="padding:10px 0 2px"></div>
  <div id="broadPanel" style="margin-top:8px"></div>
@@ -267,13 +275,13 @@ button.act{background:var(--teal);color:#04211d;border:none;border-radius:8px;pa
 
 <!-- 27 نزوح UNHCR -->
 <section class="card s4" id="c-unhcr">
- <header><h3>نزوح UNHCR</h3><span class="pill p-grey">إحصاء مؤكد</span><time></time></header>
+ <header><h3>نزوح UNHCR</h3><span class="live state-reference">بيانات مرجعية</span><time></time></header>
  <div class="body" id="unhcr"></div>
 </section>
 
 <!-- 28 WORLD CLOCK -->
 <section class="card s4" id="c-clock">
- <header><h3>WORLD CLOCK</h3><span class="live">LIVE</span><time></time></header>
+ <header><h3>WORLD CLOCK</h3><span class="live state-local">ساعة محلية</span><time></time></header>
  <div class="body" id="clock"></div>
 </section>
 
@@ -319,49 +327,27 @@ const cls=v=>v>0?'up':(v<0?'down':'');
 function ago(iso){try{const s=(Date.now()-new Date(iso.replace(' ','T')+'Z').getTime())/1e3;
   if(s<60)return'قبل '+Math.max(1,Math.floor(s))+' ث'; if(s<3600)return'قبل '+Math.floor(s/60)+' د';
   if(s<86400)return'قبل '+Math.floor(s/3600)+' س'; return'قبل '+Math.floor(s/86400)+' يوم';}catch(e){return''}}
-function stamp(id){const el=document.querySelector('#'+id+' time'); if(el)el.textContent=new Date().toLocaleTimeString('en-GB');}
-function off(id,msg){$('#'+id+' .body,#'+id).innerHTML='<div class="off">'+(msg||'المصدر غير متصل حالياً — تُستأنف المحاولة تلقائياً')+'</div>';stamp(id);}
+function setCardState(id,state,label){
+  const card=document.getElementById(id);if(!card)return;
+  const badge=card.querySelector('header .live');
+  if(badge){badge.className='live state-'+state;badge.textContent=label||({pending:'بانتظار البيانات',ok:'استجابة ناجحة',error:'تعذّر الاتصال',reference:'بيانات مرجعية',local:'محلي'}[state]||state);}
+}
+function stamp(id){const el=document.querySelector('#'+id+' time');if(el){const now=new Date();el.textContent='آخر نجاح '+now.toLocaleTimeString('en-GB');el.title=now.toISOString();}setCardState(id,'ok','استجابة ناجحة');}
+function off(id,msg){const body=document.querySelector('#'+id+' .body');if(body)body.innerHTML='<div class="off">'+(msg||'المصدر غير متصل حالياً — ستُعاد المحاولة تلقائياً')+'</div>';setCardState(id,'error','تعذّر الاتصال');}
 function spark(data,color,w,h){w=w||96;h=h||28;if(!data||data.length<2)return'';
   const mn=Math.min(...data),mx=Math.max(...data),r=(mx-mn)||1;
   const pts=data.map((v,i)=>((i/(data.length-1))*w).toFixed(1)+','+((h-2)-((v-mn)/r)*(h-4)).toFixed(1));
   return '<svg width="'+w+'" height="'+h+'" style="display:block"><polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.6"/></svg>';}
 const SOURCE_HEALTH=Object.create(null);
-function sourceUrl(url){
-  let value=String(url||'');
-  const marker='?url=';
-  const at=value.indexOf(marker);
-  if(at>=0){try{value=decodeURIComponent(value.slice(at+marker.length));}catch(e){}}
-  try{return new URL(value).hostname.replace(/^www\./,'');}catch(e){return 'مصدر غير معروف';}
-}
-function recordSource(url,ok,error){
-  const host=sourceUrl(url), now=Date.now(), item=SOURCE_HEALTH[host]||{checks:0,ok:0,fail:0};
-  item.checks++;item.last=now;item.state=ok?'connected':'error';
-  if(ok){item.ok++;item.error='';}else{item.fail++;item.error=String(error||'فشل الطلب').slice(0,100);}
-  SOURCE_HEALTH[host]=item;renderSourceHealth();
-}
-function renderSourceHealth(){
-  const host=document.getElementById('sourceHealthList');if(!host)return;
-  const rows=Object.keys(SOURCE_HEALTH).sort().map(k=>{
-    const x=SOURCE_HEALTH[k],label=x.state==='connected'?'استجابة ناجحة':'فشل آخر طلب';
-    return '<div class="row"><div style="flex:1"><b>'+k+'</b><div class="mut">'+label+' · نجاح '+x.ok+' / فشل '+x.fail+'</div></div>'+
-      '<span class="pill '+(x.state==='connected'?'p-green':'p-red')+'">'+(x.state==='connected'?'متصل':'متعثر')+'</span>'+
-      '<time>'+new Date(x.last).toLocaleTimeString('en-GB')+'</time></div>';
-  });
-  host.innerHTML=rows.length?rows.join(''):'<div class="off">لم تُسجّل استجابات بعد.</div>';
-  const n=Object.keys(SOURCE_HEALTH).length, good=Object.values(SOURCE_HEALTH).filter(x=>x.state==='connected').length;
-  const meta=document.getElementById('sourceHealthMeta');if(meta)meta.textContent='مصادر مفحوصة: '+n+' · آخر طلب ناجح: '+good+' · آخر تحديث '+new Date().toLocaleTimeString('en-GB');
-}
-async function jget(url,useProxy){
-  const target=useProxy?proxy(url):url;
-  try{const r=await fetch(target);if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();recordSource(url,true);return data;}
-  catch(e){recordSource(url,false,e.message);throw e;}
-}
-async function xget(url){
-  try{const r=await fetch(proxy(url));if(!r.ok)throw new Error('HTTP '+r.status);const xml=new DOMParser().parseFromString(await r.text(),'text/xml');recordSource(url,true);return xml;}
-  catch(e){recordSource(url,false,e.message);throw e;}
-}
-function newsHTML(items){return items.map(it=>'<div class="newsitem"><a href="'+it.link+'" target="_blank" rel="noopener">'+it.title+'</a>'+
- '<div class="meta">'+(it.src?'<span class="nsrc">'+it.src+'</span>':'')+(it.tag?'<span class="tag '+it.tagC+'">'+it.tag+'</span>':'')+'<span class="mut">'+ago(it.date)+'</span></div></div>').join('');}
+function sourceUrl(url){let value=String(url||'');try{const parsed=new URL(value),wrapped=parsed.searchParams.get('url');if(wrapped)value=wrapped;}catch(e){}try{return new URL(value).hostname.replace(/^www\\./,'');}catch(e){return 'مصدر غير معروف';}}
+function recordSource(url,ok,error){const host=sourceUrl(url),now=Date.now(),item=SOURCE_HEALTH[host]||{checks:0,ok:0,fail:0,lastSuccess:null};item.checks++;item.lastAttempt=now;item.state=ok?'connected':'error';if(ok){item.ok++;item.lastSuccess=now;item.error='';}else{item.fail++;item.error=String(error||'فشل الطلب').slice(0,100);}SOURCE_HEALTH[host]=item;renderSourceHealth();}
+function renderSourceHealth(){const host=document.getElementById('sourceHealthList');if(!host)return;const rows=Object.keys(SOURCE_HEALTH).sort().map(k=>{const x=SOURCE_HEALTH[k],ok=x.state==='connected',success=x.lastSuccess?new Date(x.lastSuccess).toLocaleTimeString('en-GB'):'لم ينجح بعد',attempt=new Date(x.lastAttempt).toLocaleTimeString('en-GB');return '<div class="row"><div style="flex:1;min-width:0"><b>'+escHTML(k)+'</b><div class="mut">آخر نجاح: '+success+' · آخر محاولة: '+attempt+'</div><div class="mut">نجاح '+x.ok+' / فشل '+x.fail+(x.error?' · '+escHTML(x.error):'')+'</div></div><span class="pill '+(ok?'p-green':'p-red')+'">'+(ok?'متصل':'متعثر')+'</span></div>';});host.innerHTML=rows.length?rows.join(''):'<div class="off">لم تُسجّل استجابات بعد.</div>';const n=Object.keys(SOURCE_HEALTH).length,good=Object.values(SOURCE_HEALTH).filter(x=>x.state==='connected').length,meta=document.getElementById('sourceHealthMeta');if(meta)meta.textContent='مصادر مفحوصة: '+n+' · استجابات ناجحة في آخر محاولة: '+good+' · '+new Date().toLocaleTimeString('en-GB');}
+async function fetchWithTimeout(url,options,timeoutMs){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs||12000);try{return await fetch(url,Object.assign({},options||{},{signal:controller.signal}));}finally{clearTimeout(timer);}}
+async function jget(url,useProxy){const target=useProxy?proxy(url):url;try{const r=await fetchWithTimeout(target,{headers:{'Accept':'application/json'}},12000);if(!r.ok)throw new Error('HTTP '+r.status);const data=await r.json();recordSource(url,true);return data;}catch(e){recordSource(url,false,e.name==='AbortError'?'انتهت مهلة الاتصال':e.message);throw e;}}
+async function xget(url){try{const r=await fetchWithTimeout(proxy(url),{headers:{'Accept':'application/rss+xml, application/xml, text/xml'}},12000);if(!r.ok)throw new Error('HTTP '+r.status);const xml=new DOMParser().parseFromString(await r.text(),'text/xml');if(xml.querySelector('parsererror'))throw new Error('صيغة XML غير صالحة');recordSource(url,true);return xml;}catch(e){recordSource(url,false,e.name==='AbortError'?'انتهت مهلة الاتصال':e.message);throw e;}}
+function escHTML(value){return String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function safeLink(value){try{const u=new URL(String(value||''));return(u.protocol==='https:'||u.protocol==='http:')?u.href:'';}catch(e){return '';}}
+function newsHTML(items){return items.map(it=>{const link=safeLink(it.link),title=escHTML(it.title||'عنوان غير متاح'),source=escHTML(it.src||'');return '<div class="newsitem">'+(link?'<a href="'+escHTML(link)+'" target="_blank" rel="noopener noreferrer">'+title+'</a>':'<span>'+title+'</span>')+'<div class="meta">'+(source?'<span class="nsrc">'+source+'</span>':'')+(it.tag?'<span class="tag '+(['t-red','t-amber','t-green'].includes(it.tagC)?it.tagC:'t-grey')+'">'+escHTML(it.tag)+'</span>':'')+'<span class="mut">'+escHTML(ago(it.date))+'</span></div></div>';}).join('');}
 async function gnews(query,hl,gl,ceid,n){try{
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(query)+'&hl='+(hl||'ar')+'&gl='+(gl||'EG')+'&ceid='+(ceid||'EG:ar');
   const xml=await xget(url);const out=[];
@@ -385,7 +371,7 @@ function initCams(){const w=$('#cams');
     '<div class="fl"><a href="'+b.link+'" target="_blank">مصدر البث: '+b.label+'</a></div></div>')
     :('<div class="off">تعذر التضمين التلقائي — <a href="'+b.link+'" target="_blank" style="color:var(--teal)">افتح '+b.label+' مباشرة</a></div>');
   }})));
-  stamp('c-cams');}
+  setCardState('c-cams','reference','بث خارجي غير مفحوص');}
 
 /* ================= 3 المحكمة الاستراتيجية (GDELT) ================= */
 const COURT_CASES=[
@@ -473,10 +459,7 @@ async function loadWires(){try{
   $('#wires').innerHTML=newsHTML(items);stamp('c-wires');}catch(e){off('c-wires');}}
 
 /* ================= 9+13+17 أسواق/قطاعات/رادار (Yahoo عبر proxy) ================= */
-async function yahoo(sym){const j=await jget('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1mo',true);
-  const r=j.chart.result[0];const price=r.meta.regularMarketPrice;const prev=r.meta.chartPreviousClose||r.meta.previousClose;
-  const closes=(r.indicators.quote[0].close||[]).filter(v=>v!=null);
-  return {price,chg:(price-prev)/prev*100,spark:closes.slice(-22)};}
+async function yahoo(sym){const j=await jget('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1mo',true);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta||!r.indicators||!r.indicators.quote||!r.indicators.quote[0])throw new Error('بيانات Yahoo غير مكتملة: '+sym);const price=Number(r.meta.regularMarketPrice),prev=Number(r.meta.chartPreviousClose||r.meta.previousClose);if(!Number.isFinite(price)||!Number.isFinite(prev)||prev===0)throw new Error('سعر غير صالح: '+sym);const closes=(r.indicators.quote[0].close||[]).filter(v=>Number.isFinite(Number(v))).map(Number);return{price,chg:(price-prev)/prev*100,spark:closes.slice(-22)};}
 async function loadMarkets(){try{
   const defs=[{s:'GC=F',l:'GOLD'},{s:'^VIX',l:'VIX'},{s:'NG=F',l:'NATGAS'},{s:'BZ=F',l:'OIL — برنت'}];
   const rows=await Promise.all(defs.map(d=>yahoo(d.s).then(v=>({...d,...v})).catch(()=>null)));
@@ -561,7 +544,7 @@ async function loadUcdp(){try{
   '<div class="tile"><div class="l">أحادي الجانب</div><div class="v">'+UCDP_FALLBACK.onesided+'</div></div>'+
   '<div class="tile"><div class="l">أحداث 2024 (GED)</div><div class="v">'+(total!=='—'?total:'—')+'</div></div></div>'+
   '<div class="note">'+UCDP_FALLBACK.src+'. الأحداث الحية تتطلب واجهة UCDP بمفتاح — القيم أعلام تصنيفات سنوية مؤكدة.</div>';
-  stamp('c-ucdp');}catch(e){off('c-ucdp');}}
+  if(j&&total!=='—')stamp('c-ucdp');else setCardState('c-ucdp','reference','إحصاء تاريخي');}catch(e){off('c-ucdp');}}
 
 /* ================= 23 عملات مستقرة (CoinGecko) ================= */
 async function loadStable(){try{
@@ -607,20 +590,11 @@ async function loadClimate(){try{
   stamp('c-climate');}catch(e){off('c-climate');}}
 
 /* ================= 27 UNHCR ================= */
-async function loadUnhcr(){let d=UNHCR_FALLBACK;
-  try{const j=await jget('https://api.unhcr.org/population/v1/population/?year=2024&limit=1',true).catch(()=>null);
-   if(j&&j.items&&j.items[0]){const it=j.items[0];
-    if(it.forcibly_displaced)d={total:it.forcibly_displaced,idp:it.idp||d.idp,refugees:it.refugees||d.refugees,asylum:it.asylum_seekers||d.asylum,src:'UNHCR API — 2024'};}}catch(e){}
-  $('#unhcr').innerHTML='<div class="kv"><div class="tile"><div class="l">إجمالي النازحين قسراً</div><div class="v">'+d.total+'</div></div>'+
-  '<div class="tile"><div class="l">نزوح داخلي</div><div class="v">'+d.idp+'</div></div>'+
-  '<div class="tile"><div class="l">لاجئون</div><div class="v">'+d.refugees+'</div></div>'+
-  '<div class="tile"><div class="l">طالبو لجوء</div><div class="v">'+d.asylum+'</div></div></div>'+
-  '<div class="note">المصدر: '+d.src+'</div>';
-  stamp('c-unhcr');}
+async function loadUnhcr(){let d=UNHCR_FALLBACK,live=false;try{const j=await jget('https://api.unhcr.org/population/v1/population/?year=2024&limit=1',true).catch(()=>null);if(j&&j.items&&j.items[0]){const it=j.items[0];if(it.forcibly_displaced){d={total:it.forcibly_displaced,idp:it.idp||d.idp,refugees:it.refugees||d.refugees,asylum:it.asylum_seekers||d.asylum,src:'UNHCR API — 2024'};live=true;}}}catch(e){}$('#unhcr').innerHTML='<div class="kv"><div class="tile"><div class="l">إجمالي النازحين قسراً</div><div class="v">'+escHTML(d.total)+'</div></div><div class="tile"><div class="l">نزوح داخلي</div><div class="v">'+escHTML(d.idp)+'</div></div><div class="tile"><div class="l">لاجئون</div><div class="v">'+escHTML(d.refugees)+'</div></div><div class="tile"><div class="l">طالبو لجوء</div><div class="v">'+escHTML(d.asylum)+'</div></div></div><div class="note">المصدر: '+escHTML(d.src)+(live?'':' · بيانات مرجعية محفوظة وليست تحديثاً حياً')+'</div>';if(live)stamp('c-unhcr');else setCardState('c-unhcr','reference','بيانات مرجعية');}
 
 /* ================= 28 ساعة عالمية ================= */
 const ZONES=[['الرياض','Asia/Riyadh','TADAWUL'],['نيويورك','America/New_York','NYSE'],['لندن','Europe/London','LSE'],['طوكيو','Asia/Tokyo','TSE']];
-function loadClock(){$('#clock').innerHTML=ZONES.map(z=>{const t=new Intl.DateTimeFormat('en-GB',{timeZone:z[1],hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date());
+function loadClock(){setCardState('c-clock','local','ساعة محلية');$('#clock').innerHTML=ZONES.map(z=>{const t=new Intl.DateTimeFormat('en-GB',{timeZone:z[1],hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date());
   const h=+t.slice(0,2);const open=h>=9&&h<17;
   return '<div class="row"><div><b>'+z[0]+'</b><div class="mut">'+z[2]+'</div></div><b style="font-size:16px;letter-spacing:1px">'+t+'</b>'+
   '<span class="tag '+(open?'t-green':'t-grey')+'">'+(open?'OPEN':'مغلق')+'</span></div>';}).join('');}
@@ -651,23 +625,21 @@ function loadMyWatch(){const kws=JSON.parse(localStorage.getItem('marsd_kw')||'[
   $('#kwIn').onkeydown=e=>{if(e.key==='Enter')$('#kwAdd').click();};}
 
 /* ================= تشغيل ================= */
-function boot(){initCams();loadClock();
+function boot(){document.querySelectorAll('#root .card').forEach(card=>{const b=card.querySelector('header .live');if(b){b.className='live state-pending';b.textContent='بانتظار البيانات';}});initCams();loadClock();
   loadCourt();loadInstab();loadStrategic();loadSecIntel();loadEvents();
   loadWires();loadNewsGroup();loadMarkets();loadSectors();loadRadar();
   loadPoly();loadCrypto();loadAir();loadUcdp();loadStable();loadEtf();
   loadExposure();loadClimate();loadUnhcr();loadMulti();loadMyWatch();}
-function refreshCenter(){
-  loadCourt();loadInstab();loadStrategic();loadSecIntel();loadEvents();loadWires();loadNewsGroup();
-  loadMarkets();loadSectors();loadRadar();loadPoly();loadCrypto();loadAir();loadUcdp();loadStable();
-  loadEtf();loadExposure();loadClimate();loadUnhcr();loadMulti();loadMyWatch();
-}
+let centerRefreshRunning=false;
+async function refreshCenter(){if(centerRefreshRunning)return;centerRefreshRunning=true;const button=document.getElementById('centerRefresh');if(button){button.disabled=true;button.textContent='جارٍ تحديث الوحدات…';}try{await Promise.allSettled([loadCourt(),loadInstab(),loadStrategic(),loadSecIntel(),loadEvents(),loadWires(),loadNewsGroup(),loadMarkets(),loadSectors(),loadRadar(),loadPoly(),loadCrypto(),loadAir(),loadUcdp(),loadStable(),loadEtf(),loadExposure(),loadClimate(),loadUnhcr(),loadMulti()]);loadMyWatch();}finally{centerRefreshRunning=false;if(button){button.disabled=false;button.textContent='تحديث وحدات المركز الآن';}}}
+
 document.addEventListener('DOMContentLoaded',()=>{boot();
   const refreshButton=document.getElementById('centerRefresh');
   if(refreshButton)refreshButton.addEventListener('click',refreshCenter);
   setInterval(loadClock,1000);
-  setInterval(()=>{loadMarkets();loadSectors();loadRadar();loadCrypto();loadStable();loadEtf();loadPoly();loadAir();},90000);
-  setInterval(()=>{loadWires();loadNewsGroup();loadEvents();},300000);
-  setInterval(()=>{loadCourt();loadInstab();loadStrategic();loadSecIntel();loadExposure();loadClimate();loadMulti();loadUcdp();loadUnhcr();},600000);
+  setInterval(()=>{if(!centerRefreshRunning){loadMarkets();loadSectors();loadRadar();loadCrypto();loadStable();loadEtf();loadPoly();loadAir();}},90000);
+  setInterval(()=>{if(!centerRefreshRunning){loadWires();loadNewsGroup();loadEvents();}},300000);
+  setInterval(()=>{if(!centerRefreshRunning){loadCourt();loadInstab();loadStrategic();loadSecIntel();loadExposure();loadClimate();loadMulti();loadUcdp();loadUnhcr();}},600000);
 });
 </script>
 
