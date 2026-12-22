@@ -517,24 +517,56 @@ async def public_yahoo_chart(symbol: str):
         raise HTTPException(400, "Invalid Yahoo Finance symbol")
     now = time.monotonic()
     cached = _yahoo_chart_cache.get(symbol)
-    if cached and now - cached["at"] < 120:
+    if cached and now - cached["at"] < 300:
         return cached["payload"]
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + quote(symbol, safe="^=.-") + "?interval=1d&range=1mo"
+    last_error = None
+    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        url = "https://" + host + "/v8/finance/chart/" + quote(symbol, safe="^=.-") + "?interval=1d&range=1mo"
+        try:
+            async with httpx.AsyncClient(timeout=18.0, follow_redirects=True,
+                                         headers={"User-Agent": "Mozilla/5.0 (compatible; YOSIN-Ar/1.0)"}) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                payload = response.json()
+            result = payload.get("chart", {}).get("result") or []
+            if not result:
+                raise ValueError("Yahoo Finance returned no chart data")
+            _yahoo_chart_cache[symbol] = {"at": now, "payload": payload}
+            return payload
+        except Exception as exc:
+            last_error = exc
+    if cached:
+        return cached["payload"]
+    raise HTTPException(502, "Yahoo Finance temporarily unavailable") from last_error
+
+# ===== Public GDELT timeline proxy for intelligence indicators =====
+_gdelt_timeline_cache = {}
+
+@app.get("/api/public/gdelt-timeline")
+async def public_gdelt_timeline(q: str, mode: str = "timelinevol", timespan: str = "7d"):
+    query = (q or "").strip()[:500]
+    if not query or mode not in ("timelinevol", "timelinetone"):
+        raise HTTPException(400, "Invalid GDELT timeline request")
+    if timespan not in ("7d", "30d"):
+        raise HTTPException(400, "Invalid GDELT timespan")
+    key = (query, mode, timespan)
+    now = time.monotonic()
+    cached = _gdelt_timeline_cache.get(key)
+    if cached and now - cached["at"] < 300:
+        return cached["payload"]
+    params = {"query": query, "mode": mode, "format": "json", "timespan": timespan}
     try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True,
-                                     headers={"User-Agent": "Mozilla/5.0 YOSIN-Ar/1.0"}) as client:
-            response = await client.get(url)
+        async with httpx.AsyncClient(timeout=18.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-Intelligence/1.0"}) as client:
+            response = await client.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params)
             response.raise_for_status()
             payload = response.json()
-        result = payload.get("chart", {}).get("result") or []
-        if not result:
-            raise ValueError("Yahoo Finance returned no chart data")
-        _yahoo_chart_cache[symbol] = {"at": now, "payload": payload}
+        _gdelt_timeline_cache[key] = {"at": now, "payload": payload}
         return payload
     except Exception as exc:
         if cached:
             return cached["payload"]
-        raise HTTPException(502, "Yahoo Finance temporarily unavailable") from exc
+        raise HTTPException(502, "GDELT timeline temporarily unavailable") from exc
 
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
