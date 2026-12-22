@@ -212,6 +212,17 @@ class TickerSetting(Base):
     speed_seconds = Column(Integer, default=150, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
+class TickerAutomationSetting(Base):
+    __tablename__ = "ticker_automation_settings"
+    channel = Column(String(30), primary_key=True)
+    enabled = Column(Boolean, default=False, nullable=False)
+    interval_minutes = Column(Integer, default=60, nullable=False)
+    last_attempt_at = Column(String(80), default="")
+    last_success_at = Column(String(80), default="")
+    last_error = Column(Text, default="")
+    last_items_count = Column(Integer, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
 Base.metadata.create_all(engine)
 # Additive migration preserves all existing events.
 with engine.begin() as conn:
@@ -504,6 +515,215 @@ def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admi
     s.commit()
     log(s, "تحديث إعدادات الأشرطة", str(u))
     return public_ticker_settings(s)
+
+AUTO_TICKER_CHANNELS = ("energy", "prediction")
+AUTO_TICKER_LOCK = asyncio.Lock()
+AUTO_TICKER_KEYWORDS = (
+    "yemen", "houthi", "iran", "israel", "gaza", "palestine", "ukraine",
+    "russia", "war", "ceasefire", "red sea", "hormuz", "saudi", "middle east",
+    "syria", "lebanon", "iraq", "sudan", "oil", "crude"
+)
+
+def ensure_auto_ticker_settings(s: Session):
+    changed = False
+    for channel in AUTO_TICKER_CHANNELS:
+        if s.get(TickerAutomationSetting, channel) is None:
+            s.add(TickerAutomationSetting(channel=channel, enabled=False, interval_minutes=60))
+            changed = True
+    if changed:
+        s.commit()
+    return {x.channel: x for x in s.scalars(select(TickerAutomationSetting)).all() if x.channel in AUTO_TICKER_CHANNELS}
+
+def _auto_ticker_time(value):
+    try:
+        dt = datetime.fromisoformat(str(value or "").replace("Z", "+00:00"))
+        if dt.tzinfo is None: dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except (TypeError, ValueError):
+        return None
+
+async def fetch_auto_energy_items(client: httpx.AsyncClient):
+    symbols = (("BZ=F", "خام برنت", "Brent Crude"), ("CL=F", "خام غرب تكساس", "WTI Crude"), ("NG=F", "الغاز الطبيعي", "Natural Gas"))
+    items = []
+    for symbol, label, english in symbols:
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/" + symbol
+        response = await client.get(url, params={"range": "5d", "interval": "1d"})
+        response.raise_for_status()
+        payload = response.json()
+        result = ((payload.get("chart") or {}).get("result") or [None])[0]
+        if not result:
+            raise ValueError("Yahoo Finance لم يُرجع بيانات لـ " + symbol)
+        meta = result.get("meta") or {}
+        price = meta.get("regularMarketPrice")
+        previous = meta.get("previousClose") or meta.get("chartPreviousClose")
+        if price is None:
+            quotes = ((result.get("indicators") or {}).get("quote") or [{}])[0]
+            closes = quotes.get("close") or []
+            price = next((v for v in reversed(closes) if v is not None), None)
+        if price is None:
+            raise ValueError("السعر غير متاح لـ " + symbol)
+        change = ((float(price) - float(previous)) / float(previous) * 100) if previous not in (None, 0) else None
+        currency = str(meta.get("currency") or "USD")
+        stamp = meta.get("regularMarketTime")
+        observed = datetime.fromtimestamp(int(stamp), timezone.utc).isoformat() if stamp else utc_stamp()
+        items.append({
+            "channel": "energy", "headline": label + " (" + english + ")",
+            "value": f"{float(price):,.2f} {currency}" + ("/MMBtu" if symbol == "NG=F" else "/برميل"),
+            "change_text": (f"{change:+.2f}% مقارنة بالإغلاق السابق" if change is not None else "التغير غير متاح"),
+            "source_name": "Yahoo Finance · بيانات العقود الآجلة",
+            "source_url": "https://finance.yahoo.com/quote/" + symbol,
+            "observed_at": observed
+        })
+    return items
+
+def _json_array_field(value):
+    if isinstance(value, list): return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            return parsed if isinstance(parsed, list) else []
+        except (TypeError, ValueError):
+            return []
+    return []
+
+async def fetch_auto_prediction_items(client: httpx.AsyncClient):
+    url = "https://gamma-api.polymarket.com/events"
+    response = await client.get(url, params={"active": "true", "closed": "false", "order": "volume24hr", "ascending": "false", "limit": 100})
+    response.raise_for_status()
+    events = response.json()
+    if not isinstance(events, list):
+        raise ValueError("استجابة Polymarket غير متوقعة")
+    candidates = []
+    for event in events:
+        event_title = str(event.get("title") or "")
+        event_slug = str(event.get("slug") or "")
+        for market in event.get("markets") or []:
+            question = str(market.get("question") or event_title).strip()
+            searchable = (question + " " + event_title).casefold()
+            if not any(term in searchable for term in AUTO_TICKER_KEYWORDS):
+                continue
+            outcomes = _json_array_field(market.get("outcomes"))
+            prices = _json_array_field(market.get("outcomePrices"))
+            yes_index = next((i for i, outcome in enumerate(outcomes) if str(outcome).casefold() in ("yes", "نعم")), 0)
+            if yes_index >= len(prices):
+                continue
+            try: probability = float(prices[yes_index]) * 100
+            except (TypeError, ValueError): continue
+            if not 0 <= probability <= 100: continue
+            slug = str(market.get("slug") or event_slug)
+            link = "https://polymarket.com/event/" + slug if slug else "https://polymarket.com"
+            volume = float(market.get("volumeNum") or market.get("volume") or 0)
+            candidates.append((volume, {
+                "channel": "prediction", "headline": question[:400],
+                "value": f"{probability:.1f}% (نعم)",
+                "change_text": "احتمال ضمن سوق تنبؤ؛ ليس حقيقة مؤكدة",
+                "source_name": "Polymarket · Gamma API",
+                "source_url": link, "observed_at": utc_stamp()
+            }))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    unique, seen = [], set()
+    for _, item in candidates:
+        key = item["headline"].casefold()
+        if key in seen: continue
+        seen.add(key); unique.append(item)
+        if len(unique) >= 8: break
+    if not unique:
+        raise ValueError("لم يُعثر على أسواق تنبؤ جيوسياسية نشطة مطابقة؛ تم الإبقاء على آخر بيانات منشورة")
+    return unique
+
+async def run_auto_ticker_channel(channel: str):
+    if channel not in AUTO_TICKER_CHANNELS:
+        raise HTTPException(400, "قناة التحديث غير صالحة")
+    async with AUTO_TICKER_LOCK:
+        db = SessionLocal()
+        try:
+            settings = ensure_auto_ticker_settings(db)
+            setting = settings[channel]
+            setting.last_attempt_at = utc_stamp()
+            setting.last_error = ""
+            db.commit()
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(15.0), headers={"User-Agent": "YemenRadar/1.0", "Accept": "application/json"}) as client:
+                    items = await (fetch_auto_energy_items(client) if channel == "energy" else fetch_auto_prediction_items(client))
+                if not items:
+                    raise ValueError("المصدر لم يُرجع عناصر قابلة للنشر")
+                db.query(TickerItem).filter(TickerItem.channel == channel, TickerItem.created_by == "auto-market-feed").delete(synchronize_session=False)
+                for item in items:
+                    db.add(TickerItem(**item, status="active", created_by="auto-market-feed"))
+                setting.last_success_at = utc_stamp()
+                setting.last_error = ""
+                setting.last_items_count = len(items)
+                setting.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                db.commit()
+                log(db, "تحديث تلقائي لشريط الأسواق", channel + " · " + str(len(items)) + " عنصر")
+                return {"channel": channel, "ok": True, "items": len(items), "last_attempt_at": setting.last_attempt_at, "last_success_at": setting.last_success_at, "error": ""}
+            except Exception as exc:
+                db.rollback()
+                setting = db.get(TickerAutomationSetting, channel)
+                if setting:
+                    setting.last_error = str(exc)[:500]
+                    setting.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+                    db.commit()
+                return {"channel": channel, "ok": False, "items": 0, "last_attempt_at": setting.last_attempt_at if setting else "", "last_success_at": setting.last_success_at if setting else "", "error": str(exc)[:500]}
+        finally:
+            db.close()
+
+@app.get("/api/admin/ticker/auto")
+def get_auto_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
+    settings = ensure_auto_ticker_settings(s)
+    return {k: {"enabled": v.enabled, "interval_minutes": v.interval_minutes, "last_attempt_at": v.last_attempt_at, "last_success_at": v.last_success_at, "last_error": v.last_error, "last_items_count": v.last_items_count} for k, v in settings.items()}
+
+@app.put("/api/admin/ticker/auto")
+def put_auto_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    settings = ensure_auto_ticker_settings(s)
+    channels = d.get("channels") if isinstance(d.get("channels"), dict) else {}
+    for channel in AUTO_TICKER_CHANNELS:
+        values = channels.get(channel) or {}
+        interval = int(values.get("interval_minutes", settings[channel].interval_minutes))
+        if interval not in (15, 30, 60, 120, 240):
+            raise HTTPException(400, "الفاصل الزمني يجب أن يكون 15 أو 30 أو 60 أو 120 أو 240 دقيقة")
+        settings[channel].enabled = bool(values.get("enabled", False))
+        settings[channel].interval_minutes = interval
+        settings[channel].updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    s.commit()
+    log(s, "تحديث إعدادات التحديث التلقائي للأشرطة", str(u))
+    return get_auto_ticker_settings(s, u)
+
+@app.post("/api/admin/ticker/auto/run")
+async def run_auto_ticker_now(d: dict, u=Depends(admin)):
+    channel = str(d.get("channel") or "").strip().lower()
+    if channel in AUTO_TICKER_CHANNELS:
+        return await run_auto_ticker_channel(channel)
+    if channel not in ("", "all"):
+        raise HTTPException(400, "قناة التحديث غير صالحة")
+    results = []
+    for item in AUTO_TICKER_CHANNELS:
+        results.append(await run_auto_ticker_channel(item))
+    return {"results": results, "ok": all(x["ok"] for x in results)}
+
+async def auto_market_ticker_loop():
+    await asyncio.sleep(30)
+    while True:
+        db = SessionLocal()
+        due = []
+        try:
+            settings = ensure_auto_ticker_settings(db)
+            now = datetime.now(timezone.utc)
+            for channel, setting in settings.items():
+                if not setting.enabled: continue
+                last = _auto_ticker_time(setting.last_attempt_at)
+                if last is None or (now - last).total_seconds() >= setting.interval_minutes * 60:
+                    due.append(channel)
+        except Exception as exc:
+            print("AUTO MARKET TICKER SETTINGS ERROR:", repr(exc))
+        finally:
+            db.close()
+        for channel in due:
+            try:
+                await run_auto_ticker_channel(channel)
+            except Exception as exc:
+                print("AUTO MARKET TICKER ERROR:", channel, repr(exc))
+        await asyncio.sleep(60)
 
 @app.get("/api/ticker/markets")
 def public_market_ticker(s: Session = Depends(get_db)):
@@ -3576,3 +3796,4 @@ async def on_startup():
     seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
     asyncio.create_task(openwaters_ais_loop())
+    asyncio.create_task(auto_market_ticker_loop())
