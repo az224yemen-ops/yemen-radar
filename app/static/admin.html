@@ -114,14 +114,6 @@
           <div id="pipelineStorage" class="stats"></div>
         </section>
 
-        <section class="panel live-source-check" style="margin:18px 0" aria-labelledby="liveSourceCheckTitle">
-          <div class="section-heading">
-            <div><small class="eyebrow">BROWSER CONNECTIVITY CHECK</small><h2 id="liveSourceCheckTitle">📡 حالة المصادر الحية</h2><p>فحص مباشر من المتصفح للمصادر العامة المستخدمة في اللوحة.</p></div>
-            <button type="button" id="checkLiveSources">فحص المصادر الآن</button>
-          </div>
-          <p id="liveSourceCheckStatus" class="muted" aria-live="polite">لم يتم الفحص بعد.</p>
-          <div id="liveSourceCheckResults" class="cards" aria-live="polite"></div>
-        </section>
 
         <div class="section-heading">
           <div>
@@ -237,6 +229,22 @@
           <button type="submit">إضافة المصدر</button>
         </form>
         <div id="sourceList" class="cards"></div>
+        <section class="panel live-source-check" aria-labelledby="centerSourceHealthTitle">
+          <div class="section-heading">
+            <div><small class="eyebrow">YOSIN CENTER SOURCE HEALTH</small><h2 id="centerSourceHealthTitle">📡 مراقبة مصادر مركز الاستخبارات</h2><p>آخر حالات الاتصال المسجلة أثناء تشغيل مركز الاستخبارات العام. لا تُعد هذه اللقطة فحصاً جديداً.</p></div>
+            <button type="button" class="muted" id="refreshCenterSourceHealth">تحديث العرض</button>
+          </div>
+          <p id="centerSourceHealthMeta" class="muted" aria-live="polite">لم تصل بيانات مراقبة من المركز بعد.</p>
+          <div id="centerSourceHealthList" class="cards" aria-live="polite"></div>
+        </section>
+        <section class="panel live-source-check" aria-labelledby="liveSourceCheckTitle">
+          <div class="section-heading">
+            <div><small class="eyebrow">BROWSER CONNECTIVITY CHECK</small><h2 id="liveSourceCheckTitle">فحص اتصال المصادر العامة</h2><p>اختبار مباشر من متصفح المدير؛ قد تمنع بعض المواقع الطلبات الخارجية عبر CORS.</p></div>
+            <button type="button" id="checkLiveSources">فحص المصادر الآن</button>
+          </div>
+          <p id="liveSourceCheckStatus" class="muted" aria-live="polite">لم يتم الفحص بعد.</p>
+          <div id="liveSourceCheckResults" class="cards" aria-live="polite"></div>
+        </section>
         <div class="section-heading"><h2>قائمة المصادر المحظورة</h2><p>مصادر لا يسمح النظام باستيراد أخبارها</p></div>
         <div id="sourceBlockList" class="cards"></div>
       </section>
