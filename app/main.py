@@ -15,6 +15,7 @@ import re
 from difflib import SequenceMatcher
 from email.utils import parsedate_to_datetime
 import feedparser
+from app.data_fetchers import fetch_energy_indicators
 from html import unescape, escape
 from html.parser import HTMLParser
 load_dotenv()
@@ -544,67 +545,101 @@ def _auto_ticker_time(value):
 
 async def fetch_auto_energy_items(client: httpx.AsyncClient):
     api_key = os.getenv("EIA_API_KEY", "").strip()
-    if not api_key:
-        raise ValueError("مفتاح EIA_API_KEY غير مضبوط في متغيرات Render؛ لم تتم محاولة الاتصال بـ Yahoo Finance.")
-    params = [
-        ("api_key", api_key),
-        ("frequency", "daily"),
-        ("data[0]", "value"),
-        ("facets[series][]", "RBRTE"),
-        ("facets[series][]", "RWTC"),
-        ("sort[0][column]", "period"),
-        ("sort[0][direction]", "desc"),
-        ("length", "10"),
-    ]
-    response = await client.get("https://api.eia.gov/v2/petroleum/pri/spt/data/", params=params)
-    if response.status_code >= 400:
-        # Do not include the request URL in errors: it contains the private API key.
-        raise ValueError("EIA API أعاد HTTP " + str(response.status_code))
-    try:
-        payload = response.json()
-    except ValueError:
-        raise ValueError("EIA API أعاد استجابة غير صالحة بصيغة JSON")
-    if payload.get("error"):
-        error = payload.get("error")
-        if isinstance(error, dict):
-            error = error.get("message") or error.get("code") or "خطأ غير محدد"
-        raise ValueError("EIA API: " + str(error)[:250])
-    rows = ((payload.get("response") or {}).get("data") or [])
-    if not isinstance(rows, list) or not rows:
-        raise ValueError("EIA API لم يُرجع بيانات أسعار يومية لبرنت وغرب تكساس")
-    series_config = {
-        "RBRTE": ("خام برنت", "Brent crude", "https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
-        "RWTC": ("خام غرب تكساس", "WTI crude", "https://www.eia.gov/dnav/pet/hist/RWTC D.htm".replace(" ", "")),
-    }
-    grouped = {key: [] for key in series_config}
-    for row in rows:
-        code = str(row.get("series") or "")
-        if code not in grouped:
-            continue
+    eia_error = ""
+    if api_key:
+        params = [
+            ("api_key", api_key),
+            ("frequency", "daily"),
+            ("data[0]", "value"),
+            ("facets[series][]", "RBRTE"),
+            ("facets[series][]", "RWTC"),
+            ("sort[0][column]", "period"),
+            ("sort[0][direction]", "desc"),
+            ("length", "10"),
+        ]
         try:
-            value = float(row.get("value"))
+            response = await client.get("https://api.eia.gov/v2/petroleum/pri/spt/data/", params=params)
+            if response.status_code >= 400:
+                raise ValueError("EIA API أعاد HTTP " + str(response.status_code))
+            payload = response.json()
+            if payload.get("error"):
+                error = payload.get("error")
+                if isinstance(error, dict):
+                    error = error.get("message") or error.get("code") or "خطأ غير محدد"
+                raise ValueError("EIA API: " + str(error)[:250])
+            rows = ((payload.get("response") or {}).get("data") or [])
+            if not isinstance(rows, list) or not rows:
+                raise ValueError("EIA API لم يُرجع بيانات أسعار يومية لبرنت وغرب تكساس")
+            series_config = {
+                "RBRTE": ("خام برنت", "Brent crude", "https://www.eia.gov/dnav/pet/hist/RBRTED.htm"),
+                "RWTC": ("خام غرب تكساس", "WTI crude", "https://www.eia.gov/dnav/pet/hist/RWTC D.htm".replace(" ", "")),
+            }
+            grouped = {key: [] for key in series_config}
+            for row in rows:
+                code = str(row.get("series") or "")
+                if code not in grouped:
+                    continue
+                try:
+                    value = float(row.get("value"))
+                except (TypeError, ValueError):
+                    continue
+                if math.isfinite(value):
+                    grouped[code].append((str(row.get("period") or ""), value))
+            items = []
+            for code, (label, english, source_url) in series_config.items():
+                observations = sorted(set(grouped[code]), key=lambda pair: pair[0], reverse=True)
+                if not observations:
+                    raise ValueError("EIA API لم يُرجع سعراً صالحاً للسلسلة " + code)
+                period, price = observations[0]
+                previous = observations[1][1] if len(observations) > 1 else None
+                change = ((price - previous) / previous * 100) if previous not in (None, 0) else None
+                items.append({
+                    "channel": "energy",
+                    "headline": label + " (" + english + ")",
+                    "value": f"{price:,.2f} USD/برميل",
+                    "change_text": (f"{change:+.2f}% مقارنة بالقراءة السابقة" if change is not None else "التغير غير متاح"),
+                    "source_name": "U.S. Energy Information Administration (EIA) · السعر الفوري اليومي",
+                    "source_url": source_url,
+                    "observed_at": period + "T00:00:00+00:00"
+                })
+            return items
+        except Exception as exc:
+            eia_error = str(exc)[:180]
+    else:
+        eia_error = "مفتاح EIA_API_KEY غير مضبوط"
+
+    # Yahoo Finance is a fallback only; it is never used when EIA succeeds.
+    try:
+        yahoo_data = await asyncio.to_thread(fetch_energy_indicators)
+    except Exception as exc:
+        raise ValueError("تعذر EIA (" + (eia_error or "خطأ غير محدد") + ") وتعذر مصدر Yahoo Finance: " + str(exc)[:180])
+    indicators = yahoo_data.get("indicators") if isinstance(yahoo_data, dict) else None
+    if not isinstance(indicators, list) or not indicators:
+        raise ValueError("تعذر EIA (" + (eia_error or "خطأ غير محدد") + ")؛ Yahoo Finance لم يُرجع مؤشرات صالحة")
+    units = {
+        "BZ=F": "USD/برميل", "CL=F": "USD/برميل",
+        "NG=F": "USD/MMBtu", "HO=F": "USD/غالون",
+        "URA": "USD/سهم", "XLE": "USD/سهم",
+    }
+    items = []
+    for indicator in indicators:
+        symbol = str(indicator.get("symbol") or "")
+        try:
+            price = float(indicator.get("price"))
+            change = float(indicator.get("change_pct"))
         except (TypeError, ValueError):
             continue
-        if not math.isfinite(value):
-            continue
-        grouped[code].append((str(row.get("period") or ""), value))
-    items = []
-    for code, (label, english, source_url) in series_config.items():
-        observations = sorted(set(grouped[code]), key=lambda pair: pair[0], reverse=True)
-        if not observations:
-            raise ValueError("EIA API لم يُرجع سعراً صالحاً للسلسلة " + code)
-        period, price = observations[0]
-        previous = observations[1][1] if len(observations) > 1 else None
-        change = ((price - previous) / previous * 100) if previous not in (None, 0) else None
         items.append({
             "channel": "energy",
-            "headline": label + " (" + english + ")",
-            "value": f"{price:,.2f} USD/برميل",
-            "change_text": (f"{change:+.2f}% مقارنة بالقراءة السابقة" if change is not None else "التغير غير متاح"),
-            "source_name": "U.S. Energy Information Administration (EIA) · السعر الفوري اليومي",
-            "source_url": source_url,
-            "observed_at": period + "T00:00:00+00:00"
+            "headline": str(indicator.get("name") or symbol)[:400],
+            "value": f"{price:,.2f} {units.get(symbol, 'USD')}",
+            "change_text": f"{change:+.2f}% مقارنة بالإغلاق السابق · بيانات يومية",
+            "source_name": "Yahoo Finance · مصدر احتياطي بعد تعذر EIA (" + (eia_error or "غير متاح")[:100] + ")",
+            "source_url": "https://finance.yahoo.com/quote/" + symbol.replace("=", "%3D") + "/",
+            "observed_at": str(indicator.get("observed_at") or utc_stamp())
         })
+    if not items:
+        raise ValueError("تعذر EIA وYahoo Finance لم يُرجع أسعاراً صالحة")
     return items
 
 def _json_array_field(value):
