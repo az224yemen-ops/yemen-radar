@@ -451,20 +451,23 @@ async function loadWires(){try{
   $('#wires').innerHTML=newsHTML(items);stamp('c-wires');}catch(e){off('c-wires');}}
 
 /* ================= 9+13+17 أسواق/قطاعات/رادار (Yahoo عبر proxy) ================= */
-async function yahoo(sym){const j=await jget('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?interval=1d&range=1mo',true);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta||!r.indicators||!r.indicators.quote||!r.indicators.quote[0])throw new Error('بيانات Yahoo غير مكتملة: '+sym);const price=Number(r.meta.regularMarketPrice),prev=Number(r.meta.chartPreviousClose||r.meta.previousClose);if(!Number.isFinite(price)||!Number.isFinite(prev)||prev===0)throw new Error('سعر غير صالح: '+sym);const closes=(r.indicators.quote[0].close||[]).filter(v=>Number.isFinite(Number(v))).map(Number);return{price,chg:(price-prev)/prev*100,spark:closes.slice(-22)};}
+async function yahoo(sym){const j=await jget('/api/public/yahoo-chart?symbol='+encodeURIComponent(sym),false);const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta||!r.indicators||!r.indicators.quote||!r.indicators.quote[0])throw new Error('بيانات Yahoo غير مكتملة: '+sym);const closes=(r.indicators.quote[0].close||[]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);const price=Number.isFinite(Number(r.meta.regularMarketPrice))?Number(r.meta.regularMarketPrice):closes[closes.length-1];const prev=Number(r.meta.chartPreviousClose||r.meta.previousClose||closes[closes.length-2]);if(!Number.isFinite(price)||!Number.isFinite(prev)||prev===0)throw new Error('سعر غير صالح: '+sym);return{price,chg:(price-prev)/prev*100,spark:closes.slice(-22)};}
 async function loadMarkets(){try{
   const defs=[{s:'GC=F',l:'GOLD'},{s:'^VIX',l:'VIX'},{s:'NG=F',l:'NATGAS'},{s:'BZ=F',l:'OIL — برنت'}];
   const rows=await Promise.all(defs.map(d=>yahoo(d.s).then(v=>({...d,...v})).catch(()=>null)));
   $('#markets').innerHTML=rows.map(r=>r?'<div class="row"><div><b>'+r.l+'</b><div class="mut">'+fmt(r.price)+' $</div></div>'+
    '<div>'+spark(r.spark,r.chg>=0?'var(--green)':'var(--red)')+'<div class="'+cls(r.chg)+'" style="text-align:left;font-size:12px">'+pct(r.chg)+'</div></div></div>':'').join('');
   stamp('c-markets');}catch(e){off('c-markets');}}
-async function loadSectors(){try{
-  const defs=[['XLK','Tech'],['XLE','Energy'],['XLF','Finance'],['XLV','Health'],['XLI','Industrial'],['XLP','Staples'],['XLY','Consumer'],['XLC','Comms'],['XLRE','Real Est'],['XLB','Materials'],['SMH','Semis'],['SOXX','Semis2']];
+async function loadSectors(){const host=$('#sectors');if(!host)return;try{
+  const defs=[['XLK','التقنية'],['XLE','الطاقة'],['XLF','المالية'],['XLV','الرعاية الصحية'],['XLI','الصناعة'],['XLP','السلع الأساسية'],['XLY','الاستهلاك'],['XLC','الاتصالات'],['XLRE','العقارات'],['XLB','المواد الأساسية'],['SMH','أشباه الموصلات'],['SOXX','أشباه الموصلات 2']];
   const rows=await Promise.all(defs.map(([s,l])=>yahoo(s).then(v=>({s,l,...v})).catch(()=>null)));
-  $('#sectors').innerHTML='<div class="heat">'+rows.map(r=>r?'<div class="tile" style="'+(r.chg>=0?'border-color:rgba(52,211,153,.4)':'border-color:rgba(248,113,113,.4)')+'">'+
+  const valid=rows.filter(Boolean);
+  if(!valid.length){host.innerHTML='<div class="off">لم تصل بيانات قطاعات صالحة من Yahoo Finance — ستُعاد المحاولة تلقائياً.</div>';setCardState('c-sectors','error','لا توجد بيانات');return;}
+  host.innerHTML='<div class="heat">'+valid.map(r=>'<div class="tile" style="'+(r.chg>=0?'border-color:rgba(52,211,153,.4)':'border-color:rgba(248,113,113,.4)')+'">'+
    '<div class="l">'+r.l+'</div><div class="v '+(r.chg>=0?'up':'down')+'" style="font-size:13px">'+pct(r.chg)+'</div>'+
-   '<div class="mut">'+fmt(r.price)+'</div></div>':'').join('')+'</div>';
-  stamp('c-sectors');}catch(e){off('c-sectors');}}
+   '<div class="mut">'+fmt(r.price)+' USD</div><div class="mut" style="font-size:9px">'+r.s+'</div></div>').join('')+'</div>';
+  if(valid.length===defs.length)stamp('c-sectors');else{const time=document.querySelector('#c-sectors time');if(time)time.textContent='بيانات جزئية '+valid.length+'/'+defs.length+' · '+new Date().toLocaleTimeString('en-GB');setCardState('c-sectors','ok','بيانات جزئية');}
+}catch(e){off('c-sectors','تعذّر تحميل بيانات القطاعات — ستُعاد المحاولة تلقائياً.');}}
 async function loadRadar(){try{
   const defs=[['DX-Y.NYB','مؤشر الدولار'],['JPY=X','الدولار/ين'],['EURUSD=X','اليورو/دولار'],['QQQ','ناسداك QQQ'],['BTC-USD','بيتكوين/دولار']];
   const rows=await Promise.all(defs.map(([s,l])=>yahoo(s).then(v=>({s,l,...v})).catch(()=>null)));
