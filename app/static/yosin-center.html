@@ -336,14 +336,7 @@ async function xget(url){try{const r=await fetchWithTimeout(proxy(url),{headers:
 function escHTML(value){return String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function safeLink(value){try{const u=new URL(String(value||''));return(u.protocol==='https:'||u.protocol==='http:')?u.href:'';}catch(e){return '';}}
 function newsHTML(items){return items.map(it=>{const link=safeLink(it.link),title=escHTML(it.title||'عنوان غير متاح'),source=escHTML(it.src||'');return '<div class="newsitem">'+(link?'<a href="'+escHTML(link)+'" target="_blank" rel="noopener noreferrer">'+title+'</a>':'<span>'+title+'</span>')+'<div class="meta">'+(source?'<span class="nsrc">'+source+'</span>':'')+(it.tag?'<span class="tag '+(['t-red','t-amber','t-green'].includes(it.tagC)?it.tagC:'t-grey')+'">'+escHTML(it.tag)+'</span>':'')+'<span class="mut">'+escHTML(ago(it.date))+'</span></div></div>';}).join('');}
-async function gnews(query,hl,gl,ceid,n){try{
-  const url='https://news.google.com/rss/search?q='+encodeURIComponent(query)+'&hl='+(hl||'ar')+'&gl='+(gl||'EG')+'&ceid='+(ceid||'EG:ar');
-  const xml=await xget(url);const out=[];
-  xml.querySelectorAll('item').forEach((it,i)=>{if(i>=n)return;
-    out.push({title:it.querySelector('title').textContent,link:it.querySelector('link').textContent,
-      date:it.querySelector('pubDate').textContent,
-      src:(it.getElementsByTagNameNS('*','source')[0]||{}).textContent||''});});
-  return out;}catch(e){throw e;}}
+async function gnews(query,hl,gl,ceid,n){const params=new URLSearchParams({q:String(query||''),hl:hl||'ar',gl:gl||'EG',ceid:ceid||'EG:ar',limit:String(Math.max(1,Math.min(20,Number(n)||8)))});const data=await jget('/api/public/google-news?'+params.toString(),false);if(!data||!Array.isArray(data.items))throw new Error('استجابة وسيط Google News غير صالحة');return data.items;}
 function tabs(el,defs,active){if(!el)return;el.innerHTML='';const panel=el.nextElementSibling;
   if(!Array.isArray(defs)||!defs.length||!panel){if(panel)panel.innerHTML='<div class="off">لا توجد وحدات متاحة للعرض.</div>';return;}
   active=Number.isInteger(active)&&active>=0&&active<defs.length?active:0;
@@ -478,15 +471,14 @@ async function loadRadar(){try{
 
 /* ================= 10 التنبؤات (Polymarket) ================= */
 async function loadPoly(){try{
-  const j=await jget('https://gamma-api.polymarket.com/markets?active=true&closed=false&limit=5&order=volume24hr&ascending=false');
-  const ms=(Array.isArray(j)?j:j.markets||[]).slice(0,5);
-  $('#poly').innerHTML=ms.map(m=>{let yes=0;try{yes=Math.round(JSON.parse(m.outcomePrices)[0]*100);}catch(e){}
-   const yes2=100-yes;
-   return '<div style="padding:7px 0;border-bottom:1px dashed var(--line)"><div style="font-size:12px;line-height:1.5">'+(m.question||'')+'</div>'+
-   '<div class="mut" style="margin:3px 0">الحجم/24س: $'+fmt(m.volume24hr||0)+'</div>'+
-   '<div class="bar"><i style="width:'+yes+'%"></i></div>'+
-   '<div style="display:flex;justify-content:space-between;margin-top:3px"><span class="up">نعم '+yes+'%</span><span class="down">لا '+yes2+'%</span></div></div>';}).join('');
-  stamp('c-poly');}catch(e){off('c-poly');}}
+  const j=await jget('/api/ticker/markets',false);
+  const ms=(j&&Array.isArray(j.prediction)?j.prediction:[]).slice(0,8);
+  if(!ms.length){$('#poly').innerHTML='<div class="off">لا توجد توقعات منشورة حديثة حالياً؛ لم تُعرض بيانات تقديرية.</div>';setCardState('c-poly','reference','لا توجد توقعات حديثة');return;}
+  $('#poly').innerHTML=ms.map(m=>'<div style="padding:7px 0;border-bottom:1px dashed var(--line)"><div style="font-size:12px;line-height:1.5">'+escHTML(m.headline||'')+'</div>'+
+   '<div class="mut" style="margin:3px 0">'+escHTML(m.source_name||'Polymarket')+' · '+escHTML(m.value||'')+'</div>'+
+   '<div class="mut">'+escHTML(m.change_text||'احتمال سوق تنبؤ وليس حقيقة مؤكدة')+'</div>'+
+   (safeLink(m.source_url)?'<a href="'+escHTML(safeLink(m.source_url))+'" target="_blank" rel="noopener noreferrer" class="mut">فتح السوق</a>':'')+'</div>').join('');
+  stamp('c-poly');}catch(e){off('c-poly','تعذّر تحميل التوقعات من خادم رادار اليمن: '+String(e.message||e).slice(0,120));}}
 
 /* ================= 11+12+15+16+19+20 أخبار RSS ================= */
 async function loadNewsGroup(){const jobs=[
