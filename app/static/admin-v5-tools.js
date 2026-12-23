@@ -162,8 +162,11 @@
   }
   async function loadWorkflow() {
     try {
-      var data = await api("/api/admin/workflow");
-      workflowRows = Array.isArray(data) ? data : [];
+      var values = await Promise.all([api("/api/admin/workflow"), api("/api/events")]);
+      var fullEvents = Array.isArray(values[1]) ? values[1] : [];
+      var byId = {};
+      fullEvents.forEach(function (x) { byId[String(x.id)] = x; });
+      workflowRows = (Array.isArray(values[0]) ? values[0] : []).map(function (x) { return Object.assign({}, byId[String(x.id)] || {}, x, { latitude: (byId[String(x.id)] || {}).latitude, longitude: (byId[String(x.id)] || {}).longitude }); });
       renderWorkflow();
     } catch (e) { $("rEdRows").textContent = e.message; }
   }
@@ -268,13 +271,14 @@
   }
   $("rTickSave").onclick = async function () {
     var d = {};
-    [["breaking","Breaking"],["field","Field"],["political_economic","Political"]].forEach(function (x) {
-      var speed = Number($("rTick" + x[1] + "Speed").value);
-      if (!Number.isInteger(speed) || speed < 60 || speed > 300) throw new Error("سرعة الشريط يجب أن تكون بين 60 و300 ثانية.");
-      d[x[0]] = { enabled: $("rTick" + x[1]).checked, speed_seconds: speed };
-    });
-    try { await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة الثلاثة."); }
-    catch (e) { note("تعذر حفظ الإعدادات: " + e.message); }
+    try {
+      [["breaking","Breaking"],["field","Field"],["political_economic","Political"]].forEach(function (x) {
+        var speed = Number($("rTick" + x[1] + "Speed").value);
+        if (!Number.isInteger(speed) || speed < 60 || speed > 300) throw new Error("سرعة الشريط يجب أن تكون بين 60 و300 ثانية.");
+        d[x[0]] = { enabled: $("rTick" + x[1]).checked, speed_seconds: speed };
+      });
+      await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة الثلاثة.");
+    } catch (e) { note("تعذر حفظ الإعدادات: " + e.message); }
   };
   $("rAutoSave").onclick = async function () {
     var interval = Number(val("rAutoInterval"));
