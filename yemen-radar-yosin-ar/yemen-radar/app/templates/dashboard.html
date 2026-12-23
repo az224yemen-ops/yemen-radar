@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}لوحة القيادة{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>لوحة القيادة</h1>
+    <p>ارصد الحدث، تحقق من المصدر، افهم المشهد — أولوية اليمن والبحر الأحمر ثم العالم</p>
+  </div>
+  <div class="row" style="flex:0 0 auto">
+    <button class="btn sm" id="btnFocusYemen">🎯 اليمن</button>
+    <button class="btn sm" id="btnFocusWorld">🌍 العالم</button>
+    <button class="btn sm" id="btnAllLayers">🗺 كل الطبقات</button>
+  </div>
+</div>
+
+<div class="kpis" id="kpis" style="margin-bottom:12px"></div>
+
+<div class="dash">
+  <!-- العمود الأيسر: الطبقات -->
+  <aside class="dash-col left">
+    <div class="card">
+      <div class="card-head">
+        <h2>🗂 طبقات الخريطة <span class="meta" id="layerCount">0</span></h2>
+        <button class="btn sm" id="btnLayersToggle">▾</button>
+      </div>
+      <div class="card-body" id="layerPanel">
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn sm" id="btnAllOn">تفعيل الكل</button>
+          <button class="btn sm" id="btnAllOff">إخفاء الكل</button>
+        </div>
+        <input type="search" id="layerSearch" placeholder="ابحث في الطبقات…" style="margin-bottom:8px">
+        <div class="row" style="margin-bottom:8px">
+          <select id="layerCategory">
+            <option value="">كل التصنيفات</option>
+            <option value="base">أساسية</option>
+            <option value="live">حيّة</option>
+            <option value="hybrid">هجينة</option>
+            <option value="reference">مرجعية</option>
+          </select>
+        </div>
+        <div class="scroll" id="layerList" style="max-height:520px"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- الوسط: الخريطة -->
+  <section class="dash-col">
+    <div class="map-shell">
+      <div id="map"></div>
+      <div class="map-toolbar">
+        <select id="basemapSel" title="الخلفية"></select>
+        <button class="btn sm" id="btnMapLayers">الطبقات</button>
+        <button class="btn sm" id="btnMapRefresh">⟳</button>
+      </div>
+      <div class="map-stats">
+        <div class="map-stat"><b id="statEvents">0</b><span>حدث</span></div>
+        <div class="map-stat"><b id="statLayers">0</b><span>طبقة نشطة</span></div>
+        <div class="map-stat"><b id="statLive">0</b><span>مصدر حيّ</span></div>
+      </div>
+      <div class="map-legend">
+        <span><i style="background:#ff3b3b"></i>حرج</span>
+        <span><i style="background:#ffb020"></i>مرتفع</span>
+        <span><i style="background:#00e5ff"></i>ملحوظ</span>
+        <span><i style="background:#2dff8a"></i>معلومة</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📡 حالة مصادر البيانات</h2><span class="meta" id="srcMeta">—</span></div>
+      <div class="card-body tight"><div class="table-wrap"><table id="srcTable"></table></div></div>
+    </div>
+  </section>
+
+  <!-- العمود الأيمن: الأحداث والأخبار -->
+  <aside class="dash-col right">
+    <div class="card">
+      <div class="card-head"><h2>🚨 الأحداث العاجلة</h2><span class="meta" id="evMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="eventList" style="max-height:340px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📰 الأخبار المباشرة</h2><span class="meta" id="newsMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="newsList" style="max-height:340px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔔 التنبيهات</h2><span class="meta" id="alertMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="alertList" style="max-height:220px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🕒 سجل التحديثات</h2></div>
+      <div class="card-body tight"><div class="list scroll" id="updateLog" style="max-height:200px"></div></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

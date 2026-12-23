@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ tool.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ tool.icon }} {{ tool.name }}</h1><p>{{ tool.desc }}</p></div>
+  <div class="row" style="flex:0 0 auto">
+    <a class="btn sm" href="/tools">← كل الأدوات</a>
+    <button class="btn sm" id="btnToolRefresh">⟳ تحديث</button>
+  </div>
+</div>
+<div id="toolNotice"></div>
+<div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+  <div class="card">
+    <div class="card-head"><h2>الخريطة</h2><span class="meta" id="mapMeta">—</span></div>
+    <div class="card-body tight"><div id="toolMap" style="height:520px"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>البيانات</h2><span class="meta" id="dataMeta">—</span></div>
+    <div class="card-body tight"><div class="scroll" id="toolList" style="max-height:520px"></div></div>
+  </div>
+</div>
+<div class="card" style="margin-top:12px">
+  <div class="card-head"><h2>جدول التفاصيل</h2></div>
+  <div class="card-body tight"><div class="table-wrap"><table id="toolTable"></table></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.TOOL_SLUG = "{{ tool.slug }}";</script>
+<script src="/static/js/tool.js"></script>
+{% endblock %}

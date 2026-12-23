@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}الخرائط{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>منظومة الخرائط</h1><p>أربع خرائط مستقلة + خريطة موحدة — 48 طبقة</p></div>
+</div>
+<div class="tabs" id="mapTabs">
+  <button class="tab active" data-map="conflict">⚔ خريطة الصراع والأحداث</button>
+  <button class="tab" data-map="airspace">✈ خريطة المجال الجوي والفضاء</button>
+  <button class="tab" data-map="ships">🚢 خريطة السفن والملاحة</button>
+  <button class="tab" data-map="earth">🌍 خريطة الأرض والبيئة</button>
+  <button class="tab" data-map="unified">🗺 الخريطة الموحدة</button>
+</div>
+
+<div class="grid" style="grid-template-columns:280px minmax(0,1fr)">
+  <aside class="card">
+    <div class="card-head"><h2>طبقات هذه الخريطة</h2><span class="meta" id="mapLayerCount">—</span></div>
+    <div class="card-body">
+      <input type="search" id="mapLayerSearch" placeholder="بحث…" style="margin-bottom:8px">
+      <div class="scroll" id="mapLayerList" style="max-height:560px"></div>
+    </div>
+  </aside>
+  <section class="card">
+    <div class="card-head">
+      <h2 id="mapTitle">—</h2>
+      <div class="row" style="flex:0 0 auto">
+        <select id="mapBasemap" style="width:auto"></select>
+        <button class="btn sm" id="mapRefresh">⟳</button>
+      </div>
+    </div>
+    <div class="card-body tight"><div id="bigMap" style="height:640px"></div></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/maps.js"></script>
+{% endblock %}

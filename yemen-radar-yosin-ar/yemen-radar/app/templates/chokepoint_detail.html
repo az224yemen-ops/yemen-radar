@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ cp.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>⚓ {{ cp.name }}</h1><p>{{ cp.desc }}</p></div>
+  <a class="btn sm" href="/chokepoints">← كل الممرات</a>
+</div>
+<div class="kpis" style="margin-bottom:12px">
+  <div class="kpi"><b>{{ cp.daily_flow_mbd }}</b><span>مليون برميل/يوم (EIA)</span></div>
+  <div class="kpi"><b>{{ cp.width_km }}</b><span>العرض (كم)</span></div>
+  <div class="kpi"><b>{{ cp.lat }}, {{ cp.lon }}</b><span>الإحداثيات</span></div>
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="card">
+    <div class="card-head"><h2>الخريطة</h2></div>
+    <div class="card-body tight"><div id="cpMap" style="height:480px"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>الأحداث القريبة</h2><span class="meta" id="cpEvMeta">—</span></div>
+    <div class="card-body tight"><div class="list scroll" id="cpEvents" style="max-height:480px"></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  const cp = { lat: {{ cp.lat }}, lon: {{ cp.lon }}, name: "{{ cp.name }}" };
+  const map = YR.makeMap("cpMap", { center: [cp.lat, cp.lon], zoom: 7, base: "dark" });
+  L.circleMarker([cp.lat, cp.lon], { radius: 10, color: "#00e5ff", fillColor: "#00e5ff", fillOpacity: 0.5, weight: 2 })
+    .addTo(map).bindPopup(`<b>${YR.esc(cp.name)}</b>`);
+  try {
+    const d = await YR.api("/api/events?limit=200");
+    const near = d.events.filter(e => Math.abs(e.lat - cp.lat) < 6 && Math.abs(e.lon - cp.lon) < 8);
+    document.getElementById("cpEvMeta").textContent = near.length + " حدث";
+    document.getElementById("cpEvents").innerHTML = near.length
+      ? near.map(e => `<div class="item"><div class="item-title">${YR.esc(e.title)}</div>
+          <div class="item-meta">${YR.severityTag(e.severity)}<span>${YR.esc(e.category)}</span><span>${YR.fmtTime(e.received_at)}</span></div></div>`).join("")
+      : '<div class="empty">لا توجد أحداث قريبة مسجلة</div>';
+    near.forEach(e => {
+      L.circleMarker([e.lat, e.lon], { radius: 5, color: "#ffb020", fillColor: "#ffb020", fillOpacity: 0.6, weight: 1.5 })
+        .addTo(map).bindPopup(`<b>${YR.esc(e.title)}</b>`);
+    });
+  } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}الممرات البحرية{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>الممرات البحرية</h1><p>باب المندب · البحر الأحمر · قناة السويس · مضيق هرمز · خليج عدن · بحر العرب</p></div>
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="card">
+    <div class="card-head"><h2>خريطة الممرات</h2></div>
+    <div class="card-body tight"><div id="cpMap" style="height:520px"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>الممرات الاستراتيجية</h2></div>
+    <div class="card-body tight"><div class="list scroll" id="cpList" style="max-height:520px"></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  const map = YR.makeMap("cpMap", { center: [20, 45], zoom: 4, base: "dark" });
+  try {
+    const d = await YR.api("/api/chokepoints");
+    document.getElementById("cpList").innerHTML = d.chokepoints.map(c => `
+      <div class="item" data-lat="${c.lat}" data-lon="${c.lon}">
+        <div class="item-title">⚓ ${YR.esc(c.name)}</div>
+        <div class="item-meta"><span>${YR.esc(c.desc)}</span></div>
+        <div class="item-meta"><span class="tag cyan">${c.daily_flow_mbd} مليون برميل/يوم</span><span>عرض ${c.width_km} كم</span></div>
+      </div>`).join("");
+    d.chokepoints.forEach(c => {
+      L.circleMarker([c.lat, c.lon], { radius: 8, color: "#00e5ff", fillColor: "#00e5ff", fillOpacity: 0.5, weight: 2 })
+        .addTo(map).bindPopup(`<b>${YR.esc(c.name)}</b><br>${YR.esc(c.desc)}<br><span style="color:#8ba0ba">${c.daily_flow_mbd} مليون برميل/يوم</span>`);
+    });
+    document.querySelectorAll("#cpList .item").forEach(el => {
+      el.addEventListener("click", () => map.setView([+el.dataset.lat, +el.dataset.lon], 7));
+    });
+  } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+});
+</script>
+{% endblock %}

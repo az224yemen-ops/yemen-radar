@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}مركز المصادر{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>مركز المصادر</h1><p>حالة كل مصدر وحدود الاستخدام ومعدل التحديث</p></div>
+  <button class="btn sm" id="btnSrcRefresh">⟳ تحديث</button>
+</div>
+<div class="notice info">الحالات: متصل · متصل دون بيانات · متأخر · محدود · غير متاح · خطأ · يتطلب مفتاح. لا تُختلق حالات اتصال.</div>
+<div class="card">
+  <div class="card-head"><h2>دليل المصادر</h2><span class="meta" id="srcCount">—</span></div>
+  <div class="card-body tight"><div class="table-wrap"><table id="srcTable"></table></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  async function load() {
+    try {
+      const d = await YR.api("/api/sources");
+      document.getElementById("srcCount").textContent = d.count + " مصدر";
+      document.getElementById("srcTable").innerHTML = `
+        <thead><tr><th>المصدر</th><th>النوع</th><th>الحالة</th><th>آخر نجاح</th><th>سجلات</th><th>جغرافية</th><th>أخطاء</th><th>حدود الاستخدام</th><th>التحديث</th></tr></thead>
+        <tbody>${d.sources.map(s => `
+          <tr>
+            <td><a href="${YR.esc(s.url)}" target="_blank" rel="noopener">${YR.esc(s.name)}</a></td>
+            <td class="muted">${YR.esc(s.data_type)}</td>
+            <td>${YR.statusTag(s.last_status)}</td>
+            <td class="mono">${YR.fmtTime(s.last_success_at)}</td>
+            <td class="mono">${s.last_count}</td>
+            <td class="mono">${s.last_geo_count}</td>
+            <td class="mono">${s.total_errors}</td>
+            <td class="small muted">${YR.esc(s.rate_limit_note)}</td>
+            <td class="mono">${s.refresh_seconds}ث</td>
+          </tr>`).join("")}</tbody>`;
+    } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+  }
+  load();
+  document.getElementById("btnSrcRefresh").addEventListener("click", load);
+  YR.onRefresh = load;
+});
+</script>
+{% endblock %}

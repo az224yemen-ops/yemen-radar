@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}الأزمات{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>الأزمات والتطورات الجيوسياسية</h1><p>حقائق مؤكدة منفصلة عن التحليل والتقدير</p></div>
+</div>
+<div class="notice info">الحقائق المعروضة مستمدة من مصادر حقيقية. أي تحليل أو تقدير يُوسم صراحةً ولا يُخلط بالحقائق.</div>
+<div class="grid" id="crisisGrid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
+<div class="card" style="margin-top:12px">
+  <div class="card-head"><h2>الأحداث المرتبطة</h2><span class="meta" id="crisisEvMeta">—</span></div>
+  <div class="card-body tight"><div class="table-wrap"><table id="crisisEvents"></table></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  try {
+    const d = await YR.api("/api/crises");
+    document.getElementById("crisisGrid").innerHTML = d.crises.map(c => `
+      <div class="card">
+        <div class="card-head"><h2>${YR.esc(c.name)}</h2><span class="tag orange">${YR.esc(c.status)}</span></div>
+        <div class="card-body">
+          <p class="muted small">${YR.esc(c.desc)}</p>
+          <div class="row" style="margin-top:8px">
+            <div class="kpi"><b>${c.events}</b><span>حدث</span></div>
+            <div class="kpi"><b>${c.news}</b><span>خبر</span></div>
+          </div>
+        </div>
+      </div>`).join("");
+    const ev = await YR.api("/api/events?limit=100");
+    document.getElementById("crisisEvMeta").textContent = ev.count + " حدث";
+    document.getElementById("crisisEvents").innerHTML = `<thead><tr><th>العنوان</th><th>التصنيف</th><th>المنطقة</th><th>الخطورة</th><th>المصدر</th></tr></thead>
+      <tbody>${ev.events.map(e => `<tr><td>${YR.esc(e.title)}</td><td>${YR.esc(e.category)}</td><td>${YR.esc(e.region)}</td><td>${YR.severityTag(e.severity)}</td><td class="mono">${YR.esc(e.source)}</td></tr>`).join("")}</tbody>`;
+  } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}الأدوات{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>الأدوات</h1><p>أدوات رصد وتحليل مستقلة — كل أداة تعمل ببيانات حقيقية</p></div>
+</div>
+<div class="tool-grid">
+  {% for t in tools %}
+  <a class="tool-card" href="/tools/{{ t.slug }}">
+    <div class="ic">{{ t.icon }}</div>
+    <h3>{{ t.name }}</h3>
+    <p>{{ t.desc }}</p>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

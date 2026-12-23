@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ crisis.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ crisis.name }}</h1><p>{{ crisis.desc }}</p></div>
+  <a class="btn sm" href="/crises">← كل الأزمات</a>
+</div>
+<div class="notice info">الحقائق من مصادر حقيقية. التحليل والتقدير يُوسم صراحةً ولا يُخلط بالحقائق.</div>
+<div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="card">
+    <div class="card-head"><h2>الخريطة</h2></div>
+    <div class="card-body tight"><div id="crMap" style="height:480px"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>الأحداث</h2><span class="meta" id="crEvMeta">—</span></div>
+    <div class="card-body tight"><div class="list scroll" id="crEvents" style="max-height:480px"></div></div>
+  </div>
+</div>
+<div class="card" style="margin-top:12px">
+  <div class="card-head"><h2>الأخبار المرتبطة</h2></div>
+  <div class="card-body tight"><div class="list" id="crNews"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  const region = "{{ crisis.region }}";
+  const map = YR.makeMap("crMap", { center: [15.5, 45], zoom: 5, base: "dark" });
+  try {
+    const d = await YR.api("/api/events?limit=300&region=" + encodeURIComponent(region));
+    document.getElementById("crEvMeta").textContent = d.count + " حدث";
+    document.getElementById("crEvents").innerHTML = d.events.length
+      ? d.events.map(e => `<div class="item"><div class="item-title">${YR.esc(e.title)}</div>
+          <div class="item-meta">${YR.severityTag(e.severity)}<span>${YR.esc(e.category)}</span><span>${YR.fmtTime(e.received_at)}</span></div></div>`).join("")
+      : '<div class="empty">لا توجد أحداث مسجلة لهذه المنطقة</div>';
+    d.events.forEach(e => {
+      L.circleMarker([e.lat, e.lon], { radius: 5, color: "#ffb020", fillColor: "#ffb020", fillOpacity: 0.6, weight: 1.5 })
+        .addTo(map).bindPopup(`<b>${YR.esc(e.title)}</b>`);
+    });
+    const n = await YR.api("/api/news?limit=50&region=" + encodeURIComponent(region));
+    document.getElementById("crNews").innerHTML = n.news.length
+      ? n.news.map(x => `<div class="item"><div class="item-title"><a href="${YR.esc(x.url)}" target="_blank" rel="noopener">${YR.esc(x.title)}</a></div>
+          <div class="item-meta">${YR.newsStatusTag(x.status)}<span>${YR.esc(x.source)}</span></div></div>`).join("")
+      : '<div class="empty">لا توجد أخبار مرتبطة</div>';
+  } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+});
+</script>
+{% endblock %}

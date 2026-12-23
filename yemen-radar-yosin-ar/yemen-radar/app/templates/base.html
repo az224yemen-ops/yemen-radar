@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05090f">
+<title>{% block title %}{{ app_name }}{% endblock %} — {{ app_name }}</title>
+<meta name="description" content="{{ tagline }} — منصة استخبارات جيوسياسية ببيانات حقيقية">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/static/css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305090f'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2300e5ff' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%2300e5ff' stroke-width='1.5' opacity='.6'/%3E%3Cpath d='M32 32 L32 12' stroke='%2300e5ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23ffb020'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/dashboard" aria-label="{{ app_name }}">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="rg" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#00e5ff" stop-opacity=".28"/>
+            <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0b1420" stroke="#1b2c42"/>
+        <circle cx="32" cy="32" r="22" fill="url(#rg)"/>
+        <circle cx="32" cy="32" r="20" fill="none" stroke="#00e5ff" stroke-width="2.2" opacity=".85"/>
+        <circle cx="32" cy="32" r="12" fill="none" stroke="#00e5ff" stroke-width="1.4" opacity=".5"/>
+        <circle cx="32" cy="32" r="5" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity=".35"/>
+        <path d="M32 32 L32 12" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M32 32 L46 40" stroke="#00e5ff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <circle cx="32" cy="32" r="3.2" fill="#ffb020"/>
+        <text x="32" y="58" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="#00e5ff">YR</text>
+      </svg>
+      <span class="brand-text">
+        <b>رادار اليمن</b>
+        <span>YOSIN Ar</span>
+      </span>
+    </a>
+    <nav class="nav" id="mainNav">
+      <a href="/dashboard" class="{{ 'active' if page=='dashboard' }}">لوحة القيادة</a>
+      <a href="/tools" class="{{ 'active' if page=='tools' }}">الأدوات</a>
+      <a href="/news" class="{{ 'active' if page=='news' }}">الأخبار</a>
+      <a href="/crises" class="{{ 'active' if page=='crises' }}">الأزمات</a>
+      <a href="/chokepoints" class="{{ 'active' if page=='chokepoints' }}">الممرات البحرية</a>
+      <a href="/intelligence" class="{{ 'active' if page=='intelligence' }}">الاستخبارات</a>
+      <a href="/sources" class="{{ 'active' if page=='sources' }}">المصادر</a>
+      <a href="/admin" class="{{ 'active' if page=='admin' }}">الإدارة</a>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="livePill"><span class="dot" id="liveDot"></span><span id="liveText">مباشر</span></span>
+      <button class="btn sm" id="btnRefresh" title="تحديث البيانات">⟳ تحديث</button>
+      <button class="btn sm menu-toggle" id="menuToggle" aria-label="القائمة">☰</button>
+    </div>
+  </div>
+</header>
+
+{% block ticker %}
+<div class="tickerbar" id="tickerBar">
+  <div class="ticker-track" id="tickerTrack">
+    <span class="ticker-item"><b>YOSIN Ar</b> {{ tagline }}</span>
+  </div>
+</div>
+{% endblock %}
+
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+
+<div id="toasts"></div>
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle">—</h3><button class="btn sm" id="modalClose">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/static/js/core.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

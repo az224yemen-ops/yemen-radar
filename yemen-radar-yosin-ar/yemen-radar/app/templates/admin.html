@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}لوحة الإدارة{% endblock %}
+{% block content %}
+<div id="loginView" class="card" style="max-width:420px;margin:60px auto">
+  <div class="card-head"><h2>🔐 دخول الإدارة</h2></div>
+  <div class="card-body">
+    <div class="field"><label>اسم المستخدم</label><input id="loginUser" autocomplete="username"></div>
+    <div class="field"><label>كلمة المرور</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+    <button class="btn primary" id="btnLogin" style="width:100%">تسجيل الدخول</button>
+    <p class="small dim" style="margin-top:10px">لا يوجد دخول تجريبي عام — المصادقة إلزامية.</p>
+  </div>
+</div>
+
+<div id="adminView" class="hidden">
+  <div class="page-head">
+    <div><h1>لوحة الإدارة</h1><p>إدارة المحتوى والمصادر والمستخدمين — <span id="whoami"></span></p></div>
+    <div class="row" style="flex:0 0 auto">
+      <button class="btn sm" id="btnIngestAll">⟳ استيراد الكل</button>
+      <button class="btn sm danger" id="btnLogout">خروج</button>
+    </div>
+  </div>
+  <div class="tabs" id="adminTabs">
+    <button class="tab active" data-tab="news">الأخبار</button>
+    <button class="tab" data-tab="events">الأحداث</button>
+    <button class="tab" data-tab="sources">المصادر</button>
+    <button class="tab" data-tab="layers">الطبقات</button>
+    <button class="tab" data-tab="ticker">الأشرطة</button>
+    <button class="tab" data-tab="alerts">التنبيهات</button>
+    <button class="tab" data-tab="coords">الإحداثيات</button>
+    <button class="tab" data-tab="users">المستخدمون</button>
+    <button class="tab" data-tab="audit">التدقيق</button>
+    <button class="tab" data-tab="system">النظام</button>
+  </div>
+
+  <div class="tab-panel active" id="panel-news">
+    <div class="toolbar">
+      <input type="search" id="admNewsSearch" placeholder="بحث…">
+      <select id="admNewsStatus"><option value="">كل الحالات</option><option value="raw">أولية</option><option value="reviewed">مراجَعة</option><option value="approved">معتمدة</option><option value="rejected">مرفوضة</option></select>
+      <button class="btn sm" id="btnAddNews">+ خبر جديد</button>
+    </div>
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admNewsTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-events">
+    <div class="toolbar">
+      <input type="search" id="admEvSearch" placeholder="بحث…">
+      <button class="btn sm" id="btnAddEvent">+ حدث مخصص</button>
+    </div>
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admEvTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-sources">
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admSrcTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-layers">
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admLayersTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-ticker">
+    <div class="toolbar">
+      <input id="tickerText" placeholder="نص الشريط…" style="flex:1">
+      <select id="tickerChannel"><option value="breaking">عاجل</option><option value="markets">أسواق</option><option value="yemen">اليمن</option></select>
+      <button class="btn sm" id="btnAddTicker">+ إضافة</button>
+    </div>
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admTickerTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-alerts">
+    <div class="toolbar">
+      <input id="alertTitle" placeholder="عنوان التنبيه…" style="flex:1">
+      <input id="alertRegion" placeholder="المنطقة">
+      <select id="alertSev"><option value="info">معلومة</option><option value="notable">ملحوظ</option><option value="high">مرتفع</option><option value="critical">حرج</option></select>
+      <button class="btn sm" id="btnAddAlert">+ تنبيه</button>
+    </div>
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admAlertsTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-coords">
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admCoordsTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-users">
+    <div class="toolbar">
+      <input id="newUserName" placeholder="اسم المستخدم">
+      <input id="newUserPass" type="password" placeholder="كلمة المرور (8+)">
+      <select id="newUserRole"><option value="viewer">مشاهد</option><option value="analyst">محلل</option><option value="editor">محرر</option><option value="admin">مدير</option></select>
+      <button class="btn sm" id="btnAddUser">+ مستخدم</button>
+    </div>
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admUsersTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-audit">
+    <div class="card"><div class="card-body tight"><div class="table-wrap"><table id="admAuditTable"></table></div></div></div>
+  </div>
+
+  <div class="tab-panel" id="panel-system">
+    <div class="card"><div class="card-body" id="sysInfo"></div></div>
+    <div class="card" style="margin-top:12px"><div class="card-head"><h2>سجل الاستيراد</h2></div>
+      <div class="card-body tight"><div class="table-wrap"><table id="admRunsTable"></table></div></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/admin.js"></script>
+{% endblock %}
