@@ -1050,7 +1050,11 @@ YOGI.SOURCES = {
     Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
     state.baseLayers[id].addTo(state.map);
     state.currentBase = id;
+    ["terrain","satellite","hybrid","spaceview","topo"].forEach(function (k) {
+      state.active[k] = (k === id);
+    });
     renderMapStyleControls();
+    if (document.getElementById("layerList")) renderLayerList();
   }
   var MAP_STYLES = [
     { id: "terrain", ar: "الشوارع", en: "Street", title: "OpenStreetMap" },
@@ -2252,8 +2256,9 @@ YOGI.SOURCES = {
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
+    // All 48 registered layers are enabled by default; basemap selection remains exclusive.
     LAYERS.forEach(function (l) { state.active[l.id] = true; });
+    ["satellite","hybrid","spaceview","topo"].forEach(function (id) { state.active[id] = false; });
 
     // render reference datasets for every layer that has them
     LAYERS.forEach(function (l) {
