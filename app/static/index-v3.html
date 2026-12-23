@@ -1089,7 +1089,7 @@ YOGI.SOURCES = {
         else if (state.map.hasLayer(m)) state.map.removeLayer(m);
       });
     }
-    if (on && layer.live && (!state.status[layerId] || state.status[layerId].state === "error")) loadLayerLive(layer);
+    if (on && isLayerInScene(layerId) && layer.live && (!state.status[layerId] || state.status[layerId].state === "error")) loadLayerLive(layer);
     updateCounts();
     renderLayerList();
   }
@@ -2218,8 +2218,8 @@ YOGI.SOURCES = {
       }
     } catch (e) {}
 
-    // live fetchers for every layer that declares one
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    // Load live sources only for the selected scene to reduce mobile startup traffic.
+    LAYERS.forEach(function (l) { if (l.live && isLayerInScene(l.id)) loadLayerLive(l); });
 
     // Existing Yemen Radar database + admin-approved Arabic feeds
     loadRadarEvents();
