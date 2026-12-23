@@ -78,6 +78,14 @@ jobs:
           for file in /tmp/index-v3-*.js /tmp/admin-v5-*.js /tmp/mobile-*.js; do
             [ ! -f "$file" ] || node --check "$file"
           done
+      - name: Validate PWA manifest and service worker
+        run: |
+          python -m json.tool app/static/manifest.json > /dev/null
+          node --check app/static/sw.js
+          grep -q 'def service_worker' app/main.py
+          grep -q 'Service-Worker-Allowed' app/main.py
+          grep -q 'rel="manifest" href="/static/manifest.json"' app/static/index-v3.html
+          grep -q 'navigator.serviceWorker.register("/sw.js"' app/static/index-v3.html
       - name: Verify core integration markers
         run: |
           grep -q '"/api/live/aircraft' app/static/index-v3.html
