@@ -182,7 +182,7 @@
   function editNews(id) {
     var x = workflowRows.find(function (z) { return String(z.id) === String(id); });
     if (!x) return;
-    var f = $("rEdForm"), keys = ["title","summary","category","country","location","latitude","longitude","source_name","source_url","publisher_url","published_at","confidence","status"];
+    var f = $("rEdForm"), keys = ["title","summary","category","country","location","latitude","longitude","source_name","source_url","publisher_url","published_at","confidence","status","risk_level"];
     keys.forEach(function (k) { if (f.elements[k]) f.elements[k].value = x[k] || ""; });
     if (x.published_at) {
       var d = new Date(x.published_at);
