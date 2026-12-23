@@ -21,6 +21,7 @@ BOOTSTRAP_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 # مفاتيح اختيارية لمصادر تتطلب اشتراكاً
 WINDY_WEBCAMS_API_KEY = os.getenv("WINDY_WEBCAMS_API_KEY", "")
 AISSTREAM_API_KEY = os.getenv("AISSTREAM_API_KEY", "")
+EIA_API_KEY = os.getenv("EIA_API_KEY", "")
 COPERNICUS_CLIENT_ID = os.getenv("COPERNICUS_CLIENT_ID", "")
 COPERNICUS_CLIENT_SECRET = os.getenv("COPERNICUS_CLIENT_SECRET", "")
 
