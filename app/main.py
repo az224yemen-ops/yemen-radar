@@ -348,6 +348,21 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    worker_path = Path("app/static/sw.js")
+    if not worker_path.is_file():
+        raise HTTPException(404, "ملف Service Worker غير موجود")
+    return Response(
+        content=worker_path.read_text(encoding="utf-8"),
+        media_type="application/javascript",
+        headers={
+            "Service-Worker-Allowed": "/",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+    )
+
+
 MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
 
 @app.get("/", response_class=HTMLResponse)
