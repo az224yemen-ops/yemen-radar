@@ -2574,11 +2574,15 @@ def create_custom_event(d: dict, s: Session = Depends(get_db), u=Depends(admin))
         raise HTTPException(400, "الإحداثيات مطلوبة ويجب أن تكون أرقاماً")
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         raise HTTPException(400, "الإحداثيات خارج النطاق الجغرافي الصحيح")
+    layer_id = str(d.get("layer_id") or "hotspots").strip()[:80]
+    if not layer_id or not all(ch.isalnum() or ch in "_-" for ch in layer_id):
+        layer_id = "hotspots"
     x = Event(
         title=title[:500], summary=str(d.get("summary") or d.get("detail") or "")[:10000],
         category="حدث مخصص", country=str(d.get("country") or "")[:120],
         location=str(d.get("location") or "")[:250], latitude=str(lat), longitude=str(lon),
         source_name="YOSIN Ar · لوحة الإدارة", source_url=str(d.get("source_url") or "")[:2000],
+        ingestion_source="admin_custom:" + layer_id,
         confidence=str(d.get("confidence") or "غير متحقق")[:40], status="قيد المراجعة",
         workflow_status="approved", ticker_status="hidden", ticker_channels="[]",
         risk_level=str(d.get("risk_level") or "low")[:20], ingested_at=utc_stamp()
