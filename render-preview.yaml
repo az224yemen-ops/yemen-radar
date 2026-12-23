@@ -1,0 +1,36 @@
+# Isolated YOSIN Ar preview deployment.
+# Use this file explicitly in Render as the Blueprint spec path.
+# Do NOT use the repository's root render.yaml for this preview.
+services:
+  - type: web
+    name: yosin-ar-preview
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: preview/yosin-local-safe
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: yosin-ar-preview-db
+          property: connectionString
+      - key: YOSIN_PREVIEW_MODE
+        value: "1"
+      - key: ADMIN_USERNAME
+        value: preview-admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CRON_KEY
+        generateValue: true
+
+databases:
+  - name: yosin-ar-preview-db
+    databaseName: yosin_ar_preview
+    user: yosin_ar_preview
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
