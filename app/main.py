@@ -588,6 +588,11 @@ async def public_gdelt_timeline(q: str, mode: str = "timelinevol", timespan: str
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    # Newly created custom events remain private until an editor makes a review decision.
+    rows = [x for x in rows if not (
+        str(x.ingestion_source or "").startswith("admin_custom:")
+        and x.workflow_status == "review" and x.ticker_status == "hidden"
+    )]
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
 
@@ -2584,7 +2589,7 @@ def create_custom_event(d: dict, s: Session = Depends(get_db), u=Depends(admin))
         source_name="YOSIN Ar · لوحة الإدارة", source_url=str(d.get("source_url") or "")[:2000],
         ingestion_source="admin_custom:" + layer_id,
         confidence=str(d.get("confidence") or "غير متحقق")[:40], status="قيد المراجعة",
-        workflow_status="approved", ticker_status="hidden", ticker_channels="[]",
+        workflow_status="review", ticker_status="hidden", ticker_channels="[]",
         risk_level=str(d.get("risk_level") or "low")[:20], ingested_at=utc_stamp()
     )
     s.add(x); s.commit(); s.refresh(x)
