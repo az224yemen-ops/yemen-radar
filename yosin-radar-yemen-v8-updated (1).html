@@ -67,7 +67,9 @@
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 7px 12px; background: #060a12; border-bottom: 1px solid var(--border); flex-wrap: wrap;
     }
-    .top-left, .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .top-left, .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+    .top-left { flex: 1 1 560px; }
+    .top-right { flex: 1 1 500px; justify-content: flex-end; }
     .live-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
       border-radius: 999px; background: rgba(16,185,129,0.16); color: #34d399;
@@ -81,7 +83,7 @@
     }
     button { cursor: pointer; }
     button:hover, button.active { border-color: var(--accent); color: var(--accent); }
-    .tab-main { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; }
+    .tab-main { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; flex: 0 0 auto; min-width: 56px; white-space: nowrap; direction: ltr; }
     .mission-btn { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid #10b981; font-weight: 700; }
 
     /* الخريطة العالمية الرئيسية */
@@ -315,14 +317,14 @@
     <div id="worldMap"></div>
 
     <div class="urgent-banner" id="urgentBanner">
-      <span class="urgent-tag">عاجل تلقائي</span>
+      <span class="urgent-tag">حالة الرصد</span>
       <span id="urgentText">جاري رصد الأحداث الجوية والبحرية والزلازل في الوقت الفعلي...</span>
     </div>
 
     <div class="panel-signal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <strong>تقارب الإشارة الجغرافية</strong>
-        <span class="pill" id="convScore">مرتفع · 82/100</span>
+        <span class="pill" id="convScore">غير محسوب · لا توجد درجة موثقة</span>
       </div>
       <div style="color:var(--muted);line-height:1.5;">
         تحديث تلقائي كل 30 ثانية · آخر مزامنة: <span id="syncClock">--:--</span>
@@ -344,7 +346,7 @@
     <section class="sec" id="multi-maps">
       <div class="sec-head">
         <div>
-          <h2>🗺 خرائط متعددة مستقلة (خلفية سوداء + اختيار طبقة لكل مشهد)</h2>
+          <h2>🗺 خرائط متعددة مستقلة — اختيار الطبقة والخلفية لكل مشهد</h2>
           <p>يمكنك تغيير طبقة أي خريطة بشكل مستقل لاستعراض العرض بعدة مشاهد.</p>
         </div>
       </div>
@@ -749,12 +751,29 @@
         }
       });
 
-      // تحديث المؤشر العاجل تلقائياً من أحدث حدث حرج أو خبر
-      const crit = uniqueEvents.find(e => e.sev === "critical") || uniqueEvents[0];
+      // تصنيف الحدث جغرافياً حتى لا يظهر الحدث العالمي كأنه تطور محلي.
+      const classifyRegion = e => {
+        if (e.lat >= 12 && e.lat <= 19 && e.lon >= 42 && e.lon <= 54) return "اليمن";
+        if (e.lat >= 12 && e.lat <= 30 && e.lon >= 32 && e.lon <= 44) return "البحر الأحمر";
+        if (e.lat >= 12 && e.lat <= 42 && e.lon >= 25 && e.lon <= 65) return "الشرق الأوسط";
+        return "حدث عالمي";
+      };
+      const byNewest = (a, b) => (Number(b.time) || Date.parse(b.time) || 0) - (Number(a.time) || Date.parse(a.time) || 0);
+      const criticalEvents = uniqueEvents.filter(e => e.sev === "critical").sort(byNewest);
+      const datedEvents = uniqueEvents.filter(e => e.time).sort(byNewest);
+      const selectedEvent = criticalEvents[0] || datedEvents[0] || uniqueEvents[0];
       const topNews = state.news[0];
-      document.getElementById("urgentText").textContent = topNews
-        ? `${topNews.source}: ${topNews.title}`
-        : (crit ? `تنبيه نشط: ${crit.title}` : "المراقبة نشطة");
+      const urgentTag = document.querySelector(".urgent-tag");
+      if (topNews) {
+        if (urgentTag) urgentTag.textContent = "خبر GDELT";
+        document.getElementById("urgentText").textContent = `${topNews.source}: ${topNews.title}`;
+      } else if (selectedEvent) {
+        if (urgentTag) urgentTag.textContent = classifyRegion(selectedEvent);
+        document.getElementById("urgentText").textContent = `${classifyRegion(selectedEvent)} · ${selectedEvent.title}`;
+      } else {
+        if (urgentTag) urgentTag.textContent = "حالة الرصد";
+        document.getElementById("urgentText").textContent = "لا توجد أحداث جغرافية مستلمة حالياً";
+      }
 
       document.getElementById("kpiEvents").textContent = filtered.length;
       document.getElementById("kpiAir").textContent = uniqueEvents.filter(e => e.layer === "flights_live" || e.layer === "military_air").length;
@@ -778,6 +797,7 @@
       const evs = [...SEED_EVENTS];
       const news = [];
       const feeds = [];
+      const sourceStatus = [];
 
       // 1) الزلازل USGS
       try {
@@ -793,7 +813,9 @@
             lat: coords[1], lon: coords[0]
           });
         });
-      } catch {}
+        const count = evs.filter(e => e.layer === "earthquakes").length;
+        sourceStatus.push({ name: "USGS", value: `${count} إشارة`, detail: count ? "متصل · إحداثيات زلزالية مستلمة" : "متصل · لا توجد إشارات ضمن الاستجابة" });
+      } catch { sourceStatus.push({ name: "USGS", value: "غير متصل", detail: "تعذر جلب موجز الزلازل" }); }
 
       // 2) الطيران المباشر OpenSky (اليمن والبحر الأحمر والشرق الأوسط)
       try {
@@ -810,14 +832,20 @@
             lat: s[6], lon: s[5]
           });
         });
-      } catch {}
+        const count = evs.filter(e => e.layer === "flights_live" || e.layer === "military_air").length;
+        sourceStatus.push({ name: "OpenSky · ADS-B", value: `${count} رحلة`, detail: count ? "استجابة ناجحة · إشارات طيران مستلمة" : "استجابة ناجحة · لا توجد رحلات مطابقة" });
+      } catch { sourceStatus.push({ name: "OpenSky · ADS-B", value: "غير متصل", detail: "تعذر الاتصال أو قراءة الاستجابة؛ لا يمكن الجزم بسبب الحجب" }); }
 
       // 3) المدار ISS
       try {
         const d = await safeJsonFetch("https://api.wheretheiss.at/v1/satellites/25544");
         ok++;
-        evs.push({ layer: "orbital_iss", title: "محطة الفضاء الدولية (ISS)", sev: "info", lat: Number(d.latitude), lon: Number(d.longitude) });
-      } catch {}
+        const lat = Number(d.latitude), lon = Number(d.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+          evs.push({ layer: "orbital_iss", title: "محطة الفضاء الدولية (ISS)", sev: "info", lat, lon });
+          sourceStatus.push({ name: "ISS", value: "1 موقع", detail: "متصل · إحداثيات المدار مستلمة" });
+        } else sourceStatus.push({ name: "ISS", value: "بيانات غير صالحة", detail: "الاستجابة لا تحتوي إحداثيات ضمن النطاق" });
+      } catch { sourceStatus.push({ name: "ISS", value: "غير متصل", detail: "تعذر جلب موقع المحطة" }); }
 
       // 4) الطقس Open-Meteo لليمن
       try {
@@ -827,7 +855,9 @@
           evs.push({ layer: "weather_live", title: `أرصاد ${n}: ${d.current?.temperature_2m ?? "--"}°C`, sev: "info", lat, lon });
         }
         ok++;
-      } catch {}
+        const count = evs.filter(e => e.layer === "weather_live").length;
+        sourceStatus.push({ name: "Open-Meteo", value: `${count} مواقع`, detail: count ? "متصل · قراءات طقس لمدن يمنية" : "لا توجد قراءات مستلمة" });
+      } catch { sourceStatus.push({ name: "Open-Meteo", value: "تعذر الاكتمال", detail: "تعذر جلب جميع قراءات الطقس المطلوبة" }); }
 
       // 5) GDELT
       try {
@@ -837,14 +867,16 @@
           news.push({ source: "GDELT", title: a.title || "تقرير", meta: a.domain || "", url: a.url || "#" });
           // GDELT لا يوفّر هنا إحداثيات موثقة؛ نعرض الخبر نصياً ولا نخترع له موقعاً على الخريطة.
         });
-      } catch {}
+        sourceStatus.push({ name: "GDELT", value: `${news.length} أخبار`, detail: news.length ? "متصل · نتائج نصية بلا إحداثيات موثقة" : "متصل · لم تُرجع الاستجابة مقالات" });
+      } catch { sourceStatus.push({ name: "GDELT", value: "غير متصل", detail: "تعذر جلب الأخبار؛ لا تُعرض أخبار تجريبية" }); }
 
       // 6) CISA KEV
       try {
         const d = await safeJsonFetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json");
         ok++;
         (d.vulnerabilities || []).slice(0, 6).forEach(v => feeds.push({ source: "CISA KEV", title: `${v.cveID}: ${v.vulnerabilityName}`, meta: v.dateAdded || "", url: `https://nvd.nist.gov/vuln/detail/${v.cveID}` }));
-      } catch {}
+        sourceStatus.push({ name: "CISA KEV", value: `${feeds.length} تنبيهات`, detail: feeds.length ? "متصل · سجلات ثغرات مستلمة" : "متصل · لا توجد سجلات ضمن العرض" });
+      } catch { sourceStatus.push({ name: "CISA KEV", value: "غير متصل", detail: "تعذر جلب سجل الثغرات" }); }
 
       // تحديث أشرطة الأخبار العاجلة والطاقة والتنبؤ
       const urgentItems = news.length ? news.slice(0, 6).map(n => `● ${n.title}`) : ["● رصد مستمر لليمن والبحر الأحمر وباب المندب"];
@@ -875,12 +907,16 @@
       document.getElementById("newsCnt").textContent = news.length;
       document.getElementById("feedCnt").textContent = feeds.length;
 
+      const airCount = evs.filter(e => e.layer === "flights_live").length;
+      const militaryCount = evs.filter(e => e.layer === "military_air").length;
+      const orbitalCount = evs.filter(e => e.layer === "orbital_iss").length;
       document.getElementById("toolsGrid").innerHTML = [
-        ["إجمالي الطبقات", "48 طبقة مدمجة", "تفعيل/إخفاء وبحث فوري"],
-        ["المجال الجوي ADS-B", `${evs.filter(e => e.layer === "flights_live").length} رحلة`, evs.filter(e => e.layer === "flights_live").length ? "OpenSky مباشر" : "محدود/محجوب (429 أو CORS)"],
-        ["الرحلات العسكرية", `${evs.filter(e => e.layer === "military_air").length} إشارة`, "كشف بادئات النداء"],
-        ["السفن والمدار", `${evs.filter(e => e.layer === "ships_live" || e.layer === "orbital_iss").length} عنصر`, "AIS مرجعي + ISS حي"]
-      ].map(([t, v, m]) => `<div class="tool-card"><h3>${t}</h3><div class="tool-val">${v}</div><div class="tool-meta">${m}</div></div>`).join("");
+        ["إجمالي الطبقات", "48 طبقة", "تعريفات الطبقات المتاحة؛ لا يعني أن جميعها تحتوي بيانات"],
+        ["المجال الجوي ADS-B", `${airCount} رحلة`, airCount ? "إشارات مستلمة من OpenSky" : "لا توجد رحلات مستلمة في هذه الاستجابة"],
+        ["الرحلات العسكرية", `${militaryCount} إشارة`, militaryCount ? "تصنيف حسب بادئات النداء؛ يحتاج تحققاً مستقلاً" : "لا توجد إشارات مصنفة حالياً"],
+        ["السفن AIS", `${evs.filter(e => e.layer === "ships_live").length} سفن`, "لا تُضاف مواقع سفن افتراضية"],
+        ["المدار ISS", `${orbitalCount} موقع`, orbitalCount ? "إحداثيات محطة الفضاء مستلمة" : "لا توجد إحداثيات مستلمة"]
+      ].concat(sourceStatus.map(x => [x.name, x.value, x.detail])).map(([t, v, m]) => `<div class="tool-card"><h3>${escapeHtml(t)}</h3><div class="tool-val">${escapeHtml(v)}</div><div class="tool-meta">${escapeHtml(m)}</div></div>`).join("");
 
       renderAll();
     }
