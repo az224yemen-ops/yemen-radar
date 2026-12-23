@@ -1,0 +1,54 @@
+name: Package YOSIN Ar safe local preview
+
+on:
+  push:
+    branches:
+      - preview/yosin-local-safe
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: preview/yosin-local-safe
+          fetch-depth: 1
+
+      - name: Build clean full-project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f app/main.py
+          test -f app/static/intelligence-portal.html
+          test -f app/static/intelligence-portal.js
+          test -f run-preview.bat
+          zip -r yosin-radar-preview-yosin-local-safe.zip . \
+            -x './.git/*' \
+               './.venv/*' \
+               './venv/*' \
+               './data/*' \
+               './**/__pycache__/*' \
+               './**/*.pyc' \
+               './.env' \
+               './.env.*.local' \
+               './*.log' \
+               './**/*.log' \
+               './yosin-radar-preview-yosin-local-safe.zip'
+
+      - name: Verify archive contents
+        run: |
+          unzip -t yosin-radar-preview-yosin-local-safe.zip
+          unzip -l yosin-radar-preview-yosin-local-safe.zip | grep -E 'app/main.py|app/static/intelligence-portal.html|app/static/intelligence-portal.js|run-preview.bat'
+
+      - name: Upload complete preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: yosin-radar-preview-yosin-local-safe
+          path: yosin-radar-preview-yosin-local-safe.zip
+          if-no-files-found: error
+          retention-days: 7
