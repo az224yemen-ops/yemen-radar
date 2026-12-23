@@ -59,8 +59,8 @@
       '<div><label>حالة الشريط</label><select id="rEdTicker"><option value="">كل الحالات</option><option value="hidden">مخفي</option><option value="preliminary">رصد أولي</option><option value="published">منشور</option></select></div></div>' +
       '<div class="grid2"><div><label>تصفية حسب المصدر</label><input id="rEdSource" placeholder="اسم الناشر أو النطاق"></div>' +
       '<div><label>النطاق الزمني</label><select id="rEdAge"><option value="">كل التواريخ</option><option value="60">آخر ساعة</option><option value="360">آخر 6 ساعات</option><option value="1440">آخر 24 ساعة</option></select></div></div>' +
-      '<div class="row" style="margin:10px 0"><button class="btn sm" id="rEdRefresh">⟳ تحديث القائمة</button><button class="btn primary" id="rEdNew">＋ إضافة خبر يدوياً</button><span class="meta" id="rEdCount"></span></div>' +
-      '<div class="scroll" id="rEdRows"></div></div>' +
+      '<div class="row" style="margin:10px 0"><button class="btn sm" id="rEdSearchBtn" type="button">⌕ بحث وتطبيق الفلاتر</button><button class="btn sm" id="rEdReset" type="button">↺ إعادة ضبط الفلاتر</button><button class="btn sm" id="rEdRefresh">⟳ تحديث القائمة</button><button class="btn primary" id="rEdNew">＋ إضافة خبر يدوياً</button><span class="meta" id="rEdCount"></span></div>' +
+      '<div class="scroll" id="rEdRows"></div><div id="rEdPager"></div></div>' +
       '<div class="box" id="rEdFormBox" hidden><h2 id="rEdFormTitle">إضافة خبر</h2><form id="rEdForm">' +
       '<input type="hidden" name="id"><div class="grid2"><div><label>عنوان الخبر</label><input name="title" required minlength="3" maxlength="500"></div>' +
       '<div><label>التصنيف</label><select name="category"><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select></div>' +
@@ -110,7 +110,7 @@
     main.appendChild(s);
   });
 
-  var workflowRows = [], tickerRows = [];
+  var workflowRows = [], tickerRows = [], workflowPage = 1, workflowPageSize = 50, workflowTotal = 0;
   function selectedChannels() {
     var out = [];
     ["breaking", "field", "political_economic"].forEach(function (x) {
@@ -126,49 +126,45 @@
     d.innerHTML = '<span class="meta">قنوات القرار:</span><label><input type="checkbox" id="rCh_breaking" checked> عاجل</label><label><input type="checkbox" id="rCh_field"> ميداني (يتطلب إحداثيات)</label><label><input type="checkbox" id="rCh_political_economic"> سياسي/اقتصادي</label>';
     host.parentNode.insertBefore(d, host);
   }
-  function filteredWorkflow() {
-    var q = val("rEdSearch").toLowerCase(), source = val("rEdSource").toLowerCase();
-    var status = val("rEdStatus"), ticker = val("rEdTicker"), age = Number(val("rEdAge") || 0);
-    var cutoff = age ? Date.now() - age * 60000 : 0;
-    return workflowRows.filter(function (x) {
-      var hay = [x.title, x.summary, x.location, x.country, x.source_name, x.source_url].join(" ").toLowerCase();
-      if (q && hay.indexOf(q) < 0) return false;
-      if (source && (String(x.source_name || "") + " " + String(x.publisher_url || x.source_url || "")).toLowerCase().indexOf(source) < 0) return false;
-      if (status && x.workflow_status !== status) return false;
-      if (ticker && x.ticker_status !== ticker) return false;
-      if (cutoff) {
-        var stamp = new Date(x.published_at || x.ingested_at || 0).getTime();
-        if (!stamp || stamp < cutoff) return false;
-      }
-      return true;
-    });
-  }
   function renderWorkflow() {
     addWorkflowChannelControls();
-    var rows = filteredWorkflow();
-    $("rEdMeta").textContent = rows.length + " / " + workflowRows.length;
-    $("rEdCount").textContent = "النتائج المعروضة: " + rows.length;
-    $("rEdRows").innerHTML = rows.map(function (x) {
+    var pages = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
+    $("rEdMeta").textContent = workflowTotal + " خبر · صفحة " + workflowPage + " / " + pages;
+    $("rEdCount").textContent = "المعروض في الصفحة: " + workflowRows.length + " من إجمالي " + workflowTotal;
+    $("rEdRows").innerHTML = workflowRows.map(function (x) {
       var status = x.workflow_status || "review", ticker = x.ticker_status || "hidden";
-      return '<div style="padding:11px;border-bottom:1px solid #1a283c"><div class="row" style="justify-content:space-between"><b>' + esc(x.title) +
-        '</b><span class="tag">' + esc(status) + ' · ' + esc(ticker) + '</span></div><p>' + esc(x.summary || "") +
-        '</p><small>' + esc(x.source_name || "غير معروف") + ' · ' + esc(dt(x.published_at)) + ' · ' + esc(x.location || x.country || "بلا موقع") +
-        '</small><div class="row" style="margin-top:8px"><button class="btn sm" data-redit="' + x.id + '">تعديل</button>' +
-        '<button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button><button class="btn sm" data-rdecision="preliminary" data-id="' + x.id + '">رصد أولي</button>' +
-        '<button class="btn sm" data-rdecision="hold" data-id="' + x.id + '">تعليق</button><button class="btn sm danger" data-rdecision="reject" data-id="' + x.id + '">استبعاد</button>' +
-        '<button class="btn sm" data-rdate="' + x.id + '">فحص تاريخ الناشر</button><button class="btn sm" data-rblock="' + x.id + '">حظر المصدر</button>' +
-        '<button class="btn sm danger" data-rdelete="' + x.id + '">حذف الخبر</button></div></div>';
+      var channels = Array.isArray(x.ticker_channels) ? x.ticker_channels.join("، ") : "";
+      var coords = (x.latitude !== null && x.latitude !== undefined && x.latitude !== "" && x.longitude !== null && x.longitude !== undefined && x.longitude !== "") ? esc(x.latitude) + "، " + esc(x.longitude) : "بلا إحداثيات";
+      return '<article class="workflow-card"><div class="workflow-head"><b class="workflow-title">' + esc(x.title) +
+        '</b><span class="tag">' + esc(status) + ' · ' + esc(ticker) + '</span></div><p class="workflow-summary">' + esc(x.summary || "") +
+        '</p><div class="workflow-meta"><span>المصدر: ' + esc(x.source_name || "غير معروف") + '</span><span>النشر: ' + esc(dt(x.published_at)) +
+        '</span><span>الموقع: ' + esc(x.location || x.country || "غير محدد") + '</span><span>الإحداثيات: ' + coords +
+        '</span><span>الأشرطة: ' + esc(channels || "—") + '</span></div><div class="workflow-actions">' +
+        '<button class="btn sm" data-redit="' + x.id + '">تعديل</button><button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button>' +
+        '<button class="btn sm" data-rdecision="preliminary" data-id="' + x.id + '">رصد أولي</button><button class="btn sm" data-rdecision="hold" data-id="' + x.id + '">تعليق</button>' +
+        '<button class="btn sm danger" data-rdecision="reject" data-id="' + x.id + '">استبعاد</button><button class="btn sm" data-rdate="' + x.id + '">فحص تاريخ الناشر</button>' +
+        '<button class="btn sm" data-rblock="' + x.id + '">حظر المصدر</button><button class="btn sm danger" data-rdelete="' + x.id + '">حذف الخبر</button></div></article>';
     }).join("") || '<div class="empty">لا توجد أخبار تطابق الفلاتر الحالية.</div>';
+    $("rEdPager").innerHTML = '<div class="meta">إجمالي النتائج المطابقة: ' + workflowTotal + '</div><div class="pager-actions">' +
+      '<button class="btn sm" id="rEdPrev" type="button" ' + (workflowPage <= 1 ? "disabled" : "") + '>→ السابقة</button>' +
+      '<span class="meta">صفحة ' + workflowPage + ' من ' + pages + '</span>' +
+      '<button class="btn sm" id="rEdNext" type="button" ' + (workflowPage >= pages ? "disabled" : "") + '>التالية ←</button></div>';
+    $("rEdPrev").onclick = function () { if (workflowPage > 1) { workflowPage--; loadWorkflow(); } };
+    $("rEdNext").onclick = function () { if (workflowPage < pages) { workflowPage++; loadWorkflow(); } };
   }
   async function loadWorkflow() {
     try {
-      var values = await Promise.all([api("/api/admin/workflow"), api("/api/events")]);
-      var fullEvents = Array.isArray(values[1]) ? values[1] : [];
-      var byId = {};
-      fullEvents.forEach(function (x) { byId[String(x.id)] = x; });
-      workflowRows = (Array.isArray(values[0]) ? values[0] : []).map(function (x) { return Object.assign({}, byId[String(x.id)] || {}, x, { latitude: (byId[String(x.id)] || {}).latitude, longitude: (byId[String(x.id)] || {}).longitude }); });
+      var params = new URLSearchParams({page:String(workflowPage),page_size:String(workflowPageSize),q:val("rEdSearch"),status:val("rEdStatus"),ticker:val("rEdTicker"),source:val("rEdSource"),age_minutes:val("rEdAge") || "0"});
+      $("rEdRows").innerHTML = '<div class="empty">جارٍ تحميل الأخبار المطابقة…</div>';
+      var data = await api("/api/admin/workflow?" + params.toString());
+      workflowRows = Array.isArray(data.items) ? data.items : [];
+      workflowTotal = Number(data.total || 0);
+      if (workflowPage > Math.max(1, Math.ceil(workflowTotal / workflowPageSize))) {
+        workflowPage = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
+        return loadWorkflow();
+      }
       renderWorkflow();
-    } catch (e) { $("rEdRows").textContent = e.message; }
+    } catch (e) { $("rEdRows").textContent = e.message; $("rEdPager").textContent = ""; }
   }
   function resetNewsForm() {
     $("rEdForm").reset(); $("rEdForm").elements.id.value = "";
@@ -241,9 +237,10 @@
       catch (err) { note("تعذر حذف الخبر: " + err.message); }
     }
   });
-  ["rEdSearch","rEdStatus","rEdTicker","rEdSource","rEdAge"].forEach(function (id) {
-    $(id).addEventListener(id === "rEdSearch" || id === "rEdSource" ? "input" : "change", renderWorkflow);
-  });
+  ["rEdStatus","rEdTicker","rEdAge"].forEach(function (id) { $(id).addEventListener("change", function () { workflowPage = 1; loadWorkflow(); }); });
+  $("rEdSearchBtn").onclick = function () { workflowPage = 1; loadWorkflow(); };
+  ["rEdSearch","rEdSource"].forEach(function (id) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); workflowPage = 1; loadWorkflow(); } }); });
+  $("rEdReset").onclick = function () { ["rEdSearch","rEdStatus","rEdTicker","rEdSource","rEdAge"].forEach(function (id) { $(id).value = ""; }); workflowPage = 1; loadWorkflow(); };
   $("rEdRefresh").onclick = loadWorkflow;
 
   async function loadTickers() {
@@ -465,6 +462,15 @@
     store.custom.splice(i, 1); localStorage.setItem("yogi_admin_v1", JSON.stringify(store)); loadCustom(); note("تم حذف الحدث المحلي.");
   });
 
+  if ($("btnAdminSearch")) $("btnAdminSearch").onclick = function () {
+    var active = document.querySelector(".panel.on"), q = val("adminQuickSearch");
+    if (!active) return;
+    if (active.id === "panel-layers" && $("layerFilter")) { $("layerFilter").value = q; $("layerFilter").dispatchEvent(new Event("input", {bubbles:true})); return; }
+    if (active.id === "panel-events" && $("evFilter")) { $("evFilter").value = q; $("evFilter").dispatchEvent(new Event("input", {bubbles:true})); return; }
+    if (active.id === "panel-editorial" && $("rEdSearch")) { $("rEdSearch").value = q; workflowPage = 1; loadWorkflow(); return; }
+    note("استخدم حقل البحث داخل القسم الحالي للبحث المتخصص.");
+  };
+  if ($("adminQuickSearch")) $("adminQuickSearch").addEventListener("keydown", function(e){if(e.key==="Enter"){e.preventDefault();$("btnAdminSearch").click();}});
   var loaded = {};
   function loadPanel(id) {
     if (loaded[id]) return;
