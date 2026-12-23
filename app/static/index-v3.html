@@ -2030,7 +2030,9 @@ YOGI.SOURCES = {
       var title=String(x[field]||x.title||x.claim||"");
       var url=urlFn?urlFn(x):(x.source_url||x.publisher_url||"");
       var meta=metaFn?metaFn(x):[x.source_name||"",x.category||"",x.published_at||x.created_at||""].filter(Boolean).join(" · ");
-      var inner='<b>'+esc(title)+'</b><small>'+esc(meta)+'</small>';
+      var detail=String(x.summary||x.details||x.evidence||x.report||"").trim();
+      if(!url && Array.isArray(x.source_urls) && x.source_urls.length) url=x.source_urls[0];
+      var inner='<b>'+esc(title)+'</b>'+(detail?'<small>'+esc(detail.slice(0,420))+'</small>':'')+'<small>'+esc(meta)+'</small>';
       return url?'<a class="public-item" href="'+esc(url)+'" target="_blank" rel="noopener">'+inner+'</a>':'<div class="public-item">'+inner+'</div>';
     }).join("");
   }
