@@ -476,6 +476,7 @@
       news: [],
       feeds: [],
       query: "",
+      timeWindow: "24h",
       liveOk: 0
     };
 
@@ -699,13 +700,22 @@
       `;
     }
 
+    function eventInTimeWindow(e) {
+      if (state.timeWindow === "all" || !e.time) return true;
+      const timestamp = typeof e.time === "number" ? e.time : Date.parse(e.time);
+      if (!Number.isFinite(timestamp)) return true;
+      const hours = { "1h": 1, "6h": 6, "24h": 24, "48h": 48, "7d": 168 }[state.timeWindow] || 24;
+      return timestamp >= Date.now() - hours * 60 * 60 * 1000;
+    }
+
     function renderAll() {
       const uniqueEvents = dedupeEvents(state.events);
       state.events = uniqueEvents;
 
       gWorld.clearLayers();
       const q = state.query.trim().toLowerCase();
-      const filtered = uniqueEvents.filter(e => state.active.has(e.layer) && (!q || e.title.toLowerCase().includes(q)));
+      const inWindow = uniqueEvents.filter(eventInTimeWindow);
+      const filtered = inWindow.filter(e => state.active.has(e.layer) && (!q || e.title.toLowerCase().includes(q)));
 
       filtered.forEach(e => {
         const layerMeta = LAYERS_48.find(x => x[0] === e.layer);
@@ -721,7 +731,7 @@
         sc.grp.clearLayers();
         const meta = LAYERS_48.find(x => x[0] === sc.layer);
         const col = meta ? meta[3] : "#38bdf8";
-        const scEvents = uniqueEvents.filter(e => e.layer === sc.layer && (!q || e.title.toLowerCase().includes(q)));
+        const scEvents = inWindow.filter(e => e.layer === sc.layer && (!q || e.title.toLowerCase().includes(q)));
         scEvents.forEach(e => {
           const radius = e.layer === "earthquakes" ? Math.max(5, Math.min(10, (e.mag || 4) * 1.35)) : (e.sev === "critical" ? 6.5 : 4.8);
           L.circleMarker([e.lat, e.lon], {
@@ -918,6 +928,7 @@
     document.querySelectorAll(".tbtn").forEach(b => b.addEventListener("click", () => {
       document.querySelectorAll(".tbtn").forEach(x => x.classList.remove("active"));
       b.classList.add("active");
+      state.timeWindow = b.dataset.win || "24h";
       renderAll();
     }));
     document.querySelectorAll("#camTabs .chan-btn").forEach(b => b.addEventListener("click", () => {
