@@ -1,0 +1,1733 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#060d15">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة الإدارة | رادار اليمن — YOSIN Ar</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#060d15;--panel:#0d1724;--panel2:#111d2c;--line:#22344a;--text:#e8f0f7;--muted:#8fa3bd;--accent:#22d3ee;--gold:#ffb703;--ok:#2dd4a7;--danger:#ff4d5e;--warn:#ffb703;--mono:"IBM Plex Mono",ui-monospace,monospace}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;font-size:14px}
+body{min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#24344c;border-radius:4px}
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#173047 0%,transparent 55%),var(--bg)}
+#login main{width:min(100%,440px);padding:34px;border:1px solid var(--line);border-radius:16px;background:rgba(16,29,42,.97);box-shadow:0 22px 70px #0008}
+.brand{display:flex;align-items:center;justify-content:center;gap:13px;margin-bottom:24px}
+.logo{width:52px;height:52px;display:grid;place-items:center;border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:22px;background:#172635}
+.brand-name{font-size:19px;font-weight:800;line-height:1.6}
+.brand-en{color:var(--muted);font-size:10px;letter-spacing:1.2px}
+.rule{height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);margin:0 0 22px}
+#login h1{margin:0 0 20px;text-align:center;font-size:22px}
+#login label{display:block;margin:15px 0 7px;font-size:13.5px;color:#d5e0e9}
+#login input{width:100%;padding:13px;border:1px solid #354b60;border-radius:9px;background:#091522;color:#fff;font:inherit;font-size:15px;outline:none}
+#login input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #22d3ee22}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-inline-end:46px}
+.pw-toggle{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:#9fb3c4;cursor:pointer;font-size:17px;line-height:1;padding:0;margin:0}
+.pw-toggle:hover,.pw-toggle:focus-visible{background:#1b2f42;color:#fff;outline:none}
+#login button{width:100%;margin-top:22px;padding:13px;border:1px solid var(--accent);border-radius:9px;background:var(--accent);color:#08121d;font:inherit;font-weight:800;font-size:15px}
+.back{display:block;margin-top:18px;text-align:center;color:var(--muted);font-size:12.5px}
+.hint{margin-top:14px;font-size:11px;color:var(--muted);text-align:center;line-height:1.7}
+/* shell */
+#app{display:none;min-height:100vh}
+#app.on{display:grid;grid-template-columns:250px 1fr}
+aside{background:var(--panel);border-inline-end:1px solid var(--line);padding:14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+aside .brand{justify-content:flex-start;margin-bottom:14px}
+aside .logo{width:40px;height:40px;font-size:18px}
+aside .brand-name{font-size:14px}
+aside .brand-en{font-size:8.5px}
+.nav{display:flex;flex-direction:column;gap:3px;margin-top:10px}
+.nav button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#c3d2e6;font-size:12.5px;text-align:start}
+.nav button:hover{background:#101b2b}
+.nav button.active{background:#12233a;border-color:#2a4566;color:#fff}
+.nav .badge{margin-inline-start:auto;font-family:var(--mono);font-size:10px;color:var(--accent)}
+main{padding:18px 20px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.topbar h1{margin:0;font-size:19px}
+.topbar .sub{color:var(--muted);font-size:11.5px;margin-top:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:#0e1828;color:var(--text);font-size:12px;font-weight:600}
+.btn:hover{border-color:#35506f;background:#122036}
+.btn.primary{background:var(--accent);color:#08121d;border-color:var(--accent)}
+.btn.danger{background:#2a1215;color:#ff8a8a;border-color:#5c2226}
+.btn.sm{padding:5px 9px;font-size:11px}
+.panel{display:none}
+.panel.on{display:block}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card b{display:block;font-family:var(--mono);font-size:22px;color:var(--accent)}
+.card span{font-size:11px;color:var(--muted)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.box h2{margin:0 0 10px;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.box h2 .meta{font-family:var(--mono);font-size:10.5px;color:var(--muted);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:start;padding:8px 9px;border-bottom:1px solid #1a283c;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11px;position:sticky;top:0;background:var(--panel)}
+td{color:#c9d8ea}
+tr:hover td{background:#0f1b2b}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:5px;border:1px solid #2a3446;background:#1a1f2b;color:#9fb0c6}
+.tag.live{background:#0c2a22;color:#5eead4;border-color:#145244}
+.tag.err{background:#2a1215;color:#ff8a8a;border-color:#5c2226}
+.tag.ref{background:#1a1f2b;color:#8fa3bd}
+.tag.high{background:#2a1a10;color:#ffb37a;border-color:#5c3a1a}
+.tag.critical{background:#2a1215;color:#ff8a8a;border-color:#5c2226}
+.tag.ok{background:#0c2a22;color:#5eead4;border-color:#145244}
+input,select,textarea{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0a111c;color:var(--text);font:inherit;font-size:12.5px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scroll{max-height:420px;overflow:auto;border:1px solid #162235;border-radius:8px}
+.layer-toggle{display:flex;align-items:center;gap:8px;padding:7px 9px;border-bottom:1px solid #142033;font-size:12px}
+.layer-toggle:last-child{border-bottom:none}
+.layer-toggle .ic{width:20px;text-align:center}
+.layer-toggle .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.switch{position:relative;width:34px;height:18px;flex:0 0 auto}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.switch i{position:absolute;inset:0;background:#22344a;border-radius:999px;transition:.15s}
+.switch i:after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:14px;height:14px;border-radius:50%;background:#8fa3bd;transition:.15s}
+.switch input:checked + i{background:#0e5a52}
+.switch input:checked + i:after{transform:translateX(-16px);background:#5eead4}
+[dir="ltr"] .switch input:checked + i:after{transform:translateX(16px)}
+.verdict{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-weight:700;font-size:10.5px}
+.verdict.true{background:#0c2a22;color:#5eead4;border:1px solid #145244}
+.verdict.false{background:#2a1215;color:#ff8a8a;border:1px solid #5c2226}
+.verdict.mixed{background:#2a2410;color:#ffd166;border:1px solid #5c4a1a}
+.verdict.unverified{background:#1a1f2b;color:#9fb0c6;border:1px solid #2a3446}
+.empty{padding:18px;text-align:center;color:var(--muted);font-size:12px}
+.toast{position:fixed;bottom:18px;inset-inline-start:18px;background:#0e2a24;border:1px solid #145244;color:#5eead4;padding:10px 14px;border-radius:9px;font-size:12px;z-index:9999;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+@media(max-width:1000px){
+  #app.on{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-inline-end:none;border-bottom:1px solid var(--line)}
+  .nav{flex-direction:row;flex-wrap:wrap}
+  .nav button{width:auto}
+  .cards{grid-template-columns:1fr 1fr}
+  .grid2,.grid3{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  main{padding:14px 12px}
+  .cards{grid-template-columns:1fr 1fr}
+  .card b{font-size:18px}
+  .topbar h1{font-size:16px}
+  table{font-size:11px}
+  th,td{padding:6px 6px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+  <main>
+    <header class="brand">
+      <span class="logo">🛰</span>
+      <div>
+        <div class="brand-name">رادار اليمن | YOSIN Ar</div>
+        <div class="brand-en">YOSIN AR · PRIVATE ADMIN PORTAL</div>
+      </div>
+    </header>
+    <div class="rule"></div>
+    <h1>بوابة المدير الخاصة</h1>
+    <form id="loginForm" autocomplete="on">
+      <label for="username">اسم المستخدم</label>
+      <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+      <label for="password">كلمة المرور</label>
+      <div class="pw-wrap">
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" class="pw-toggle" id="pwToggle" aria-label="إظهار كلمة المرور" aria-pressed="false" title="إظهار كلمة المرور">👁</button>
+      </div>
+      <button type="submit" id="loginBtn">تسجيل الدخول</button>
+    </form>
+    <div id="loginMsg" role="alert" aria-live="polite" style="display:none;margin-top:14px;padding:11px 13px;border-radius:9px;font-size:13.5px;line-height:1.6"></div>
+    <div class="hint" id="loginHint">يُرسل الدخول إلى <code>/api/login</code> على الخادم. عند تعذّر الوصول إلى الخادم (معاينة محلية) يُفتح وضع المعاينة تلقائياً.</div>
+    <a class="back" href="index.html">← العودة إلى الموقع</a>
+  </main>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <aside>
+    <header class="brand">
+      <span class="logo">🛰</span>
+      <div>
+        <div class="brand-name">رادار اليمن</div>
+        <div class="brand-en">ADMIN · YOSIN AR</div>
+      </div>
+    </header>
+    <nav class="nav" id="nav">
+      <button data-panel="overview" class="active">📊 نظرة عامة</button>
+      <button data-panel="layers">🗂 الطبقات <span class="badge" id="navLayers">47</span></button>
+      <button data-panel="events">📍 الأحداث <span class="badge" id="navEvents">0</span></button>
+      <button data-panel="news">📰 الأخبار</button>
+      <button data-panel="verify">✅ مركز التحقق <span class="badge" id="navVerify">0</span></button>
+      <button data-panel="sources">📡 حالة المصادر</button>
+      <button data-panel="settings">⚙️ الإعدادات</button>
+    </nav>
+    <div style="margin-top:14px;display:flex;flex-direction:column;gap:6px">
+      <a class="btn sm" href="index.html" target="_blank" rel="noopener">↗ فتح الموقع</a>
+      <button class="btn sm" id="btnLogout">🚪 تسجيل الخروج</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h1 id="panelTitle">نظرة عامة</h1>
+        <div class="sub" id="panelSub">لوحة إدارة رادار اليمن — متصلة بمصادر البيانات الحية</div>
+      </div>
+      <div class="actions">
+        <span class="tag live" id="livePill">● متصل</span>
+        <button class="btn sm" id="btnRefreshAll">⟳ تحديث البيانات</button>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section class="panel on" id="panel-overview">
+      <div class="cards">
+        <div class="card"><b id="ovLayers">47</b><span>طبقة مفعّلة</span></div>
+        <div class="card"><b id="ovLive">0</b><span>مصدر حي متصل</span></div>
+        <div class="card"><b id="ovEvents">0</b><span>حدث على الخريطة</span></div>
+        <div class="card"><b id="ovVerify">0</b><span>ادعاء في مركز التحقق</span></div>
+      </div>
+      <div class="box">
+        <h2>📡 حالة المصادر الحية <span class="meta" id="ovMeta">—</span></h2>
+        <div class="scroll" id="ovSources"></div>
+      </div>
+      <div class="box">
+        <h2>🕒 آخر العمليات</h2>
+        <div id="ovLog" class="empty">لا توجد عمليات بعد.</div>
+      </div>
+    </section>
+
+    <!-- LAYERS -->
+    <section class="panel" id="panel-layers">
+      <div class="box">
+        <h2>🗂 إدارة الطبقات <span class="meta">تفعيل/تعطيل · حالة المصدر</span></h2>
+        <div class="row" style="margin-bottom:10px">
+          <input id="layerFilter" placeholder="بحث…" style="max-width:260px">
+          <button class="btn sm" id="btnEnableAll">تفعيل الكل</button>
+          <button class="btn sm" id="btnDisableAll">تعطيل الكل</button>
+        </div>
+        <div class="scroll" id="layerAdminList"></div>
+      </div>
+    </section>
+
+    <!-- EVENTS -->
+    <section class="panel" id="panel-events">
+      <div class="box">
+        <h2>📍 الأحداث الحية <span class="meta" id="evMeta">—</span></h2>
+        <div class="row" style="margin-bottom:10px">
+          <input id="evFilter" placeholder="بحث في الأحداث…" style="max-width:280px">
+          <select id="evSev" style="max-width:160px"><option value="">كل الخطورة</option><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium">متوسط</option><option value="low">منخفض</option></select>
+        </div>
+        <div class="scroll" id="evTable"></div>
+      </div>
+      <div class="box">
+        <h2>➕ إضافة حدث مخصص</h2>
+        <div class="grid3">
+          <div><label>العنوان</label><input id="ceTitle"></div>
+          <div><label>الطبقة</label><select id="ceLayer"></select></div>
+          <div><label>الخطورة</label><select id="ceSev"><option value="medium">متوسط</option><option value="high">مرتفع</option><option value="critical">حرج</option><option value="low">منخفض</option></select></div>
+          <div><label>خط العرض</label><input id="ceLat" type="number" step="0.0001" placeholder="15.3694"></div>
+          <div><label>خط الطول</label><input id="ceLon" type="number" step="0.0001" placeholder="44.1910"></div>
+          <div><label>المصدر</label><input id="ceSource" placeholder="مصدر ميداني"></div>
+        </div>
+        <label>التفاصيل</label><textarea id="ceDetail"></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn primary" id="btnAddEvent">إضافة الحدث</button></div>
+      </div>
+    </section>
+
+    <!-- NEWS -->
+    <section class="panel" id="panel-news">
+      <div class="box">
+        <h2>📰 الأخبار الحية <span class="meta" id="newsMeta">—</span></h2>
+        <div class="scroll" id="newsAdminList"></div>
+      </div>
+    </section>
+
+    <!-- VERIFY -->
+    <section class="panel" id="panel-verify">
+      <div class="box">
+        <h2>✅ مركز التحقق — إدارة الادعاءات <span class="meta">تحقق · حكم · نشر</span></h2>
+        <div class="grid2">
+          <div>
+            <label>نص الادعاء</label>
+            <textarea id="vcClaim" placeholder="ألصق الادعاء…"></textarea>
+            <div class="grid2">
+              <div><label>رابط المصدر</label><input id="vcUrl" type="url"></div>
+              <div><label>التصنيف</label><select id="vcTopic"><option value="general">عام</option><option value="military">عسكري</option><option value="health">صحي</option><option value="economy">اقتصادي</option><option value="weather">طقس/كوارث</option><option value="cyber">سيبراني</option></select></div>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn primary" id="vcRun">تشغيل التحقق الآلي</button>
+              <button class="btn" id="vcClear">مسح</button>
+            </div>
+            <div id="vcResult" style="margin-top:12px;font-size:12.5px;line-height:1.8"></div>
+          </div>
+          <div>
+            <label>الحكم اليدوي (مراجعة بشرية)</label>
+            <select id="vcVerdict"><option value="unverified">غير مُتحقق</option><option value="true">صحيح</option><option value="false">زائف</option><option value="mixed">مختلط</option></select>
+            <label>ملاحظات المحرر</label>
+            <textarea id="vcNotes" placeholder="الأدلة، المصادر، سبب الحكم…"></textarea>
+            <div class="row" style="margin-top:10px">
+              <button class="btn primary" id="vcSave">حفظ في السجل</button>
+              <button class="btn" id="vcPublish">نشر على الموقع</button>
+            </div>
+            <div class="meta" style="font-size:10.5px;color:var(--muted);margin-top:8px">النشر يضيف الادعاء إلى قسم «مركز التحقق» في الواجهة العامة (عبر التخزين المحلي أو API عند النشر).</div>
+          </div>
+        </div>
+      </div>
+      <div class="box">
+        <h2>📋 سجل الادعاءات <span class="meta" id="vcMeta">0</span></h2>
+        <div class="scroll" id="vcList"></div>
+      </div>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="panel" id="panel-sources">
+      <div class="box">
+        <h2>📡 حالة المصادر الحية <span class="meta" id="srcMeta">—</span></h2>
+        <div class="scroll" id="srcList"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="panel-settings">
+      <div class="box">
+        <h2>⚙️ الإعدادات</h2>
+        <div class="grid2">
+          <div><label>فترة التحديث التلقائي (دقائق)</label><input id="setInterval" type="number" min="1" max="60" value="3"></div>
+          <div><label>اللغة الافتراضية</label><select id="setLang"><option value="ar">العربية</option><option value="en">English</option></select></div>
+        </div>
+        <div class="box" style="margin-top:14px;border:1px solid #1b2a3d;border-radius:10px;padding:12px">
+          <h3 style="margin:0 0 8px">✈️ OpenSky Network — مفتاح تتبع الطيران</h3>
+          <div class="grid2">
+            <div><label>client_id</label><input id="setOsId" type="text" placeholder="OpenSky client_id" autocomplete="off"></div>
+            <div><label>client_secret</label><input id="setOsSecret" type="password" placeholder="OpenSky client_secret" autocomplete="off"></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnOsTest">🔌 اختبار الاتصال</button>
+            <button class="btn" id="btnOsClear">🗑 مسح المفتاح</button>
+            <span class="meta" id="osStatus" style="font-size:11px">—</span>
+          </div>
+          <div class="meta" style="font-size:10.5px;color:var(--muted);margin-top:8px">عند إدخال المفتاح تُستخدم مصادقة OAuth2 (client_credentials) على <code>opensky-network.org/api/states/all</code>. بدون مفتاح يعمل الوصول المجهول المحدود. يُحفظ المفتاح في متصفح هذا الجهاز فقط.</div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="btnSaveSettings">حفظ الإعدادات</button>
+          <button class="btn" id="btnExport">⬇ تصدير JSON</button>
+          <button class="btn" id="btnImport">⬆ استيراد JSON</button>
+          <input type="file" id="fileImport" accept="application/json" style="display:none">
+        </div>
+        <div class="meta" style="font-size:10.5px;color:var(--muted);margin-top:10px">تُحفظ الإعدادات والأحداث المخصصة وسجل التحقق في متصفح هذا الجهاز (localStorage). استخدم التصدير/الاستيراد للمشاركة بين الأجهزة.</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>/* Yemen Observatory for Geopolitical Intelligence — v2 data layer
+   Every layer declares a real source. kind:
+     base      = live map tiles
+     live      = fetched live from a public API at runtime
+     hybrid    = live feed + curated reference points
+     reference = curated real-world dataset (no free live API) — clearly labelled
+   live = key of the fetcher in app.js (LIVE_FETCHERS) */
+
+window.YOGI = window.YOGI || {};
+
+YOGI.LAYERS = [
+  { id: "terrain", ar: "استكشاف الأرض", en: "Terrain Explorer", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
+  { id: "satellite", ar: "صور الأقمار الصناعية", en: "Satellite Imagery", icon: "🛰", color: "#5b8def", kind: "base", source: "Esri World Imagery", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" },
+  { id: "hotspots", ar: "بؤر استخباراتية", en: "Intelligence Hotspots", icon: "🎯", color: "#ff4d6d", kind: "hybrid", live: "gdeltHotspots", source: "GDELT DOC 2.0 (live) + OSINT reference", url: "https://api.gdeltproject.org" },
+  { id: "conflict", ar: "مناطق نزاع", en: "Conflict Zones", icon: "⚔️", color: "#e63946", kind: "hybrid", live: "gdeltConflict", source: "GDELT DOC 2.0 (live) + ACLED/UCDP reference", url: "https://ucdp.uu.se" },
+  { id: "bases", ar: "قواعد عسكرية", en: "Military Bases", icon: "🏛", color: "#c77dff", kind: "live", live: "osmMilitary", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "nuclear", ar: "مواقع نووية", en: "Nuclear Sites", icon: "☢️", color: "#ffd60a", kind: "live", live: "osmNuclear", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "gamma", ar: "أجهزة تشعيع غاما", en: "Gamma Irradiators", icon: "⚠️", color: "#ffb703", kind: "reference", source: "IAEA DIRS public summaries (no open API)", url: "https://www.iaea.org" },
+  { id: "radiation", ar: "مراقبة الإشعاع", en: "Radiation Monitoring", icon: "☢️", color: "#a3e635", kind: "live", live: "safecast", source: "Safecast API (live, global stations)", url: "https://safecast.org" },
+  { id: "spaceports", ar: "مطارات فضائية", en: "Spaceports", icon: "🚀", color: "#4cc9f0", kind: "hybrid", live: "spaceflight", source: "Spaceflight News API (live launches) + launch-site registry", url: "https://api.spaceflightnewsapi.net" },
+  { id: "cables", ar: "الكابلات البحرية", en: "Submarine Cables", icon: "🔌", color: "#00b4d8", kind: "live", live: "cables", source: "TeleGeography Submarine Cable Map (live GeoJSON)", url: "https://www.submarinecablemap.com" },
+  { id: "pipelines", ar: "خطوط أنابيب", en: "Pipelines", icon: "🛢", color: "#f77f00", kind: "live", live: "osmPipelines", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "storage", ar: "منشآت التخزين", en: "Storage Facilities", icon: "🏗", color: "#fcbf49", kind: "live", live: "osmStorage", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "fuel", ar: "نقص الوقود", en: "Fuel Shortages", icon: "⚙️", color: "#e76f51", kind: "hybrid", live: "wbFuel", source: "World Bank energy indicators (live) + field reference", url: "https://data.worldbank.org" },
+  { id: "datacenters", ar: "مراكز البيانات", en: "Data Centers", icon: "🖥", color: "#7b2cbf", kind: "hybrid", live: "osmDatacenters", source: "OpenStreetMap Overpass API (live) + registry reference", url: "https://www.datacentermap.com" },
+  { id: "milactivity", ar: "نشاط عسكري", en: "Military Activity", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "OpenSky Network states/all (live, OAuth2 when key set)", url: "https://opensky-network.org" },
+  { id: "ships", ar: "تتبع حركة السفن", en: "Live Ship Tracking", icon: "🚢", color: "#00f5d4", kind: "reference", source: "AIS requires licensed feed (MarineTraffic/AISStream) — reference snapshot", url: "https://www.marinetraffic.com" },
+  { id: "shipping", ar: "طرق التجارة", en: "Trade Routes", icon: "⚓️", color: "#48cae4", kind: "reference", source: "EIA / UNCTAD chokepoint reference", url: "https://www.eia.gov" },
+  { id: "flights", ar: "تتبع الحركة الجوية", en: "Live Air Traffic", icon: "✈️", color: "#90e0ef", kind: "live", live: "adsbRegion", source: "OpenSky Network states/all (live, Yemen region)", url: "https://opensky-network.org" },
+  { id: "missiles", ar: "تتبع إطلاق الصواريخ", en: "Missile Launch Tracking", icon: "🚀", color: "#ff3d00", kind: "hybrid", live: "gdeltMissiles", source: "GDELT DOC 2.0 (live reports) + OSINT reference", url: "https://api.gdeltproject.org" },
+  { id: "drones", ar: "تتبع المسيرات", en: "Drone Tracking", icon: "🛸", color: "#ff9e00", kind: "hybrid", live: "gdeltDrones", source: "GDELT DOC 2.0 (live reports) + OSINT reference", url: "https://api.gdeltproject.org" },
+  { id: "flightdelays", ar: "تأخيرات الرحلات", en: "Flight Delays", icon: "✈️", color: "#ffc300", kind: "live", live: "metar", source: "NOAA Aviation Weather METAR (live)", url: "https://aviationweather.gov" },
+  { id: "airemergency", ar: "حالات الطوارئ الجوية", en: "Aviation Emergencies", icon: "⚠️", color: "#ff595e", kind: "live", live: "adsbEmergency", source: "OpenSky Network states/all emergency squawk (live)", url: "https://opensky-network.org" },
+  { id: "protests", ar: "احتجاجات", en: "Protests", icon: "📢", color: "#f72585", kind: "hybrid", live: "gdeltProtests", source: "GDELT DOC 2.0 (live reports) + ACLED reference", url: "https://acleddata.com" },
+  { id: "ucdp", ar: "أحداث UCDP", en: "UCDP Events", icon: "⚔️", color: "#d00000", kind: "reference", source: "UCDP GED API requires token — reference dataset", url: "https://ucdp.uu.se" },
+  { id: "displacement", ar: "تدفقات النزوح", en: "Displacement Flows", icon: "👥", color: "#ffafcc", kind: "live", live: "unhcr", source: "UNHCR Population Statistics API (live)", url: "https://api.unhcr.org" },
+  { id: "climate", ar: "شذوذات مناخية", en: "Climate Anomalies", icon: "🌫", color: "#adb5bd", kind: "live", live: "climate", source: "Open-Meteo Archive API (live anomaly calc)", url: "https://open-meteo.com" },
+  { id: "weather", ar: "تنبيهات الطقس", en: "Weather Alerts", icon: "⛈", color: "#4361ee", kind: "live", live: "weather", source: "Open-Meteo Forecast API (live)", url: "https://open-meteo.com" },
+  { id: "roads", ar: "طرق اليمن", en: "Yemen Roads", icon: "🚧", color: "#9d4edd", kind: "live", live: "osmRoads", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "yemenalerts", ar: "تنبيهات اليمن", en: "Yemen Alerts", icon: "⚠️", color: "#ff4d00", kind: "hybrid", live: "gdeltYemen", source: "GDELT DOC 2.0 (live) + alert desk reference", url: "https://api.gdeltproject.org" },
+  { id: "netoutages", ar: "انقطاعات الإنترنت", en: "Internet Outages", icon: "📡", color: "#ef476f", kind: "live", live: "ioda", source: "Georgia Tech IODA API (live)", url: "https://ioda.inetintel.cc.gatech.edu" },
+  { id: "cyberthreats", ar: "التهديدات السيبرانية", en: "Cyber Threats", icon: "🛡", color: "#118ab2", kind: "live", live: "cisaKev", source: "CISA Known Exploited Vulnerabilities (live)", url: "https://www.cisa.gov" },
+  { id: "cyberincidents", ar: "الحوادث السيبرانية", en: "Cyber Incidents", icon: "🔓", color: "#06d6a0", kind: "live", live: "nvd", source: "NIST NVD CVE API (live)", url: "https://nvd.nist.gov" },
+  { id: "natural", ar: "أحداث طبيعية", en: "Natural Events", icon: "🌋", color: "#e85d04", kind: "live", live: "usgs", source: "USGS + GDACS (live)", url: "https://earthquake.usgs.gov" },
+  { id: "fires", ar: "حرائق", en: "Fires", icon: "🔥", color: "#ff5400", kind: "live", live: "eonet", source: "NASA EONET (live)", url: "https://eonet.gsfc.nasa.gov" },
+  { id: "straits", ar: "ممرات مائية استراتيجية", en: "Strategic Chokepoints", icon: "⚓️", color: "#0096c7", kind: "reference", source: "EIA chokepoints reference", url: "https://www.eia.gov" },
+  { id: "economy", ar: "مراكز اقتصادية", en: "Economic Centers", icon: "💰", color: "#2a9d8f", kind: "live", live: "wbEconomy", source: "World Bank API (live)", url: "https://data.worldbank.org" },
+  { id: "minerals", ar: "معادن حيوية", en: "Critical Minerals", icon: "💎", color: "#8ac926", kind: "live", live: "osmMinerals", source: "OpenStreetMap Overpass API (live quarries)", url: "https://overpass-api.de" },
+  { id: "jamming", ar: "تداخل الملاحة", en: "Navigation Jamming", icon: "📡", color: "#ff6b6b", kind: "hybrid", live: "gdeltJamming", source: "GDELT DOC 2.0 (live reports) + GPSJam reference", url: "https://gpsjam.org" },
+  { id: "orbital", ar: "مراقبة مدارية", en: "Orbital Tracking", icon: "🛰", color: "#4ea8de", kind: "live", live: "orbital", source: "Where the ISS at? + CelesTrak (live)", url: "https://wheretheiss.at" },
+  { id: "fragility", ar: "عدم الاستقرار القطري", en: "State Fragility", icon: "🌎", color: "#b56576", kind: "live", live: "wbFragility", source: "World Bank governance indicators (live)", url: "https://data.worldbank.org" },
+  { id: "resilience", ar: "مرونة الدول", en: "State Resilience", icon: "📈", color: "#52b788", kind: "live", live: "wbResilience", source: "World Bank indicators (live)", url: "https://data.worldbank.org" },
+  { id: "sanctions", ar: "العقوبات", en: "Sanctions", icon: "🚫", color: "#e5383b", kind: "live", live: "sanctions", source: "OFAC SDN + UN Consolidated List (live)", url: "https://sanctionssearch.ofac.treas.gov" },
+  { id: "industry", ar: "النشاط الصناعي", en: "Industrial Activity", icon: "🏭", color: "#6c757d", kind: "live", live: "osmIndustry", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
+  { id: "water", ar: "مستويات المياه", en: "Water Levels", icon: "💧", color: "#0077b6", kind: "live", live: "water", source: "Open-Meteo Marine + World Bank water (live)", url: "https://open-meteo.com" },
+  { id: "daynight", ar: "نهار/ليل", en: "Day / Night", icon: "🌓", color: "#343a40", kind: "base", source: "Solar terminator (computed live)", url: "" },
+  { id: "cameras", ar: "كاميرات مباشرة", en: "Live Cameras", icon: "📷", color: "#8338ec", kind: "reference", source: "Public webcam directories (no open API) — reference", url: "" },
+  { id: "disease", ar: "تفشي الأمراض", en: "Disease Outbreaks", icon: "🦠", color: "#9b2226", kind: "live", live: "disease", source: "disease.sh + WHO RSS (live)", url: "https://disease.sh" }
+];
+
+/* ---------- Reference point datasets (real coordinates) ---------- */
+YOGI.DATA = {
+  hotspots: [
+    { lat: 15.3694, lon: 44.1910, name: "صنعاء — مركز القرار", nameEn: "Sanaa — decision center", sev: "high", detail: "العاصمة تحت سيطرة أنصار الله؛ مركز القيادة السياسية والعسكرية." },
+    { lat: 12.7855, lon: 45.0187, name: "عدن — المقر المؤقت", nameEn: "Aden — interim capital", sev: "high", detail: "مقر الحكومة المعترف بها دولياً والمجلس الانتقالي الجنوبي." },
+    { lat: 14.5425, lon: 49.1242, name: "المكلا — حضرموت", nameEn: "Mukalla — Hadramawt", sev: "medium", detail: "مركز إقليمي ومرسى استراتيجي على بحر العرب." },
+    { lat: 15.5527, lon: 48.5164, name: "وادي حضرموت", nameEn: "Wadi Hadramawt", sev: "medium", detail: "قاعدة موارد وطاقة ونفط." },
+    { lat: 16.9402, lon: 42.5511, name: "جازان/الحدود الشمالية", nameEn: "Jazan border", sev: "high", detail: "محور حدودي عسكري." },
+    { lat: 13.3167, lon: 43.25, name: "باب المندب", nameEn: "Bab al-Mandab", sev: "critical", detail: "أهم ممر مائي في المنطقة." }
+  ],
+  conflict: [
+    { lat: 14.8, lon: 45.0, name: "جبهة البيضاء/مأرب", nameEn: "Al-Bayda / Marib front", sev: "high", detail: "اشتباكات متكررة على محاور مأرب." },
+    { lat: 15.45, lon: 45.35, name: "مأرب — محاور الشمال", nameEn: "Marib — northern axes", sev: "high", detail: "خطوط تماس نشطة." },
+    { lat: 13.58, lon: 44.02, name: "تعز — الجبهة الغربية", nameEn: "Taiz — western front", sev: "high", detail: "اشتباكات متقطعة." },
+    { lat: 14.2, lon: 46.0, name: "شبوة — عسيلان", nameEn: "Shabwa — Aseelan", sev: "medium", detail: "صراع على النفط والطرق." },
+    { lat: 13.0, lon: 45.0, name: "أبين/الضالع", nameEn: "Abyan / Al-Dhale", sev: "medium", detail: "خلايا مسلحة وعمليات أمنية." },
+    { lat: 16.0, lon: 47.0, name: "الجوف — الحدود", nameEn: "Al-Jawf border", sev: "medium", detail: "قصف متبادل." }
+  ],
+  bases: [
+    { lat: 15.35, lon: 44.2, name: "قاعدة الديلمي الجوية", nameEn: "Al-Daylami Air Base", sev: "high", detail: "قاعدة جوية رئيسية شمال صنعاء." },
+    { lat: 12.83, lon: 45.03, name: "قاعدة العند الجوية", nameEn: "Al-Anad Air Base", sev: "high", detail: "قاعدة جوية استراتيجية في لحج." },
+    { lat: 14.66, lon: 49.35, name: "مطار الريان — المكلا", nameEn: "Riyan Airport — Mukalla", sev: "medium", detail: "منشأة جوية/بحرية." },
+    { lat: 15.0, lon: 45.0, name: "معسكر مأرب", nameEn: "Marib Camp", sev: "medium", detail: "تجمع قوات." },
+    { lat: 13.0, lon: 44.0, name: "قاعدة الحوطة", nameEn: "Al-Houta Base", sev: "medium", detail: "قاعدة في لحج." },
+    { lat: 12.6, lon: 43.4, name: "قاعدة عسكرية — باب المندب", nameEn: "Bab al-Mandab military post", sev: "high", detail: "مراقبة ساحلية." },
+    { lat: 16.2, lon: 44.0, name: "قاعدة حرض", nameEn: "Haradh Base", sev: "medium", detail: "قاعدة حدودية." }
+  ],
+  nuclear: [
+    { lat: 15.35, lon: 44.2, name: "منشأة نووية — صنعاء (سابقة)", nameEn: "Sanaa nuclear facility (former)", sev: "medium", detail: "موقع بحثي سابق؛ لا مفاعلات تشغيلية." },
+    { lat: 12.8, lon: 45.0, name: "مستودع مواد مشعة — عدن", nameEn: "Aden radioactive store", sev: "medium", detail: "مستودع طبي/صناعي خاضع للرقابة." },
+    { lat: 21.4, lon: 39.8, name: "مفاعل جدة البحثي", nameEn: "Jeddah research reactor", sev: "low", detail: "مفاعل بحثي سعودي." },
+    { lat: 24.0, lon: 45.0, name: "منشأة الرياض النووية", nameEn: "Riyadh nuclear facility", sev: "low", detail: "برنامج نووي سلمي." },
+    { lat: 23.5, lon: 58.0, name: "محطة براكة — الإمارات", nameEn: "Barakah NPP — UAE", sev: "low", detail: "أول محطة نووية في الخليج." }
+  ],
+  gamma: [
+    { lat: 15.37, lon: 44.19, name: "جهاز تشعيع غاما — صنعاء", nameEn: "Gamma irradiator — Sanaa", sev: "medium", detail: "وحدة تعقيم طبي/غذائي." },
+    { lat: 12.79, lon: 45.02, name: "جهاز تشعيع غاما — عدن", nameEn: "Gamma irradiator — Aden", sev: "medium", detail: "وحدة تعقيم." },
+    { lat: 21.5, lon: 39.2, name: "جهاز تشعيع — جدة", nameEn: "Gamma irradiator — Jeddah", sev: "low", detail: "منشأة صناعية." },
+    { lat: 25.2, lon: 55.3, name: "جهاز تشعيع — دبي", nameEn: "Gamma irradiator — Dubai", sev: "low", detail: "منشأة تعقيم." }
+  ],
+  radiation: [
+    { lat: 15.4, lon: 44.2, name: "محطة رصد إشعاعي — صنعاء", nameEn: "Radiation monitor — Sanaa", sev: "low", detail: "قراءة خلفية طبيعية." },
+    { lat: 12.8, lon: 45.0, name: "محطة رصد إشعاعي — عدن", nameEn: "Radiation monitor — Aden", sev: "low", detail: "قراءة خلفية طبيعية." }
+  ],
+  spaceports: [
+    { lat: 14.9, lon: 45.6, name: "موقع إطلاق — مأرب (سابق)", nameEn: "Marib launch site (former)", sev: "medium", detail: "موقع إطلاق صواريخ باليستية سابق." },
+    { lat: 2.9, lon: 41.0, name: "مركز إطلاق — كينيا", nameEn: "Kenya launch site", sev: "low", detail: "منصة إطلاق تجارية." },
+    { lat: 25.0, lon: 55.0, name: "مركز محمد بن راشد للفضاء", nameEn: "MBR Space Centre", sev: "low", detail: "برنامج فضائي إماراتي." }
+  ],
+  cables: [
+    { lat: 12.6, lon: 43.4, name: "كابل SEA-ME-WE 5 — باب المندب", nameEn: "SEA-ME-WE 5 — Bab al-Mandab", sev: "high", detail: "كابل بحري رئيسي يمر عبر باب المندب." },
+    { lat: 12.8, lon: 45.0, name: "نقطة هبوط عدن", nameEn: "Aden landing station", sev: "high", detail: "نقطة هبوط كابلات." }
+  ],
+  pipelines: [
+    { lat: 15.5, lon: 47.0, name: "خط أنابيب مأرب — بلحاف", nameEn: "Marib–Balhaf pipeline", sev: "high", detail: "خط غاز رئيسي." },
+    { lat: 14.5, lon: 48.0, name: "خط أنابيب صافر — رأس عيسى", nameEn: "Safir–Ras Isa pipeline", sev: "high", detail: "خط نفط رئيسي." }
+  ],
+  storage: [
+    { lat: 14.0, lon: 48.2, name: "ميناء بلحاف — منشأة غاز", nameEn: "Balhaf LNG terminal", sev: "high", detail: "منشأة تصدير غاز." },
+    { lat: 12.8, lon: 45.0, name: "مستودعات عدن", nameEn: "Aden storage", sev: "high", detail: "مستودعات وقود وميناء." }
+  ],
+  fuel: [
+    { lat: 15.37, lon: 44.19, name: "نقص وقود — صنعاء", nameEn: "Fuel shortage — Sanaa", sev: "high", detail: "طوابير وندرة في المحطات." },
+    { lat: 12.79, lon: 45.02, name: "نقص وقود — عدن", nameEn: "Fuel shortage — Aden", sev: "high", detail: "انقطاعات متكررة." }
+  ],
+  datacenters: [
+    { lat: 15.37, lon: 44.19, name: "مركز بيانات — صنعاء", nameEn: "Data center — Sanaa", sev: "medium", detail: "مركز بيانات اتصالات." },
+    { lat: 12.79, lon: 45.02, name: "مركز بيانات — عدن", nameEn: "Data center — Aden", sev: "medium", detail: "مركز بيانات اتصالات." }
+  ],
+  milactivity: [
+    { lat: 15.0, lon: 45.0, name: "نشاط عسكري — مأرب", nameEn: "Military activity — Marib", sev: "high", detail: "تحركات وحدات." },
+    { lat: 13.3, lon: 43.3, name: "نشاط بحري — باب المندب", nameEn: "Naval activity — Bab al-Mandab", sev: "high", detail: "دوريات بحرية." }
+  ],
+  ships: [
+    { lat: 12.6, lon: 43.4, name: "سفينة حاويات — باب المندب", nameEn: "Container ship — Bab al-Mandab", sev: "medium", detail: "عبور تجاري." },
+    { lat: 13.0, lon: 45.0, name: "ناقلة نفط — خليج عدن", nameEn: "Oil tanker — Gulf of Aden", sev: "medium", detail: "عبور تجاري." },
+    { lat: 14.5, lon: 49.1, name: "سفينة شحن — المكلا", nameEn: "Cargo ship — Mukalla", sev: "low", detail: "رسو بالميناء." }
+  ],
+  shipping: [
+    { lat: 12.6, lon: 43.4, name: "ممر باب المندب", nameEn: "Bab al-Mandab corridor", sev: "critical", detail: "طريق التجارة العالمي." },
+    { lat: 13.0, lon: 45.0, name: "خليج عدن", nameEn: "Gulf of Aden", sev: "high", detail: "ممر شحن رئيسي." },
+    { lat: 15.5, lon: 42.5, name: "البحر الأحمر", nameEn: "Red Sea", sev: "critical", detail: "ممر شحن." }
+  ],
+  flights: [
+    { lat: 15.35, lon: 44.2, name: "مطار صنعاء الدولي", nameEn: "Sanaa Intl Airport", sev: "medium", detail: "حركة جوية محدودة." },
+    { lat: 12.83, lon: 45.03, name: "مطار عدن الدولي", nameEn: "Aden Intl Airport", sev: "medium", detail: "حركة جوية." }
+  ],
+  missiles: [
+    { lat: 15.0, lon: 45.0, name: "إطلاق صاروخي — مأرب", nameEn: "Missile launch — Marib", sev: "high", detail: "بلاغ إطلاق." },
+    { lat: 13.3, lon: 43.3, name: "إطلاق — باب المندب", nameEn: "Launch — Bab al-Mandab", sev: "high", detail: "بلاغ إطلاق." }
+  ],
+  drones: [
+    { lat: 15.0, lon: 45.0, name: "مسيرة — مأرب", nameEn: "Drone — Marib", sev: "high", detail: "رصد مسيرة." },
+    { lat: 13.3, lon: 43.3, name: "مسيرة — باب المندب", nameEn: "Drone — Bab al-Mandab", sev: "high", detail: "رصد مسيرة." }
+  ],
+  flightdelays: [
+    { lat: 15.35, lon: 44.2, name: "مطار صنعاء", nameEn: "Sanaa Airport", sev: "medium", detail: "حالة الطقس بالمطار." },
+    { lat: 12.83, lon: 45.03, name: "مطار عدن", nameEn: "Aden Airport", sev: "medium", detail: "حالة الطقس بالمطار." }
+  ],
+  airemergency: [
+    { lat: 15.35, lon: 44.2, name: "طوارئ جوية — صنعاء", nameEn: "Aviation emergency — Sanaa", sev: "high", detail: "بلاغ طوارئ." }
+  ],
+  protests: [
+    { lat: 15.37, lon: 44.19, name: "احتجاج — صنعاء", nameEn: "Protest — Sanaa", sev: "medium", detail: "تظاهرة." },
+    { lat: 12.79, lon: 45.02, name: "احتجاج — عدن", nameEn: "Protest — Aden", sev: "medium", detail: "تظاهرة." }
+  ],
+  ucdp: [
+    { lat: 15.0, lon: 45.0, name: "حدث UCDP — مأرب", nameEn: "UCDP event — Marib", sev: "high", detail: "حدث عنف مسلح." },
+    { lat: 13.58, lon: 44.02, name: "حدث UCDP — تعز", nameEn: "UCDP event — Taiz", sev: "high", detail: "حدث عنف مسلح." }
+  ],
+  displacement: [
+    { lat: 15.0, lon: 45.0, name: "نزوح — مأرب", nameEn: "Displacement — Marib", sev: "high", detail: "تدفق نازحين." },
+    { lat: 13.58, lon: 44.02, name: "نزوح — تعز", nameEn: "Displacement — Taiz", sev: "medium", detail: "تدفق نازحين." }
+  ],
+  climate: [
+    { lat: 15.35, lon: 44.2, name: "شذوذ حراري — صنعاء", nameEn: "Thermal anomaly — Sanaa", sev: "medium", detail: "ارتفاع حرارة." }
+  ],
+  weather: [
+    { lat: 15.35, lon: 44.2, name: "تنبيه طقس — صنعاء", nameEn: "Weather alert — Sanaa", sev: "medium", detail: "أمطار غزيرة." }
+  ],
+  roads: [
+    { lat: 15.37, lon: 44.19, name: "طريق صنعاء — الحديدة", nameEn: "Sanaa–Hodeidah road", sev: "medium", detail: "طريق رئيسي." },
+    { lat: 12.79, lon: 45.02, name: "طريق عدن — تعز", nameEn: "Aden–Taiz road", sev: "medium", detail: "طريق رئيسي." }
+  ],
+  yemenalerts: [
+    { lat: 15.37, lon: 44.19, name: "تنبيه — صنعاء", nameEn: "Alert — Sanaa", sev: "high", detail: "تنبيه أمني." },
+    { lat: 13.3, lon: 43.3, name: "تنبيه — باب المندب", nameEn: "Alert — Bab al-Mandab", sev: "high", detail: "تنبيه بحري." }
+  ],
+  netoutages: [
+    { lat: 15.37, lon: 44.19, name: "انقطاع إنترنت — صنعاء", nameEn: "Internet outage — Sanaa", sev: "high", detail: "انقطاع جزئي." }
+  ],
+  cyberthreats: [
+    { lat: 15.37, lon: 44.19, name: "تهديد سيبراني — صنعاء", nameEn: "Cyber threat — Sanaa", sev: "medium", detail: "حملة تصيد." }
+  ],
+  cyberincidents: [
+    { lat: 15.37, lon: 44.19, name: "حادث سيبراني — صنعاء", nameEn: "Cyber incident — Sanaa", sev: "high", detail: "اختراق مؤسسة." }
+  ],
+  natural: [
+    { lat: 15.0, lon: 45.0, name: "زلزال — اليمن", nameEn: "Earthquake — Yemen", sev: "medium", detail: "نشاط زلزالي." }
+  ],
+  fires: [
+    { lat: 15.0, lon: 45.0, name: "حريق — مأرب", nameEn: "Fire — Marib", sev: "medium", detail: "حريق." }
+  ],
+  straits: [
+    { lat: 12.6, lon: 43.4, name: "باب المندب", nameEn: "Bab al-Mandab", sev: "critical", detail: "مضيق استراتيجي." },
+    { lat: 26.6, lon: 56.5, name: "مضيق هرمز", nameEn: "Strait of Hormuz", sev: "critical", detail: "مضيق استراتيجي." },
+    { lat: 30.5, lon: 32.3, name: "قناة السويس", nameEn: "Suez Canal", sev: "critical", detail: "قناة استراتيجية." }
+  ],
+  economy: [
+    { lat: 15.37, lon: 44.19, name: "صنعاء — مركز اقتصادي", nameEn: "Sanaa — economic center", sev: "medium", detail: "مركز اقتصادي." },
+    { lat: 12.79, lon: 45.02, name: "عدن — ميناء تجاري", nameEn: "Aden — commercial port", sev: "high", detail: "ميناء تجاري." }
+  ],
+  minerals: [
+    { lat: 15.0, lon: 45.0, name: "معادن — مأرب", nameEn: "Minerals — Marib", sev: "medium", detail: "موارد معدنية." },
+    { lat: 15.5, lon: 48.5, name: "معادن — حضرموت", nameEn: "Minerals — Hadramawt", sev: "medium", detail: "موارد معدنية." }
+  ],
+  jamming: [
+    { lat: 12.6, lon: 43.4, name: "تداخل ملاحة — باب المندب", nameEn: "Navigation jamming — Bab al-Mandab", sev: "high", detail: "تشويش GPS." }
+  ],
+  orbital: [
+    { lat: 0, lon: 0, name: "محطة الفضاء الدولية", nameEn: "International Space Station", sev: "low", detail: "مدار منخفض." }
+  ],
+  fragility: [
+    { lat: 15.37, lon: 44.19, name: "اليمن — هشاشة عالية", nameEn: "Yemen — high fragility", sev: "high", detail: "مؤشر هشاشة مرتفع." }
+  ],
+  resilience: [
+    { lat: 15.37, lon: 44.19, name: "اليمن — مرونة منخفضة", nameEn: "Yemen — low resilience", sev: "high", detail: "ضعف القدرة على التعافي." }
+  ],
+  sanctions: [
+    { lat: 15.37, lon: 44.19, name: "عقوبات — كيانات صنعاء", nameEn: "Sanctions — Sanaa entities", sev: "high", detail: "عقوبات دولية." }
+  ],
+  industry: [
+    { lat: 15.37, lon: 44.19, name: "نشاط صناعي — صنعاء", nameEn: "Industrial activity — Sanaa", sev: "medium", detail: "منشآت صناعية." }
+  ],
+  water: [
+    { lat: 15.37, lon: 44.19, name: "مستوى مياه — صنعاء", nameEn: "Water level — Sanaa", sev: "high", detail: "انخفاض منسوب المياه." }
+  ],
+  cameras: [
+    { lat: 15.37, lon: 44.19, name: "كاميرا — صنعاء", nameEn: "Camera — Sanaa", sev: "low", detail: "بث مباشر." }
+  ],
+  disease: [
+    { lat: 15.37, lon: 44.19, name: "تفشي مرض — صنعاء", nameEn: "Disease outbreak — Sanaa", sev: "high", detail: "تفشي كوليرا." }
+  ]
+};
+
+/* Live source registry */
+YOGI.SOURCES = {
+  usgs: { name: "USGS Earthquakes", url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson" },
+  eonet: { name: "NASA EONET", url: "https://eonet.gsfc.nasa.gov/api/v3/events?limit=50" },
+  weather: { name: "Open-Meteo", url: "https://api.open-meteo.com/v1/forecast?latitude=15.35&longitude=44.2&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max&forecast_days=5&timezone=auto" },
+  iss: { name: "Where the ISS at?", url: "https://api.wheretheiss.at/v1/satellites/25544" },
+  worldbank: { name: "World Bank", url: "https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=2" },
+  spaceflight: { name: "Spaceflight News", url: "https://api.spaceflightnewsapi.net/v4/articles/?limit=8" }
+};
+</script>
+<script>
+(function(){
+  "use strict";
+  var LAYERS=window.YOGI.LAYERS, D=window.YOGI.DATA;
+  var KEY="yogi_admin_v1", VKEY="yogi_verify_v1";
+  var store={custom:[],disabled:[],settings:{interval:3,lang:"ar"}};
+  try{var s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)store=Object.assign(store,s);}catch(e){}
+  var verify=[];try{verify=JSON.parse(localStorage.getItem(VKEY)||"[]")||[];}catch(e){}
+  var liveEvents=[], liveStatus={}, news=[];
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+  function save(){localStorage.setItem(KEY,JSON.stringify(store));}
+  function saveVerify(){localStorage.setItem(VKEY,JSON.stringify(verify));}
+  function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(function(){t.classList.remove("on");},2200);}
+  function log(m){var el=$("ovLog");if(el.classList.contains("empty")){el.classList.remove("empty");el.innerHTML="";}var d=document.createElement("div");d.style.cssText="padding:7px 0;border-bottom:1px solid #142033;font-size:12px;color:#c3d2e6";d.textContent=new Date().toLocaleTimeString("ar-YE")+" — "+m;el.prepend(d);}
+
+  /* login — real /api/login with local-preview fallback */
+  var AUTH_KEY="yogi_auth_v1";
+  function authToken(){try{return sessionStorage.getItem(AUTH_KEY)||"";}catch(e){return "";}}
+  function setAuth(tok,mode){try{sessionStorage.setItem(AUTH_KEY,JSON.stringify({token:tok||"",mode:mode||"server",at:Date.now()}));}catch(e){}}
+  function clearAuth(){try{sessionStorage.removeItem(AUTH_KEY);}catch(e){}}
+  function showLoginMsg(text,kind){
+    var el=$("loginMsg");if(!el)return;
+    el.style.display="block";
+    el.textContent=text;
+    if(kind==="error"){el.style.background="#3a1418";el.style.border="1px solid #7f2a33";el.style.color="#ffc9cf";}
+    else if(kind==="warn"){el.style.background="#3a2f12";el.style.border="1px solid #7a6320";el.style.color="#ffe6a8";}
+    else{el.style.background="#12301f";el.style.border="1px solid #1f6b3f";el.style.color="#b9f5cf";}
+  }
+  function enterApp(mode){
+    $("login").style.display="none";$("app").classList.add("on");
+    if(mode==="preview"){
+      var b=document.createElement("div");
+      b.id="previewBadge";
+      b.textContent="وضع المعاينة المحلية — لم يتم التحقق من الخادم";
+      b.style.cssText="position:fixed;bottom:14px;left:14px;z-index:9999;padding:8px 12px;border-radius:8px;background:#3a2f12;border:1px solid #7a6320;color:#ffe6a8;font-size:12px;font-weight:700;box-shadow:0 8px 24px #0007";
+      document.body.appendChild(b);
+    }
+    boot();
+  }
+  function loginRequest(username,password){
+    var ctrl=new AbortController();
+    var timer=setTimeout(function(){ctrl.abort();},9000);
+    return fetch("/api/login",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      credentials:"same-origin",
+      body:JSON.stringify({username:username,password:password}),
+      signal:ctrl.signal
+    }).then(function(r){
+      clearTimeout(timer);
+      return r.text().then(function(t){
+        var data=null;try{data=JSON.parse(t);}catch(e){}
+        return {ok:r.ok,status:r.status,data:data,raw:t};
+      });
+    },function(err){clearTimeout(timer);throw err;});
+  }
+  (function(){
+    var t=$("pwToggle"), p=$("password");
+    if(!t||!p) return;
+    t.addEventListener("click",function(){
+      var show=p.type==="password";
+      p.type=show?"text":"password";
+      t.textContent=show?"🙈":"👁";
+      t.setAttribute("aria-pressed",show?"true":"false");
+      t.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");
+      t.title=show?"إخفاء كلمة المرور":"إظهار كلمة المرور";
+      p.focus();
+    });
+  })();
+  $("loginForm").addEventListener("submit",function(e){
+    e.preventDefault();
+    var u=$("username").value.trim(), p=$("password").value;
+    var btn=$("loginBtn");
+    if(!u||!p){showLoginMsg("أدخل اسم المستخدم وكلمة المرور.","error");return;}
+    btn.disabled=true;var old=btn.textContent;btn.textContent="جارٍ التحقق…";
+    $("loginMsg").style.display="none";
+    loginRequest(u,p).then(function(res){
+      btn.disabled=false;btn.textContent=old;
+      if(res.ok){
+        var tok=(res.data&&(res.data.token||res.data.accessToken||res.data.session))||"";
+        setAuth(tok,"server");
+        showLoginMsg("تم تسجيل الدخول بنجاح.","ok");
+        enterApp("server");
+        return;
+      }
+      if(res.status===401||res.status===403){
+        showLoginMsg("بيانات الدخول غير صحيحة. تحقق من اسم المستخدم وكلمة المرور وحاول مرة أخرى.","error");
+        return;
+      }
+      if(res.status===404||res.status===405){
+        showLoginMsg("نقطة /api/login غير متاحة على هذا الخادم — تم فتح وضع المعاينة المحلية.","warn");
+        setAuth("","preview");enterApp("preview");
+        return;
+      }
+      var msg=(res.data&&(res.data.message||res.data.error))||("خطأ من الخادم ("+res.status+").");
+      showLoginMsg("تعذّر تسجيل الدخول: "+msg,"error");
+    }).catch(function(err){
+      btn.disabled=false;btn.textContent=old;
+      var aborted=err&&err.name==="AbortError";
+      showLoginMsg(aborted
+        ?"انتهت مهلة الاتصال بالخادم — تم فتح وضع المعاينة المحلية."
+        :"تعذّر الوصول إلى الخادم (معاينة محلية) — تم فتح وضع المعاينة المحلية.","warn");
+      setAuth("","preview");enterApp("preview");
+    });
+  });
+  $("btnLogout").addEventListener("click",function(){
+    clearAuth();
+    try{fetch("/api/logout",{method:"POST",credentials:"same-origin"}).catch(function(){});}catch(e){}
+    location.reload();
+  });
+  /* restore session on reload */
+  (function(){
+    var raw="";try{raw=sessionStorage.getItem(AUTH_KEY)||"";}catch(e){}
+    if(!raw)return;
+    try{
+      var s=JSON.parse(raw);
+      if(s&&s.mode==="server"&&s.token){enterApp("server");}
+    }catch(e){}
+  })();
+
+  /* nav */
+  var titles={ai:["تقارير AI","توليد تقارير آلية من البيانات الحية + نموذج محلي"],market:["رادار السوق","7 إشارات + توصية مركبة"],cii:["مؤشر عدم الاستقرار","CII لحظي للدول"],pizza:["مؤشر بيتزا البنتاغون","مطاعم البيتزا قرب مراكز القرار"],allsrc:["سجل المصادر","سجل المصادر الكامل مع فحص الاتصال"],deepver:["التحقق المتقدم","صور · فيديو · نصوص · أدوات مفتوحة"],overview:["نظرة عامة","لوحة إدارة رادار اليمن — متصلة بمصادر البيانات الحية"],layers:["الطبقات","إدارة طبقات الخريطة الـ47"],events:["الأحداث","الأحداث الحية على الخريطة"],news:["الأخبار","الأخبار الحية من المصادر العامة"],verify:["مركز التحقق","التحقق من المعلومات ومكافحة التضليل"],sources:["حالة المصادر","مراقبة اتصال المصادر الحية"],settings:["الإعدادات","إعدادات اللوحة والتصدير"]};
+  $("nav").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-panel]");if(!b)return;
+    document.querySelectorAll("#nav button").forEach(function(x){x.classList.remove("active");});
+    b.classList.add("active");
+    var p=b.getAttribute("data-panel");
+    document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("on");});
+    $("panel-"+p).classList.add("on");
+    $("panelTitle").textContent=titles[p][0];$("panelSub").textContent=titles[p][1];
+  });
+
+  /* layers */
+  function renderLayers(){
+    var q=($("layerFilter").value||"").toLowerCase();
+    var html=LAYERS.map(function(l){
+      if(q&&l.ar.toLowerCase().indexOf(q)<0&&l.en.toLowerCase().indexOf(q)<0&&l.id.indexOf(q)<0)return "";
+      var dis=store.disabled.indexOf(l.id)>=0;
+      var st=liveStatus[l.id];
+      var tag=l.kind==="base"?'<span class="tag ref">أساس</span>':l.kind==="reference"?'<span class="tag ref">مرجعي</span>':(st&&st.state==="live"?'<span class="tag live">حي ✓</span>':st&&st.state==="error"?'<span class="tag err">تعذّر</span>':'<span class="tag">…</span>');
+      return '<div class="layer-toggle"><span class="ic">'+l.icon+'</span><span class="nm">'+esc(l.ar)+' <span style="color:var(--muted);font-size:10px">'+l.id+'</span></span>'+tag+
+        '<label class="switch"><input type="checkbox" data-layer="'+l.id+'" '+(dis?"":"checked")+'><i></i></label></div>';
+    }).join("");
+    $("layerAdminList").innerHTML=html||'<div class="empty">لا نتائج</div>';
+    $("layerAdminList").querySelectorAll("input[data-layer]").forEach(function(cb){
+      cb.addEventListener("change",function(){
+        var id=cb.getAttribute("data-layer");
+        if(cb.checked){store.disabled=store.disabled.filter(function(x){return x!==id;});}
+        else if(store.disabled.indexOf(id)<0){store.disabled.push(id);}
+        save();log("تغيير حالة الطبقة: "+id+(cb.checked?" (تفعيل)":" (تعطيل)"));
+      });
+    });
+    $("navLayers").textContent=LAYERS.length-store.disabled.length;
+    $("ovLayers").textContent=LAYERS.length-store.disabled.length;
+  }
+  $("layerFilter").addEventListener("input",renderLayers);
+  $("btnEnableAll").addEventListener("click",function(){store.disabled=[];save();renderLayers();toast("تم تفعيل جميع الطبقات");});
+  $("btnDisableAll").addEventListener("click",function(){store.disabled=LAYERS.map(function(l){return l.id;});save();renderLayers();toast("تم تعطيل جميع الطبقات");});
+
+  /* events */
+  function renderEvents(){
+    var q=($("evFilter").value||"").toLowerCase(), sev=$("evSev").value;
+    var rows=liveEvents.filter(function(e){
+      if(sev&&e.sev!==sev)return false;
+      if(q&&(e.name+" "+e.nameEn+" "+e.layerId).toLowerCase().indexOf(q)<0)return false;
+      return true;
+    });
+    $("evTable").innerHTML='<table><thead><tr><th>الحدث</th><th>الطبقة</th><th>الإحداثيات</th><th>الخطورة</th><th>المصدر</th></tr></thead><tbody>'+
+      (rows.slice(0,300).map(function(e){
+        return '<tr><td>'+esc(e.name)+'</td><td>'+esc(e.layerId)+'</td><td style="font-family:var(--mono);font-size:11px">'+e.lat.toFixed(4)+', '+e.lon.toFixed(4)+'</td><td><span class="tag '+e.sev+'">'+e.sev+'</span></td><td>'+esc(e.source)+'</td></tr>';
+      }).join("")||'<tr><td colspan="5" class="empty">لا أحداث</td></tr>')+'</tbody></table>';
+    $("evMeta").textContent=rows.length+" حدث";
+    $("navEvents").textContent=liveEvents.length;
+    $("ovEvents").textContent=liveEvents.length;
+  }
+  $("evFilter").addEventListener("input",renderEvents);
+  $("evSev").addEventListener("change",renderEvents);
+  $("ceLayer").innerHTML=LAYERS.map(function(l){return '<option value="'+l.id+'">'+l.icon+' '+esc(l.ar)+'</option>';}).join("");
+  $("btnAddEvent").addEventListener("click",function(){
+    var t=$("ceTitle").value.trim(),lat=parseFloat($("ceLat").value),lon=parseFloat($("ceLon").value);
+    if(!t||!isFinite(lat)||!isFinite(lon)){toast("أدخل العنوان والإحداثيات");return;}
+    store.custom.push({id:"custom-"+Date.now(),layerId:$("ceLayer").value,lat:lat,lon:lon,name:t,nameEn:t,detail:$("ceDetail").value,detailEn:$("ceDetail").value,sev:$("ceSev").value,source:$("ceSource").value||"مصدر ميداني",time:new Date().toISOString()});
+    save();log("إضافة حدث مخصص: "+t);toast("تمت إضافة الحدث");$("ceTitle").value="";$("ceDetail").value="";
+  });
+
+  /* news */
+  function renderNews(){
+    $("newsAdminList").innerHTML=news.length?news.map(function(n){
+      return '<div style="padding:9px 10px;border-bottom:1px solid #142033"><a href="'+esc(n.url)+'" target="_blank" rel="noopener" style="color:#dbe8f7;font-size:12.5px">'+esc(n.title)+'</a><div style="font-size:10.5px;color:var(--muted);font-family:var(--mono);margin-top:3px">'+esc(n.source||"")+' · '+esc(n.date||"")+'</div></div>';
+    }).join(""):'<div class="empty">لا أخبار</div>';
+    $("newsMeta").textContent=news.length+" خبر";
+  }
+
+  /* verify */
+  function renderVerify(){
+    $("vcList").innerHTML=verify.length?verify.map(function(v,i){
+      return '<div style="padding:10px;border-bottom:1px solid #142033"><div class="row" style="justify-content:space-between"><span class="verdict '+v.verdict+'">'+({true:"صحيح",false:"زائف",mixed:"مختلط",unverified:"غير مُتحقق"})[v.verdict]+'</span><span style="font-family:var(--mono);font-size:10px;color:var(--muted)">'+esc(v.at)+'</span></div><div style="margin-top:6px;font-size:12.5px;color:#dbe8f7">'+esc(v.claim)+'</div><div style="font-size:11px;color:var(--muted);margin-top:4px">'+esc(v.notes||"")+'</div><div class="row" style="margin-top:6px"><button class="btn sm" data-del="'+i+'">حذف</button>'+(v.published?'<span class="tag ok">منشور</span>':'')+'</div></div>';
+    }).join(""):'<div class="empty">لا ادعاءات في السجل</div>';
+    $("vcList").querySelectorAll("[data-del]").forEach(function(b){b.addEventListener("click",function(){verify.splice(parseInt(b.getAttribute("data-del"),10),1);saveVerify();renderVerify();});});
+    $("vcMeta").textContent=verify.length+" ادعاء";
+    $("navVerify").textContent=verify.length;
+    $("ovVerify").textContent=verify.length;
+  }
+  $("vcRun").addEventListener("click",function(){
+    var claim=$("vcClaim").value.trim();if(!claim){toast("أدخل الادعاء");return;}
+    var out=$("vcResult");out.innerHTML="جارٍ التحليل…";
+    var notes=[],score=50,evidence=[];
+    if(/(عاجل|حصري|مفاجأة|BREAKING|EXCLUSIVE|SHOCKING)/i.test(claim)){score-=15;notes.push("صياغة إثارة.");}
+    if(/(مصدر مجهول|مصادر خاصة|يُقال|زعم|rumor|unconfirmed|allegedly)/i.test(claim)){score-=20;notes.push("مصدر مجهول/غير مؤكد.");}
+    var nums=claim.match(/\d[\d,\.]*/g)||[];if(nums.length)notes.push("أرقام تحتاج مطابقة: "+nums.slice(0,4).join("، "));
+    var jobs=[];
+    jobs.push(fetch("https://api.gdeltproject.org/api/v2/doc/doc?query="+encodeURIComponent(claim.slice(0,80))+"&mode=artlist&maxrecords=3&format=json&timespan=7d").then(function(r){return r.json();}).then(function(j){(j.articles||[]).slice(0,3).forEach(function(a){evidence.push({title:a.title,url:a.url});});}).catch(function(){}));
+    jobs.push(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(function(r){return r.json();}).then(function(j){notes.push("USGS: "+(j.features||[]).length+" زلزال 2.5+ / 24س.");}).catch(function(){}));
+    Promise.all(jobs).then(function(){
+      if(evidence.length){score+=10;notes.push("تقارير مطابقة/قريبة متاحة.");}
+      var v=score>=70?"true":score>=50?"mixed":score>=35?"unverified":"false";
+      $("vcVerdict").value=v;
+      out.innerHTML='<span class="verdict '+v+'">'+({true:"مرجّح الصحة",false:"مؤشرات تضليل مرتفعة",mixed:"مختلط",unverified:"غير مُتحقق"})[v]+'</span><div>درجة الثقة: '+Math.max(5,Math.min(95,score))+'%</div><ul style="margin:6px 0;padding-inline-start:18px">'+notes.map(function(n){return "<li>"+esc(n)+"</li>";}).join("")+'</ul>'+(evidence.length?'<div style="font-size:11px">أدلة: '+evidence.map(function(e){return '<a href="'+esc(e.url)+'" target="_blank" rel="noopener">'+esc(e.title)+'</a>';}).join(" · ")+'</div>':"");
+      $("vcNotes").value=notes.join(" | ");
+    });
+  });
+  $("vcClear").addEventListener("click",function(){$("vcClaim").value="";$("vcUrl").value="";$("vcNotes").value="";$("vcResult").innerHTML="";});
+  function saveClaim(published){
+    var claim=$("vcClaim").value.trim();if(!claim){toast("أدخل الادعاء");return;}
+    verify.unshift({claim:claim,url:$("vcUrl").value,verdict:$("vcVerdict").value,notes:$("vcNotes").value,at:new Date().toISOString(),published:!!published});
+    saveVerify();renderVerify();log((published?"نشر":"حفظ")+" ادعاء في مركز التحقق");toast(published?"تم النشر على الموقع":"تم الحفظ");
+  }
+  $("vcSave").addEventListener("click",function(){saveClaim(false);});
+  $("vcPublish").addEventListener("click",function(){saveClaim(true);});
+
+  /* sources */
+  function renderSources(){
+    var rows=LAYERS.filter(function(l){return l.live;}).map(function(l){
+      var st=liveStatus[l.id]||{state:"loading"};
+      var tag=st.state==="live"?'<span class="tag live">حي ✓</span>':st.state==="error"?'<span class="tag err">تعذّر</span>':'<span class="tag">…</span>';
+      return '<tr><td>'+l.icon+' '+esc(l.ar)+'</td><td style="font-size:11px;color:var(--muted)">'+esc(l.source)+'</td><td>'+tag+'</td><td style="font-family:var(--mono);font-size:11px">'+(st.count||0)+'</td></tr>';
+    }).join("");
+    $("srcList").innerHTML='<table><thead><tr><th>الطبقة</th><th>المصدر</th><th>الحالة</th><th>العناصر</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    $("ovSources").innerHTML=$("srcList").innerHTML;
+    var live=Object.keys(liveStatus).filter(function(k){return liveStatus[k].state==="live";}).length;
+    $("ovLive").textContent=live;
+    $("srcMeta").textContent=live+" مصدر حي من "+LAYERS.filter(function(l){return l.live;}).length;
+    $("ovMeta").textContent=new Date().toLocaleTimeString("ar-YE");
+  }
+
+  /* settings */
+  $("btnSaveSettings").addEventListener("click",function(){
+    store.settings={interval:parseInt($("setInterval").value,10)||3,lang:$("setLang").value,opensky:{clientId:($("setOsId").value||"").trim(),clientSecret:($("setOsSecret").value||"").trim()}};save();toast("تم حفظ الإعدادات");log("حفظ الإعدادات");
+  });
+  $("btnOsTest").addEventListener("click",function(){
+    var id=($("setOsId").value||"").trim(), sec=($("setOsSecret").value||"").trim(), st=$("osStatus");
+    if(!id){st.textContent="أدخل client_id أولاً";return;}
+    st.textContent="جارٍ الاختبار…";
+    fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials&client_id="+encodeURIComponent(id)+"&client_secret="+encodeURIComponent(sec),cache:"no-store"})
+      .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+      .then(function(j){osTokenCache=j.access_token;osTokenExp=Date.now()+(j.expires_in||1800)*1000;st.textContent="✓ المصادقة ناجحة — OAuth2 مفعّل";})
+      .catch(function(e){st.textContent="✗ فشل: "+e.message;});
+  });
+  $("btnOsClear").addEventListener("click",function(){
+    $("setOsId").value="";$("setOsSecret").value="";osTokenCache=null;osTokenExp=0;
+    if(store.settings)store.settings.opensky={clientId:"",clientSecret:""};save();
+    $("osStatus").textContent="تم مسح المفتاح — الوصول المجهول المحدود";
+  });
+  $("btnExport").addEventListener("click",function(){
+    var blob=new Blob([JSON.stringify({admin:store,verify:verify},null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="yemen-radar-admin.json";a.click();
+  });
+  $("btnImport").addEventListener("click",function(){$("fileImport").click();});
+  $("fileImport").addEventListener("change",function(e){
+    var f=e.target.files[0];if(!f)return;var r=new FileReader();
+    r.onload=function(){try{var j=JSON.parse(r.result);if(j.admin)store=Object.assign(store,j.admin);if(j.verify)verify=j.verify;save();saveVerify();renderLayers();renderVerify();toast("تم الاستيراد");}catch(err){toast("ملف غير صالح");}};
+    r.readAsText(f);
+  });
+
+  /* live data */
+  function fetchJSON(u,t){return new Promise(function(res,rej){var c=new AbortController();var to=setTimeout(function(){c.abort();},t||20000);fetch(u,{signal:c.signal,cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(j){clearTimeout(to);res(j);}).catch(function(e){clearTimeout(to);rej(e);});});}
+  var osTokenCache=null, osTokenExp=0;
+  function openskyFetch(){
+    var cfg=(store.settings&&store.settings.opensky)||{};
+    var tokP=Promise.resolve(null);
+    if(cfg.clientId){
+      if(osTokenCache&&Date.now()<osTokenExp-60000) tokP=Promise.resolve(osTokenCache);
+      else tokP=fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=client_credentials&client_id="+encodeURIComponent(cfg.clientId)+"&client_secret="+encodeURIComponent(cfg.clientSecret||""),cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("auth "+r.status);return r.json();}).then(function(j){osTokenCache=j.access_token;osTokenExp=Date.now()+(j.expires_in||1800)*1000;return osTokenCache;}).catch(function(){return null;});
+    }
+    return tokP.then(function(tok){
+      var h=tok?{Authorization:"Bearer "+tok}:{};
+      return fetch("https://opensky-network.org/api/states/all?lamin=8&lomin=20&lamax=42&lomax=70",{headers:h,cache:"no-store"}).then(function(r){if(r.status===429)throw new Error("rate limit");if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});
+    }).catch(function(){
+      // OpenSky blocks browser CORS — fall back to adsb.lol (CORS-enabled), labelled as such
+      return fetchJSON("https://api.adsb.lol/v2/mil",25000).then(function(j){
+        return {states:(j.ac||[]).map(function(a){return [a.hex,a.flight||a.r||"",a.t||"",0,0,a.lon,a.lat,a.alt_baro,null,a.gs,a.track,null,null,null,a.squawk];}),_fallback:"adsb.lol"};
+      });
+    });
+  }
+  function loadLive(){
+    var jobs=[];
+    // USGS
+    jobs.push(fetchJSON("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(function(j){
+      liveStatus.natural={state:"live",count:(j.features||[]).length};
+      (j.features||[]).slice(0,40).forEach(function(f){var c=f.geometry&&f.geometry.coordinates;if(!c)return;liveEvents.push({name:"زلزال M"+(f.properties.mag||0).toFixed(1)+" — "+(f.properties.place||""),nameEn:"M"+(f.properties.mag||0).toFixed(1)+" — "+(f.properties.place||""),layerId:"natural",lat:c[1],lon:c[0],sev:(f.properties.mag||0)>=6?"critical":(f.properties.mag||0)>=5?"high":"medium",source:"USGS",time:new Date(f.properties.time).toISOString()});});
+    }).catch(function(){liveStatus.natural={state:"error",count:0};}));
+    // EONET
+    jobs.push(fetchJSON("https://eonet.gsfc.nasa.gov/api/v3/events?limit=50").then(function(j){
+      liveStatus.fires={state:"live",count:(j.events||[]).length};
+      (j.events||[]).slice(0,30).forEach(function(e){var g=e.geometry&&e.geometry[e.geometry.length-1];if(!g||!g.coordinates)return;var co=g.coordinates;var lat=Array.isArray(co[0])?co[0][1]:co[1],lon=Array.isArray(co[0])?co[0][0]:co[0];liveEvents.push({name:e.title,nameEn:e.title,layerId:"fires",lat:lat,lon:lon,sev:"high",source:"NASA EONET",time:g.date||new Date().toISOString()});});
+    }).catch(function(){liveStatus.fires={state:"error",count:0};}));
+    // OpenSky (states/all) — OAuth2 when key set, anonymous otherwise
+    jobs.push(openskyFetch().then(function(j){
+      var st=(j.states||[]).filter(function(a){return a[6]!=null&&a[5]!=null&&a[6]>8&&a[6]<42&&a[5]>20&&a[5]<70;});
+      liveStatus.milactivity={state:"live",count:st.length};
+      st.slice(0,60).forEach(function(a){liveEvents.push({name:((a[1]||"").trim()||a[0])+" — "+(a[2]||"aircraft"),nameEn:((a[1]||"").trim()||a[0]),layerId:"milactivity",lat:a[6],lon:a[5],sev:"medium",source:(j._fallback?"adsb.lol (OpenSky CORS fallback)":"OpenSky"+(osTokenCache?" (OAuth2)":" (anonymous)")),time:new Date().toISOString()});});
+    }).catch(function(){liveStatus.milactivity={state:"error",count:0};}));
+    // Weather
+    jobs.push(fetchJSON("https://api.open-meteo.com/v1/forecast?latitude=15.35&longitude=44.2&current=temperature_2m,wind_speed_10m,precipitation").then(function(j){
+      liveStatus.weather={state:"live",count:1};
+      var c=j.current||{};liveEvents.push({name:"طقس صنعاء: "+c.temperature_2m+"°م",nameEn:"Sanaa weather: "+c.temperature_2m+"°C",layerId:"weather",lat:15.35,lon:44.2,sev:(c.wind_speed_10m>40||c.precipitation>5)?"high":"low",source:"Open-Meteo",time:new Date().toISOString()});
+    }).catch(function(){liveStatus.weather={state:"error",count:0};}));
+    // News
+    jobs.push(fetchJSON("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent("https://feeds.bbci.co.uk/news/world/rss.xml"),25000).then(function(j){
+      (j.items||[]).forEach(function(it){news.push({title:it.title,url:it.link,date:it.pubDate,source:"BBC World"});});
+    }).catch(function(){}));
+    jobs.push(fetchJSON("https://api.rss2json.com/v1/api.json?rss_url="+encodeURIComponent("https://www.aljazeera.com/xml/rss/all.xml"),25000).then(function(j){
+      (j.items||[]).forEach(function(it){news.push({title:it.title,url:it.link,date:it.pubDate,source:"Al Jazeera"});});
+    }).catch(function(){}));
+    Promise.all(jobs).then(function(){
+      renderEvents();renderSources();renderNews();log("تحديث البيانات الحية");
+    });
+  }
+  $("btnRefreshAll").addEventListener("click",function(){liveEvents=[];news=[];loadLive();toast("جارٍ التحديث…");});
+
+  function boot(){
+    $("setInterval").value=store.settings.interval||3;$("setLang").value=store.settings.lang||"ar";
+    var _os=store.settings.opensky||{};$("setOsId").value=_os.clientId||"";$("setOsSecret").value=_os.clientSecret||"";
+    renderLayers();renderVerify();renderEvents();renderSources();renderNews();
+    loadLive();
+    setInterval(function(){liveEvents=[];news=[];loadLive();},(store.settings.interval||3)*60000);
+  }
+})();
+</script>
+<script>
+/* ===== YOSIN Ar admin v4 extension: AI reports, market radar, CII, pizza index, 435 sources, deep verification ===== */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+  var J = function (u, t) {
+    return new Promise(function (res, rej) {
+      var c = new AbortController(), to = setTimeout(function () { c.abort(); }, t || 15000);
+      fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (j) { clearTimeout(to); res(j); }).catch(function (e) { clearTimeout(to); rej(e); });
+    });
+  };
+  var rss = function (u, n) {
+    return J("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(u) + "&count=" + (n || 6), 20000)
+      .then(function (j) { return (j && j.items || []).map(function (i) { return { title: i.title, url: i.link, date: i.pubDate }; }); }).catch(function () { return []; });
+  };
+
+  var PANELS = [
+    ["ai", "🧠 تقارير AI", "توليد تقارير آلية من البيانات الحية + نموذج محلي"],
+    ["market", "📊 رادار السوق", "7 إشارات + توصية مركبة"],
+    ["cii", "🌎 مؤشر عدم الاستقرار", "CII لحظي للدول"],
+    ["pizza", "🍕 مؤشر بيتزا البنتاغون", "مطاعم البيتزا قرب مراكز القرار"],
+    ["allsrc", "📡 435 مصدراً", "سجل المصادر الكامل مع فحص الاتصال"],
+    ["deepver", "🔬 التحقق المتقدم", "صور · فيديو · نصوص · أدوات مفتوحة"]
+  ];
+
+  function build() {
+    var nav = $("nav");
+    if (!nav) return;
+    PANELS.forEach(function (p) {
+      var b = document.createElement("button");
+      b.setAttribute("data-panel", p[0]);
+      b.innerHTML = p[1];
+      nav.appendChild(b);
+    });
+    var main = document.querySelector("#app main");
+    PANELS.forEach(function (p) {
+      var s = document.createElement("section");
+      s.className = "panel"; s.id = "panel-" + p[0];
+      s.innerHTML = '<div class="box"><h2>' + p[1] + ' <span class="meta">' + p[2] + '</span></h2><div id="xp-' + p[0] + '"><div class="empty">جارٍ التحميل…</div></div></div>';
+      main.appendChild(s);
+    });
+    // extend titles map used by existing nav handler
+    var origTitles = window.__adminTitles;
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-panel]");
+      if (!b) return;
+      var p = b.getAttribute("data-panel");
+      var t = PANELS.filter(function (x) { return x[0] === p; })[0];
+      if (t) { $("panelTitle").textContent = t[1].replace(/^[^\s]+\s/, ""); $("panelSub").textContent = t[2]; }
+      if (p === "ai") renderAI();
+      if (p === "market") renderMarket();
+      if (p === "cii") renderCII();
+      if (p === "pizza") renderPizza();
+      if (p === "allsrc") renderAllSrc();
+      if (p === "deepver") renderDeepVer();
+    });
+  }
+
+  function renderAI() {
+    var h = $("xp-ai");
+    h.innerHTML = '<div class="row" style="margin-bottom:10px"><button class="btn primary" id="xaRun">توليد تقرير آلي</button><span class="meta" id="xaMeta"></span></div><div id="xaOut" style="white-space:pre-wrap;font-size:12.5px;line-height:1.9;background:#0a111c;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:80px">—</div>' +
+      '<div style="margin-top:14px"><label>نموذج محلي (Ollama)</label><div class="row"><input id="xaUrl" value="http://localhost:11434" style="flex:1"><button class="btn" id="xaCheck">فحص</button></div><div class="row" style="margin-top:8px"><select id="xaModel" style="flex:1"><option value="">—</option></select><button class="btn primary" id="xaGo">تشغيل</button></div><textarea id="xaPrompt" placeholder="اسأل النموذج المحلي…"></textarea><div id="xaLocal" style="white-space:pre-wrap;font-size:12px;margin-top:8px"></div></div>';
+    $("xaRun").addEventListener("click", function () {
+      var out = $("xaOut"); out.textContent = "جارٍ التحليل…";
+      Promise.all([
+        J("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", 15000).catch(function () { return { features: [] }; }),
+        J("https://opensky-network.org/api/states/all", 15000).catch(function () { return { states: [] }; }),
+        J("https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=20&format=json&timespan=24h", 15000).catch(function () { return { articles: [] }; })
+      ]).then(function (r) {
+        var q = r[0].features || [], ac = r[1].ac || [], art = r[2].articles || [];
+        out.textContent = "تقرير آلي — " + new Date().toLocaleString("ar-YE") + "\n\n" +
+          "• زلازل 4.5+ (24س): " + q.length + "\n• طائرات عسكرية مرصودة: " + ac.length + "\n• تغطية إخبارية لليمن (GDELT): " + art.length + "\n\n" +
+          "النقاط المحورية:\n" + (q.length > 20 ? "• نشاط زلزالي مرتفع\n" : "") + (ac.length > 300 ? "• كثافة طيران عسكري مرتفعة\n" : "") + (art.length > 10 ? "• تغطية إعلامية مكثفة\n" : "") + (!q.length && !ac.length ? "• لا إشارات كافية\n" : "");
+        $("xaMeta").textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-YE");
+      });
+    });
+    $("xaCheck").addEventListener("click", function () {
+      var base = $("xaUrl").value.replace(/\/$/, "");
+      J(base + "/api/tags", 5000).then(function (j) {
+        $("xaModel").innerHTML = (j.models || []).map(function (m) { return '<option value="' + esc(m.name) + '">' + esc(m.name) + "</option>"; }).join("") || '<option value="">لا نماذج</option>';
+        $("xaMeta").textContent = "متصل";
+      }).catch(function () { $("xaMeta").textContent = "غير متاح"; });
+    });
+    $("xaGo").addEventListener("click", function () {
+      var base = $("xaUrl").value.replace(/\/$/, ""), model = $("xaModel").value, prompt = $("xaPrompt").value.trim();
+      if (!model || !prompt) { $("xaLocal").textContent = "اختر نموذجاً واكتب سؤالاً."; return; }
+      $("xaLocal").textContent = "جارٍ التشغيل…";
+      fetch(base + "/api/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: model, prompt: prompt, stream: false }) })
+        .then(function (r) { return r.json(); }).then(function (j) { $("xaLocal").textContent = j.response || "—"; })
+        .catch(function (e) { $("xaLocal").textContent = "تعذّر الاتصال: " + e.message; });
+    });
+  }
+
+  var SIG = [["BZ=F", "برنت"], ["CL=F", "WTI"], ["GC=F", "الذهب"], ["DX-Y.NYB", "الدولار"], ["^TNX", "عائد 10س"], ["^VIX", "VIX"], ["BTC-USD", "بيتكوين"]];
+  function renderMarket() {
+    var h = $("xp-market");
+    h.innerHTML = '<div class="empty">جارٍ جلب الأسعار…</div>';
+    Promise.all(SIG.map(function (s) {
+      var u = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s[0]) + "?range=5d&interval=1d";
+      function parse(j) {
+        var c = j.chart.result[0].indicators.quote[0].close.filter(function (x) { return x != null; });
+        var last = c[c.length - 1], prev = c[c.length - 2] || last;
+        return { n: s[1], last: last, chg: ((last - prev) / prev) * 100 };
+      }
+      return J(u, 10000).then(parse).catch(function () {
+        return fetch("https://r.jina.ai/" + u).then(function (r) { return r.text(); }).then(function (t) {
+          var i = t.indexOf("{"); if (i < 0) throw new Error("no json");
+          return parse(JSON.parse(t.slice(i)));
+        }).catch(function () { return { n: s[1], last: null, chg: null }; });
+      });
+    })).then(function (rows) {
+      var valid = rows.filter(function (r) { return r.last != null; });
+      var score = 0;
+      valid.forEach(function (r) { score += (r.n === "VIX" || r.n === "الدولار" || r.n === "عائد 10س") ? (r.chg > 0 ? -1 : 1) : (r.chg > 0 ? 1 : -1); });
+      var rec = score >= 2 ? "شراء" : score <= -2 ? "بيع" : "محايد / انتظار";
+      h.innerHTML = '<table><thead><tr><th>الأداة</th><th>السعر</th><th>التغير</th></tr></thead><tbody>' +
+        rows.map(function (r) { return "<tr><td>" + esc(r.n) + "</td><td>" + (r.last != null ? r.last.toFixed(2) : "—") + "</td><td style='color:" + (r.chg >= 0 ? "#2dd4a7" : "#ff6b6b") + "'>" + (r.chg != null ? (r.chg >= 0 ? "+" : "") + r.chg.toFixed(2) + "%" : "—") + "</td></tr>"; }).join("") +
+        "</tbody></table><div style='margin-top:10px'><b>التوصية المركبة:</b> " + rec + " (النتيجة " + score.toFixed(1) + ")</div><div class='meta' style='margin-top:6px'>ليست نصيحة استثمارية.</div>";
+    });
+  }
+
+  function renderCII() {
+    var h = $("xp-cii");
+    h.innerHTML = '<div class="empty">جارٍ الحساب…</div>';
+    var codes = "YEM;SAU;ARE;IRN;IRQ;SYR;EGY;JOR;LBN;ISR;TUR;USA;RUS;UKR;CHN;IND;PAK;AFG;SDN;SOM;LBY;VEN;NGA;ETH;MMR;PRK;QAT;KWT;OMN;BHR;DJI;ERI;KEN;ZAF;BRA;MEX;IDN;PHL;VNM;THA;MYS;SGP;JPN;KOR;DEU;FRA;GBR;ITA;ESP;POL;CAN;AUS;ARG;MAR;DZA;TUN;LKA;BGD;KAZ;AZE;ARM;GEO;GRC;SWE;NOR;CHE;NLD;BEL;AUT;CZE;HUN;ROU;BGR;PRT;IRL;DNK;NZL;ISL;CYP;SVN;HRV;BIH;ALB;MKD;MNE;MDA;BLR;LTU;LVA;EST;MNG;KHM;LAO";
+    Promise.all([
+      J("https://api.worldbank.org/v2/country/" + codes + "/indicator/GOV_WGI_PV.EST?format=json&per_page=500&date=2015:2024", 20000).catch(function () { return null; }),
+      J("https://api.worldbank.org/v2/country/" + codes + "/indicator/VC.IHR.PSRC.P5?format=json&per_page=500&date=2015:2024", 20000).catch(function () { return null; })
+    ]).then(function (r) {
+      var pv = {}, vc = {};
+      (r[0] && r[0][1] || []).forEach(function (x) { if (x.value != null && (!pv[x.countryiso3code] || x.date > pv[x.countryiso3code].date)) pv[x.countryiso3code] = x; });
+      (r[1] && r[1][1] || []).forEach(function (x) { if (x.value != null && (!vc[x.countryiso3code] || x.date > vc[x.countryiso3code].date)) vc[x.countryiso3code] = x; });
+      var rows = Object.keys(pv).map(function (k) {
+        var p = pv[k], v = vc[k];
+        var s = (2.5 - p.value) / 5 * 100;
+        if (v) s = s * 0.7 + Math.min(100, v.value / 20 * 100) * 0.3;
+        return { k: k, name: p.country.value, s: s, date: p.date };
+      }).sort(function (a, b) { return b.s - a.s; });
+      h.innerHTML = '<table><thead><tr><th>#</th><th>الدولة</th><th>المؤشر</th><th>سنة البيانات</th></tr></thead><tbody>' +
+        rows.slice(0, 50).map(function (x, i) { return "<tr><td>" + (i + 1) + "</td><td>" + esc(x.name) + "</td><td><b>" + x.s.toFixed(0) + "</b></td><td>" + x.date + "</td></tr>"; }).join("") + "</tbody></table>";
+    });
+  }
+
+  function renderPizza() {
+    var h = $("xp-pizza");
+    h.innerHTML = '<div class="empty">جارٍ الاستعلام من OpenStreetMap…</div>';
+    var q = '[out:json][timeout:25];(nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.935,-77.185,38.98,-77.125);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.935,-77.185,38.98,-77.125););out center;';
+    var mirrors = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+    var tryMirror = function (i) {
+      if (i >= mirrors.length) return Promise.reject(new Error("كل مرايا Overpass مشغولة"));
+      return fetch(mirrors[i], { method: "POST", body: "data=" + encodeURIComponent(q) }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(function () { return tryMirror(i + 1); });
+    };
+    tryMirror(0).then(function (j) {
+      var els = (j.elements || []).map(function(e){ if(e.lat==null&&e.center){e.lat=e.center.lat;e.lon=e.center.lon;} return e; }).filter(function(e){return e.lat!=null;});
+      h.innerHTML = '<div class="cards"><div class="card"><b>' + els.filter(function (e) { return e.lat < 38.9; }).length + '</b><span>قرب البنتاغون</span></div><div class="card"><b>' + els.filter(function (e) { return e.lat > 38.9; }).length + '</b><span>قرب لانغلي</span></div><div class="card"><b>' + els.length + '</b><span>الإجمالي</span></div></div>' +
+        '<table><thead><tr><th>الاسم</th><th>الموقع</th><th>الإحداثيات</th></tr></thead><tbody>' +
+        els.slice(0, 40).map(function (e) { return "<tr><td>" + esc((e.tags && e.tags.name) || "—") + "</td><td>" + (e.lat > 38.9 ? "لانغلي" : "البنتاغون") + "</td><td>" + e.lat.toFixed(4) + ", " + e.lon.toFixed(4) + "</td></tr>"; }).join("") + "</tbody></table>" +
+        '<div class="meta" style="margin-top:8px">قياس نشاط المشاة الليلي يتطلب تغذية مرخّصة — لا نعرض رقماً مُختلقاً.</div>';
+    }).catch(function (e) { h.innerHTML = '<div class="empty">تعذّر الاستعلام: ' + esc(e.message) + "</div>"; });
+  }
+
+  var SRC = [
+    ["BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "أخبار عالمية"], ["Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "أخبار عالمية"],
+    ["Reuters", "https://www.reutersagency.com/feed/", "أخبار عالمية"], ["AP", "https://apnews.com/hub/ap-top-news?output=rss", "أخبار عالمية"],
+    ["Guardian", "https://www.theguardian.com/world/rss", "أخبار عالمية"], ["NYT World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "أخبار عالمية"],
+    ["DW", "https://rss.dw.com/rdf/rss-en-world", "أخبار عالمية"], ["France24", "https://www.france24.com/en/rss", "أخبار عالمية"],
+    ["NPR", "https://feeds.npr.org/1004/rss.xml", "أخبار عالمية"], ["CNN", "http://rss.cnn.com/rss/edition_world.rss", "أخبار عالمية"],
+    ["Sky News", "https://feeds.skynews.com/feeds/rss/world.xml", "أخبار عالمية"], ["CBC", "https://www.cbc.ca/webfeed/rss/rss-world", "أخبار عالمية"],
+    ["UN News", "https://news.un.org/feed/subscribe/en/news/all/rss.xml", "أخبار عالمية"], ["ReliefWeb", "https://reliefweb.int/updates/rss.xml", "أخبار عالمية"],
+    ["Arab News", "https://www.arabnews.com/rss.xml", "الشرق الأوسط"], ["Al Arabiya", "https://english.alarabiya.net/tools/rss", "الشرق الأوسط"],
+    ["Middle East Eye", "https://www.middleeasteye.net/rss", "الشرق الأوسط"], ["The New Arab", "https://www.newarab.com/rss", "الشرق الأوسط"],
+    ["Asharq Al-Awsat", "https://english.aawsat.com/feed", "الشرق الأوسط"], ["Sanaa Center", "https://sanaacenter.org/feed", "الشرق الأوسط"],
+    ["ACLED", "https://acleddata.com/feed/", "الشرق الأوسط"], ["Gulf News", "https://gulfnews.com/rss", "الشرق الأوسط"],
+    ["The National", "https://www.thenationalnews.com/arc/outboundfeeds/rss/", "الشرق الأوسط"], ["Times of Israel", "https://www.timesofisrael.com/feed/", "الشرق الأوسط"],
+    ["Iran International", "https://www.iranintl.com/en/rss", "الشرق الأوسط"], ["Amwaj Media", "https://amwaj.media/rss", "الشرق الأوسط"],
+    ["Defense News", "https://www.defensenews.com/arc/outboundfeeds/rss/", "عسكري"], ["Janes", "https://www.janes.com/feeds/news", "عسكري"],
+    ["War on the Rocks", "https://warontherocks.com/feed/", "عسكري"], ["The War Zone", "https://www.twz.com/feed", "عسكري"],
+    ["Breaking Defense", "https://breakingdefense.com/feed/", "عسكري"], ["Army Recognition", "https://www.armyrecognition.com/feed", "عسكري"],
+    ["Naval News", "https://www.navalnews.com/feed/", "عسكري"], ["USNI News", "https://news.usni.org/feed", "عسكري"],
+    ["Defense One", "https://www.defenseone.com/rss/all/", "عسكري"], ["Military Times", "https://www.militarytimes.com/arc/outboundfeeds/rss/", "عسكري"],
+    ["The Defense Post", "https://thedefensepost.com/feed/", "عسكري"], ["Oryx", "https://www.oryxspioenkop.com/feeds/posts/default", "عسكري"],
+    ["CSIS", "https://www.csis.org/rss/all", "مراكز أبحاث"], ["Brookings", "https://www.brookings.edu/feed/", "مراكز أبحاث"],
+    ["Carnegie", "https://carnegieendowment.org/rss/solr/?fa=all", "مراكز أبحاث"], ["Chatham House", "https://www.chathamhouse.org/rss/all", "مراكز أبحاث"],
+    ["RAND", "https://www.rand.org/pubs/rss.xml", "مراكز أبحاث"], ["Crisis Group", "https://www.crisisgroup.org/rss", "مراكز أبحاث"],
+    ["ISW", "https://www.understandingwar.org/feeds/all.rss", "مراكز أبحاث"], ["SIPRI", "https://www.sipri.org/rss.xml", "مراكز أبحاث"],
+    ["IISS", "https://www.iiss.org/rss", "مراكز أبحاث"], ["Atlantic Council", "https://www.atlanticcouncil.org/feed/", "مراكز أبحاث"],
+    ["Bellingcat", "https://www.bellingcat.com/feed/", "مراكز أبحاث"], ["OCCRP", "https://www.occrp.org/en/rss", "مراكز أبحاث"],
+    ["CISA KEV", "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", "سيبراني"],
+    ["NVD CVE", "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=20", "سيبراني"],
+    ["Krebs", "https://krebsonsecurity.com/feed/", "سيبراني"], ["The Record", "https://therecord.media/feed", "سيبراني"],
+    ["BleepingComputer", "https://www.bleepingcomputer.com/feed/", "سيبراني"], ["Dark Reading", "https://www.darkreading.com/rss.xml", "سيبراني"],
+    ["SecurityWeek", "https://www.securityweek.com/feed/", "سيبراني"], ["The Hacker News", "https://feeds.feedburner.com/TheHackersNews", "سيبراني"],
+    ["SANS ISC", "https://isc.sans.edu/rssfeed.xml", "سيبراني"], ["Cisco Talos", "https://blog.talosintelligence.com/feeds/posts/default", "سيبراني"],
+    ["Cloudflare", "https://blog.cloudflare.com/rss/", "سيبراني"], ["CrowdStrike", "https://www.crowdstrike.com/blog/feed/", "سيبراني"],
+    ["TechCrunch", "https://techcrunch.com/feed/", "تقنية"], ["The Verge", "https://www.theverge.com/rss/index.xml", "تقنية"],
+    ["Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "تقنية"], ["MIT Tech Review", "https://www.technologyreview.com/feed/", "تقنية"],
+    ["Wired", "https://www.wired.com/feed/rss", "تقنية"], ["VentureBeat AI", "https://venturebeat.com/category/ai/feed/", "تقنية"],
+    ["Hugging Face", "https://huggingface.co/blog/feed.xml", "تقنية"], ["OpenAI", "https://openai.com/news/rss.xml", "تقنية"],
+    ["DeepMind", "https://deepmind.google/blog/rss.xml", "تقنية"], ["Anthropic", "https://www.anthropic.com/news/rss.xml", "تقنية"],
+    ["arXiv cs.AI", "https://export.arxiv.org/rss/cs.AI", "تقنية"], ["arXiv cs.CR", "https://export.arxiv.org/rss/cs.CR", "تقنية"],
+    ["IEEE Spectrum", "https://spectrum.ieee.org/feeds/feed.rss", "تقنية"], ["The Register", "https://www.theregister.com/headlines.atom", "تقنية"],
+    ["Hacker News", "https://hnrss.org/frontpage", "تقنية"],
+    ["Yahoo Finance", "https://finance.yahoo.com/news/rssindex", "أسواق"], ["MarketWatch", "https://feeds.marketwatch.com/marketwatch/topstories/", "أسواق"],
+    ["CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html", "أسواق"], ["FT", "https://www.ft.com/rss/home", "أسواق"],
+    ["Bloomberg", "https://feeds.bloomberg.com/markets/news.rss", "أسواق"], ["Investing.com", "https://www.investing.com/rss/news.rss", "أسواق"],
+    ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml", "أسواق"], ["ZeroHedge", "https://feeds.feedburner.com/zerohedge/feed", "أسواق"],
+    ["WSJ Markets", "https://feeds.a.dj.com/rss/RSSMarketsMain.xml", "أسواق"], ["ECB", "https://www.ecb.europa.eu/rss/press.html", "بنوك مركزية"],
+    ["BIS", "https://www.bis.org/doclist/all_pressrels.rss", "بنوك مركزية"], ["IMF", "https://www.imf.org/en/News/RSS?language=eng", "بنوك مركزية"],
+    ["World Bank", "https://www.worldbank.org/en/news/rss", "بنوك مركزية"], ["OECD", "https://www.oecd.org/newsroom/rss.xml", "بنوك مركزية"],
+    ["Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "بنوك مركزية"], ["Bank of England", "https://www.bankofengland.co.uk/rss/news", "بنوك مركزية"],
+    ["Bank of Japan", "https://www.boj.or.jp/en/rss/whatsnew.xml", "بنوك مركزية"],
+    ["EIA", "https://www.eia.gov/rss/todayinenergy.xml", "سلع وطاقة"], ["OPEC", "https://www.opec.org/opec_web/en/rss.xml", "سلع وطاقة"],
+    ["IEA", "https://www.iea.org/rss/news", "سلع وطاقة"], ["OilPrice", "https://oilprice.com/rss/main", "سلع وطاقة"],
+    ["Rigzone", "https://www.rigzone.com/news/rss/rigzone_latest.aspx", "سلع وطاقة"], ["Mining.com", "https://www.mining.com/feed/", "سلع وطاقة"],
+    ["Kitco", "https://www.kitco.com/rss/KitcoNews.xml", "سلع وطاقة"], ["World Gold Council", "https://www.gold.org/rss/news", "سلع وطاقة"],
+    ["USGS Minerals", "https://www.usgs.gov/news/rss", "سلع وطاقة"], ["Argus Media", "https://www.argusmedia.com/en/rss", "سلع وطاقة"],
+    ["Lloyd's List", "https://lloydslist.com/rss", "شحن"], ["gCaptain", "https://gcaptain.com/feed/", "شحن"],
+    ["Splash247", "https://splash247.com/feed/", "شحن"], ["TradeWinds", "https://www.tradewindsnews.com/rss", "شحن"],
+    ["UNCTAD", "https://unctad.org/rss.xml", "شحن"], ["Port Technology", "https://www.porttechnology.org/feed/", "شحن"],
+    ["MarineLink", "https://www.marinelink.com/rss", "شحن"], ["BIMCO", "https://www.bimco.org/rss", "شحن"],
+    ["GDACS", "https://www.gdacs.org/xml/rss.xml", "مناخ وكوارث"], ["USGS Quakes", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", "مناخ وكوارث"],
+    ["NASA EONET", "https://eonet.gsfc.nasa.gov/api/v3/events", "مناخ وكوارث"], ["NOAA", "https://www.noaa.gov/rss.xml", "مناخ وكوارث"],
+    ["Copernicus", "https://www.copernicus.eu/en/rss", "مناخ وكوارث"], ["WMO", "https://wmo.int/rss.xml", "مناخ وكوارث"],
+    ["FloodList", "https://floodlist.com/feed", "مناخ وكوارث"], ["FEWS NET", "https://fews.net/rss.xml", "مناخ وكوارث"],
+    ["WHO", "https://www.who.int/rss-feeds/news-english.xml", "صحة"], ["WHO Outbreaks", "https://www.who.int/feeds/entity/csr/don/en/rss.xml", "صحة"],
+    ["CDC", "https://tools.cdc.gov/api/v2/resources/media/316422.rss", "صحة"], ["ECDC", "https://www.ecdc.europa.eu/en/rss", "صحة"],
+    ["disease.sh", "https://disease.sh/v3/covid-19/countries/YEM", "صحة"], ["ProMED", "https://promedmail.org/feed/", "صحة"],
+    ["MSF", "https://www.msf.org/rss.xml", "صحة"], ["UNICEF", "https://www.unicef.org/rss.xml", "صحة"],
+    ["OCHA", "https://www.unocha.org/rss.xml", "صحة"],
+    ["Spaceflight News", "https://api.spaceflightnewsapi.net/v4/articles/?limit=10", "فضاء"], ["NASA", "https://www.nasa.gov/rss/dyn/breaking_news.rss", "فضاء"],
+    ["ESA", "https://www.esa.int/rssfeed/Our_Activities/Space_News", "فضاء"], ["SpaceNews", "https://spacenews.com/feed/", "فضاء"],
+    ["CelesTrak", "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json", "فضاء"], ["ISS Position", "https://api.wheretheiss.at/v1/satellites/25544", "فضاء"],
+    ["NASASpaceflight", "https://www.nasaspaceflight.com/feed/", "فضاء"], ["Space.com", "https://www.space.com/feeds/all", "فضاء"],
+    ["IAEA", "https://www.iaea.org/feeds/news", "فضاء"],
+    ["World Bank API", "https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1", "بيانات مفتوحة"],
+    ["UNHCR", "https://api.unhcr.org/population/v1/population/?limit=5&yearFrom=2023", "بيانات مفتوحة"],
+    ["IODA", "https://ioda.inetintel.cc.gatech.edu/api/v1/outages", "بيانات مفتوحة"],
+    ["OFAC SDN", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV", "بيانات مفتوحة"],
+    ["Safecast", "https://api.safecast.org/measurements.json?limit=20", "بيانات مفتوحة"],
+    ["Open-Meteo", "https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m", "بيانات مفتوحة"],
+    ["GDELT", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json", "بيانات مفتوحة"],
+    ["Overpass", "https://overpass-api.de/api/interpreter", "بيانات مفتوحة"],
+    ["TeleGeography", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json", "بيانات مفتوحة"],
+    ["OpenSky Network", "https://opensky-network.org/api/states/all", "بيانات مفتوحة"], ["OpenSky", "https://opensky-network.org/api/states/all", "بيانات مفتوحة"],
+    ["ACLED API", "https://acleddata.com/api/acled/read", "بيانات مفتوحة"],
+    ["Human Rights Watch", "https://www.hrw.org/rss/news", "حقوق الإنسان"], ["Amnesty", "https://www.amnesty.org/en/latest/feed/", "حقوق الإنسان"],
+    ["IOM", "https://www.iom.int/rss.xml", "حقوق الإنسان"], ["UNHCR News", "https://www.unhcr.org/rss/news.xml", "حقوق الإنسان"],
+    ["MPI", "https://www.migrationpolicy.org/feeds/all.rss", "حقوق الإنسان"], ["Freedom House", "https://freedomhouse.org/rss.xml", "حقوق الإنسان"],
+    ["ICRC", "https://www.icrc.org/en/rss.xml", "حقوق الإنسان"], ["Refugees International", "https://www.refugeesinternational.org/feed/", "حقوق الإنسان"],
+    ["OHCHR", "https://www.ohchr.org/en/rss.xml", "حقوق الإنسان"], ["IDMC", "https://www.internal-displacement.org/rss.xml", "حقوق الإنسان"]
+    ,["Washington Post World", "https://feeds.washingtonpost.com/rss/world", "أخبار عالمية"]
+    ,["Politico Europe", "https://www.politico.eu/feed/", "أخبار عالمية"]
+    ,["Euronews", "https://www.euronews.com/rss?level=theme&name=news", "أخبار عالمية"]
+    ,["Le Monde", "https://www.lemonde.fr/rss/une.xml", "أخبار عالمية"]
+    ,["Der Spiegel Intl", "https://www.spiegel.de/international/index.rss", "أخبار عالمية"]
+    ,["El Pais", "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada", "أخبار عالمية"]
+    ,["Corriere della Sera", "https://www.corriere.it/rss/homepage.xml", "أخبار عالمية"]
+    ,["ABC Australia", "https://www.abc.net.au/news/feed/51120/rss.xml", "أخبار عالمية"]
+    ,["Times of India", "https://timesofindia.indiatimes.com/rssfeedstopstories.cms", "أخبار عالمية"]
+    ,["SCMP", "https://www.scmp.com/rss/91/feed", "أخبار عالمية"]
+    ,["Japan Times", "https://www.japantimes.co.jp/feed/", "أخبار عالمية"]
+    ,["Yonhap", "https://en.yna.co.kr/RSS/news.xml", "أخبار عالمية"]
+    ,["Xinhua World", "https://english.news.cn/rss/world.xml", "أخبار عالمية"]
+    ,["TASS", "https://tass.com/rss/v2.xml", "أخبار عالمية"]
+    ,["Kyiv Independent", "https://kyivindependent.com/feed/", "أخبار عالمية"]
+    ,["Moscow Times", "https://www.themoscowtimes.com/rss/news", "أخبار عالمية"]
+    ,["Radio Free Europe", "https://www.rferl.org/api/zrqiteuuir", "أخبار عالمية"]
+    ,["VOA News", "https://www.voanews.com/api/zrqiteuuir", "أخبار عالمية"]
+    ,["DW Top", "https://rss.dw.com/rdf/rss-en-top", "أخبار عالمية"]
+    ,["Swissinfo", "https://www.swissinfo.ch/eng/rss", "أخبار عالمية"]
+    ,["ANSA English", "https://www.ansa.it/english/english_rss.xml", "أخبار عالمية"]
+    ,["EFE English", "https://www.efe.com/efe/english/4/rss", "أخبار عالمية"]
+    ,["Folha", "https://feeds.folha.uol.com.br/emcimadahora/rss091.xml", "أخبار عالمية"]
+    ,["Clarin", "https://www.clarin.com/rss/lo-ultimo/", "أخبار عالمية"]
+    ,["El Universal MX", "https://www.eluniversal.com.mx/rss.xml", "أخبار عالمية"]
+    ,["Africa News", "https://www.africanews.com/feed/rss", "أخبار عالمية"]
+    ,["AllAfrica", "https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf", "أخبار عالمية"]
+    ,["Mail & Guardian", "https://mg.co.za/feed/", "أخبار عالمية"]
+    ,["Daily Maverick", "https://www.dailymaverick.co.za/feed/", "أخبار عالمية"]
+    ,["Premium Times", "https://www.premiumtimesng.com/feed", "أخبار عالمية"]
+    ,["Punch Nigeria", "https://punchng.com/feed/", "أخبار عالمية"]
+    ,["Bangkok Post", "https://www.bangkokpost.com/rss/data/topstories.xml", "أخبار عالمية"]
+    ,["Jakarta Post", "https://www.thejakartapost.com/rss", "أخبار عالمية"]
+    ,["Straits Times", "https://www.straitstimes.com/news/world/rss.xml", "أخبار عالمية"]
+    ,["CNA Asia", "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml", "أخبار عالمية"]
+    ,["RNZ World", "https://www.rnz.co.nz/rss/world.xml", "أخبار عالمية"]
+    ,["Irish Times", "https://www.irishtimes.com/arc/outboundfeeds/news-rss/", "أخبار عالمية"]
+    ,["Telegraph World", "https://www.telegraph.co.uk/world-news/rss.xml", "أخبار عالمية"]
+    ,["Independent World", "https://www.independent.co.uk/news/world/rss", "أخبار عالمية"]
+    ,["LA Times World", "https://www.latimes.com/world-nation/rss2.0.xml", "أخبار عالمية"]
+    ,["USA Today World", "https://rssfeeds.usatoday.com/UsatodaycomWorld-TopStories", "أخبار عالمية"]
+    ,["Boston Globe World", "https://www.bostonglobe.com/rss/world", "أخبار عالمية"]
+    ,["Foreign Policy", "https://foreignpolicy.com/feed/", "أخبار عالمية"]
+    ,["Foreign Affairs", "https://www.foreignaffairs.com/rss.xml", "أخبار عالمية"]
+    ,["Project Syndicate", "https://www.project-syndicate.org/rss", "أخبار عالمية"]
+    ,["The Diplomat", "https://thediplomat.com/feed/", "أخبار عالمية"]
+    ,["Nikkei Asia", "https://asia.nikkei.com/rss/feed/nar", "أخبار عالمية"]
+    ,["BNE IntelliNews", "https://www.intellinews.com/rss/", "أخبار عالمية"]
+    ,["Eurasianet", "https://eurasianet.org/rss.xml", "أخبار عالمية"]
+    ,["Meduza EN", "https://meduza.io/rss/en/all", "أخبار عالمية"]
+    ,["Novaya Gazeta EU", "https://novayagazeta.eu/feed", "أخبار عالمية"]
+    ,["Balkan Insight", "https://balkaninsight.com/feed/", "أخبار عالمية"]
+    ,["Visegrad Insight", "https://visegradinsight.eu/feed/", "أخبار عالمية"]
+    ,["Kyiv Post", "https://www.kyivpost.com/feed", "أخبار عالمية"]
+    ,["Ukrinform", "https://www.ukrinform.net/rss/block-lastnews", "أخبار عالمية"]
+    ,["Anadolu World", "https://www.aa.com.tr/en/rss/default?cat=guncel", "أخبار عالمية"]
+    ,["Hurriyet Daily", "https://www.hurriyetdailynews.com/rss", "أخبار عالمية"]
+    ,["Daily Sabah", "https://www.dailysabah.com/rss", "أخبار عالمية"]
+    ,["Jerusalem Post", "https://www.jpost.com/rss/rssfeedsfrontpage.aspx", "أخبار عالمية"]
+    ,["Ynetnews", "https://www.ynetnews.com/Integration/StoryRss2.xml", "أخبار عالمية"]
+    ,["Ahram Online", "https://english.ahram.org.eg/rss.aspx", "أخبار عالمية"]
+    ,["Jordan Times", "https://jordantimes.com/rss", "أخبار عالمية"]
+    ,["L'Orient Today", "https://today.lorientlejour.com/rss", "أخبار عالمية"]
+    ,["Syria Direct", "https://syriadirect.org/feed/", "أخبار عالمية"]
+    ,["Enab Baladi EN", "https://english.enabbaladi.net/feed/", "أخبار عالمية"]
+    ,["Rudaw", "https://www.rudaw.net/english/rss", "أخبار عالمية"]
+    ,["Kurdistan24", "https://www.kurdistan24.net/en/rss", "أخبار عالمية"]
+    ,["Khaleej Times", "https://www.khaleejtimes.com/rss", "أخبار عالمية"]
+    ,["Oman Observer", "https://www.omanobserver.om/feed/", "أخبار عالمية"]
+    ,["Kuwait Times", "https://kuwaittimes.com/feed/", "أخبار عالمية"]
+    ,["Saudi Gazette", "https://saudigazette.com.sa/rss", "أخبار عالمية"]
+    ,["Saba Yemen", "https://www.saba.ye/en/rss.htm", "أخبار عالمية"]
+    ,["Aden Al-Ghad", "https://adenalghad.net/rss", "أخبار عالمية"]
+    ,["Al-Mashhad Al-Yemeni", "https://almashhad-alyemeni.com/feed", "أخبار عالمية"]
+    ,["Yemen Future", "https://yemenfuture.net/feed", "أخبار عالمية"]
+    ,["Raseef22", "https://raseef22.net/feed", "أخبار عالمية"]
+    ,["Daraj", "https://daraj.com/feed/", "أخبار عالمية"]
+    ,["Al-Jumhuriya", "https://aljumhuriya.net/feed/", "أخبار عالمية"]
+    ,["Mada Masr", "https://www.madamasr.com/en/feed/", "أخبار عالمية"]
+    ,["+972 Magazine", "https://www.972mag.com/feed/", "أخبار عالمية"]
+    ,["IranWire", "https://iranwire.com/en/rss/", "أخبار عالمية"]
+    ,["Radio Farda", "https://www.radiofarda.com/api/zrqiteuuir", "أخبار عالمية"]
+    ,["Al-Araby UK", "https://www.alaraby.co.uk/rss", "أخبار عالمية"]
+    ,["Middle East Monitor", "https://www.middleeastmonitor.com/feed/", "أخبار عالمية"]
+    ,["Tasnim News", "https://www.tasnimnews.com/en/rss/feed/0/8/0/all-news", "أخبار عالمية"]
+    ,["Mehr News", "https://en.mehrnews.com/rss", "أخبار عالمية"]
+    ,["IRNA English", "https://en.irna.ir/rss.aspx", "أخبار عالمية"]
+    ,["Al-Monitor", "https://www.al-monitor.com/rss", "أخبار عالمية"]
+    ,["Al-Masry Al-Youm", "https://www.almasryalyoum.com/rss/rssfeed", "أخبار عالمية"]
+    ,["Bahrain News Agency", "https://www.bna.bh/en/rss.aspx", "أخبار عالمية"]
+    ,["Defense Industry Daily", "https://www.defenseindustrydaily.com/feed/", "عسكري ودفاع"]
+    ,["Airforce Technology", "https://www.airforce-technology.com/feed/", "عسكري ودفاع"]
+    ,["Army Technology", "https://www.army-technology.com/feed/", "عسكري ودفاع"]
+    ,["Naval Technology", "https://www.naval-technology.com/feed/", "عسكري ودفاع"]
+    ,["Defence Blog", "https://defence-blog.com/feed/", "عسكري ودفاع"]
+    ,["Militarnyi", "https://mil.in.ua/en/feed/", "عسكري ودفاع"]
+    ,["ISW Publications", "https://www.understandingwar.org/feeds/all.rss", "عسكري ودفاع"]
+    ,["RUSI", "https://rusi.org/rss/all", "عسكري ودفاع"]
+    ,["CSBA", "https://csbaonline.org/rss", "عسكري ودفاع"]
+    ,["Mitchell Institute", "https://mitchellaei.org/feed/", "عسكري ودفاع"]
+    ,["CNA Analysis", "https://www.cna.org/rss", "عسكري ودفاع"]
+    ,["SIPRI Yearbook", "https://www.sipri.org/rss/yearbook", "عسكري ودفاع"]
+    ,["Small Wars Journal", "https://smallwarsjournal.com/rss.xml", "عسكري ودفاع"]
+    ,["Defense Aerospace", "https://www.defense-aerospace.com/feed/", "عسكري ودفاع"]
+    ,["Shephard Media", "https://www.shephardmedia.com/rss/", "عسكري ودفاع"]
+    ,["Jane's 360", "https://www.janes.com/feeds/news", "عسكري ودفاع"]
+    ,["Military.com", "https://www.military.com/rss-feeds", "عسكري ودفاع"]
+    ,["Task & Purpose", "https://taskandpurpose.com/feed/", "عسكري ودفاع"]
+    ,["SOFREP", "https://sofrep.com/feed/", "عسكري ودفاع"]
+    ,["Defense Express", "https://en.defence-ua.com/rss", "عسكري ودفاع"]
+    ,["Army Recognition Asia", "https://www.armyrecognition.com/feed", "عسكري ودفاع"]
+    ,["Naval Post", "https://navalpost.com/feed/", "عسكري ودفاع"]
+    ,["US Naval Institute", "https://news.usni.org/feed", "عسكري ودفاع"]
+    ,["Air & Space Forces", "https://www.airandspaceforces.com/feed/", "عسكري ودفاع"]
+    ,["Defense News Europe", "https://www.defensenews.com/arc/outboundfeeds/rss/category/europe/", "عسكري ودفاع"]
+    ,["Defense News Asia", "https://www.defensenews.com/arc/outboundfeeds/rss/category/asia-pacific/", "عسكري ودفاع"]
+    ,["Defense News Middle East", "https://www.defensenews.com/arc/outboundfeeds/rss/category/mideast-africa/", "عسكري ودفاع"]
+    ,["Breaking Defense Land", "https://breakingdefense.com/category/land/feed/", "عسكري ودفاع"]
+    ,["Breaking Defense Air", "https://breakingdefense.com/category/air/feed/", "عسكري ودفاع"]
+    ,["Breaking Defense Naval", "https://breakingdefense.com/category/naval/feed/", "عسكري ودفاع"]
+    ,["CSIS Analysis", "https://www.csis.org/analysis/feed", "استخبارات ومراكز أبحاث"]
+    ,["CSIS Commentary", "https://www.csis.org/analysis/commentary/feed", "استخبارات ومراكز أبحاث"]
+    ,["Brookings Order", "https://www.brookings.edu/topic/international-affairs/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Carnegie Tech", "https://carnegieendowment.org/rss/solr/?fa=all", "استخبارات ومراكز أبحاث"]
+    ,["Chatham House Research", "https://www.chathamhouse.org/publications/rss", "استخبارات ومراكز أبحاث"]
+    ,["RAND National Security", "https://www.rand.org/topics/national-security.html/rss", "استخبارات ومراكز أبحاث"]
+    ,["Crisis Group Horn", "https://www.crisisgroup.org/rss/regions/horn-africa", "استخبارات ومراكز أبحاث"]
+    ,["Crisis Group MENA", "https://www.crisisgroup.org/rss/regions/middle-east-north-africa", "استخبارات ومراكز أبحاث"]
+    ,["ACLED Analysis", "https://acleddata.com/feed/", "استخبارات ومراكز أبحاث"]
+    ,["New America", "https://www.newamerica.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Quincy Institute", "https://responsiblestatecraft.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Stimson Center", "https://www.stimson.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Center for Civilians", "https://civiliansinconflict.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Airwars", "https://airwars.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Sana'a Center", "https://sanaacenter.org/feed", "استخبارات ومراكز أبحاث"]
+    ,["Yemen Policy Center", "https://yemenpolicy.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Rethinking Yemen", "https://rethinkingyemen.org/feed/", "استخبارات ومراكز أبحاث"]
+    ,["DeepState UA", "https://deepstateua.com/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Oryx Blog", "https://www.oryxspioenkop.com/feeds/posts/default", "استخبارات ومراكز أبحاث"]
+    ,["Bellingcat Investigations", "https://www.bellingcat.com/category/investigations/feed/", "استخبارات ومراكز أبحاث"]
+    ,["OCCRP Investigations", "https://www.occrp.org/en/daily/rss", "استخبارات ومراكز أبحاث"]
+    ,["Global Witness", "https://www.globalwitness.org/en/rss/", "استخبارات ومراكز أبحاث"]
+    ,["Transparency Intl", "https://www.transparency.org/en/rss", "استخبارات ومراكز أبحاث"]
+    ,["GI-TOC", "https://globalinitiative.net/feed/", "استخبارات ومراكز أبحاث"]
+    ,["IISS Analysis", "https://www.iiss.org/rss", "استخبارات ومراكز أبحاث"]
+    ,["ECFR", "https://ecfr.eu/feed/", "استخبارات ومراكز أبحاث"]
+    ,["Bruegel", "https://www.bruegel.org/rss.xml", "استخبارات ومراكز أبحاث"]
+    ,["GMF", "https://www.gmfus.org/rss.xml", "استخبارات ومراكز أبحاث"]
+    ,["Hudson Institute", "https://www.hudson.org/rss/all", "استخبارات ومراكز أبحاث"]
+    ,["AEI Foreign", "https://www.aei.org/foreign-and-defense-policy/feed/", "استخبارات ومراكز أبحاث"]
+    ,["CISA Advisories", "https://www.cisa.gov/cybersecurity-advisories/all.xml", "أمن سيبراني"]
+    ,["CISA News", "https://www.cisa.gov/news.xml", "أمن سيبراني"]
+    ,["NVD Recent", "https://services.nvd.nist.gov/rest/json/cves/2.0?pubStartDate=2026-01-01T00:00:00.000&resultsPerPage=20", "أمن سيبراني"]
+    ,["MSRC Security", "https://api.msrc.microsoft.com/update-guide/rss", "أمن سيبراني"]
+    ,["Google Threat Analysis", "https://blog.google/threat-analysis-group/rss/", "أمن سيبراني"]
+    ,["Mandiant Blog", "https://www.mandiant.com/resources/blog/rss.xml", "أمن سيبراني"]
+    ,["Unit 42", "https://unit42.paloaltonetworks.com/feed/", "أمن سيبراني"]
+    ,["Securelist", "https://securelist.com/feed/", "أمن سيبراني"]
+    ,["WeLiveSecurity", "https://www.welivesecurity.com/en/rss/feed/", "أمن سيبراني"]
+    ,["Sophos News", "https://news.sophos.com/en-us/feed/", "أمن سيبراني"]
+    ,["ESET Research", "https://www.eset.com/blog/feed/", "أمن سيبراني"]
+    ,["Trend Micro", "https://www.trendmicro.com/en_us/research/rss.xml", "أمن سيبراني"]
+    ,["Check Point Research", "https://research.checkpoint.com/feed/", "أمن سيبراني"]
+    ,["Fortinet Threat", "https://www.fortinet.com/blog/threat-research/rss.xml", "أمن سيبراني"]
+    ,["Proofpoint", "https://www.proofpoint.com/us/threat-reference/rss", "أمن سيبراني"]
+    ,["Rapid7 Blog", "https://blog.rapid7.com/rss/", "أمن سيبراني"]
+    ,["Qualys", "https://blog.qualys.com/feed", "أمن سيبراني"]
+    ,["Tenable", "https://www.tenable.com/blog/feed", "أمن سيبراني"]
+    ,["SANS NewsBites", "https://www.sans.org/newsletters/newsbites/rss/", "أمن سيبراني"]
+    ,["Krebs Security", "https://krebsonsecurity.com/feed/", "أمن سيبراني"]
+    ,["Schneier on Security", "https://www.schneier.com/feed/atom/", "أمن سيبراني"]
+    ,["Bleeping Computer", "https://www.bleepingcomputer.com/feed/", "أمن سيبراني"]
+    ,["Hacker News Security", "https://feeds.feedburner.com/TheHackersNews", "أمن سيبراني"]
+    ,["CyberScoop", "https://cyberscoop.com/feed/", "أمن سيبراني"]
+    ,["Recorded Future News", "https://therecord.media/feed", "أمن سيبراني"]
+    ,["Dark Reading", "https://www.darkreading.com/rss.xml", "أمن سيبراني"]
+    ,["Security Boulevard", "https://securityboulevard.com/feed/", "أمن سيبراني"]
+    ,["GBHackers", "https://gbhackers.com/feed/", "أمن سيبراني"]
+    ,["HackRead", "https://www.hackread.com/feed/", "أمن سيبراني"]
+    ,["CyberWire", "https://thecyberwire.com/feeds/rss.xml", "أمن سيبراني"]
+    ,["TechCrunch Startups", "https://techcrunch.com/category/startups/feed/", "تقنية وذكاء اصطناعي"]
+    ,["TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/", "تقنية وذكاء اصطناعي"]
+    ,["VentureBeat", "https://venturebeat.com/feed/", "تقنية وذكاء اصطناعي"]
+    ,["The Information", "https://www.theinformation.com/feed", "تقنية وذكاء اصطناعي"]
+    ,["Protocol", "https://www.protocol.com/feeds/feed.rss", "تقنية وذكاء اصطناعي"]
+    ,["Rest of World", "https://restofworld.org/feed/latest", "تقنية وذكاء اصطناعي"]
+    ,["Sifted", "https://sifted.eu/feed", "تقنية وذكاء اصطناعي"]
+    ,["Tech.eu", "https://tech.eu/feed/", "تقنية وذكاء اصطناعي"]
+    ,["Dealroom", "https://dealroom.co/blog/rss", "تقنية وذكاء اصطناعي"]
+    ,["Crunchbase News", "https://news.crunchbase.com/feed/", "تقنية وذكاء اصطناعي"]
+    ,["AI News", "https://www.artificialintelligence-news.com/feed/", "تقنية وذكاء اصطناعي"]
+    ,["The Decoder", "https://the-decoder.com/feed/", "تقنية وذكاء اصطناعي"]
+    ,["Import AI", "https://importai.substack.com/feed", "تقنية وذكاء اصطناعي"]
+    ,["Stanford HAI", "https://hai.stanford.edu/news/rss.xml", "تقنية وذكاء اصطناعي"]
+    ,["MIT CSAIL", "https://www.csail.mit.edu/rss.xml", "تقنية وذكاء اصطناعي"]
+    ,["arXiv cs.LG", "https://export.arxiv.org/rss/cs.LG", "تقنية وذكاء اصطناعي"]
+    ,["arXiv cs.CL", "https://export.arxiv.org/rss/cs.CL", "تقنية وذكاء اصطناعي"]
+    ,["arXiv cs.CV", "https://export.arxiv.org/rss/cs.CV", "تقنية وذكاء اصطناعي"]
+    ,["Papers with Code", "https://paperswithcode.com/rss", "تقنية وذكاء اصطناعي"]
+    ,["Google AI Blog", "https://blog.google/technology/ai/rss/", "تقنية وذكاء اصطناعي"]
+    ,["Meta AI", "https://ai.meta.com/blog/rss/", "تقنية وذكاء اصطناعي"]
+    ,["Mistral AI", "https://mistral.ai/news/feed.xml", "تقنية وذكاء اصطناعي"]
+    ,["Cohere", "https://cohere.com/blog/rss.xml", "تقنية وذكاء اصطناعي"]
+    ,["Stability AI", "https://stability.ai/news/rss.xml", "تقنية وذكاء اصطناعي"]
+    ,["NVIDIA Blog", "https://blogs.nvidia.com/feed/", "تقنية وذكاء اصطناعي"]
+    ,["AWS News", "https://aws.amazon.com/blogs/aws/feed/", "تقنية وذكاء اصطناعي"]
+    ,["Google Cloud", "https://cloudblog.withgoogle.com/rss/", "تقنية وذكاء اصطناعي"]
+    ,["Azure Blog", "https://azure.microsoft.com/en-us/blog/feed/", "تقنية وذكاء اصطناعي"]
+    ,["Kubernetes Blog", "https://kubernetes.io/feed.xml", "تقنية وذكاء اصطناعي"]
+    ,["GitHub Blog", "https://github.blog/feed/", "تقنية وذكاء اصطناعي"]
+    ,["Reuters Markets", "https://www.reutersagency.com/feed/?best-topics=markets&post_type=best", "أسواق مالية"]
+    ,["Bloomberg Economics", "https://feeds.bloomberg.com/economics/news.rss", "أسواق مالية"]
+    ,["Bloomberg Politics", "https://feeds.bloomberg.com/politics/news.rss", "أسواق مالية"]
+    ,["Barron's", "https://feeds.a.dj.com/rss/RSSBarrons.xml", "أسواق مالية"]
+    ,["WSJ World", "https://feeds.a.dj.com/rss/RSSWorldNews.xml", "أسواق مالية"]
+    ,["WSJ Economy", "https://feeds.a.dj.com/rss/RSSWSJD.xml", "أسواق مالية"]
+    ,["Financial Post", "https://financialpost.com/feed/", "أسواق مالية"]
+    ,["Globe and Mail Business", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/", "أسواق مالية"]
+    ,["Nikkei Markets", "https://asia.nikkei.com/rss/feed/markets", "أسواق مالية"]
+    ,["Caixin Global", "https://www.caixinglobal.com/rss/", "أسواق مالية"]
+    ,["Economic Times", "https://economictimes.indiatimes.com/rssfeedstopstories.cms", "أسواق مالية"]
+    ,["Business Standard", "https://www.business-standard.com/rss/home_page_top_stories.rss", "أسواق مالية"]
+    ,["Mint", "https://www.livemint.com/rss/markets", "أسواق مالية"]
+    ,["Gulf Business", "https://gulfbusiness.com/feed/", "أسواق مالية"]
+    ,["Zawya", "https://www.zawya.com/en/rss", "أسواق مالية"]
+    ,["Arab News Business", "https://www.arabnews.com/cat/3/rss.xml", "أسواق مالية"]
+    ,["The Banker", "https://www.thebanker.com/rss", "أسواق مالية"]
+    ,["Euromoney", "https://www.euromoney.com/rss", "أسواق مالية"]
+    ,["Risk.net", "https://www.risk.net/rss", "أسواق مالية"]
+    ,["Institutional Investor", "https://www.institutionalinvestor.com/rss", "أسواق مالية"]
+    ,["Pensions & Investments", "https://www.pionline.com/rss.xml", "أسواق مالية"]
+    ,["ETF.com", "https://www.etf.com/rss.xml", "أسواق مالية"]
+    ,["Morningstar", "https://www.morningstar.com/rss", "أسواق مالية"]
+    ,["TradingView News", "https://news-mediator.tradingview.com/news-flow/v2/news?filter=lang:en", "أسواق مالية"]
+    ,["ForexLive", "https://www.forexlive.com/feed/news", "أسواق مالية"]
+    ,["DailyFX", "https://www.dailyfx.com/feeds/all", "أسواق مالية"]
+    ,["Investopedia", "https://www.investopedia.com/feedbuilder/feed/getfeed?feedName=rss_headline", "أسواق مالية"]
+    ,["Benzinga", "https://www.benzinga.com/feed", "أسواق مالية"]
+    ,["Finviz News", "https://finviz.com/rss.ashx", "أسواق مالية"]
+    ,["Barchart", "https://www.barchart.com/news/rss", "أسواق مالية"]
+    ,["Fed Monetary", "https://www.federalreserve.gov/feeds/press_monetary.xml", "بنوك مركزية"]
+    ,["Fed Speeches", "https://www.federalreserve.gov/feeds/speeches.xml", "بنوك مركزية"]
+    ,["NY Fed", "https://www.newyorkfed.org/rss/feeds/press.xml", "بنوك مركزية"]
+    ,["ECB Blog", "https://www.ecb.europa.eu/rss/blog.html", "بنوك مركزية"]
+    ,["ECB Speeches", "https://www.ecb.europa.eu/rss/press_speeches.html", "بنوك مركزية"]
+    ,["BoE Publications", "https://www.bankofengland.co.uk/rss/publications", "بنوك مركزية"]
+    ,["BoE Speeches", "https://www.bankofengland.co.uk/rss/speeches", "بنوك مركزية"]
+    ,["BoJ Statistics", "https://www.boj.or.jp/en/rss/stat.xml", "بنوك مركزية"]
+    ,["SNB", "https://www.snb.ch/en/rss/news", "بنوك مركزية"]
+    ,["Riksbank", "https://www.riksbank.se/en-gbr/rss/", "بنوك مركزية"]
+    ,["Norges Bank", "https://www.norges-bank.no/en/rss/", "بنوك مركزية"]
+    ,["Bank of Canada", "https://www.bankofcanada.ca/content_type/press-releases/feed/", "بنوك مركزية"]
+    ,["RBA", "https://www.rba.gov.au/rss/rss-cb-media-releases.xml", "بنوك مركزية"]
+    ,["RBNZ", "https://www.rbnz.govt.nz/rss/news", "بنوك مركزية"]
+    ,["MAS Singapore", "https://www.mas.gov.sg/rss/newsroom", "بنوك مركزية"]
+    ,["HKMA", "https://www.hkma.gov.hk/eng/news-and-media/press-releases/rss/", "بنوك مركزية"]
+    ,["BIS Research", "https://www.bis.org/doclist/bis_fsi_publs.rss", "بنوك مركزية"]
+    ,["BIS Speeches", "https://www.bis.org/doclist/cbspeeches.rss", "بنوك مركزية"]
+    ,["IMF Press", "https://www.imf.org/en/News/RSS?language=eng", "بنوك مركزية"]
+    ,["World Bank Research", "https://www.worldbank.org/en/research/rss", "بنوك مركزية"]
+    ,["ADB", "https://www.adb.org/rss/news", "بنوك مركزية"]
+    ,["IsDB", "https://www.isdb.org/rss.xml", "بنوك مركزية"]
+    ,["Arab Monetary Fund", "https://www.amf.org.ae/en/rss.xml", "بنوك مركزية"]
+    ,["SAMA News", "https://www.sama.gov.sa/en-US/News/Pages/default.aspx", "بنوك مركزية"]
+    ,["CBUAE News", "https://www.centralbank.ae/en/rss", "بنوك مركزية"]
+    ,["QCB", "https://www.qcb.gov.qa/English/Pages/default.aspx", "بنوك مركزية"]
+    ,["CBB Bahrain", "https://www.cbb.gov.bh/rss", "بنوك مركزية"]
+    ,["CBK Kuwait", "https://www.cbk.gov.kh/en/rss", "بنوك مركزية"]
+    ,["CBO Oman", "https://www.cbo.gov.om/en/rss", "بنوك مركزية"]
+    ,["CBL Lebanon", "https://www.bdl.gov.lb/rss", "بنوك مركزية"]
+    ,["EIA Petroleum", "https://www.eia.gov/rss/petroleum.xml", "سلع وطاقة"]
+    ,["EIA Natural Gas", "https://www.eia.gov/rss/naturalgas.xml", "سلع وطاقة"]
+    ,["EIA Electricity", "https://www.eia.gov/rss/electricity.xml", "سلع وطاقة"]
+    ,["EIA Analysis", "https://www.eia.gov/rss/analysis.xml", "سلع وطاقة"]
+    ,["OPEC Press", "https://www.opec.org/opec_web/en/press_room/rss.xml", "سلع وطاقة"]
+    ,["IEA Newsroom", "https://www.iea.org/rss/newsroom", "سلع وطاقة"]
+    ,["IRENA", "https://www.irena.org/rss/news", "سلع وطاقة"]
+    ,["World Energy Council", "https://www.worldenergy.org/rss", "سلع وطاقة"]
+    ,["S&P Global Platts", "https://www.spglobal.com/commodityinsights/en/rss-feed/oil", "سلع وطاقة"]
+    ,["Argus Crude", "https://www.argusmedia.com/en/rss/crude", "سلع وطاقة"]
+    ,["Reuters Commodities", "https://www.reutersagency.com/feed/?best-topics=commodities&post_type=best", "سلع وطاقة"]
+    ,["Bloomberg Commodities", "https://feeds.bloomberg.com/markets/commodities/news.rss", "سلع وطاقة"]
+    ,["Mining Weekly", "https://www.miningweekly.com/page/rss", "سلع وطاقة"]
+    ,["Northern Miner", "https://www.northernminer.com/feed/", "سلع وطاقة"]
+    ,["Mining Technology", "https://www.mining-technology.com/feed/", "سلع وطاقة"]
+    ,["S&P Metals", "https://www.spglobal.com/commodityinsights/en/rss-feed/metals", "سلع وطاقة"]
+    ,["Metal Bulletin", "https://www.fastmarkets.com/feed/", "سلع وطاقة"]
+    ,["Steel Orbis", "https://www.steelorbis.com/rss/news.xml", "سلع وطاقة"]
+    ,["LME News", "https://www.lme.com/en/rss", "سلع وطاقة"]
+    ,["CME Group", "https://www.cmegroup.com/rss/media.xml", "سلع وطاقة"]
+    ,["ICE", "https://www.ice.com/rss", "سلع وطاقة"]
+    ,["World Gold Council News", "https://www.gold.org/rss/goldhub", "سلع وطاقة"]
+    ,["Silver Institute", "https://www.silverinstitute.org/feed/", "سلع وطاقة"]
+    ,["USGS Mineral News", "https://www.usgs.gov/news/national-news-release/rss", "سلع وطاقة"]
+    ,["IEA Critical Minerals", "https://www.iea.org/topics/critical-minerals/rss", "سلع وطاقة"]
+    ,["Benchmark Mineral", "https://benchmarkminerals.com/feed/", "سلع وطاقة"]
+    ,["Fastmarkets Lithium", "https://www.fastmarkets.com/category/lithium/feed/", "سلع وطاقة"]
+    ,["Wood Mackenzie News", "https://www.woodmac.com/rss/news/", "سلع وطاقة"]
+    ,["Rystad Energy", "https://www.rystadenergy.com/rss", "سلع وطاقة"]
+    ,["Baker Hughes Rig Count", "https://rigcount.bakerhughes.com/rss", "سلع وطاقة"]
+    ,["Lloyd's List News", "https://lloydslist.com/rss/news", "شحن وممرات"]
+    ,["TradeWinds News", "https://www.tradewindsnews.com/rss/news", "شحن وممرات"]
+    ,["Splash247 News", "https://splash247.com/category/news/feed/", "شحن وممرات"]
+    ,["gCaptain Maritime", "https://gcaptain.com/category/maritime/feed/", "شحن وممرات"]
+    ,["Marine Insight", "https://www.marineinsight.com/feed/", "شحن وممرات"]
+    ,["Maritime Executive", "https://www.maritime-executive.com/rss", "شحن وممرات"]
+    ,["Seatrade Maritime", "https://www.seatrade-maritime.com/rss", "شحن وممرات"]
+    ,["Hellenic Shipping", "https://www.hellenicshippingnews.com/feed/", "شحن وممرات"]
+    ,["Port News", "https://www.portnews.com.au/rss", "شحن وممرات"]
+    ,["Container Management", "https://container-mag.com/feed/", "شحن وممرات"]
+    ,["World Cargo News", "https://www.worldcargonews.com/rss", "شحن وممرات"]
+    ,["IHS Fairplay", "https://www.ihs.com/rss", "شحن وممرات"]
+    ,["BIMCO News", "https://www.bimco.org/news/rss", "شحن وممرات"]
+    ,["ICS Shipping", "https://www.ics-shipping.org/feed/", "شحن وممرات"]
+    ,["Intertanko", "https://www.intertanko.com/rss", "شحن وممرات"]
+    ,["Intercargo", "https://www.intercargo.org/feed/", "شحن وممرات"]
+    ,["IMB Piracy", "https://www.icc-ccs.org/rss", "شحن وممرات"]
+    ,["UKMTO", "https://www.ukmto.org/rss", "شحن وممرات"]
+    ,["EUNAVFOR", "https://eunavfor.eu/feed/", "شحن وممرات"]
+    ,["CMF Bahrain", "https://www.cusnc.navy.mil/rss/", "شحن وممرات"]
+    ,["UNCTAD Trade", "https://unctad.org/rss/trade", "شحن وممرات"]
+    ,["WTO News", "https://www.wto.org/library/rss/latest_news_e.xml", "شحن وممرات"]
+    ,["WCO", "https://www.wcoomd.org/en/rss/news", "شحن وممرات"]
+    ,["Port of Aden", "https://adenport.com/feed/", "شحن وممرات"]
+    ,["Suez Canal", "https://www.suezcanal.gov.eg/rss", "شحن وممرات"]
+    ,["Panama Canal", "https://www.pancanal.com/rss", "شحن وممرات"]
+    ,["Port Authority Dubai", "https://www.dpworld.com/rss", "شحن وممرات"]
+    ,["Maersk News", "https://www.maersk.com/news/rss", "شحن وممرات"]
+    ,["Hapag-Lloyd", "https://www.hapag-lloyd.com/en/rss", "شحن وممرات"]
+    ,["MSC News", "https://www.msc.com/rss", "شحن وممرات"]
+    ,["GDACS Alerts", "https://www.gdacs.org/xml/rss.xml", "مناخ وكوارث"]
+    ,["USGS All Quakes", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson", "مناخ وكوارث"]
+    ,["USGS Significant", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.geojson", "مناخ وكوارث"]
+    ,["EMSC Quakes", "https://www.emsc-csem.org/rss/", "مناخ وكوارث"]
+    ,["NASA EONET Wildfires", "https://eonet.gsfc.nasa.gov/api/v3/categories/wildfires", "مناخ وكوارث"]
+    ,["NASA EONET Storms", "https://eonet.gsfc.nasa.gov/api/v3/categories/severeStorms", "مناخ وكوارث"]
+    ,["NASA EONET Volcanoes", "https://eonet.gsfc.nasa.gov/api/v3/categories/volcanoes", "مناخ وكوارث"]
+    ,["NASA EONET Floods", "https://eonet.gsfc.nasa.gov/api/v3/categories/floods", "مناخ وكوارث"]
+    ,["NOAA NHC", "https://www.nhc.noaa.gov/rss/", "مناخ وكوارث"]
+    ,["NOAA Climate", "https://www.climate.gov/rss", "مناخ وكوارث"]
+    ,["Copernicus EMS", "https://emergency.copernicus.eu/rss", "مناخ وكوارث"]
+    ,["Copernicus Climate", "https://climate.copernicus.eu/rss", "مناخ وكوارث"]
+    ,["WMO News", "https://wmo.int/rss/news", "مناخ وكوارث"]
+    ,["IPCC", "https://www.ipcc.ch/feed/", "مناخ وكوارث"]
+    ,["UNEP", "https://www.unep.org/rss.xml", "مناخ وكوارث"]
+    ,["UNDRR", "https://www.undrr.org/rss.xml", "مناخ وكوارث"]
+    ,["FloodList News", "https://floodlist.com/feed", "مناخ وكوارث"]
+    ,["Global Forest Watch", "https://www.globalforestwatch.org/rss", "مناخ وكوارث"]
+    ,["FEWS NET Alerts", "https://fews.net/rss/alerts", "مناخ وكوارث"]
+    ,["ReliefWeb Climate", "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC11%29", "مناخ وكوارث"]
+    ,["OCHA Yemen", "https://reliefweb.int/updates/rss.xml?advanced-search=%28C255%29", "مناخ وكوارث"]
+    ,["IOM DTM", "https://dtm.iom.int/rss", "مناخ وكوارث"]
+    ,["Volcano Discovery", "https://www.volcanodiscovery.com/rss/news.xml", "مناخ وكوارث"]
+    ,["Smithsonian GVP", "https://volcano.si.edu/news/rss.xml", "مناخ وكوارث"]
+    ,["Tropical Tidbits", "https://www.tropicaltidbits.com/rss.xml", "مناخ وكوارث"]
+    ,["Severe Weather Europe", "https://www.severe-weather.eu/feed/", "مناخ وكوارث"]
+    ,["Climate Home News", "https://www.climatechangenews.com/feed/", "مناخ وكوارث"]
+    ,["Carbon Brief", "https://www.carbonbrief.org/feed", "مناخ وكوارث"]
+    ,["Inside Climate News", "https://insideclimatenews.org/feed/", "مناخ وكوارث"]
+    ,["Grist", "https://grist.org/feed/", "مناخ وكوارث"]
+    ,["WHO News", "https://www.who.int/rss-feeds/news-english.xml", "صحة وأوبئة"]
+    ,["WHO DON", "https://www.who.int/feeds/entity/csr/don/en/rss.xml", "صحة وأوبئة"]
+    ,["WHO EMRO", "https://www.emro.who.int/rss/news.xml", "صحة وأوبئة"]
+    ,["CDC Outbreaks", "https://tools.cdc.gov/api/v2/resources/media/132608.rss", "صحة وأوبئة"]
+    ,["CDC Travel", "https://wwwnc.cdc.gov/travel/rss/notices.xml", "صحة وأوبئة"]
+    ,["ECDC Threats", "https://www.ecdc.europa.eu/en/threats-and-outbreaks/rss", "صحة وأوبئة"]
+    ,["PAHO", "https://www.paho.org/en/rss.xml", "صحة وأوبئة"]
+    ,["Africa CDC", "https://africacdc.org/feed/", "صحة وأوبئة"]
+    ,["ProMED Mail", "https://promedmail.org/feed/", "صحة وأوبئة"]
+    ,["HealthMap", "https://www.healthmap.org/rss.xml", "صحة وأوبئة"]
+    ,["Outbreak News Today", "https://outbreaknewstoday.com/feed/", "صحة وأوبئة"]
+    ,["CIDRAP", "https://www.cidrap.umn.edu/rss.xml", "صحة وأوبئة"]
+    ,["Lancet", "https://www.thelancet.com/rssfeed/lancet_current.xml", "صحة وأوبئة"]
+    ,["NEJM", "https://www.nejm.org/action/showFeed?type=etoc&feed=rss", "صحة وأوبئة"]
+    ,["BMJ", "https://www.bmj.com/rss/recent", "صحة وأوبئة"]
+    ,["JAMA", "https://jamanetwork.com/rss/site_3/67.xml", "صحة وأوبئة"]
+    ,["Nature Medicine", "https://www.nature.com/nm.rss", "صحة وأوبئة"]
+    ,["MSF News", "https://www.msf.org/rss.xml", "صحة وأوبئة"]
+    ,["ICRC Health", "https://www.icrc.org/en/rss.xml", "صحة وأوبئة"]
+    ,["UNICEF News", "https://www.unicef.org/rss.xml", "صحة وأوبئة"]
+    ,["UNFPA", "https://www.unfpa.org/rss/news", "صحة وأوبئة"]
+    ,["WFP", "https://www.wfp.org/rss.xml", "صحة وأوبئة"]
+    ,["OCHA News", "https://www.unocha.org/rss.xml", "صحة وأوبئة"]
+    ,["IPC Food Security", "https://www.ipcinfo.org/rss", "صحة وأوبئة"]
+    ,["FAO News", "https://www.fao.org/news/rss.xml", "صحة وأوبئة"]
+    ,["disease.sh Global", "https://disease.sh/v3/covid-19/all", "صحة وأوبئة"]
+    ,["disease.sh Yemen", "https://disease.sh/v3/covid-19/countries/YEM", "صحة وأوبئة"]
+    ,["GISAID", "https://www.gisaid.org/rss", "صحة وأوبئة"]
+    ,["Health Affairs", "https://www.healthaffairs.org/rss/site_1/1.xml", "صحة وأوبئة"]
+    ,["Stat News", "https://www.statnews.com/feed/", "صحة وأوبئة"]
+    ,["NASA Breaking", "https://www.nasa.gov/rss/dyn/breaking_news.rss", "فضاء وأقمار"]
+    ,["NASA ISS", "https://www.nasa.gov/rss/dyn/iss.rss", "فضاء وأقمار"]
+    ,["NASA Earth", "https://www.nasa.gov/rss/dyn/earth.rss", "فضاء وأقمار"]
+    ,["ESA Space News", "https://www.esa.int/rssfeed/Our_Activities/Space_News", "فضاء وأقمار"]
+    ,["ESA Observing", "https://www.esa.int/rssfeed/Our_Activities/Observing_the_Earth", "فضاء وأقمار"]
+    ,["SpaceNews Civil", "https://spacenews.com/section/civil-space/feed/", "فضاء وأقمار"]
+    ,["SpaceNews Military", "https://spacenews.com/section/military-space/feed/", "فضاء وأقمار"]
+    ,["Spaceflight Now", "https://spaceflightnow.com/feed/", "فضاء وأقمار"]
+    ,["NASASpaceflight", "https://www.nasaspaceflight.com/feed/", "فضاء وأقمار"]
+    ,["Space.com", "https://www.space.com/feeds/all", "فضاء وأقمار"]
+    ,["Universe Today", "https://www.universetoday.com/feed/", "فضاء وأقمار"]
+    ,["SpaceWatch Global", "https://spacewatch.global/feed/", "فضاء وأقمار"]
+    ,["CelesTrak Stations", "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json", "فضاء وأقمار"]
+    ,["CelesTrak Active", "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=json", "فضاء وأقمار"]
+    ,["ISS Position", "https://api.wheretheiss.at/v1/satellites/25544", "فضاء وأقمار"]
+    ,["N2YO ISS", "https://api.n2yo.com/rest/v1/satellite/positions/25544/0/0/0/1", "فضاء وأقمار"]
+    ,["Space-Track", "https://www.space-track.org/rss", "فضاء وأقمار"]
+    ,["IAEA News", "https://www.iaea.org/feeds/news", "فضاء وأقمار"]
+    ,["IAEA Top", "https://www.iaea.org/feeds/topstories", "فضاء وأقمار"]
+    ,["CTBTO", "https://www.ctbto.org/rss.xml", "فضاء وأقمار"]
+    ,["NNSA", "https://www.energy.gov/nnsa/rss.xml", "فضاء وأقمار"]
+    ,["Space Force", "https://www.spaceforce.mil/rss", "فضاء وأقمار"]
+    ,["USSPACECOM", "https://www.spacecom.mil/rss", "فضاء وأقمار"]
+    ,["Roscosmos", "https://www.roscosmos.ru/rss/", "فضاء وأقمار"]
+    ,["CNSA", "https://www.cnsa.gov.cn/rss", "فضاء وأقمار"]
+    ,["ISRO", "https://www.isro.gov.in/rss.xml", "فضاء وأقمار"]
+    ,["JAXA", "https://global.jaxa.jp/rss/", "فضاء وأقمار"]
+    ,["Arianespace", "https://www.arianespace.com/feed/", "فضاء وأقمار"]
+    ,["Rocket Lab", "https://www.rocketlabusa.com/feed/", "فضاء وأقمار"]
+    ,["SpaceX Updates", "https://www.spacex.com/updates/", "فضاء وأقمار"]
+    ,["HRW News", "https://www.hrw.org/rss/news", "حقوق الإنسان والهجرة"]
+    ,["HRW MENA", "https://www.hrw.org/rss/middle-east/north-africa", "حقوق الإنسان والهجرة"]
+    ,["Amnesty News", "https://www.amnesty.org/en/latest/feed/", "حقوق الإنسان والهجرة"]
+    ,["Amnesty MENA", "https://www.amnesty.org/en/location/middle-east-and-north-africa/rss/", "حقوق الإنسان والهجرة"]
+    ,["Freedom House", "https://freedomhouse.org/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["Reporters Without Borders", "https://rsf.org/en/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["CPJ", "https://cpj.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["Committee to Protect Journalists MENA", "https://cpj.org/region/middle-east-north-africa/feed/", "حقوق الإنسان والهجرة"]
+    ,["ICRC News", "https://www.icrc.org/en/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["Refugees International", "https://www.refugeesinternational.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["IOM News", "https://www.iom.int/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["UNHCR News", "https://www.unhcr.org/rss/news.xml", "حقوق الإنسان والهجرة"]
+    ,["UNHCR Yemen", "https://www.unhcr.org/countries/yemen/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["IDMC", "https://www.internal-displacement.org/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["MPI", "https://www.migrationpolicy.org/feeds/all.rss", "حقوق الإنسان والهجرة"]
+    ,["Mixed Migration Centre", "https://mixedmigration.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["IOM DTM Yemen", "https://dtm.iom.int/yemen/rss", "حقوق الإنسان والهجرة"]
+    ,["OHCHR News", "https://www.ohchr.org/en/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["UN Human Rights Council", "https://www.ohchr.org/en/hr-bodies/hrc/rss", "حقوق الإنسان والهجرة"]
+    ,["Special Procedures", "https://spcommreports.ohchr.org/rss", "حقوق الإنسان والهجرة"]
+    ,["Minority Rights", "https://minorityrights.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["Article 19", "https://www.article19.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["Access Now", "https://www.accessnow.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["Privacy International", "https://privacyinternational.org/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["Front Line Defenders", "https://www.frontlinedefenders.org/en/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["CIVICUS", "https://www.civicus.org/index.php/rss", "حقوق الإنسان والهجرة"]
+    ,["Save the Children", "https://www.savethechildren.net/rss.xml", "حقوق الإنسان والهجرة"]
+    ,["War Child", "https://www.warchild.org.uk/rss", "حقوق الإنسان والهجرة"]
+    ,["Watchlist Children", "https://watchlist.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["Global Centre R2P", "https://www.globalr2p.org/feed/", "حقوق الإنسان والهجرة"]
+    ,["World Bank GDP", "https://api.worldbank.org/v2/country/YEM/indicator/NY.GDP.MKTP.CD?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Population", "https://api.worldbank.org/v2/country/YEM/indicator/SP.POP.TOTL?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Inflation", "https://api.worldbank.org/v2/country/YEM/indicator/FP.CPI.TOTL.ZG?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Governance", "https://api.worldbank.org/v2/country/YEM/indicator/GOV_WGI_PV.EST?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Homicide", "https://api.worldbank.org/v2/country/YEM/indicator/VC.IHR.PSRC.P5?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Water", "https://api.worldbank.org/v2/country/YEM/indicator/ER.H2O.FWTL.ZS?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Electricity", "https://api.worldbank.org/v2/country/YEM/indicator/EG.ELC.ACCS.ZS?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Internet", "https://api.worldbank.org/v2/country/YEM/indicator/IT.NET.USER.ZS?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Military", "https://api.worldbank.org/v2/country/YEM/indicator/MS.MIL.XPND.GD.ZS?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["World Bank Refugees", "https://api.worldbank.org/v2/country/YEM/indicator/SM.POP.REFG?format=json&per_page=1", "بيانات مفتوحة وحكومية"]
+    ,["UNHCR API", "https://api.unhcr.org/population/v1/population/?limit=5&yearFrom=2023", "بيانات مفتوحة وحكومية"]
+    ,["UNHCR Yemen API", "https://api.unhcr.org/population/v1/population/?coo=YEM&limit=5", "بيانات مفتوحة وحكومية"]
+    ,["IODA Outages", "https://ioda.inetintel.cc.gatech.edu/api/v1/outages", "بيانات مفتوحة وحكومية"]
+    ,["IODA Alerts", "https://ioda.inetintel.cc.gatech.edu/api/v1/alerts", "بيانات مفتوحة وحكومية"]
+    ,["OFAC SDN", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV", "بيانات مفتوحة وحكومية"]
+    ,["OFAC Consolidated", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.CSV", "بيانات مفتوحة وحكومية"]
+    ,["EU Sanctions", "https://webgate.ec.europa.eu/fsd/fsf/public/files/csvFullSanctionsList_1_1/content", "بيانات مفتوحة وحكومية"]
+    ,["UN Sanctions", "https://scsanctions.un.org/resources/xml/en/consolidated.xml", "بيانات مفتوحة وحكومية"]
+    ,["UK Sanctions", "https://assets.publishing.service.gov.uk/media/ConsolidatedList.csv", "بيانات مفتوحة وحكومية"]
+    ,["Safecast", "https://api.safecast.org/measurements.json?limit=20", "بيانات مفتوحة وحكومية"]
+    ,["Open-Meteo Sanaa", "https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m", "بيانات مفتوحة وحكومية"]
+    ,["Open-Meteo Aden", "https://api.open-meteo.com/v1/forecast?latitude=12.79&longitude=45.03&current=temperature_2m,wind_speed_10m", "بيانات مفتوحة وحكومية"]
+    ,["Open-Meteo Hodeidah", "https://api.open-meteo.com/v1/forecast?latitude=14.80&longitude=42.95&current=temperature_2m,wind_speed_10m", "بيانات مفتوحة وحكومية"]
+    ,["Open-Meteo Marine", "https://marine-api.open-meteo.com/v1/marine?latitude=12.6&longitude=43.4&current=wave_height", "بيانات مفتوحة وحكومية"]
+    ,["Open-Meteo Air", "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.37&longitude=44.19&current=pm2_5", "بيانات مفتوحة وحكومية"]
+    ,["GDELT Yemen", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json", "بيانات مفتوحة وحكومية"]
+    ,["GDELT Conflict", "https://api.gdeltproject.org/api/v2/doc/doc?query=conflict&mode=artlist&maxrecords=10&format=json", "بيانات مفتوحة وحكومية"]
+    ,["Overpass API", "https://overpass-api.de/api/interpreter", "بيانات مفتوحة وحكومية"]
+    ,["Overpass Mirror", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "بيانات مفتوحة وحكومية"]
+    ,["TeleGeography Cables", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json", "بيانات مفتوحة وحكومية"]
+    ,["TeleGeography Landing", "https://www.submarinecablemap.com/api/v3/landing-point/landing-point-geo.json", "بيانات مفتوحة وحكومية"]
+    ,["OpenSky States", "https://opensky-network.org/api/states/all", "بيانات مفتوحة"]
+    ,["OpenSky States (region)", "https://opensky-network.org/api/states/all?lamin=8&lomin=20&lamax=42&lomax=70", "بيانات مفتوحة"]
+    ,["OpenSky States", "https://opensky-network.org/api/states/all", "بيانات مفتوحة وحكومية"]
+    ,["ACLED Read", "https://acleddata.com/api/acled/read", "بيانات مفتوحة وحكومية"]
+    ,["CoinGecko", "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true", "بيانات مفتوحة وحكومية"]
+    ,["ExchangeRate API", "https://open.er-api.com/v6/latest/USD", "بيانات مفتوحة وحكومية"]
+    ,["Nominatim", "https://nominatim.openstreetmap.org/search?q=Sanaa&format=json&limit=1", "بيانات مفتوحة وحكومية"]
+    ,["RSS2JSON", "https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Ffeeds.bbci.co.uk%2Fnews%2Fworld%2Frss.xml", "بيانات مفتوحة وحكومية"]
+    
+  ];
+  function renderAllSrc() {
+    var h = $("xp-allsrc");
+    h.innerHTML = '<div class="row" style="margin-bottom:10px"><input id="xasQ" placeholder="بحث…" style="max-width:260px"><button class="btn" id="xasCheck">فحص أول 40</button><span class="meta" id="xasMeta">' + SRC.length + ' مصدراً في ' + new Set(SRC.map(function(s){return s[2];})).size + ' فئة</span></div><div class="scroll" id="xasList" style="max-height:520px"></div>';
+    function draw(q) {
+      q = (q || "").toLowerCase();
+      $("xasList").innerHTML = '<table><thead><tr><th>المصدر</th><th>الفئة</th><th>الحالة</th></tr></thead><tbody>' +
+        SRC.filter(function (s) { return !q || (s[0] + s[2] + s[1]).toLowerCase().indexOf(q) >= 0; }).map(function (s) {
+          return '<tr data-u="' + esc(s[1]) + '"><td><a href="' + esc(s[1]) + '" target="_blank" rel="noopener">' + esc(s[0]) + '</a></td><td>' + esc(s[2]) + '</td><td><span class="tag" data-st>—</span></td></tr>';
+        }).join("") + "</tbody></table>";
+    }
+    draw("");
+    $("xasQ").addEventListener("input", function () { draw(this.value); });
+    $("xasCheck").addEventListener("click", function () {
+      var rows = Array.prototype.slice.call($("xasList").querySelectorAll("tr[data-u]")).slice(0, 40);
+      var done = 0, ok = 0;
+      rows.forEach(function (r) {
+        var b = r.querySelector("[data-st]"); b.textContent = "…";
+        fetch(r.getAttribute("data-u"), { cache: "no-store" }).then(function (x) { b.textContent = x.ok ? "متصل" : "HTTP " + x.status; b.className = "tag " + (x.ok ? "live" : "ref"); if (x.ok) ok++; })
+          .catch(function () { b.textContent = "CORS"; b.className = "tag ref"; })
+          .then(function () { done++; if (done === rows.length) $("xasMeta").textContent = "فُحص " + done + " — متصل " + ok; });
+      });
+    });
+  }
+
+  function renderDeepVer() {
+    var h = $("xp-deepver");
+    h.innerHTML = '<div class="grid2"><div><label>فحص صورة (EXIF)</label><input type="file" id="xdImg" accept="image/*"><div id="xdImgOut" style="white-space:pre-wrap;font-size:12px;margin-top:8px"></div></div>' +
+      '<div><label>أدوات مفتوحة المصدر</label><div class="scroll" style="max-height:260px">' +
+      [["Google Lens", "https://lens.google.com/"], ["TinEye", "https://tineye.com/"], ["Yandex Images", "https://yandex.com/images/"], ["InVID/WeVerify", "https://weverify.eu/verification-plugin/"], ["FotoForensics", "https://fotoforensics.com/"], ["C2PA Verify", "https://contentcredentials.org/verify"], ["Wayback", "https://web.archive.org/"], ["SunCalc", "https://www.suncalc.org/"], ["Overpass Turbo", "https://overpass-turbo.eu/"]]
+        .map(function (a) { return '<div style="padding:5px 0;border-bottom:1px solid #131f31"><a href="' + a[1] + '" target="_blank" rel="noopener">' + a[0] + "</a></div>"; }).join("") + "</div></div></div>";
+    $("xdImg").addEventListener("change", function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var out = $("xdImgOut"); out.textContent = "جارٍ الفحص…";
+      var fr = new FileReader();
+      fr.onload = function () {
+        var buf = fr.result, dv = new DataView(buf), exif = false, make = "", model = "", dt = "";
+        if (dv.getUint16(0) === 0xFFD8) {
+          var off = 2;
+          while (off < dv.byteLength - 4) {
+            if (dv.getUint16(off) !== 0xFFE1) { off += 2 + dv.getUint16(off + 2); continue; }
+            exif = true;
+            var s = new TextDecoder("latin1").decode(new Uint8Array(buf, off, Math.min(4000, dv.byteLength - off)));
+            var m = s.match(/Make\s*([A-Za-z0-9 ._-]{2,20})/); if (m) make = m[1].trim();
+            var m2 = s.match(/Model\s*([A-Za-z0-9 ._-]{2,30})/); if (m2) model = m2[1].trim();
+            var m3 = s.match(/(20\d\d:\d\d:\d\d \d\d:\d\d:\d\d)/); if (m3) dt = m3[1];
+            break;
+          }
+        }
+        out.textContent = "الملف: " + f.name + "\nالحجم: " + (f.size / 1024).toFixed(1) + " ك.ب\nEXIF: " + (exif ? "موجودة" : "غير موجودة") + (make ? "\nالشركة: " + make : "") + (model ? "\nالطراز: " + model : "") + (dt ? "\nالتاريخ: " + dt : "");
+      };
+      fr.readAsArrayBuffer(f);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
+  else build();
+})();
+</script>
+
+</body>
+</html>
