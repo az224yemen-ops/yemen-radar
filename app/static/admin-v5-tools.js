@@ -365,20 +365,56 @@
     } catch (x) { note(x.message); }
   });
 
+  function opsStat(label, value) {
+    return '<div class="ops-stat"><b>' + esc(value == null ? "—" : value) + '</b><span>' + esc(label) + '</span></div>';
+  }
+  function opsRaw(value) {
+    if (value == null || value === "") return "";
+    var raw = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+    return '<details class="ops-raw"><summary>عرض التفاصيل الفنية</summary><pre>' + esc(raw) + '</pre></details>';
+  }
+  function renderIngestResult(data, label) {
+    var metrics = [
+      ["أُضيف", data.added], ["تم فحصه", data.scanned], ["مكرر", data.duplicates_skipped != null ? data.duplicates_skipped : data.duplicates],
+      ["خارج النطاق الزمني", data.outside_time_window], ["خارج النطاق الجغرافي", data.region_filtered], ["محظور", data.blocked]
+    ].filter(function (x) { return x[1] != null && (typeof x[1] !== "object"); });
+    var summary = data.summary || label || "اكتملت العملية";
+    $("rIngestResult").innerHTML = '<div class="ops-result"><div class="ops-result-summary"><b>' + esc(summary) + '</b></div>' +
+      (metrics.length ? '<div class="ops-count-grid">' + metrics.map(function (x) { return '<div class="ops-count"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>'; }).join("") + '</div>' : '') +
+      opsRaw(data) + '</div>';
+  }
   async function loadOps() {
     try {
       var data = await Promise.all([api("/api/ingest/status"), api("/api/admin/operations"), api("/api/audit")]);
-      $("rPipelineRows").innerHTML = '<div style="padding:8px">الأحداث في قاعدة البيانات: <b>' + (data[0].storage && data[0].storage.events_total || 0) +
-        '</b> · ذات إحداثيات: <b>' + (data[0].storage && data[0].storage.geolocated_events || 0) + '</b> · بانتظار المراجعة: <b>' + (data[1].queue_pending || 0) +
-        '</b> · أولي: <b>' + (data[1].ticker_preliminary || 0) + '</b> · منشور: <b>' + (data[1].ticker_published || 0) + '</b> · مستبعد: <b>' + (data[1].rejected || 0) + '</b></div>' +
-        Object.keys(data[0].sources || {}).map(function (k) { var x = data[0].sources[k] || {}; return '<div style="padding:8px;border-top:1px solid #1a283c"><b>' + esc(k) + '</b> · ' + esc(x.status || "—") + ' · ' + esc(dt(x.last_attempt_at)) + '<p>' + esc(x.details || "") + '</p></div>'; }).join("");
+      var storage = data[0].storage || {}, queue = data[1] || {};
+      $("rPipelineRows").innerHTML =
+        '<div class="ops-stats">' +
+          opsStat("إجمالي الأحداث", storage.events_total || 0) +
+          opsStat("أحداث ذات إحداثيات", storage.geolocated_events || 0) +
+          opsStat("بانتظار المراجعة", queue.queue_pending || 0) +
+          opsStat("أولي على الأشرطة", queue.ticker_preliminary || 0) +
+          opsStat("منشور", queue.ticker_published || 0) +
+          opsStat("مستبعد", queue.rejected || 0) +
+        '</div><div class="ops-source-grid">' +
+        Object.keys(data[0].sources || {}).map(function (k) {
+          var x = data[0].sources[k] || {}, status = String(x.status || "غير معروف");
+          var cls = /ok|success|connected/i.test(status) ? "live" : (/fail|error/i.test(status) ? "err" : "ref");
+          return '<article class="ops-source-card"><div class="ops-card-head"><span class="ops-card-title">' + esc(k) + '</span><span class="tag ' + cls + '">' + esc(status) + '</span></div>' +
+            '<div class="ops-meta">آخر محاولة: ' + esc(dt(x.last_attempt_at)) + '</div>' +
+            (x.details ? '<p class="ops-detail">' + esc(x.details) + '</p>' : '') + '</article>';
+        }).join("") + '</div>';
       renderAudit(data[2]);
-    } catch (e) { $("rPipelineRows").textContent = e.message; }
+    } catch (e) {
+      $("rPipelineRows").innerHTML = '<div class="empty">تعذر تحديث حالة الخطوط: ' + esc(e.message) + '</div>';
+    }
   }
   function renderAudit(rows) {
-    $("rAuditRows").innerHTML = (rows || []).map(function (x) {
-      return '<div style="padding:8px;border-bottom:1px solid #1a283c"><b>' + esc(x.action) + '</b><p>' + esc(x.details) + '</p><small>' + esc(dt(x.created_at)) + '</small></div>';
-    }).join("") || '<div class="empty">لا توجد عمليات مسجلة.</div>';
+    $("rAuditRows").innerHTML = '<div class="ops-audit-list">' + (rows || []).map(function (x) {
+      return '<article class="ops-audit-card"><div class="ops-card-head"><span class="ops-card-title">' + esc(x.action || "عملية إدارية") +
+        '</span><span class="ops-meta">' + esc(dt(x.created_at)) + '</span></div><div class="ops-audit-detail">' + esc(x.details || "لا توجد تفاصيل إضافية") +
+        '</div></article>';
+    }).join("") + '</div>' || '<div class="empty">لا توجد عمليات مسجلة.</div>';
+    if (!rows || !rows.length) $("rAuditRows").innerHTML = '<div class="empty">لا توجد عمليات مسجلة.</div>';
   }
   $("rAuditRefresh").onclick = loadOps;
   $("rIngestStatus").onclick = loadOps;
@@ -386,8 +422,8 @@
     $(x[0]).onclick = async function () {
       if (!confirm("تشغيل " + x[2] + "؟ قد يضيف أحداثاً جديدة إلى قاعدة البيانات.")) return;
       $(x[0]).disabled = true; $("rIngestResult").textContent = "جارٍ التشغيل…";
-      try { var d = await post(x[1], {}); $("rIngestResult").textContent = (d.summary || x[2]) + " · " + JSON.stringify(d); await loadOps(); await loadWorkflow(); }
-      catch (e) { $("rIngestResult").textContent = "تعذّر التنفيذ: " + e.message; }
+      try { var d = await post(x[1], {}); renderIngestResult(d, x[2]); await loadOps(); await loadWorkflow(); }
+      catch (e) { $("rIngestResult").innerHTML = '<div class="ops-result">تعذّر التنفيذ: ' + esc(e.message) + '</div>'; }
       finally { $(x[0]).disabled = false; }
     };
   });
@@ -396,9 +432,9 @@
     try {
       var d = await api("/api/qa/rss?feed_url=" + encodeURIComponent(val("rRssFeed")), "POST", {});
       var counts = d.counts || {};
-      $("rRssResult").innerHTML = '<b>محاكاة قراءة فقط — لم يتم الحفظ</b><p>' + esc(d.source || "") + ' · ' + (d.parsed_count || 0) + ' مادة</p><p>' +
-        Object.keys(counts).map(function (k) { return esc(k) + ": " + esc(counts[k]); }).join(" · ") + '</p>' +
-        (d.items || []).slice(0, 25).map(function (x) { return '<p><b>' + esc(x.decision) + '</b> — ' + esc(x.title) + '</p>'; }).join("");
+      $("rRssResult").innerHTML = '<div class="ops-result"><b>محاكاة قراءة فقط — لم يتم الحفظ</b><p class="ops-meta">' + esc(d.source || "") + ' · ' + (d.parsed_count || 0) + ' مادة</p>' +
+        '<div class="ops-count-grid">' + Object.keys(counts).map(function (k) { return '<div class="ops-count"><b>' + esc(counts[k]) + '</b><span>' + esc(k) + '</span></div>'; }).join("") + '</div></div>' +
+        '<div class="ops-items-list">' + (d.items || []).slice(0, 25).map(function (x) { return '<article class="ops-item-card"><div class="ops-card-head"><span class="tag">' + esc(x.decision) + '</span></div><div class="ops-detail">' + esc(x.title) + '</div></article>'; }).join("") + '</div>';
     } catch (e) { $("rRssResult").textContent = "تعذّر تشغيل المحاكاة: " + e.message; }
   };
 
