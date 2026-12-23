@@ -34,6 +34,13 @@ def clean_html(value):
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
 
+def is_arabic_headline(value):
+    text_value = str(value or "")
+    letters = [ch for ch in text_value if ch.isalpha()]
+    arabic = sum(1 for ch in letters if "\u0600" <= ch <= "\u06ff")
+    return arabic >= 4 and arabic / max(1, len(letters)) >= 0.25
+
+
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "").strip()
 # A random fallback prevents predictable signing keys; configure SECRET_KEY for stable sessions across restarts.
@@ -585,21 +592,72 @@ def events(q: str = "", s: Session = Depends(get_db)):
     return [obj(x, EVENT_KEYS) for x in rows]
 
 @app.get("/api/public/news")
-def public_news(limit: int = 12, s: Session = Depends(get_db)):
-    # Homepage briefing contains only editor-approved records; review and preliminary
-    # items remain out of the public news feed.
-    limit = max(1, min(int(limit), 30))
-    rows = s.scalars(
-        select(Event)
-        .where(Event.workflow_status == "approved", Event.ticker_status == "published")
-        .order_by(Event.id.desc())
-        .limit(500)
-    ).all()
+def public_news(limit: int = 30, category: str = "", region: str = "", lang: str = "ar",
+                s: Session = Depends(get_db)):
+    # Public newsroom: editor-approved and ticker-published records only.
+    limit = max(1, min(int(limit), 100))
+    stmt = select(Event).where(Event.workflow_status == "approved", Event.ticker_status == "published")
+    if category:
+        stmt = stmt.where(Event.category == category)
+    rows = s.scalars(stmt.order_by(Event.id.desc()).limit(2000)).all()
+    if region == "yemen":
+        rows = [x for x in rows if is_yemen_regionally_relevant(x.title, x.summary)]
+    if lang == "ar":
+        rows = [x for x in rows if is_arabic_headline(x.title)]
+    elif lang == "en":
+        rows = [x for x in rows if not is_arabic_headline(x.title)]
     rows.sort(key=lambda x: (
         parse_news_datetime(x.published_at or x.event_at) or datetime.min.replace(tzinfo=timezone.utc),
         x.id
     ), reverse=True)
     return [obj(x, EVENT_KEYS) for x in rows[:limit]]
+
+
+@app.get("/api/public/alerts")
+def public_alerts(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Alert).where(Alert.acknowledged.is_(False))
+                     .order_by(Alert.created_at.desc()).limit(20)).all()
+    return [obj(x, ["id", "title", "details", "severity", "created_at"]) for x in rows]
+
+
+@app.get("/api/public/assessments")
+def public_assessments(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(Assessment).where(Assessment.status == "مدعوم بالأدلة")
+                     .order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(30)).all()
+    result = []
+    for row in rows:
+        try:
+            expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
+            if expiry and expiry.tzinfo is None: expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry and expiry < now: continue
+        except ValueError:
+            continue
+        item = obj(row, ["id", "region", "title", "level", "status", "confidence", "evidence", "assessed_at", "expires_at", "analyst"])
+        try: item["source_urls"] = json.loads(row.source_urls or "[]")
+        except (TypeError, ValueError): item["source_urls"] = []
+        result.append(item)
+    return result
+
+
+@app.get("/api/public/verifications")
+def public_verifications(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Verification).where(Verification.publication_status == "published")
+                     .order_by(Verification.published_at.desc(), Verification.id.desc()).limit(20)).all()
+    return [obj(x, ["id", "claim", "verdict", "report", "published_at", "slug", "methodology"]) for x in rows]
+
+
+@app.get("/api/public/monitor-sources")
+def public_monitor_sources(s: Session = Depends(get_db)):
+    rows = s.scalars(select(MonitorSource).where(MonitorSource.active.is_(True))
+                     .order_by(MonitorSource.kind, MonitorSource.name).limit(100)).all()
+    return [obj(x, ["id", "name", "kind", "url", "description", "active"]) for x in rows]
+
+
+@app.get("/api/public/sources")
+def public_sources(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Source).order_by(Source.name).limit(1000)).all()
+    return [obj(x, ["id", "name", "url", "source_type", "reliability", "notes"]) for x in rows]
 
 
 @app.get("/api/ticker/settings")
@@ -1142,7 +1200,7 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
 
 @app.get("/api/ticker/channel/{channel}")
-def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
+def public_ticker_channel(channel: str, lang: str = "", s: Session = Depends(get_db)):
     if channel not in ("breaking", "field", "political_economic"):
         raise HTTPException(404, "الشريط غير موجود")
     # Breaking ticker is strictly editorially approved; preliminary/review items never appear here.
@@ -1155,6 +1213,8 @@ def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
         except (TypeError, ValueError):
             channels = ["breaking"]
         if channel not in channels or (channel == "field" and not valid_event_coordinates(x)):
+            continue
+        if lang == "ar" and not is_arabic_headline(x.title):
             continue
         if not is_recent_news(x.published_at, 60):
             continue
@@ -2493,6 +2553,46 @@ def assessments(s: Session = Depends(get_db)):
     return result
 
 # ===== كتابة — تتطلب صلاحية =====
+@app.get("/api/admin/custom-events")
+def list_custom_events(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Event).where(Event.category == "حدث مخصص").order_by(Event.id.desc()).limit(500)).all()
+    return [obj(x, EVENT_KEYS) for x in rows]
+
+
+@app.post("/api/admin/custom-events")
+def create_custom_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    title = str(d.get("title") or d.get("name") or "").strip()
+    if len(title) < 3: raise HTTPException(400, "اسم الحدث مطلوب")
+    try:
+        lat, lon = float(d.get("latitude", d.get("lat"))), float(d.get("longitude", d.get("lon")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "الإحداثيات مطلوبة ويجب أن تكون أرقاماً")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(400, "الإحداثيات خارج النطاق الجغرافي الصحيح")
+    x = Event(
+        title=title[:500], summary=str(d.get("summary") or d.get("detail") or "")[:10000],
+        category="حدث مخصص", country=str(d.get("country") or "")[:120],
+        location=str(d.get("location") or "")[:250], latitude=str(lat), longitude=str(lon),
+        source_name="YOSIN Ar · لوحة الإدارة", source_url=str(d.get("source_url") or "")[:2000],
+        confidence=str(d.get("confidence") or "غير متحقق")[:40], status="قيد المراجعة",
+        workflow_status="approved", ticker_status="hidden", ticker_channels="[]",
+        risk_level=str(d.get("risk_level") or "low")[:20], ingested_at=utc_stamp()
+    )
+    s.add(x); s.commit(); s.refresh(x)
+    log(s, "إضافة حدث مخصص", f"#{x.id} · {x.title} · {lat},{lon} · {u}")
+    return obj(x, EVENT_KEYS)
+
+
+@app.delete("/api/admin/custom-events/{event_id}")
+def delete_custom_event(event_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x or x.category != "حدث مخصص": raise HTTPException(404, "الحدث المخصص غير موجود")
+    title = x.title
+    s.delete(x); s.commit()
+    log(s, "حذف حدث مخصص", f"#{event_id} · {title} · {u}")
+    return {"ok": True}
+
+
 @app.post("/api/events")
 def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if len(str(d.get("title","")).strip()) < 3: raise HTTPException(400, "العنوان مطلوب")
@@ -3500,7 +3600,17 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Al Jazeera English", "https://www.aljazeera.com/xml/rss/all.xml"),
         ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
+        ("BBC Arabic", "https://feeds.bbci.co.uk/arabic/rss.xml"),
+        ("Al Jazeera Arabic", "https://www.aljazeera.net/rss"),
+        ("Hayllan Press Yemen", "https://www.hayllanpress.net/rss/yemen.xml"),
     ]
+    configured_sources = s.scalars(select(Source).where(Source.url != "").order_by(Source.id.desc())).all()
+    known_feed_urls = {url for _, url in feeds}
+    for configured in configured_sources:
+        feed_url = str(configured.url or "").strip()
+        if feed_url and feed_url not in known_feed_urls and is_public_http_url(feed_url):
+            feeds.append(((configured.name or "مصدر إداري")[:120], feed_url))
+            known_feed_urls.add(feed_url)
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
              "followup_eligible": 0, "followup_added": 0, "followup_duplicates": 0,
