@@ -544,7 +544,7 @@ YOGI.LAYERS = [
   { id: "storage", ar: "منشآت التخزين", en: "Storage Facilities", icon: "🏗", color: "#fcbf49", kind: "live", live: "osmStorage", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
   { id: "fuel", ar: "نقص الوقود", en: "Fuel Shortages", icon: "⚙️", color: "#e76f51", kind: "hybrid", live: "wbFuel", source: "World Bank energy indicators (live) + field reference", url: "https://data.worldbank.org" },
   { id: "datacenters", ar: "مراكز البيانات", en: "Data Centers", icon: "🖥", color: "#7b2cbf", kind: "hybrid", live: "osmDatacenters", source: "OpenStreetMap Overpass API (live) + registry reference", url: "https://www.datacentermap.com" },
-  { id: "milactivity", ar: "نشاط عسكري", en: "Military Activity", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "OpenSky Network states/all (live, OAuth2 when key set)", url: "https://opensky-network.org" },
+  { id: "milactivity", ar: "حركة الطيران", en: "Air Traffic", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "ADSB.lol مع OpenSky كبديل عبر وسيط الخادم", url: "https://api.adsb.lol" },
   { id: "ships", ar: "تتبع حركة السفن", en: "Live Ship Tracking", icon: "🚢", color: "#00f5d4", kind: "reference", source: "AIS requires licensed feed (MarineTraffic/AISStream) — reference snapshot", url: "https://www.marinetraffic.com" },
   { id: "shipping", ar: "طرق التجارة", en: "Trade Routes", icon: "⚓️", color: "#48cae4", kind: "reference", source: "EIA / UNCTAD chokepoint reference", url: "https://www.eia.gov" },
   { id: "flights", ar: "تتبع الحركة الجوية", en: "Live Air Traffic", icon: "✈️", color: "#90e0ef", kind: "live", live: "adsbRegion", source: "OpenSky Network states/all (live, Yemen region)", url: "https://opensky-network.org" },
@@ -648,10 +648,7 @@ YOGI.DATA = {
     { lat: 15.37, lon: 44.19, name: "مركز بيانات — صنعاء", nameEn: "Data center — Sanaa", sev: "medium", detail: "مركز بيانات اتصالات." },
     { lat: 12.79, lon: 45.02, name: "مركز بيانات — عدن", nameEn: "Data center — Aden", sev: "medium", detail: "مركز بيانات اتصالات." }
   ],
-  milactivity: [
-    { lat: 15.0, lon: 45.0, name: "نشاط عسكري — مأرب", nameEn: "Military activity — Marib", sev: "high", detail: "تحركات وحدات." },
-    { lat: 13.3, lon: 43.3, name: "نشاط بحري — باب المندب", nameEn: "Naval activity — Bab al-Mandab", sev: "high", detail: "دوريات بحرية." }
-  ],
+  milactivity: [],
   ships: [
     { lat: 12.6, lon: 43.4, name: "سفينة حاويات — باب المندب", nameEn: "Container ship — Bab al-Mandab", sev: "medium", detail: "عبور تجاري." },
     { lat: 13.0, lon: 45.0, name: "ناقلة نفط — خليج عدن", nameEn: "Oil tanker — Gulf of Aden", sev: "medium", detail: "عبور تجاري." },
@@ -2895,24 +2892,24 @@ YOGI.SOURCES = {
   /* ---------- 5. LIVE MILITARY ---------- */
   function renderMil() {
     var el = $("x-mil");
-    el.innerHTML = '<h2>⚔️ ' + esc(tr("mil")) + '</h2><p class="x-sub">طائرات حية (OpenSky Network) · زلازل USGS · أحداث GDACS · أخبار دفاعية.</p><div id="xMilBody"><div class="x-muted">جارٍ الجلب…</div></div>';
+    el.innerHTML = '<h2>⚔️ ' + esc(tr("mil")) + '</h2><p class="x-sub">حركة الطيران من وسيط الخادم · زلازل USGS · أحداث GDACS · أخبار دفاعية.</p><div id="xMilBody"><div class="x-muted">جارٍ الجلب…</div></div>';
     Promise.all([
-      J("https://opensky-network.org/api/states/all", 15000).catch(function () { return { states: [] }; }),
+      J("/api/live/aircraft?lat=15.5&lon=47.5&radius=250", 20000).catch(function () { return { states: [] }; }),
       J("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", 15000).catch(function () { return { features: [] }; }),
       J("https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=&alertlevel=Green;Orange;Red&limit=10", 15000).catch(function () { return { features: [] }; }),
       rss("https://www.defensenews.com/arc/outboundfeeds/rss/", 6)
     ]).then(function (r) {
-      var ac = (r[0].states || []).filter(function (a) { return a[6] != null && a[5] != null; });
+      var ac = (r[0].states || []).filter(function (a) { return Array.isArray(a) && a[6] != null && a[5] != null; });
       var q = (r[1].features || []);
       var g = (r[2].features || []);
       var news = r[3] || [];
       var html = '<div class="x-grid x-g4">' +
-        '<div class="x-card"><div class="x-kpi">' + ac.length + '<small>طائرة عسكرية مرصودة الآن</small></div></div>' +
+        '<div class="x-card"><div class="x-kpi">' + ac.length + '<small>طائرة مرصودة الآن</small></div></div>' +
         '<div class="x-card"><div class="x-kpi">' + q.length + '<small>زلزال 4.5+ خلال 24 ساعة</small></div></div>' +
         '<div class="x-card"><div class="x-kpi">' + g.length + '<small>تنبيه GDACS نشط</small></div></div>' +
         '<div class="x-card"><div class="x-kpi">' + news.length + '<small>عناوين دفاعية</small></div></div></div>';
-      html += '<div class="x-grid x-g2" style="margin-top:12px"><div class="x-card"><h3>✈️ عيّنة من الطائرات العسكرية</h3><div class="x-scroll"><table class="x-tbl"><thead><tr><th>النداء</th><th>النوع</th><th>الدولة</th><th>الارتفاع</th><th>السرعة</th></tr></thead><tbody>' +
-        ac.slice(0, 25).map(function (a) { return "<tr><td>" + esc(a.flight || a.hex || "—") + "</td><td>" + esc(a.t || "—") + "</td><td>" + esc(a.r || "—") + "</td><td>" + (a.alt_baro != null ? Math.round(a.alt_baro) + " ft" : "—") + "</td><td>" + (a.gs != null ? Math.round(a.gs) + " kt" : "—") + "</td></tr>"; }).join("") +
+      html += '<div class="x-grid x-g2" style="margin-top:12px"><div class="x-card"><h3>✈️ عيّنة من الحركة الجوية</h3><div class="x-scroll"><table class="x-tbl"><thead><tr><th>النداء</th><th>معرّف الطائرة</th><th>الارتفاع</th><th>السرعة</th><th>الاتجاه</th></tr></thead><tbody>' +
+        ac.slice(0, 25).map(function (a) { return "<tr><td>" + esc(String(a[1] || "").trim() || "—") + "</td><td>" + esc(a[0] || "—") + "</td><td>" + (a[7] != null ? Math.round(a[7] * 3.28084) + " ft" : "—") + "</td><td>" + (a[9] != null ? Math.round(a[9] * 1.94384) + " kt" : "—") + "</td><td>" + (a[10] != null ? Math.round(a[10]) + "°" : "—") + "</td></tr>"; }).join("") +
         '</tbody></table></div></div><div class="x-card"><h3>📰 أخبار دفاعية</h3><div class="x-scroll">' + news.map(function (n) { return '<div class="x-src"><a href="' + esc(n.url) + '" target="_blank" rel="noopener">' + esc(n.title) + '</a><span class="c">' + esc(n.date ? new Date(n.date).toLocaleTimeString("ar-YE", { hour: "2-digit", minute: "2-digit" }) : "") + "</span></div>"; }).join("") + "</div></div></div>";
       $("xMilBody").innerHTML = html;
     });
@@ -3000,7 +2997,7 @@ YOGI.SOURCES = {
     out.textContent = "جارٍ التحليل…";
     Promise.all([
       J("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", 15000).catch(function () { return { features: [] }; }),
-      J("https://opensky-network.org/api/states/all", 15000).catch(function () { return { states: [] }; }),
+      J("/api/live/aircraft?lat=15.5&lon=47.5&radius=250", 20000).catch(function () { return { states: [] }; }),
       J("https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=20&format=json&timespan=24h", 15000).catch(function () { return { articles: [] }; }),
       J("https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m", 15000).catch(function () { return null; })
     ]).then(function (r) {
@@ -3010,13 +3007,13 @@ YOGI.SOURCES = {
       lines.push("تقرير استخباراتي آلي — " + new Date().toLocaleString("ar-YE"));
       lines.push("");
       lines.push("1) الزلازل: " + q.length + " حدثاً بقوة 4.5+ خلال 24 ساعة، أقصاها " + maxMag.toFixed(1) + ".");
-      lines.push("2) الطيران العسكري: " + ac.length + " طائرة مرصودة الآن عبر OpenSky Network.");
+      lines.push("2) حركة الطيران: " + ac.length + " طائرة مرصودة عبر وسيط الخادم (ADSB.lol / OpenSky احتياطي).");
       lines.push("3) حجم التغطية الإخبارية لليمن (GDELT/24س): " + art.length + " مقالاً.");
       if (w) lines.push("4) الطقس في صنعاء: " + w.temperature_2m + "°م، رياح " + w.wind_speed_10m + " كم/س.");
       lines.push("");
       lines.push("النقاط المحورية:");
       if (q.length > 20) lines.push("• نشاط زلزالي مرتفع — راجع طبقة «أحداث طبيعية».");
-      if (ac.length > 300) lines.push("• كثافة طيران عسكري مرتفعة — راجع طبقة «نشاط عسكري».");
+      if (ac.length > 300) lines.push("• كثافة حركة جوية مرتفعة — راجع طبقة «حركة الطيران».");
       if (art.length > 10) lines.push("• تغطية إعلامية مكثفة حول اليمن — راجع «بؤر استخباراتية».");
       if (!q.length && !ac.length) lines.push("• لا توجد إشارات حية كافية الآن.");
       lines.push("");
