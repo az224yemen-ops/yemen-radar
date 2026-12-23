@@ -82,6 +82,14 @@
       '<div><label>الفاصل الزمني</label><select id="rAutoInterval"><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="60">ساعة</option><option value="120">ساعتان</option><option value="240">4 ساعات</option></select></div><div><label>حالة الأداة</label><input id="rAutoStatus" readonly></div></div>' +
       '<div class="row"><button class="btn" id="rAutoSave">حفظ إعدادات التحديث</button><button class="btn" id="rAutoRun">تشغيل التحديث الآن</button></div><div class="scroll" id="rAutoResults"></div></div>' +
       '<div class="box"><h2>إضافة تحديث سوقي موثق</h2><form id="rMarketForm"><div class="grid2"><div><label>الشريط</label><select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></div><div><label>العنوان / الأصل / السوق</label><input name="headline" required maxlength="400"></div><div><label>القيمة أو الاحتمال</label><input name="value" maxlength="100"></div><div><label>التغير / ملاحظة</label><input name="change_text" maxlength="100"></div><div><label>اسم المصدر</label><input name="source_name" required></div><div><label>رابط المصدر</label><input name="source_url" type="url" required></div></div><label>وقت الرصد</label><input name="observed_at" type="datetime-local"><button class="btn primary" type="submit" style="margin-top:10px">نشر التحديث</button></form></div>' +
+      '<div class="box"><h2>التحكم بأقسام الواجهة العامة</h2><p class="meta">إظهار أو إخفاء الصناديق المصنفة في الصفحة العامة. لا يحذف هذا الإعداد الأخبار أو بياناتها.</p>' +
+      '<div class="grid3">' +
+      '<label><input type="checkbox" id="rBox_yemen" checked> أخبار اليمن</label><label><input type="checkbox" id="rBox_redsea" checked> البحر الأحمر والملاحة</label>' +
+      '<label><input type="checkbox" id="rBox_security" checked> الأمن والميدان</label><label><input type="checkbox" id="rBox_politics" checked> السياسة والدبلوماسية</label>' +
+      '<label><input type="checkbox" id="rBox_economy" checked> الاقتصاد والطاقة</label><label><input type="checkbox" id="rBox_humanitarian" checked> الشأن الإنساني</label>' +
+      '<label><input type="checkbox" id="rBox_alerts" checked> التنبيهات</label><label><input type="checkbox" id="rBox_assessments" checked> التقييمات</label>' +
+      '<label><input type="checkbox" id="rBox_verification" checked> مركز التحقق</label></div>' +
+      '<button class="btn primary" id="rBoxSave" type="button">حفظ عرض الأقسام العامة</button><span class="meta" id="rBoxStatus"></span></div>' +
       '<div class="box"><h2>التحديثات السوقية الحالية</h2><div class="scroll" id="rMarketRows"></div></div>',
     sourceAdmin:
       '<div class="box"><h2>دليل المصادر التحريري</h2><form id="rSourceForm"><div class="grid2"><div><label>اسم المصدر</label><input name="name" required></div><div><label>الرابط</label><input name="url" type="url"></div><div><label>النوع</label><select name="source_type"><option>إعلام</option><option>حكومي</option><option>منظمة دولية</option><option>بحثي</option><option>بيانات مفتوحة</option></select></div><div><label>الموثوقية</label><select name="reliability"><option>غير مصنف</option><option>مرتفع</option><option>متوسط</option><option>منخفض</option></select></div></div><label>ملاحظات</label><textarea name="notes"></textarea><button class="btn primary" type="submit">إضافة المصدر</button></form><div class="scroll" id="rSourceRows"></div></div>' +
@@ -252,6 +260,9 @@
         $("rTick" + x[1]).checked = v.enabled !== false;
         $("rTick" + x[1] + "Speed").value = v.speed_seconds || 150;
       });
+      ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+        var v=settings["box_"+k]||{}; $("rBox_"+k).checked=v.enabled!==false;
+      });
       var energy = auto.energy || {}, prediction = auto.prediction || {};
       $("rAutoEnergy").checked = !!energy.enabled; $("rAutoPrediction").checked = !!prediction.enabled;
       $("rAutoInterval").value = String(energy.interval_minutes || prediction.interval_minutes || 60);
@@ -274,8 +285,19 @@
         if (!Number.isInteger(speed) || speed < 60 || speed > 300) throw new Error("سرعة الشريط يجب أن تكون بين 60 و300 ثانية.");
         d[x[0]] = { enabled: $("rTick" + x[1]).checked, speed_seconds: speed };
       });
-      await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة الثلاثة.");
+      ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+        d["box_"+k]={enabled:check("rBox_"+k),speed_seconds:150};
+      });
+      await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة والأقسام العامة.");
     } catch (e) { note("تعذر حفظ الإعدادات: " + e.message); }
+  };
+  $("rBoxSave").onclick = async function(){
+    var d={};
+    ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+      d["box_"+k]={enabled:check("rBox_"+k),speed_seconds:150};
+    });
+    try{await put("/api/admin/ticker/settings",d);$("rBoxStatus").textContent="تم حفظ إعدادات العرض.";note("تم تحديث ظهور أقسام الواجهة العامة.");}
+    catch(e){note("تعذر حفظ إعدادات الأقسام: "+e.message);}
   };
   $("rAutoSave").onclick = async function () {
     var interval = Number(val("rAutoInterval"));
