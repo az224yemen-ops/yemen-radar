@@ -2057,7 +2057,7 @@ YOGI.SOURCES = {
         renderPublicBox(d[2],rows,d[3],function(x){
           return [x.source_name||x.analyst||"",x.category||x.region||x.verdict||"",x.published_at||x.assessed_at||x.created_at||""].filter(Boolean).join(" · ");
         },function(x){
-          return x.source_url||x.publisher_url||(x.slug?"/verify/"+encodeURIComponent(x.slug):"");
+          return x.source_url||x.publisher_url||(x.slug?"/api/fact-checks/"+encodeURIComponent(x.slug):"");
         });
       });
     });
