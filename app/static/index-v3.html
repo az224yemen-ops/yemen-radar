@@ -1772,15 +1772,18 @@ YOGI.SOURCES = {
   function loadRadarEvents() {
     return fetchJSON("/api/events", 18000).then(function (rows) {
       if (!Array.isArray(rows)) return;
-      var layer = layerById("hotspots");
-      if (!layer) return;
+      var defaultLayer = layerById("hotspots");
+      if (!defaultLayer) return;
       var mapped = rows.filter(function (r) {
         return r.latitude != null && r.longitude != null &&
           isFinite(Number(r.latitude)) && isFinite(Number(r.longitude));
       });
       if (!mapped.length) return;
       mapped.forEach(function (r) {
-        addEvent(layer, {
+        var ingestionSource = String(r.ingestion_source || "");
+        var customLayerId = ingestionSource.indexOf("admin_custom:") === 0 ? ingestionSource.slice(13) : "";
+        var targetLayer = customLayerId ? (layerById(customLayerId) || defaultLayer) : defaultLayer;
+        addEvent(targetLayer, {
           id: "radar-db-" + r.id,
           lat: Number(r.latitude), lon: Number(r.longitude),
           name: r.title || r.location || "حدث مرصود",
