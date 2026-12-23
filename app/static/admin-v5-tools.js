@@ -63,7 +63,7 @@
       '<div class="scroll" id="rEdRows"></div><div id="rEdPager"></div></div>' +
       '<div class="box" id="rEdFormBox" hidden><h2 id="rEdFormTitle">إضافة خبر</h2><form id="rEdForm">' +
       '<input type="hidden" name="id"><div class="grid2"><div><label>عنوان الخبر</label><input name="title" required minlength="3" maxlength="500"></div>' +
-      '<div><label>التصنيف</label><select name="category"><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select></div>' +
+      '<div><label>التصنيف</label><select name="category"><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option><option>حدث مخصص</option></select></div>' +
       '<div><label>الدولة</label><input name="country"></div><div><label>الموقع النصي</label><input name="location"></div>' +
       '<div><label>خط العرض</label><input name="latitude" type="number" step="any"></div><div><label>خط الطول</label><input name="longitude" type="number" step="any"></div>' +
       '<div><label>اسم المصدر</label><input name="source_name"></div><div><label>رابط المصدر الأصلي</label><input name="source_url" type="url"></div>' +
