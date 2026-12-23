@@ -1135,7 +1135,7 @@ YOGI.SOURCES = {
     var layer = layerById(layerId);
     if (!layer) return;
     if (layer.kind === "base") {
-      if (["terrain","satellite","spaceview"].indexOf(layerId) >= 0) { if (on) setBase(layerId); }
+      if (["terrain","satellite","spaceview","hybrid","topo"].indexOf(layerId) >= 0) { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
       (state.markers[layerId] || []).forEach(function (m) {
