@@ -439,6 +439,26 @@ footer.foot b{color:#c9d8ea}
  .map-layer-dock{top:105px;width:178px}
  .map-layer-dock .sidebar{max-height:48vh}
 }</style>
+
+<style>
+/* Independent interactive map portals below the global overview map. */
+.scene-map-portals{position:relative;z-index:2;margin:12px 0 16px;padding:12px;border:1px solid #26384a;border-radius:11px;background:rgba(7,13,22,.97)}
+.scene-portals-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 9px;border-bottom:1px solid #25384b;color:#e4edf7;font-size:12px}
+.scene-portals-head p{margin:4px 0 0;color:#8298ad;font-size:10px;line-height:1.5}
+.scene-portals-global{flex:0 0 auto;padding:4px 7px;border:1px solid #2a465e;border-radius:6px;color:#5fdcf0;font-size:9px}
+.scene-map-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-top:9px}
+.scene-map-card{min-width:0;overflow:hidden;border:1px solid #2a394b;border-radius:9px;background:#0b1420}
+.scene-map-card-head{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:35px;padding:6px 8px;border-bottom:1px solid #26394c;color:#e5eef8;font-size:10px}
+.scene-map-card-head label{color:#8da5bc;font-size:9px;white-space:nowrap}
+.scene-map-host{position:relative;height:174px;min-height:140px;background:#05090f}
+.scene-map-host .leaflet-container{height:100%;width:100%;background:#05090f}
+.scene-map-empty{position:absolute;inset:auto 7px 7px 7px;z-index:500;padding:5px 7px;border:1px solid #31445a;border-radius:5px;background:rgba(5,12,20,.88);color:#a8bacb;font-size:9px;text-align:center;pointer-events:none}
+.scene-map-card footer{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:31px;padding:5px 7px;color:#9db0c3;font-size:9px}
+.scene-map-card footer select{max-width:95px;padding:3px 5px;border:1px solid #34485d;border-radius:5px;background:#101d2c;color:#dce8f4;font-size:9px}
+@media(max-width:1050px){.scene-map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.scene-map-portals{margin:9px 0 12px;padding:8px}.scene-map-grid{grid-template-columns:1fr 1fr;gap:6px}.scene-map-host{height:150px;min-height:125px}.scene-map-card-head{font-size:9px;padding:5px 6px}.scene-map-card-head label{display:none}.scene-map-card footer{font-size:8px;padding:4px 5px}.scene-map-card footer select{max-width:78px;font-size:8px}.scene-portals-head{font-size:11px}}
+@media(max-width:390px){.scene-map-grid{grid-template-columns:1fr}.scene-map-host{height:170px}}
+</style>
 </head>
 <body>
 
@@ -505,6 +525,18 @@ footer.foot b{color:#c9d8ea}
       <div id="mapStyleInfo" class="map-style-info">OpenStreetMap</div>
     </div>
     <div id="map"></div>
+    <section class="scene-map-portals" id="sceneMapPortals" aria-label="بوابات الخرائط التفاعلية">
+      <header class="scene-portals-head">
+        <div><strong>بوابات الخرائط التفاعلية</strong><p>خرائط مستقلة حسب المجال — تُحدّث من بيانات الطبقات المتاحة دون بيانات تجريبية.</p></div>
+        <span class="scene-portals-global">4 مشاهد مستقلة</span>
+      </header>
+      <div class="scene-map-grid">
+        <article class="scene-map-card" data-portal="conflict"><div class="scene-map-card-head"><strong>١ — الصراع والأحداث</strong><label>البيانات الجغرافية</label></div><div class="scene-map-host" id="sceneMap-conflict"></div><footer><span id="sceneCount-conflict">جارٍ تجهيز البيانات…</span><select aria-label="نمط خريطة الصراع" data-scene-base="conflict"><option value="dark">Dark</option><option value="street">الشوارع</option><option value="satellite">Satellite</option></select></footer></article>
+        <article class="scene-map-card" data-portal="air"><div class="scene-map-card-head"><strong>٢ — المجال الجوي والعسكري</strong><label>الطيران والفضاء</label></div><div class="scene-map-host" id="sceneMap-air"></div><footer><span id="sceneCount-air">جارٍ تجهيز البيانات…</span><select aria-label="نمط خريطة المجال الجوي" data-scene-base="air"><option value="dark">Dark</option><option value="street">الشوارع</option><option value="satellite">Satellite</option></select></footer></article>
+        <article class="scene-map-card" data-portal="sea"><div class="scene-map-card-head"><strong>٣ — السفن والكابلات</strong><label>الملاحة البحرية</label></div><div class="scene-map-host" id="sceneMap-sea"></div><footer><span id="sceneCount-sea">جارٍ تجهيز البيانات…</span><select aria-label="نمط خريطة الملاحة" data-scene-base="sea"><option value="dark">Dark</option><option value="street">الشوارع</option><option value="satellite">Satellite</option></select></footer></article>
+        <article class="scene-map-card" data-portal="earth"><div class="scene-map-card-head"><strong>٤ — الزلازل والمعادن</strong><label>الأرض والبيئة</label></div><div class="scene-map-host" id="sceneMap-earth"></div><footer><span id="sceneCount-earth">جارٍ تجهيز البيانات…</span><select aria-label="نمط خريطة الأرض والبيئة" data-scene-base="earth"><option value="dark">Dark</option><option value="street">الشوارع</option><option value="satellite">Satellite</option></select></footer></article>
+      </div>
+    </section>
     <div class="map-layer-dock">
       <button type="button" id="btnSidebarToggle" class="map-layer-trigger" aria-expanded="false">☷ الطبقات 48</button>
   <aside class="sidebar is-collapsed">
@@ -954,6 +986,65 @@ YOGI.SOURCES = {
     "الكاميرات العامة: دليل ومصدر البث دون كشف مواقع حساسة"
   ];
   function sceneById(id) { return SCENES.filter(function (s) { return s.id === id; })[0] || SCENES[0]; }
+  var scenePortalMaps = {};
+  var scenePortalLayers = {};
+  var scenePortalBases = {};
+  function scenePortalBase(id, type) {
+    var urls = {
+      dark: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      street: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      satellite: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    };
+    var attribution = type === "satellite" ? "Tiles © Esri" : (type === "street" ? "© OpenStreetMap" : "© CARTO");
+    return L.tileLayer(urls[type] || urls.dark, { maxZoom: 18, attribution: attribution });
+  }
+  function initSceneMapPortals() {
+    ["conflict","air","sea","earth"].forEach(function (id) {
+      var host = document.getElementById("sceneMap-" + id);
+      if (!host || scenePortalMaps[id]) return;
+      var map = L.map(host, { center:[20,0], zoom:2, minZoom:2, maxZoom:16, zoomControl:true, attributionControl:false, scrollWheelZoom:false });
+      scenePortalBases[id] = scenePortalBase(id, "dark").addTo(map);
+      scenePortalLayers[id] = L.layerGroup().addTo(map);
+      scenePortalMaps[id] = map;
+      map.on("focus", function(){ map.scrollWheelZoom.enable(); });
+      map.on("blur", function(){ map.scrollWheelZoom.disable(); });
+      map.on("click", function(){ map.scrollWheelZoom.enable(); });
+    });
+    document.querySelectorAll("[data-scene-base]").forEach(function(sel){
+      sel.addEventListener("change",function(){
+        var id=sel.getAttribute("data-scene-base"), map=scenePortalMaps[id];
+        if(!map)return;
+        if(scenePortalBases[id])map.removeLayer(scenePortalBases[id]);
+        scenePortalBases[id]=scenePortalBase(id,sel.value).addTo(map);
+        scenePortalBases[id].bringToBack();
+      });
+    });
+    updateSceneMapPortals();
+    setTimeout(function(){Object.keys(scenePortalMaps).forEach(function(id){scenePortalMaps[id].invalidateSize(false);});},180);
+  }
+  function updateSceneMapPortals() {
+    if (!Object.keys(scenePortalMaps).length) return;
+    ["conflict","air","sea","earth"].forEach(function(id){
+      var map=scenePortalMaps[id], group=scenePortalLayers[id], scene=sceneById(id);
+      if(!map||!group)return;
+      group.clearLayers();
+      var allowed=scene.layers||[];
+      var items=state.events.filter(function(ev){return allowed.indexOf(ev.layerId)>=0 && isFinite(ev.lat) && isFinite(ev.lon);});
+      items.forEach(function(ev){
+        var layer=layerById(ev.layerId), color=(layer&&layer.color)||"#22d3ee";
+        var marker=L.circleMarker([ev.lat,ev.lon],{radius:5,color:color,weight:1.5,fillColor:color,fillOpacity:.82});
+        marker.bindPopup('<strong>'+esc(ev.name)+'</strong><br>'+esc(ev.source||"")+'<br>'+ev.lat.toFixed(3)+', '+ev.lon.toFixed(3));
+        marker.addTo(group);
+      });
+      var count=document.getElementById("sceneCount-"+id);
+      if(count)count.textContent=items.length+" نقطة جغرافية";
+      var old=map.getContainer().querySelector(".scene-map-empty");
+      if(items.length===0){
+        if(!old){old=document.createElement("div");old.className="scene-map-empty";old.textContent="لا تتوفر إحداثيات من المصادر حالياً";map.getContainer().appendChild(old);}
+      }else if(old)old.remove();
+    });
+  }
+
   function isLayerInScene(layerId) {
     var scene = sceneById(state.scene || "overview");
     return !scene.layers || scene.layers.indexOf(layerId) >= 0;
@@ -1159,6 +1250,7 @@ YOGI.SOURCES = {
     state.markers[layer.id] = state.markers[layer.id] || [];
     state.markers[layer.id].push(marker);
     state.events.push(ev);
+    updateSceneMapPortals();
     return ev;
   }
   function popupHtml(ev) {
@@ -1171,6 +1263,7 @@ YOGI.SOURCES = {
     (state.markers[layerId] || []).forEach(function (m) { if (state.map.hasLayer(m)) state.map.removeLayer(m); });
     state.markers[layerId] = [];
     state.events = state.events.filter(function (e) { return e.layerId !== layerId; });
+    updateSceneMapPortals();
   }
   function renderLayer(layer) {
     clearLayerMarkers(layer.id);
@@ -2308,6 +2401,8 @@ YOGI.SOURCES = {
     LAYERS.forEach(function (l) {
       if (l.kind === "reference" || l.kind === "hybrid") renderLayer(l);
     });
+
+    initSceneMapPortals();
 
     // admin custom events
     try {
