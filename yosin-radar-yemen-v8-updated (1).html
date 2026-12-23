@@ -215,7 +215,7 @@
       <button type="button" onclick="scrollToId('live-strip')">الكاميرات والأخبار</button>
       <button type="button" onclick="scrollToId('intel-tools')">الأدوات والمؤشرات</button>
       <button type="button" onclick="scrollToId('newsroom')">غرفة الأخبار</button>
-      <span class="live-pill"><span class="dot"></span> مباشر · 48 طبقة</span>
+      <span class="live-pill"><span class="dot"></span> 48 طبقة · حالة المصادر حسب الاتصال</span>
     </div>
     <div class="top-right">
       <select id="scopeSelect">
@@ -735,7 +735,7 @@
           const sEl = statusEl.querySelector("[data-st-sync]");
           if (lEl) lEl.textContent = meta ? meta[1] : sc.layer;
           if (cEl) cEl.textContent = scEvents.length;
-          if (sEl) sEl.textContent = `مزامنة ${syncLabel}`;
+          if (sEl) sEl.textContent = scEvents.length ? `آخر مزامنة ${syncLabel}` : "لا توجد بيانات جغرافية من المصدر المحدد";
         }
       });
 
@@ -852,11 +852,15 @@
       state.liveOk = ok;
       document.getElementById("kpiSources").textContent = ok;
 
+      const safeLink = value => {
+        try { const u = new URL(value); return u.protocol === "https:" || u.protocol === "http:" ? u.href : "#"; }
+        catch { return "#"; }
+      };
       document.getElementById("newsList").innerHTML = news.length
-        ? news.map(n => `<div class="feed-item"><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a><div class="tool-meta">${n.source} · ${n.meta}</div></div>`).join("")
+        ? news.map(n => `<div class="feed-item"><a href="${safeLink(n.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.title)}</a><div class="tool-meta">${escapeHtml(n.source)} · ${escapeHtml(n.meta)}</div></div>`).join("")
         : `<div class="tool-meta" style="padding:10px;text-align:center;">بانتظار اتصال GDELT</div>`;
       document.getElementById("feedList").innerHTML = feeds.length
-        ? feeds.map(n => `<div class="feed-item"><a href="${n.url}" target="_blank" rel="noopener">${n.title}</a><div class="tool-meta">${n.source} · ${n.meta}</div></div>`).join("")
+        ? feeds.map(n => `<div class="feed-item"><a href="${safeLink(n.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.title)}</a><div class="tool-meta">${escapeHtml(n.source)} · ${escapeHtml(n.meta)}</div></div>`).join("")
         : `<div class="tool-meta" style="padding:10px;text-align:center;">بانتظار اتصال CISA</div>`;
       document.getElementById("newsCnt").textContent = news.length;
       document.getElementById("feedCnt").textContent = feeds.length;
