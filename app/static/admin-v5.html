@@ -119,6 +119,25 @@ label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 5px}
   table{font-size:11px}
   th,td{padding:6px 6px}
 }
+
+/* Admin V5 layout refinement — preserve existing panels and visual identity */
+#panel-editorial .box{min-width:0}
+#panel-editorial .grid2,#panel-editorial .grid3{align-items:end}
+#panel-editorial .scroll#rEdRows{max-height:none;overflow:visible;border:0;border-radius:0}
+#rEdRows .workflow-card{padding:13px 14px;margin:0 0 10px;border:1px solid #20334a;border-radius:10px;background:#0a1420;min-width:0}
+#rEdRows .workflow-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#rEdRows .workflow-title{font-size:13px;line-height:1.8;overflow-wrap:anywhere;flex:1;min-width:220px}
+#rEdRows .workflow-summary{margin:7px 0;color:#c0cfdf;line-height:1.8;overflow-wrap:anywhere}
+#rEdRows .workflow-meta{display:flex;gap:7px 14px;flex-wrap:wrap;color:var(--muted);font-size:10.5px;line-height:1.8}
+#rEdRows .workflow-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#rEdRows .workflow-actions .btn{white-space:nowrap}
+#rEdPager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 0 2px}
+#rEdPager .pager-actions{display:flex;gap:7px;align-items:center}
+#rEdPager .btn:disabled{opacity:.4;cursor:not-allowed}
+#rEdCount{margin-inline-start:auto}
+#adminQuickSearch{width:min(230px,42vw)}
+@media(max-width:760px){#rEdRows .workflow-title{min-width:0}#rEdRows .workflow-actions .btn{flex:1 1 auto;justify-content:center}#rEdPager{align-items:stretch}#rEdPager .pager-actions{width:100%;justify-content:space-between}#adminQuickSearch{width:100%;max-width:none}}
+
 </style>
 </head>
 <body>
@@ -184,6 +203,8 @@ label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 5px}
       </div>
       <div class="actions">
         <span class="tag live" id="livePill">● متصل</span>
+        <input id="adminQuickSearch" type="search" placeholder="بحث في القسم الحالي…" aria-label="بحث في القسم الحالي">
+        <button class="btn sm" id="btnAdminSearch" type="button">⌕ بحث</button>
         <button class="btn sm" id="btnRefreshAll">⟳ تحديث البيانات</button>
       </div>
     </div>
