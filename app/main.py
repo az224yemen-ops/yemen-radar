@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text, or_
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from itsdangerous import URLSafeSerializer
 from dotenv import load_dotenv
@@ -1004,18 +1004,67 @@ def public_breaking_ticker(s: Session = Depends(get_db)):
     return public_ticker_channel("breaking", s)
 
 @app.get("/api/admin/workflow")
-def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
-    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
-    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
-             "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
-             "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
-             "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
-             "published_at": x.published_at, "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at,
-             "publisher_article_url": x.publisher_article_url, "publisher_verified_published_at": x.publisher_verified_published_at,
-             "publisher_verified_updated_at": x.publisher_verified_updated_at, "publisher_date_checked_at": x.publisher_date_checked_at,
-             "publisher_date_status": x.publisher_date_status, "confidence": x.confidence,
-             "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
-             "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
+def admin_workflow(
+    page: int | None = None, page_size: int = 50, q: str = "",
+    status: str = "", ticker: str = "", source: str = "", age_minutes: int = 0,
+    s: Session = Depends(get_db), u=Depends(admin)
+):
+    # Backward compatibility: callers without page params still receive a list.
+    stmt = select(Event)
+    filters = []
+    term = str(q or "").strip().casefold()
+    if term:
+        like = "%" + term + "%"
+        filters.append(or_(func.lower(Event.title).like(like), func.lower(Event.summary).like(like),
+            func.lower(Event.location).like(like), func.lower(Event.country).like(like),
+            func.lower(Event.source_name).like(like), func.lower(Event.source_url).like(like),
+            func.lower(Event.publisher_url).like(like)))
+    if status: filters.append(Event.workflow_status == status)
+    if ticker: filters.append(Event.ticker_status == ticker)
+    source_term = str(source or "").strip().casefold()
+    if source_term:
+        source_like = "%" + source_term + "%"
+        filters.append(or_(func.lower(Event.source_name).like(source_like), func.lower(Event.source_url).like(source_like),
+            func.lower(Event.publisher_url).like(source_like)))
+    if age_minutes:
+        age_minutes = max(1, min(int(age_minutes), 525600))
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=age_minutes)).isoformat()
+        filters.append(or_(Event.published_at >= cutoff, Event.ingested_at >= cutoff))
+    if filters: stmt = stmt.where(*filters)
+    total_stmt = select(func.count(Event.id)).where(*filters) if filters else select(func.count(Event.id))
+    total = int(s.scalar(total_stmt) or 0)
+    paginated = page is not None
+    if paginated:
+        page = max(1, int(page or 1))
+        page_size = max(10, min(int(page_size or 50), 100))
+        rows = s.scalars(stmt.order_by(Event.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    else:
+        rows = s.scalars(stmt.order_by(Event.id.desc()).limit(250)).all()
+    items = []
+    for x in rows:
+        try:
+            channels = json.loads(x.ticker_channels or '["breaking"]')
+            if not isinstance(channels, list): channels = ["breaking"]
+        except (TypeError, ValueError): channels = ["breaking"]
+        items.append({
+            "id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
+            "location": x.location, "latitude": x.latitude, "longitude": x.longitude, "source_name": x.source_name,
+            "source_url": x.source_url,
+            "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url,
+                "ingestion_source": z.ingestion_source, "published_at": z.published_at}
+                for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
+            "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source, "published_at": x.published_at,
+            "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at,
+            "publisher_article_url": x.publisher_article_url, "publisher_verified_published_at": x.publisher_verified_published_at,
+            "publisher_verified_updated_at": x.publisher_verified_updated_at, "publisher_date_checked_at": x.publisher_date_checked_at,
+            "publisher_date_status": x.publisher_date_status, "confidence": x.confidence, "status": x.status,
+            "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "review_notes": x.review_notes,
+            "risk_level": x.risk_level, "ticker_channels": channels
+        })
+    if paginated:
+        return {"items": items, "total": total, "page": page, "page_size": page_size,
+                "pages": max(1, (total + page_size - 1) // page_size)}
+    return items
 
 
 @app.post("/api/admin/events/{event_id}/check-publisher-date")
@@ -1089,7 +1138,7 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     else:
         x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     s.commit()
-    log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
+    log(s, "مراجعة تحريرية ونشر على الأشرطة", f"#{event_id} · {x.title[:220]} · القرار: {decision} · القنوات: {json.dumps(channels, ensure_ascii=False)} · الحالة: {x.workflow_status}/{x.ticker_status} · المدير: {u}")
     return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
 
 @app.get("/api/ticker/channel/{channel}")
@@ -2456,13 +2505,14 @@ def edit_event(i: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if not x: raise HTTPException(404, "غير موجود")
     for k in EVENT_KEYS:
         if k != "id" and k in d: setattr(x, k, d[k])
-    s.commit(); log(s, "تعديل حدث", str(i)); return obj(x, EVENT_KEYS)
+    s.commit(); log(s, "تعديل خبر", f"#{i} · {x.title[:240]} · تصنيف: {x.category} · مراجعة: {x.workflow_status} · شريط: {x.ticker_status}"); return obj(x, EVENT_KEYS)
 
 @app.delete("/api/events/{i}")
 def del_event(i: int, s: Session = Depends(get_db), u=Depends(admin)):
     x = s.get(Event, i)
     if not x: raise HTTPException(404, "غير موجود")
-    s.delete(x); s.commit(); log(s, "حذف حدث", str(i)); return {"ok": True}
+    deleted_title = x.title
+    s.delete(x); s.commit(); log(s, "حذف خبر", f"#{i} · {deleted_title[:240]}"); return {"ok": True}
 
 @app.post("/api/sources")
 def add_source(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
