@@ -449,50 +449,42 @@
     } catch (e) { $("rBriefResult").textContent = e.message; }
   };
 
-  function loadCustom() {
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    var layers = window.YOGI && window.YOGI.LAYERS || [];
-    $("rCustomLayer").innerHTML = layers.filter(function (x) { return x.kind !== "base"; }).map(function (x) {
-      return '<option value="' + esc(x.id) + '">' + esc(x.icon) + ' ' + esc(x.ar) + '</option>';
-    }).join("");
-    $("rCustomRows").innerHTML = store.custom.map(function (x, i) {
-      return '<div style="padding:8px;border-bottom:1px solid #1a283c"><b>' + esc(x.name) + '</b><p>' + esc(x.layerId) + ' · ' +
-        Number(x.lat).toFixed(4) + ', ' + Number(x.lon).toFixed(4) + ' · ' + esc(x.sev) + '</p><button class="btn sm danger" data-customdel="' + i + '">حذف محلي</button></div>';
-    }).join("") || '<div class="empty">لا توجد أحداث مخصصة.</div>';
+  async function loadCustom() {
+    try {
+      var rows = await api("/api/admin/custom-events");
+      var layers = window.YOGI && window.YOGI.LAYERS || [];
+      $("rCustomLayer").innerHTML = layers.filter(function (x) { return x.kind !== "base"; }).map(function (x) {
+        return '<option value="' + esc(x.id) + '">' + esc(x.icon) + ' ' + esc(x.ar) + '</option>';
+      }).join("");
+      $("rCustomRows").innerHTML = rows.map(function (x) {
+        return '<div style="padding:8px;border-bottom:1px solid #1a283c"><b>' + esc(x.title) + '</b><p>' +
+          esc(x.location || x.country || "موقع مخصص") + ' · ' + esc(x.latitude) + ', ' + esc(x.longitude) + ' · ' + esc(x.workflow_status) +
+          '</p><button class="btn sm danger" data-customdel="' + x.id + '">حذف الحدث</button></div>';
+      }).join("") || '<div class="empty">لا توجد أحداث مخصصة محفوظة.</div>';
+    } catch (e) { $("rCustomRows").textContent = e.message; }
   }
-  $("rCustomForm").onsubmit = function (e) {
-    e.preventDefault(); var d = formData(e.currentTarget), lat = Number(d.lat), lon = Number(d.lon);
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) { note("الإحداثيات غير صحيحة."); return; }
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    d.id = "custom-" + Date.now(); d.lat = lat; d.lon = lon;
-    d.nameEn = d.nameEn || d.name; d.detailEn = d.detail || ""; d.detail = d.detail || "";
-    d.time = new Date().toISOString(); store.custom.push(d);
-    localStorage.setItem("yogi_admin_v1", JSON.stringify(store));
-    e.currentTarget.reset(); loadCustom(); note("تمت إضافة الحدث محلياً. حدّث الواجهة العامة لظهوره.");
+  $("rCustomForm").onsubmit = async function (e) {
+    e.preventDefault();
+    var d = formData(e.currentTarget), lat = Number(d.lat), lon = Number(d.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      note("الإحداثيات غير صحيحة."); return;
+    }
+    try {
+      await post("/api/admin/custom-events", {
+        title:d.name, summary:d.detail, location:d.name, latitude:lat, longitude:lon,
+        source_url:d.source || "", confidence:"غير متحقق", risk_level:d.sev || "low"
+      });
+      e.currentTarget.reset(); await loadCustom();
+      note("تم حفظ الحدث المخصص في قاعدة الأخبار وسيظهر على الخريطة بعد التحديث.");
+    } catch (x) { note("تعذر حفظ الحدث: " + x.message); }
   };
-  $("rCustomRows").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-customdel]"); if (!b) return;
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    var i = Number(b.getAttribute("data-customdel"));
-    if (!confirm("حذف الحدث المخصص من هذا المتصفح؟")) return;
-    store.custom.splice(i, 1); localStorage.setItem("yogi_admin_v1", JSON.stringify(store)); loadCustom(); note("تم حذف الحدث المحلي.");
+  $("rCustomRows").addEventListener("click", async function (e) {
+    var b=e.target.closest("[data-customdel]"); if(!b) return;
+    if(!confirm("حذف الحدث المخصص نهائياً من قاعدة البيانات؟")) return;
+    try { await del("/api/admin/custom-events/" + b.getAttribute("data-customdel")); await loadCustom(); note("تم حذف الحدث المخصص."); }
+    catch(x){note("تعذر حذف الحدث: "+x.message);}
   });
 
-  if ($("btnAdminSearch")) $("btnAdminSearch").onclick = function () {
-    var active = document.querySelector(".panel.on"), q = val("adminQuickSearch");
-    if (!active) return;
-    if (active.id === "panel-layers" && $("layerFilter")) { $("layerFilter").value = q; $("layerFilter").dispatchEvent(new Event("input", {bubbles:true})); return; }
-    if (active.id === "panel-events" && $("evFilter")) { $("evFilter").value = q; $("evFilter").dispatchEvent(new Event("input", {bubbles:true})); return; }
-    if (active.id === "panel-editorial" && $("rEdSearch")) { $("rEdSearch").value = q; workflowPage = 1; loadWorkflow(); return; }
-    note("استخدم حقل البحث داخل القسم الحالي للبحث المتخصص.");
-  };
-  if ($("adminQuickSearch")) $("adminQuickSearch").addEventListener("keydown", function(e){if(e.key==="Enter"){e.preventDefault();$("btnAdminSearch").click();}});
   var loaded = {};
   function loadPanel(id) {
     if (loaded[id]) return;
