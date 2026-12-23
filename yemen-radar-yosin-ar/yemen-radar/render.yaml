@@ -1,14 +1,22 @@
+databases:
+  - name: yosin-ar-db
+    plan: 0.1c-256mb
+    region: oregon
+
 services:
   - type: web
     name: yosin-ar-intelligence
     runtime: python
     rootDir: yemen-radar-yosin-ar/yemen-radar
+    region: oregon
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: yosin-ar-db
+          property: connectionString
       - key: SECRET_KEY
         generateValue: true
       - key: ADMIN_USER
