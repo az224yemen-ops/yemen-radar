@@ -1,0 +1,1 @@
+{"layer": "bases", "status": "error", "count": 0, "items": [], "source": "OpenStreetMap Overpass", "note": "Server error '502 Bad Gateway' for url 'https://overpass-api.de/api/interpreter'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/502", "updated_at": "2026-12-23T23:23:34.835390+00:00"}

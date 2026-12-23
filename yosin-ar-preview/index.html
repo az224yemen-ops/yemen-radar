@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05090f">
+<title>لوحة القيادة — رادار اليمن | YOSIN Ar</title>
+<meta name="description" content="ارصد الحدث، تحقق من المصدر، افهم المشهد — منصة استخبارات جيوسياسية ببيانات حقيقية">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305090f'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2300e5ff' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%2300e5ff' stroke-width='1.5' opacity='.6'/%3E%3Cpath d='M32 32 L32 12' stroke='%2300e5ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23ffb020'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html" aria-label="رادار اليمن | YOSIN Ar">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="rg" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#00e5ff" stop-opacity=".28"/>
+            <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0b1420" stroke="#1b2c42"/>
+        <circle cx="32" cy="32" r="22" fill="url(#rg)"/>
+        <circle cx="32" cy="32" r="20" fill="none" stroke="#00e5ff" stroke-width="2.2" opacity=".85"/>
+        <circle cx="32" cy="32" r="12" fill="none" stroke="#00e5ff" stroke-width="1.4" opacity=".5"/>
+        <circle cx="32" cy="32" r="5" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity=".35"/>
+        <path d="M32 32 L32 12" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M32 32 L46 40" stroke="#00e5ff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <circle cx="32" cy="32" r="3.2" fill="#ffb020"/>
+        <text x="32" y="58" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="#00e5ff">YR</text>
+      </svg>
+      <span class="brand-text">
+        <b>رادار اليمن</b>
+        <span>YOSIN Ar</span>
+      </span>
+    </a>
+    <nav class="nav" id="mainNav">
+      <a href="index.html" class="active">لوحة القيادة</a>
+      <a href="tools.html" class="">الأدوات</a>
+      <a href="news.html" class="">الأخبار</a>
+      <a href="crises.html" class="">الأزمات</a>
+      <a href="chokepoints.html" class="">الممرات البحرية</a>
+      <a href="intelligence.html" class="">الاستخبارات</a>
+      <a href="sources.html" class="">المصادر</a>
+      <a href="admin.html" class="">الإدارة</a>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="livePill"><span class="dot" id="liveDot"></span><span id="liveText">مباشر</span></span>
+      <button class="btn sm" id="btnRefresh" title="تحديث البيانات">⟳ تحديث</button>
+      <button class="btn sm menu-toggle" id="menuToggle" aria-label="القائمة">☰</button>
+    </div>
+  </div>
+</header>
+
+
+<div class="tickerbar" id="tickerBar">
+  <div class="ticker-track" id="tickerTrack">
+    <span class="ticker-item"><b>YOSIN Ar</b> ارصد الحدث، تحقق من المصدر، افهم المشهد</span>
+  </div>
+</div>
+
+
+<main class="wrap">
+
+<div class="page-head">
+  <div>
+    <h1>لوحة القيادة</h1>
+    <p>ارصد الحدث، تحقق من المصدر، افهم المشهد — أولوية اليمن والبحر الأحمر ثم العالم</p>
+  </div>
+  <div class="row" style="flex:0 0 auto">
+    <button class="btn sm" id="btnFocusYemen">🎯 اليمن</button>
+    <button class="btn sm" id="btnFocusWorld">🌍 العالم</button>
+    <button class="btn sm" id="btnAllLayers">🗺 كل الطبقات</button>
+  </div>
+</div>
+
+<div class="kpis" id="kpis" style="margin-bottom:12px"></div>
+
+<div class="dash">
+  <!-- العمود الأيسر: الطبقات -->
+  <aside class="dash-col left">
+    <div class="card">
+      <div class="card-head">
+        <h2>🗂 طبقات الخريطة <span class="meta" id="layerCount">0</span></h2>
+        <button class="btn sm" id="btnLayersToggle">▾</button>
+      </div>
+      <div class="card-body" id="layerPanel">
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn sm" id="btnAllOn">تفعيل الكل</button>
+          <button class="btn sm" id="btnAllOff">إخفاء الكل</button>
+        </div>
+        <input type="search" id="layerSearch" placeholder="ابحث في الطبقات…" style="margin-bottom:8px">
+        <div class="row" style="margin-bottom:8px">
+          <select id="layerCategory">
+            <option value="">كل التصنيفات</option>
+            <option value="base">أساسية</option>
+            <option value="live">حيّة</option>
+            <option value="hybrid">هجينة</option>
+            <option value="reference">مرجعية</option>
+          </select>
+        </div>
+        <div class="scroll" id="layerList" style="max-height:520px"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- الوسط: الخريطة -->
+  <section class="dash-col">
+    <div class="map-shell">
+      <div id="map"></div>
+      <div class="map-toolbar">
+        <select id="basemapSel" title="الخلفية"></select>
+        <button class="btn sm" id="btnMapLayers">الطبقات</button>
+        <button class="btn sm" id="btnMapRefresh">⟳</button>
+      </div>
+      <div class="map-stats">
+        <div class="map-stat"><b id="statEvents">0</b><span>حدث</span></div>
+        <div class="map-stat"><b id="statLayers">0</b><span>طبقة نشطة</span></div>
+        <div class="map-stat"><b id="statLive">0</b><span>مصدر حيّ</span></div>
+      </div>
+      <div class="map-legend">
+        <span><i style="background:#ff3b3b"></i>حرج</span>
+        <span><i style="background:#ffb020"></i>مرتفع</span>
+        <span><i style="background:#00e5ff"></i>ملحوظ</span>
+        <span><i style="background:#2dff8a"></i>معلومة</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📡 حالة مصادر البيانات</h2><span class="meta" id="srcMeta">—</span></div>
+      <div class="card-body tight"><div class="table-wrap"><table id="srcTable"></table></div></div>
+    </div>
+  </section>
+
+  <!-- العمود الأيمن: الأحداث والأخبار -->
+  <aside class="dash-col right">
+    <div class="card">
+      <div class="card-head"><h2>🚨 الأحداث العاجلة</h2><span class="meta" id="evMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="eventList" style="max-height:340px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📰 الأخبار المباشرة</h2><span class="meta" id="newsMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="newsList" style="max-height:340px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔔 التنبيهات</h2><span class="meta" id="alertMeta">—</span></div>
+      <div class="card-body tight"><div class="list scroll" id="alertList" style="max-height:220px"></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🕒 سجل التحديثات</h2></div>
+      <div class="card-body tight"><div class="list scroll" id="updateLog" style="max-height:200px"></div></div>
+    </div>
+  </aside>
+</div>
+
+</main>
+
+<div id="toasts"></div>
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle">—</h3><button class="btn sm" id="modalClose">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>window.YR_BASE="";</script>
+<script src="assets/core.js"></script>
+
+<script src="assets/dashboard.js"></script>
+
+</body>
+</html>

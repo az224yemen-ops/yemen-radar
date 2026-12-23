@@ -1,0 +1,1 @@
+{"layer": "displacement", "status": "error", "count": 0, "items": [], "source": "UNHCR", "note": "Client error '404 Not Found' for url 'https://api.unhcr.org/population/v1/refugees/?limit=200&yearFrom=2023&yearTo=2024&coo=YEM'\nFor more information check: https://developer.mozilla.org/en-US/docs/We", "updated_at": "2026-12-23T23:24:39.067919+00:00"}
