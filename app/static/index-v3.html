@@ -1003,7 +1003,7 @@ YOGI.SOURCES = {
     document.querySelectorAll("[data-scene-layer]").forEach(function(sel){
       var portal=sel.getAttribute("data-scene-layer");
       sel.innerHTML=LAYERS.map(function(layer){
-        return '<option value="'+esc(layer.id)+'">'+esc(layer.nameAr||layer.ar||layer.name||layer.id)+'</option>';
+        return '<option value="'+esc(layer.id)+'">'+esc(layer.ar||layer.nameAr||layer.name||layer.id)+'</option>';
       }).join("");
       if(scenePortalSelected[portal] && LAYERS.some(function(l){return l.id===scenePortalSelected[portal];})) sel.value=scenePortalSelected[portal];
       else sel.selectedIndex=0;
@@ -1055,7 +1055,7 @@ YOGI.SOURCES = {
       var count=document.getElementById("sceneCount-"+id);
       if(count){
         var selected=layerById(selectedLayer);
-        count.textContent=(selected ? (selected.nameAr||selected.ar||selected.name||selected.id) : selectedLayer)+" · "+items.length+" نقطة";
+        count.textContent=(selected ? (selected.ar||selected.nameAr||selected.name||selected.id) : selectedLayer)+" · "+items.length+" نقطة";
       }
       var old=map.getContainer().querySelector(".scene-map-empty");
       if(items.length===0){
@@ -2085,12 +2085,14 @@ YOGI.SOURCES = {
       renderLayerList();
       renderLayerSections();
       renderIntel();
+      updateSceneMapPortals();
       return items;
     }).catch(function (e) {
       clearTimeout(watchdog);
       state.status[layer.id] = { state: "error", count: 0, at: new Date().toISOString(), note: String(e && e.message || e) };
       renderLayerList();
       renderLayerSections();
+      updateSceneMapPortals();
       return [];
     });
   }
