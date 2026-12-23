@@ -1,6 +1,6 @@
 databases:
   - name: yosin-ar-db
-    plan: 0.1c-256mb
+    plan: free
     region: oregon
 
 services:
