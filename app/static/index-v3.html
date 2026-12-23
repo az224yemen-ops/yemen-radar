@@ -1810,7 +1810,7 @@ YOGI.SOURCES = {
     }).catch(function () { return []; });
   }
   function hasArabicHeadline(value) {
-    return (String(value || "").match(/[\\u0600-\\u06ff]/g) || []).length >= 4;
+    return (String(value || "").match(/[\u0600-\u06ff]/g) || []).length >= 4;
   }
   function loadNews() {
     return fetchJSON("/api/public/news?limit=60&lang=ar", 18000).then(function (rows) {
