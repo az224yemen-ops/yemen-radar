@@ -588,10 +588,13 @@ async def public_gdelt_timeline(q: str, mode: str = "timelinevol", timespan: str
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-    # Newly created custom events remain private until an editor makes a review decision.
+    # Custom events are public only after editorial approval or explicit preliminary publication.
     rows = [x for x in rows if not (
         str(x.ingestion_source or "").startswith("admin_custom:")
-        and x.workflow_status == "review" and x.ticker_status == "hidden"
+        and not (
+            x.workflow_status == "approved" and x.ticker_status == "published"
+            or x.workflow_status == "review" and x.ticker_status == "preliminary"
+        )
     )]
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
