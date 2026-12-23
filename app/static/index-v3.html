@@ -1252,7 +1252,17 @@ YOGI.SOURCES = {
 
   /* ================= OPENSKY (states/all) ================= */
   var OS_KEY = "yosin_opensky";
-  function osCfg() { return null; }
+  function osCfg() {
+    try {
+      localStorage.removeItem(OS_KEY);
+      var legacy = JSON.parse(localStorage.getItem("yogi_admin_v1") || "null");
+      if (legacy && legacy.settings && legacy.settings.opensky) {
+        delete legacy.settings.opensky;
+        localStorage.setItem("yogi_admin_v1", JSON.stringify(legacy));
+      }
+    } catch (e) {}
+    return null;
+  }
   var osTok = { v: null, exp: 0 };
   function osToken() { return Promise.resolve(null); }
   function openskyStates(bbox) {
