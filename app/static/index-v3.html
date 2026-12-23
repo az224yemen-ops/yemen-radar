@@ -348,6 +348,15 @@ footer.foot b{color:#c9d8ea}
 
 <style>
 /* YOSIN Ar multi-scene map + mobile ergonomics */
+/* Basemap selector */
+.map-style-switch{position:relative;z-index:840;padding:8px 12px;background:rgba(5,12,20,.96);border-bottom:1px solid #24384d}
+.map-style-title{font-size:11px;color:#a9bdcf;margin-bottom:6px}
+.map-style-buttons{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.map-style-btn{flex:0 0 auto;min-height:36px;padding:7px 13px;border:1px solid #30465b;border-radius:8px;background:#0b1927;color:#c9d8e7;font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
+.map-style-btn.active{border-color:#22d3ee;background:#103344;color:#fff;box-shadow:inset 0 0 0 1px #22d3ee55}
+.map-style-info{font-size:10px;color:#8298ad;min-height:15px;line-height:1.5}
+@media(max-width:820px){.map-style-switch{padding:7px 10px}.map-style-btn{min-height:42px;padding:9px 13px;font-size:12px}}
+
 .map-scenes{position:relative;z-index:850;padding:9px 12px;background:rgba(7,14,23,.97);border-bottom:1px solid #24384d}
 .map-scene-head{display:flex;align-items:center;gap:9px;color:#e5eef8;font-size:12px}
 .map-scene-head span,.map-scene-description{color:#8fa5bb;font-size:11px}
@@ -457,6 +466,12 @@ footer.foot b{color:#c9d8ea}
       <div class="map-scene-head"><strong>مشاهد الخريطة</strong><span>اختر نطاق العرض</span></div>
       <div class="map-scene-buttons" id="mapSceneButtons"></div>
       <p class="map-scene-description" id="mapSceneDescription">الصورة العامة للمنصة والطبقات الحالية.</p>
+    </div>
+    <div class="map-style-switch" aria-label="تغيير نوع عرض الخريطة">
+      <div class="map-style-title">نوع عرض الخريطة</div>
+      <div id="mapStyleButtons" class="map-style-buttons"></div>
+      <div id="mapStyleInfo" class="map-style-info">OpenStreetMap</div>
+    </div>
       <details class="map-scene-pending"><summary>طبقات إضافية قيد ربط المصادر والتحقق</summary><div id="mapScenePending"></div></details>
     </div>
     <div id="map"></div>
@@ -618,8 +633,9 @@ footer.foot b{color:#c9d8ea}
 window.YOGI = window.YOGI || {};
 
 YOGI.LAYERS = [
-  { id: "terrain", ar: "استكشاف الأرض", en: "Terrain Explorer", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
+  { id: "terrain", ar: "خريطة الشوارع", en: "Street Map", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
   { id: "satellite", ar: "صور الأقمار الصناعية", en: "Satellite Imagery", icon: "🛰", color: "#5b8def", kind: "base", source: "Esri World Imagery", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" },
+  { id: "spaceview", ar: "صور فضائية شبه مباشرة", en: "Near-Real-Time Satellite View", icon: "🌐", color: "#22d3ee", kind: "base", source: "NASA GIBS VIIRS SNPP — near real-time imagery", url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor" },
   { id: "hotspots", ar: "بؤر استخباراتية", en: "Intelligence Hotspots", icon: "🎯", color: "#ff4d6d", kind: "hybrid", live: "gdeltHotspots", source: "GDELT DOC 2.0 (live) + OSINT reference", url: "https://api.gdeltproject.org" },
   { id: "conflict", ar: "مناطق نزاع", en: "Conflict Zones", icon: "⚔️", color: "#e63946", kind: "hybrid", live: "gdeltConflict", source: "GDELT DOC 2.0 (live) + ACLED/UCDP reference", url: "https://ucdp.uu.se" },
   { id: "bases", ar: "قواعد عسكرية", en: "Military Bases", icon: "🏛", color: "#c77dff", kind: "live", live: "osmMilitary", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
@@ -1018,6 +1034,15 @@ YOGI.SOURCES = {
     state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
     state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
     state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
+    var hybridImagery = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" });
+    var hybridPlaces = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Labels © Esri" });
+    var hybridRoads = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Transportation © Esri" });
+    state.baseLayers.hybrid = L.layerGroup([hybridImagery, hybridPlaces, hybridRoads]);
+    state.baseLayers.topo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Topographic basemap © Esri" });
+    state.spaceImageDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    state.baseLayers.spaceview = L.tileLayer("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/" + state.spaceImageDate + "/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", {
+      maxZoom: 9, attribution: "NASA GIBS / VIIRS SNPP — near real-time daily imagery"
+    });
     state.baseLayers.terrain.addTo(state.map);
     state.map.on("click", function () { closeDrawer(); });
   }
@@ -1026,6 +1051,32 @@ YOGI.SOURCES = {
     Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
     state.baseLayers[id].addTo(state.map);
     state.currentBase = id;
+    renderMapStyleControls();
+  }
+  var MAP_STYLES = [
+    { id: "terrain", ar: "الشوارع", en: "Street", title: "OpenStreetMap" },
+    { id: "satellite", ar: "قمر صناعي", en: "Satellite", title: "Esri World Imagery" },
+    { id: "hybrid", ar: "هجين", en: "Hybrid", title: "Satellite imagery with place labels and roads" },
+    { id: "spaceview", ar: "فضائي حديث", en: "Near-real-time space", title: "NASA GIBS VIIRS" },
+    { id: "topo", ar: "تضاريس", en: "Topographic", title: "Esri World Topographic Map" }
+  ];
+  function renderMapStyleControls() {
+    var host = document.getElementById("mapStyleButtons");
+    if (!host) return;
+    host.innerHTML = MAP_STYLES.map(function (style) {
+      var selected = state.currentBase === style.id;
+      return '<button type="button" class="map-style-btn' + (selected ? ' active' : '') + '" data-map-style="' + style.id + '" aria-pressed="' + (selected ? 'true' : 'false') + '" title="' + esc(style.title) + '">' + esc(state.lang === "ar" ? style.ar : style.en) + '</button>';
+    }).join("");
+    host.querySelectorAll("[data-map-style]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var styleId = button.getAttribute("data-map-style");
+        setBase(styleId);
+      });
+    });
+    var info = document.getElementById("mapStyleInfo");
+    if (info) info.textContent = state.currentBase === "spaceview"
+      ? "NASA GIBS · VIIRS SNPP · " + state.spaceImageDate + " · صور يومية شبه مباشرة وليست بث فيديو"
+      : (MAP_STYLES.filter(function (s) { return s.id === state.currentBase; })[0] || MAP_STYLES[0]).title;
   }
   function toggleDayNight(on) {
     state.dayNight = on;
@@ -1084,7 +1135,7 @@ YOGI.SOURCES = {
     var layer = layerById(layerId);
     if (!layer) return;
     if (layer.kind === "base") {
-      if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
+      if (["terrain","satellite","spaceview"].indexOf(layerId) >= 0) { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
       (state.markers[layerId] || []).forEach(function (m) {
@@ -2235,6 +2286,7 @@ YOGI.SOURCES = {
 
     document.getElementById("layerSearch").addEventListener("input", renderLayerList);
     renderSceneControls();
+    renderMapStyleControls();
     var sidebarToggle = document.getElementById("btnSidebarToggle");
     if (sidebarToggle) {
       var side = document.querySelector(".sidebar");
