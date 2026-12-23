@@ -59,11 +59,11 @@
       '<div><label>حالة الشريط</label><select id="rEdTicker"><option value="">كل الحالات</option><option value="hidden">مخفي</option><option value="preliminary">رصد أولي</option><option value="published">منشور</option></select></div></div>' +
       '<div class="grid2"><div><label>تصفية حسب المصدر</label><input id="rEdSource" placeholder="اسم الناشر أو النطاق"></div>' +
       '<div><label>النطاق الزمني</label><select id="rEdAge"><option value="">كل التواريخ</option><option value="60">آخر ساعة</option><option value="360">آخر 6 ساعات</option><option value="1440">آخر 24 ساعة</option></select></div></div>' +
-      '<div class="row" style="margin:10px 0"><button class="btn sm" id="rEdRefresh">⟳ تحديث القائمة</button><button class="btn primary" id="rEdNew">＋ إضافة خبر يدوياً</button><span class="meta" id="rEdCount"></span></div>' +
-      '<div class="scroll" id="rEdRows"></div></div>' +
+      '<div class="row" style="margin:10px 0"><button class="btn sm" id="rEdSearchBtn" type="button">⌕ بحث وتطبيق الفلاتر</button><button class="btn sm" id="rEdReset" type="button">↺ إعادة ضبط الفلاتر</button><button class="btn sm" id="rEdRefresh">⟳ تحديث القائمة</button><button class="btn primary" id="rEdNew">＋ إضافة خبر يدوياً</button><span class="meta" id="rEdCount"></span></div>' +
+      '<div class="scroll" id="rEdRows"></div><div id="rEdPager"></div></div>' +
       '<div class="box" id="rEdFormBox" hidden><h2 id="rEdFormTitle">إضافة خبر</h2><form id="rEdForm">' +
       '<input type="hidden" name="id"><div class="grid2"><div><label>عنوان الخبر</label><input name="title" required minlength="3" maxlength="500"></div>' +
-      '<div><label>التصنيف</label><select name="category"><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option></select></div>' +
+      '<div><label>التصنيف</label><select name="category"><option>أخبار</option><option>سياسة</option><option>أمن</option><option>اقتصاد</option><option>إنساني</option><option>زلازل</option><option>عام</option><option>حدث مخصص</option></select></div>' +
       '<div><label>الدولة</label><input name="country"></div><div><label>الموقع النصي</label><input name="location"></div>' +
       '<div><label>خط العرض</label><input name="latitude" type="number" step="any"></div><div><label>خط الطول</label><input name="longitude" type="number" step="any"></div>' +
       '<div><label>اسم المصدر</label><input name="source_name"></div><div><label>رابط المصدر الأصلي</label><input name="source_url" type="url"></div>' +
@@ -82,6 +82,14 @@
       '<div><label>الفاصل الزمني</label><select id="rAutoInterval"><option value="15">15 دقيقة</option><option value="30">30 دقيقة</option><option value="60">ساعة</option><option value="120">ساعتان</option><option value="240">4 ساعات</option></select></div><div><label>حالة الأداة</label><input id="rAutoStatus" readonly></div></div>' +
       '<div class="row"><button class="btn" id="rAutoSave">حفظ إعدادات التحديث</button><button class="btn" id="rAutoRun">تشغيل التحديث الآن</button></div><div class="scroll" id="rAutoResults"></div></div>' +
       '<div class="box"><h2>إضافة تحديث سوقي موثق</h2><form id="rMarketForm"><div class="grid2"><div><label>الشريط</label><select name="channel"><option value="energy">أسواق الطاقة</option><option value="prediction">أسواق التنبؤ</option></select></div><div><label>العنوان / الأصل / السوق</label><input name="headline" required maxlength="400"></div><div><label>القيمة أو الاحتمال</label><input name="value" maxlength="100"></div><div><label>التغير / ملاحظة</label><input name="change_text" maxlength="100"></div><div><label>اسم المصدر</label><input name="source_name" required></div><div><label>رابط المصدر</label><input name="source_url" type="url" required></div></div><label>وقت الرصد</label><input name="observed_at" type="datetime-local"><button class="btn primary" type="submit" style="margin-top:10px">نشر التحديث</button></form></div>' +
+      '<div class="box"><h2>التحكم بأقسام الواجهة العامة</h2><p class="meta">إظهار أو إخفاء الصناديق المصنفة في الصفحة العامة. لا يحذف هذا الإعداد الأخبار أو بياناتها.</p>' +
+      '<div class="grid3">' +
+      '<label><input type="checkbox" id="rBox_yemen" checked> أخبار اليمن</label><label><input type="checkbox" id="rBox_redsea" checked> البحر الأحمر والملاحة</label>' +
+      '<label><input type="checkbox" id="rBox_security" checked> الأمن والميدان</label><label><input type="checkbox" id="rBox_politics" checked> السياسة والدبلوماسية</label>' +
+      '<label><input type="checkbox" id="rBox_economy" checked> الاقتصاد والطاقة</label><label><input type="checkbox" id="rBox_humanitarian" checked> الشأن الإنساني</label>' +
+      '<label><input type="checkbox" id="rBox_alerts" checked> التنبيهات</label><label><input type="checkbox" id="rBox_assessments" checked> التقييمات</label>' +
+      '<label><input type="checkbox" id="rBox_verification" checked> مركز التحقق</label></div>' +
+      '<button class="btn primary" id="rBoxSave" type="button">حفظ عرض الأقسام العامة</button><span class="meta" id="rBoxStatus"></span></div>' +
       '<div class="box"><h2>التحديثات السوقية الحالية</h2><div class="scroll" id="rMarketRows"></div></div>',
     sourceAdmin:
       '<div class="box"><h2>دليل المصادر التحريري</h2><form id="rSourceForm"><div class="grid2"><div><label>اسم المصدر</label><input name="name" required></div><div><label>الرابط</label><input name="url" type="url"></div><div><label>النوع</label><select name="source_type"><option>إعلام</option><option>حكومي</option><option>منظمة دولية</option><option>بحثي</option><option>بيانات مفتوحة</option></select></div><div><label>الموثوقية</label><select name="reliability"><option>غير مصنف</option><option>مرتفع</option><option>متوسط</option><option>منخفض</option></select></div></div><label>ملاحظات</label><textarea name="notes"></textarea><button class="btn primary" type="submit">إضافة المصدر</button></form><div class="scroll" id="rSourceRows"></div></div>' +
@@ -98,7 +106,7 @@
     analysisAdmin:
       '<div class="box"><h2>مذكرة التحليل</h2><p class="meta">تُحفظ المذكرة في هذا المتصفح فقط.</p><textarea id="rMemo" rows="12" placeholder="الوقائع المؤكدة، الادعاءات غير المحسومة، الفرضيات البديلة، فجوات المعلومات، الاستنتاج ومستوى الثقة…"></textarea><div class="row"><button class="btn primary" id="rMemoSave">حفظ المذكرة</button><button class="btn" id="rMemoCopy">نسخ المذكرة</button><button class="btn" id="rBriefBuild">إعداد موجز من بيانات المنصة</button></div><div id="rBriefResult" class="box" style="white-space:pre-wrap"></div></div>',
     customEvents:
-      '<div class="box"><h2>إضافة حدث مخصص إلى الخريطة</h2><p class="meta">يحفظ الحدث محلياً في هذا المتصفح، ولا يضيف سجلاً إلى قاعدة بيانات الأخبار.</p><form id="rCustomForm"><div class="grid2"><div><label>الطبقة</label><select name="layerId" id="rCustomLayer"></select></div><div><label>الاسم العربي</label><input name="name" required maxlength="180"></div><div><label>الاسم الإنجليزي</label><input name="nameEn" maxlength="180"></div><div><label>خط العرض</label><input name="lat" type="number" min="-90" max="90" step="any" required></div><div><label>خط الطول</label><input name="lon" type="number" min="-180" max="180" step="any" required></div><div><label>الخطورة</label><select name="sev"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select></div><div><label>المصدر</label><input name="source" maxlength="240"></div></div><label>التفاصيل</label><textarea name="detail" rows="3"></textarea><button class="btn primary" type="submit">إضافة الحدث</button></form></div><div class="box"><h2>الأحداث المخصصة الحالية</h2><div class="scroll" id="rCustomRows"></div></div>'
+      '<div class="box"><h2>إضافة حدث مخصص إلى الخريطة</h2><p class="meta">يحفظ الحدث في قاعدة بيانات المنصة، مع التحقق من الإحداثيات قبل إضافته إلى الخريطة.</p><form id="rCustomForm"><div class="grid2"><div><label>الطبقة</label><select name="layerId" id="rCustomLayer"></select></div><div><label>الاسم العربي</label><input name="name" required maxlength="180"></div><div><label>الاسم الإنجليزي</label><input name="nameEn" maxlength="180"></div><div><label>خط العرض</label><input name="lat" type="number" min="-90" max="90" step="any" required></div><div><label>خط الطول</label><input name="lon" type="number" min="-180" max="180" step="any" required></div><div><label>الخطورة</label><select name="sev"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select></div><div><label>رابط المصدر</label><input name="source" type="url" maxlength="1000" placeholder="https://"></div></div><label>التفاصيل</label><textarea name="detail" rows="3"></textarea><button class="btn primary" type="submit">إضافة الحدث</button></form></div><div class="box"><h2>الأحداث المخصصة الحالية</h2><div class="scroll" id="rCustomRows"></div></div>'
   };
 
   panelDefs.forEach(function (p) {
@@ -110,7 +118,7 @@
     main.appendChild(s);
   });
 
-  var workflowRows = [], tickerRows = [];
+  var workflowRows = [], tickerRows = [], workflowPage = 1, workflowPageSize = 50, workflowTotal = 0;
   function selectedChannels() {
     var out = [];
     ["breaking", "field", "political_economic"].forEach(function (x) {
@@ -126,49 +134,45 @@
     d.innerHTML = '<span class="meta">قنوات القرار:</span><label><input type="checkbox" id="rCh_breaking" checked> عاجل</label><label><input type="checkbox" id="rCh_field"> ميداني (يتطلب إحداثيات)</label><label><input type="checkbox" id="rCh_political_economic"> سياسي/اقتصادي</label>';
     host.parentNode.insertBefore(d, host);
   }
-  function filteredWorkflow() {
-    var q = val("rEdSearch").toLowerCase(), source = val("rEdSource").toLowerCase();
-    var status = val("rEdStatus"), ticker = val("rEdTicker"), age = Number(val("rEdAge") || 0);
-    var cutoff = age ? Date.now() - age * 60000 : 0;
-    return workflowRows.filter(function (x) {
-      var hay = [x.title, x.summary, x.location, x.country, x.source_name, x.source_url].join(" ").toLowerCase();
-      if (q && hay.indexOf(q) < 0) return false;
-      if (source && (String(x.source_name || "") + " " + String(x.publisher_url || x.source_url || "")).toLowerCase().indexOf(source) < 0) return false;
-      if (status && x.workflow_status !== status) return false;
-      if (ticker && x.ticker_status !== ticker) return false;
-      if (cutoff) {
-        var stamp = new Date(x.published_at || x.ingested_at || 0).getTime();
-        if (!stamp || stamp < cutoff) return false;
-      }
-      return true;
-    });
-  }
   function renderWorkflow() {
     addWorkflowChannelControls();
-    var rows = filteredWorkflow();
-    $("rEdMeta").textContent = rows.length + " / " + workflowRows.length;
-    $("rEdCount").textContent = "النتائج المعروضة: " + rows.length;
-    $("rEdRows").innerHTML = rows.map(function (x) {
+    var pages = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
+    $("rEdMeta").textContent = workflowTotal + " خبر · صفحة " + workflowPage + " / " + pages;
+    $("rEdCount").textContent = "المعروض في الصفحة: " + workflowRows.length + " من إجمالي " + workflowTotal;
+    $("rEdRows").innerHTML = workflowRows.map(function (x) {
       var status = x.workflow_status || "review", ticker = x.ticker_status || "hidden";
-      return '<div style="padding:11px;border-bottom:1px solid #1a283c"><div class="row" style="justify-content:space-between"><b>' + esc(x.title) +
-        '</b><span class="tag">' + esc(status) + ' · ' + esc(ticker) + '</span></div><p>' + esc(x.summary || "") +
-        '</p><small>' + esc(x.source_name || "غير معروف") + ' · ' + esc(dt(x.published_at)) + ' · ' + esc(x.location || x.country || "بلا موقع") +
-        '</small><div class="row" style="margin-top:8px"><button class="btn sm" data-redit="' + x.id + '">تعديل</button>' +
-        '<button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button><button class="btn sm" data-rdecision="preliminary" data-id="' + x.id + '">رصد أولي</button>' +
-        '<button class="btn sm" data-rdecision="hold" data-id="' + x.id + '">تعليق</button><button class="btn sm danger" data-rdecision="reject" data-id="' + x.id + '">استبعاد</button>' +
-        '<button class="btn sm" data-rdate="' + x.id + '">فحص تاريخ الناشر</button><button class="btn sm" data-rblock="' + x.id + '">حظر المصدر</button>' +
-        '<button class="btn sm danger" data-rdelete="' + x.id + '">حذف الخبر</button></div></div>';
+      var channels = Array.isArray(x.ticker_channels) ? x.ticker_channels.join("، ") : "";
+      var coords = (x.latitude !== null && x.latitude !== undefined && x.latitude !== "" && x.longitude !== null && x.longitude !== undefined && x.longitude !== "") ? esc(x.latitude) + "، " + esc(x.longitude) : "بلا إحداثيات";
+      return '<article class="workflow-card"><div class="workflow-head"><b class="workflow-title">' + esc(x.title) +
+        '</b><span class="tag">' + esc(status) + ' · ' + esc(ticker) + '</span></div><p class="workflow-summary">' + esc(x.summary || "") +
+        '</p><div class="workflow-meta"><span>المصدر: ' + esc(x.source_name || "غير معروف") + '</span><span>النشر: ' + esc(dt(x.published_at)) +
+        '</span><span>الموقع: ' + esc(x.location || x.country || "غير محدد") + '</span><span>الإحداثيات: ' + coords +
+        '</span><span>الأشرطة: ' + esc(channels || "—") + '</span></div><div class="workflow-actions">' +
+        '<button class="btn sm" data-redit="' + x.id + '">تعديل</button><button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button>' +
+        '<button class="btn sm" data-rdecision="preliminary" data-id="' + x.id + '">رصد أولي</button><button class="btn sm" data-rdecision="hold" data-id="' + x.id + '">تعليق</button>' +
+        '<button class="btn sm danger" data-rdecision="reject" data-id="' + x.id + '">استبعاد</button><button class="btn sm" data-rdate="' + x.id + '">فحص تاريخ الناشر</button>' +
+        '<button class="btn sm" data-rblock="' + x.id + '">حظر المصدر</button><button class="btn sm danger" data-rdelete="' + x.id + '">حذف الخبر</button></div></article>';
     }).join("") || '<div class="empty">لا توجد أخبار تطابق الفلاتر الحالية.</div>';
+    $("rEdPager").innerHTML = '<div class="meta">إجمالي النتائج المطابقة: ' + workflowTotal + '</div><div class="pager-actions">' +
+      '<button class="btn sm" id="rEdPrev" type="button" ' + (workflowPage <= 1 ? "disabled" : "") + '>→ السابقة</button>' +
+      '<span class="meta">صفحة ' + workflowPage + ' من ' + pages + '</span>' +
+      '<button class="btn sm" id="rEdNext" type="button" ' + (workflowPage >= pages ? "disabled" : "") + '>التالية ←</button></div>';
+    $("rEdPrev").onclick = function () { if (workflowPage > 1) { workflowPage--; loadWorkflow(); } };
+    $("rEdNext").onclick = function () { if (workflowPage < pages) { workflowPage++; loadWorkflow(); } };
   }
   async function loadWorkflow() {
     try {
-      var values = await Promise.all([api("/api/admin/workflow"), api("/api/events")]);
-      var fullEvents = Array.isArray(values[1]) ? values[1] : [];
-      var byId = {};
-      fullEvents.forEach(function (x) { byId[String(x.id)] = x; });
-      workflowRows = (Array.isArray(values[0]) ? values[0] : []).map(function (x) { return Object.assign({}, byId[String(x.id)] || {}, x, { latitude: (byId[String(x.id)] || {}).latitude, longitude: (byId[String(x.id)] || {}).longitude }); });
+      var params = new URLSearchParams({page:String(workflowPage),page_size:String(workflowPageSize),q:val("rEdSearch"),status:val("rEdStatus"),ticker:val("rEdTicker"),source:val("rEdSource"),age_minutes:val("rEdAge") || "0"});
+      $("rEdRows").innerHTML = '<div class="empty">جارٍ تحميل الأخبار المطابقة…</div>';
+      var data = await api("/api/admin/workflow?" + params.toString());
+      workflowRows = Array.isArray(data.items) ? data.items : [];
+      workflowTotal = Number(data.total || 0);
+      if (workflowPage > Math.max(1, Math.ceil(workflowTotal / workflowPageSize))) {
+        workflowPage = Math.max(1, Math.ceil(workflowTotal / workflowPageSize));
+        return loadWorkflow();
+      }
       renderWorkflow();
-    } catch (e) { $("rEdRows").textContent = e.message; }
+    } catch (e) { $("rEdRows").textContent = e.message; $("rEdPager").textContent = ""; }
   }
   function resetNewsForm() {
     $("rEdForm").reset(); $("rEdForm").elements.id.value = "";
@@ -178,7 +182,7 @@
   function editNews(id) {
     var x = workflowRows.find(function (z) { return String(z.id) === String(id); });
     if (!x) return;
-    var f = $("rEdForm"), keys = ["title","summary","category","country","location","latitude","longitude","source_name","source_url","publisher_url","published_at","confidence","status"];
+    var f = $("rEdForm"), keys = ["title","summary","category","country","location","latitude","longitude","source_name","source_url","publisher_url","published_at","confidence","status","risk_level"];
     keys.forEach(function (k) { if (f.elements[k]) f.elements[k].value = x[k] || ""; });
     if (x.published_at) {
       var d = new Date(x.published_at);
@@ -241,9 +245,10 @@
       catch (err) { note("تعذر حذف الخبر: " + err.message); }
     }
   });
-  ["rEdSearch","rEdStatus","rEdTicker","rEdSource","rEdAge"].forEach(function (id) {
-    $(id).addEventListener(id === "rEdSearch" || id === "rEdSource" ? "input" : "change", renderWorkflow);
-  });
+  ["rEdStatus","rEdTicker","rEdAge"].forEach(function (id) { $(id).addEventListener("change", function () { workflowPage = 1; loadWorkflow(); }); });
+  $("rEdSearchBtn").onclick = function () { workflowPage = 1; loadWorkflow(); };
+  ["rEdSearch","rEdSource"].forEach(function (id) { $(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); workflowPage = 1; loadWorkflow(); } }); });
+  $("rEdReset").onclick = function () { ["rEdSearch","rEdStatus","rEdTicker","rEdSource","rEdAge"].forEach(function (id) { $(id).value = ""; }); workflowPage = 1; loadWorkflow(); };
   $("rEdRefresh").onclick = loadWorkflow;
 
   async function loadTickers() {
@@ -254,6 +259,9 @@
         var v = settings[x[0]] || {};
         $("rTick" + x[1]).checked = v.enabled !== false;
         $("rTick" + x[1] + "Speed").value = v.speed_seconds || 150;
+      });
+      ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+        var v=settings["box_"+k]||{}; $("rBox_"+k).checked=v.enabled!==false;
       });
       var energy = auto.energy || {}, prediction = auto.prediction || {};
       $("rAutoEnergy").checked = !!energy.enabled; $("rAutoPrediction").checked = !!prediction.enabled;
@@ -277,8 +285,19 @@
         if (!Number.isInteger(speed) || speed < 60 || speed > 300) throw new Error("سرعة الشريط يجب أن تكون بين 60 و300 ثانية.");
         d[x[0]] = { enabled: $("rTick" + x[1]).checked, speed_seconds: speed };
       });
-      await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة الثلاثة.");
+      ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+        d["box_"+k]={enabled:check("rBox_"+k),speed_seconds:150};
+      });
+      await put("/api/admin/ticker/settings", d); $("rTickStatus").textContent = "تم حفظ الإعدادات."; note("تم حفظ إعدادات الأشرطة والأقسام العامة.");
     } catch (e) { note("تعذر حفظ الإعدادات: " + e.message); }
+  };
+  $("rBoxSave").onclick = async function(){
+    var d={};
+    ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"].forEach(function(k){
+      d["box_"+k]={enabled:check("rBox_"+k),speed_seconds:150};
+    });
+    try{await put("/api/admin/ticker/settings",d);$("rBoxStatus").textContent="تم حفظ إعدادات العرض.";note("تم تحديث ظهور أقسام الواجهة العامة.");}
+    catch(e){note("تعذر حفظ إعدادات الأقسام: "+e.message);}
   };
   $("rAutoSave").onclick = async function () {
     var interval = Number(val("rAutoInterval"));
@@ -430,39 +449,40 @@
     } catch (e) { $("rBriefResult").textContent = e.message; }
   };
 
-  function loadCustom() {
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    var layers = window.YOGI && window.YOGI.LAYERS || [];
-    $("rCustomLayer").innerHTML = layers.filter(function (x) { return x.kind !== "base"; }).map(function (x) {
-      return '<option value="' + esc(x.id) + '">' + esc(x.icon) + ' ' + esc(x.ar) + '</option>';
-    }).join("");
-    $("rCustomRows").innerHTML = store.custom.map(function (x, i) {
-      return '<div style="padding:8px;border-bottom:1px solid #1a283c"><b>' + esc(x.name) + '</b><p>' + esc(x.layerId) + ' · ' +
-        Number(x.lat).toFixed(4) + ', ' + Number(x.lon).toFixed(4) + ' · ' + esc(x.sev) + '</p><button class="btn sm danger" data-customdel="' + i + '">حذف محلي</button></div>';
-    }).join("") || '<div class="empty">لا توجد أحداث مخصصة.</div>';
+  async function loadCustom() {
+    try {
+      var rows = await api("/api/admin/custom-events");
+      var layers = window.YOGI && window.YOGI.LAYERS || [];
+      $("rCustomLayer").innerHTML = layers.filter(function (x) { return x.kind !== "base"; }).map(function (x) {
+        return '<option value="' + esc(x.id) + '">' + esc(x.icon) + ' ' + esc(x.ar) + '</option>';
+      }).join("");
+      $("rCustomRows").innerHTML = rows.map(function (x) {
+        return '<div style="padding:8px;border-bottom:1px solid #1a283c"><b>' + esc(x.title) + '</b><p>' +
+          esc(x.location || x.country || "موقع مخصص") + ' · ' + esc(x.latitude) + ', ' + esc(x.longitude) + ' · ' + esc(x.workflow_status) +
+          '</p><button class="btn sm danger" data-customdel="' + x.id + '">حذف الحدث</button></div>';
+      }).join("") || '<div class="empty">لا توجد أحداث مخصصة محفوظة.</div>';
+    } catch (e) { $("rCustomRows").textContent = e.message; }
   }
-  $("rCustomForm").onsubmit = function (e) {
-    e.preventDefault(); var d = formData(e.currentTarget), lat = Number(d.lat), lon = Number(d.lon);
-    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) { note("الإحداثيات غير صحيحة."); return; }
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    d.id = "custom-" + Date.now(); d.lat = lat; d.lon = lon;
-    d.nameEn = d.nameEn || d.name; d.detailEn = d.detail || ""; d.detail = d.detail || "";
-    d.time = new Date().toISOString(); store.custom.push(d);
-    localStorage.setItem("yogi_admin_v1", JSON.stringify(store));
-    e.currentTarget.reset(); loadCustom(); note("تمت إضافة الحدث محلياً. حدّث الواجهة العامة لظهوره.");
+  $("rCustomForm").onsubmit = async function (e) {
+    e.preventDefault();
+    var d = formData(e.currentTarget), lat = Number(d.lat), lon = Number(d.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
+      note("الإحداثيات غير صحيحة."); return;
+    }
+    try {
+      await post("/api/admin/custom-events", {
+        title:d.name, summary:[d.detail, d.nameEn ? "الاسم الإنجليزي: " + d.nameEn : ""].filter(Boolean).join("\n"), location:d.name, latitude:lat, longitude:lon,
+        layer_id:d.layerId || "hotspots", source_url:d.source || "", confidence:"غير متحقق", risk_level:d.sev || "low"
+      });
+      e.currentTarget.reset(); await loadCustom();
+      note("تم حفظ الحدث المخصص في قاعدة الأخبار وسيظهر على الخريطة بعد التحديث.");
+    } catch (x) { note("تعذر حفظ الحدث: " + x.message); }
   };
-  $("rCustomRows").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-customdel]"); if (!b) return;
-    var store = {};
-    try { store = JSON.parse(localStorage.getItem("yogi_admin_v1") || "{}") || {}; } catch (_) {}
-    if (!Array.isArray(store.custom)) store.custom = [];
-    var i = Number(b.getAttribute("data-customdel"));
-    if (!confirm("حذف الحدث المخصص من هذا المتصفح؟")) return;
-    store.custom.splice(i, 1); localStorage.setItem("yogi_admin_v1", JSON.stringify(store)); loadCustom(); note("تم حذف الحدث المحلي.");
+  $("rCustomRows").addEventListener("click", async function (e) {
+    var b=e.target.closest("[data-customdel]"); if(!b) return;
+    if(!confirm("حذف الحدث المخصص نهائياً من قاعدة البيانات؟")) return;
+    try { await del("/api/admin/custom-events/" + b.getAttribute("data-customdel")); await loadCustom(); note("تم حذف الحدث المخصص."); }
+    catch(x){note("تعذر حذف الحدث: "+x.message);}
   });
 
   var loaded = {};

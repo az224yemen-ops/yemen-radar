@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text, or_
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from itsdangerous import URLSafeSerializer
 from dotenv import load_dotenv
@@ -33,6 +33,13 @@ def clean_html(value):
     parser = HTMLTextParser()
     parser.feed(unescape(value or ""))
     return " ".join(parser.get_text().split())
+
+def is_arabic_headline(value):
+    text_value = str(value or "")
+    letters = [ch for ch in text_value if ch.isalpha()]
+    arabic = sum(1 for ch in letters if "\u0600" <= ch <= "\u06ff")
+    return arabic >= 4 and arabic / max(1, len(letters)) >= 0.25
+
 
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "").strip()
@@ -581,20 +588,35 @@ async def public_gdelt_timeline(q: str, mode: str = "timelinevol", timespan: str
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
     rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    # Custom events are public only after editorial approval or explicit preliminary publication.
+    rows = [x for x in rows if not (
+        str(x.ingestion_source or "").startswith("admin_custom:")
+        and not (
+            x.workflow_status == "approved" and x.ticker_status == "published"
+            or x.workflow_status == "review" and x.ticker_status == "preliminary"
+        )
+    )]
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
     return [obj(x, EVENT_KEYS) for x in rows]
 
 @app.get("/api/public/news")
-def public_news(limit: int = 12, s: Session = Depends(get_db)):
-    # Homepage briefing contains only editor-approved records; review and preliminary
-    # items remain out of the public news feed.
-    limit = max(1, min(int(limit), 30))
-    rows = s.scalars(
-        select(Event)
-        .where(Event.workflow_status == "approved", Event.ticker_status == "published")
-        .order_by(Event.id.desc())
-        .limit(500)
-    ).all()
+def public_news(limit: int = 30, category: str = "", region: str = "", lang: str = "ar",
+                s: Session = Depends(get_db)):
+    # Public newsroom: editor-approved and ticker-published records only.
+    limit = max(1, min(int(limit), 100))
+    stmt = select(Event).where(Event.workflow_status == "approved", Event.ticker_status == "published")
+    if category:
+        stmt = stmt.where(Event.category == category)
+    rows = s.scalars(stmt.order_by(Event.id.desc()).limit(2000)).all()
+    if region == "yemen":
+        rows = [x for x in rows if is_yemen_regionally_relevant(x.title, x.summary)]
+    elif region == "redsea":
+        redsea_terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة", "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "hodeidah")
+        rows = [x for x in rows if any(term in ((x.title or "") + " " + (x.summary or "") + " " + (x.location or "")).casefold() for term in redsea_terms)]
+    if lang == "ar":
+        rows = [x for x in rows if is_arabic_headline(x.title)]
+    elif lang == "en":
+        rows = [x for x in rows if not is_arabic_headline(x.title)]
     rows.sort(key=lambda x: (
         parse_news_datetime(x.published_at or x.event_at) or datetime.min.replace(tzinfo=timezone.utc),
         x.id
@@ -602,11 +624,60 @@ def public_news(limit: int = 12, s: Session = Depends(get_db)):
     return [obj(x, EVENT_KEYS) for x in rows[:limit]]
 
 
+@app.get("/api/public/alerts")
+def public_alerts(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Alert).where(Alert.acknowledged.is_(False))
+                     .order_by(Alert.created_at.desc()).limit(20)).all()
+    return [obj(x, ["id", "title", "details", "severity", "created_at"]) for x in rows]
+
+
+@app.get("/api/public/assessments")
+def public_assessments(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    rows = s.scalars(select(Assessment).where(Assessment.status == "مدعوم بالأدلة")
+                     .order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(30)).all()
+    result = []
+    for row in rows:
+        try:
+            expiry = datetime.fromisoformat((row.expires_at or "").replace("Z", "+00:00")) if row.expires_at else None
+            if expiry and expiry.tzinfo is None: expiry = expiry.replace(tzinfo=timezone.utc)
+            if expiry and expiry < now: continue
+        except ValueError:
+            continue
+        item = obj(row, ["id", "region", "title", "level", "status", "confidence", "evidence", "assessed_at", "expires_at", "analyst"])
+        try: item["source_urls"] = json.loads(row.source_urls or "[]")
+        except (TypeError, ValueError): item["source_urls"] = []
+        result.append(item)
+    return result
+
+
+@app.get("/api/public/verifications")
+def public_verifications(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Verification).where(Verification.publication_status == "published")
+                     .order_by(Verification.published_at.desc(), Verification.id.desc()).limit(20)).all()
+    return [obj(x, ["id", "claim", "verdict", "report", "published_at", "slug", "methodology"]) for x in rows]
+
+
+@app.get("/api/public/monitor-sources")
+def public_monitor_sources(s: Session = Depends(get_db)):
+    rows = s.scalars(select(MonitorSource).where(MonitorSource.active.is_(True))
+                     .order_by(MonitorSource.kind, MonitorSource.name).limit(100)).all()
+    return [obj(x, ["id", "name", "kind", "url", "description", "active"]) for x in rows]
+
+
+@app.get("/api/public/sources")
+def public_sources(s: Session = Depends(get_db)):
+    rows = s.scalars(select(Source).order_by(Source.name).limit(1000)).all()
+    return [obj(x, ["id", "name", "url", "source_type", "reliability", "notes"]) for x in rows]
+
+
 @app.get("/api/ticker/settings")
 def public_ticker_settings(s: Session = Depends(get_db)):
     defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
                 "field": {"enabled": True, "speed_seconds": 150},
                 "political_economic": {"enabled": True, "speed_seconds": 150}}
+    for section in ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"]:
+        defaults["box_" + section] = {"enabled": True, "speed_seconds": 150}
     for channel, row in defaults.items():
         setting = s.get(TickerSetting, channel)
         if setting:
@@ -620,7 +691,7 @@ def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.put("/api/admin/ticker/settings")
 def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
-    for channel in ("breaking", "field", "political_economic"):
+    for channel in ("breaking", "field", "political_economic", "box_yemen", "box_redsea", "box_security", "box_politics", "box_economy", "box_humanitarian", "box_alerts", "box_assessments", "box_verification"):
         values = d.get(channel)
         if not isinstance(values, dict): continue
         speed = values.get("speed_seconds", 150)
@@ -1004,18 +1075,67 @@ def public_breaking_ticker(s: Session = Depends(get_db)):
     return public_ticker_channel("breaking", s)
 
 @app.get("/api/admin/workflow")
-def admin_workflow(s: Session = Depends(get_db), u=Depends(admin)):
-    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(250)).all()
-    return [{"id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
-             "location": x.location, "source_name": x.source_name, "source_url": x.source_url,
-             "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url, "ingestion_source": z.ingestion_source, "published_at": z.published_at} for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
-             "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source,
-             "published_at": x.published_at, "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at,
-             "publisher_article_url": x.publisher_article_url, "publisher_verified_published_at": x.publisher_verified_published_at,
-             "publisher_verified_updated_at": x.publisher_verified_updated_at, "publisher_date_checked_at": x.publisher_date_checked_at,
-             "publisher_date_status": x.publisher_date_status, "confidence": x.confidence,
-             "status": x.status, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status,
-             "review_notes": x.review_notes, "risk_level": x.risk_level, "ticker_channels": (json.loads(x.ticker_channels or '[\"breaking\"]') if (x.ticker_channels or "").startswith("[") else ["breaking"])} for x in rows]
+def admin_workflow(
+    page: int | None = None, page_size: int = 50, q: str = "",
+    status: str = "", ticker: str = "", source: str = "", age_minutes: int = 0,
+    s: Session = Depends(get_db), u=Depends(admin)
+):
+    # Backward compatibility: callers without page params still receive a list.
+    stmt = select(Event)
+    filters = []
+    term = str(q or "").strip().casefold()
+    if term:
+        like = "%" + term + "%"
+        filters.append(or_(func.lower(Event.title).like(like), func.lower(Event.summary).like(like),
+            func.lower(Event.location).like(like), func.lower(Event.country).like(like),
+            func.lower(Event.source_name).like(like), func.lower(Event.source_url).like(like),
+            func.lower(Event.publisher_url).like(like)))
+    if status: filters.append(Event.workflow_status == status)
+    if ticker: filters.append(Event.ticker_status == ticker)
+    source_term = str(source or "").strip().casefold()
+    if source_term:
+        source_like = "%" + source_term + "%"
+        filters.append(or_(func.lower(Event.source_name).like(source_like), func.lower(Event.source_url).like(source_like),
+            func.lower(Event.publisher_url).like(source_like)))
+    if age_minutes:
+        age_minutes = max(1, min(int(age_minutes), 525600))
+        cutoff = (datetime.now(timezone.utc) - timedelta(minutes=age_minutes)).isoformat()
+        filters.append(or_(Event.published_at >= cutoff, Event.ingested_at >= cutoff))
+    if filters: stmt = stmt.where(*filters)
+    total_stmt = select(func.count(Event.id)).where(*filters) if filters else select(func.count(Event.id))
+    total = int(s.scalar(total_stmt) or 0)
+    paginated = page is not None
+    if paginated:
+        page = max(1, int(page or 1))
+        page_size = max(10, min(int(page_size or 50), 100))
+        rows = s.scalars(stmt.order_by(Event.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
+    else:
+        rows = s.scalars(stmt.order_by(Event.id.desc()).limit(250)).all()
+    items = []
+    for x in rows:
+        try:
+            channels = json.loads(x.ticker_channels or '["breaking"]')
+            if not isinstance(channels, list): channels = ["breaking"]
+        except (TypeError, ValueError): channels = ["breaking"]
+        items.append({
+            "id": x.id, "title": x.title, "summary": x.summary, "category": x.category, "country": x.country,
+            "location": x.location, "latitude": x.latitude, "longitude": x.longitude, "source_name": x.source_name,
+            "source_url": x.source_url,
+            "additional_sources": [{"source_name": z.source_name, "source_url": z.source_url, "publisher_url": z.publisher_url,
+                "ingestion_source": z.ingestion_source, "published_at": z.published_at}
+                for z in s.scalars(select(EventSource).where(EventSource.event_id == x.id)).all()],
+            "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source, "published_at": x.published_at,
+            "source_updated_at": x.source_updated_at, "published_date_basis": x.published_date_basis, "ingested_at": x.ingested_at,
+            "publisher_article_url": x.publisher_article_url, "publisher_verified_published_at": x.publisher_verified_published_at,
+            "publisher_verified_updated_at": x.publisher_verified_updated_at, "publisher_date_checked_at": x.publisher_date_checked_at,
+            "publisher_date_status": x.publisher_date_status, "confidence": x.confidence, "status": x.status,
+            "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "review_notes": x.review_notes,
+            "risk_level": x.risk_level, "ticker_channels": channels
+        })
+    if paginated:
+        return {"items": items, "total": total, "page": page, "page_size": page_size,
+                "pages": max(1, (total + page_size - 1) // page_size)}
+    return items
 
 
 @app.post("/api/admin/events/{event_id}/check-publisher-date")
@@ -1089,11 +1209,11 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
     else:
         x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
     s.commit()
-    log(s, "مراجعة تحريرية", f"#{event_id} · {decision} · {u}")
+    log(s, "مراجعة تحريرية ونشر على الأشرطة", f"#{event_id} · {x.title[:220]} · القرار: {decision} · القنوات: {json.dumps(channels, ensure_ascii=False)} · الحالة: {x.workflow_status}/{x.ticker_status} · المدير: {u}")
     return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
 
 @app.get("/api/ticker/channel/{channel}")
-def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
+def public_ticker_channel(channel: str, lang: str = "", s: Session = Depends(get_db)):
     if channel not in ("breaking", "field", "political_economic"):
         raise HTTPException(404, "الشريط غير موجود")
     # Breaking ticker is strictly editorially approved; preliminary/review items never appear here.
@@ -1106,6 +1226,8 @@ def public_ticker_channel(channel: str, s: Session = Depends(get_db)):
         except (TypeError, ValueError):
             channels = ["breaking"]
         if channel not in channels or (channel == "field" and not valid_event_coordinates(x)):
+            continue
+        if lang == "ar" and not is_arabic_headline(x.title):
             continue
         if not is_recent_news(x.published_at, 60):
             continue
@@ -2444,6 +2566,50 @@ def assessments(s: Session = Depends(get_db)):
     return result
 
 # ===== كتابة — تتطلب صلاحية =====
+@app.get("/api/admin/custom-events")
+def list_custom_events(s: Session = Depends(get_db), u=Depends(admin)):
+    rows = s.scalars(select(Event).where(Event.category == "حدث مخصص").order_by(Event.id.desc()).limit(500)).all()
+    return [obj(x, EVENT_KEYS) for x in rows]
+
+
+@app.post("/api/admin/custom-events")
+def create_custom_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
+    title = str(d.get("title") or d.get("name") or "").strip()
+    if len(title) < 3: raise HTTPException(400, "اسم الحدث مطلوب")
+    try:
+        lat, lon = float(d.get("latitude", d.get("lat"))), float(d.get("longitude", d.get("lon")))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "الإحداثيات مطلوبة ويجب أن تكون أرقاماً")
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise HTTPException(400, "الإحداثيات خارج النطاق الجغرافي الصحيح")
+    layer_id = str(d.get("layer_id") or "hotspots").strip()[:80]
+    if not layer_id or not all(ch.isalnum() or ch in "_-" for ch in layer_id):
+        layer_id = "hotspots"
+    x = Event(
+        title=title[:500], summary=str(d.get("summary") or d.get("detail") or "")[:10000],
+        category="حدث مخصص", country=str(d.get("country") or "")[:120],
+        location=str(d.get("location") or "")[:250], latitude=str(lat), longitude=str(lon),
+        source_name="YOSIN Ar · لوحة الإدارة", source_url=str(d.get("source_url") or "")[:2000],
+        ingestion_source="admin_custom:" + layer_id,
+        confidence=str(d.get("confidence") or "غير متحقق")[:40], status="قيد المراجعة",
+        workflow_status="review", ticker_status="hidden", ticker_channels="[]",
+        risk_level=str(d.get("risk_level") or "low")[:20], ingested_at=utc_stamp()
+    )
+    s.add(x); s.commit(); s.refresh(x)
+    log(s, "إضافة حدث مخصص", f"#{x.id} · {x.title} · {lat},{lon} · {u}")
+    return obj(x, EVENT_KEYS)
+
+
+@app.delete("/api/admin/custom-events/{event_id}")
+def delete_custom_event(event_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    x = s.get(Event, event_id)
+    if not x or x.category != "حدث مخصص": raise HTTPException(404, "الحدث المخصص غير موجود")
+    title = x.title
+    s.delete(x); s.commit()
+    log(s, "حذف حدث مخصص", f"#{event_id} · {title} · {u}")
+    return {"ok": True}
+
+
 @app.post("/api/events")
 def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if len(str(d.get("title","")).strip()) < 3: raise HTTPException(400, "العنوان مطلوب")
@@ -2456,13 +2622,14 @@ def edit_event(i: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     if not x: raise HTTPException(404, "غير موجود")
     for k in EVENT_KEYS:
         if k != "id" and k in d: setattr(x, k, d[k])
-    s.commit(); log(s, "تعديل حدث", str(i)); return obj(x, EVENT_KEYS)
+    s.commit(); log(s, "تعديل خبر", f"#{i} · {x.title[:240]} · تصنيف: {x.category} · مراجعة: {x.workflow_status} · شريط: {x.ticker_status}"); return obj(x, EVENT_KEYS)
 
 @app.delete("/api/events/{i}")
 def del_event(i: int, s: Session = Depends(get_db), u=Depends(admin)):
     x = s.get(Event, i)
     if not x: raise HTTPException(404, "غير موجود")
-    s.delete(x); s.commit(); log(s, "حذف حدث", str(i)); return {"ok": True}
+    deleted_title = x.title
+    s.delete(x); s.commit(); log(s, "حذف خبر", f"#{i} · {deleted_title[:240]}"); return {"ok": True}
 
 @app.post("/api/sources")
 def add_source(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
@@ -3451,6 +3618,19 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
         ("Deutsche Welle English", "https://rss.dw.com/xml/rss-en-all"),
         ("The Guardian World", "https://www.theguardian.com/world/rss"),
     ]
+    configured_sources = s.scalars(select(Source).where(Source.url != "").order_by(Source.id.desc())).all()
+    known_feed_urls = {url for _, url in feeds}
+    for configured in configured_sources:
+        feed_url = str(configured.url or "").strip()
+        try:
+            feed_path = httpx.URL(feed_url).path.casefold() if feed_url else ""
+        except Exception:
+            # A malformed URL in the editorial source directory must not abort RSS ingestion.
+            continue
+        looks_like_feed = any(token in feed_path for token in (".rss", ".xml", "/feed", "/rss", "/atom"))
+        if feed_url and looks_like_feed and feed_url not in known_feed_urls and is_public_http_url(feed_url):
+            feeds.append(((configured.name or "مصدر إداري")[:120], feed_url))
+            known_feed_urls.add(feed_url)
     stats = {"added": 0, "duplicates_skipped": 0, "scanned": 0,
              "outside_time_window": 0, "missing_date_or_link": 0, "missing_date": 0,
              "followup_eligible": 0, "followup_added": 0, "followup_duplicates": 0,
