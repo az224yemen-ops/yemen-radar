@@ -1809,6 +1809,9 @@ YOGI.SOURCES = {
       return j.items.map(function (it) { return { title: it.title, url: it.link, date: it.pubDate, source: sourceName }; });
     }).catch(function () { return []; });
   }
+  function hasArabicHeadline(value) {
+    return (String(value || "").match(/[\\u0600-\\u06ff]/g) || []).length >= 4;
+  }
   function loadNews() {
     return fetchJSON("/api/public/news?limit=60&lang=ar", 18000).then(function (rows) {
       var seen = {}, uniq = [];
