@@ -1,8 +1,10 @@
+# نسخة مستقلة؛ DATABASE_URL يجب أن يشير إلى PostgreSQL جديد خاص بهذه الخدمة وليس قاعدة yemen-radar الحالية.
 services:
   - type: web
-    name: yemen-radar
+    name: yosin-ar-preview
     runtime: python
     plan: free
+    rootDir: yemen-radar-yosin-ar/yemen-radar
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
@@ -17,6 +19,8 @@ services:
       - key: WINDY_WEBCAMS_API_KEY
         sync: false
       - key: AISSTREAM_API_KEY
+        sync: false
+      - key: EIA_API_KEY
         sync: false
       - key: COPERNICUS_CLIENT_ID
         sync: false

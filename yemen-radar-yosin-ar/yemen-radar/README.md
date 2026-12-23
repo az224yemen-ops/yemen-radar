@@ -21,9 +21,10 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 | `DATABASE_URL` | رابط قاعدة البيانات (PostgreSQL أو SQLite) | `sqlite:///data/yosin.db` |
 | `SECRET_KEY` | مفتاح الجلسات | قيمة تطويرية — **غيّرها في الإنتاج** |
 | `ADMIN_USER` | اسم حساب الإدارة الأولي | `admin` |
-| `ADMIN_PASSWORD` | كلمة مرور الإدارة الأولية | `YosinAr!2026` (غيّرها فوراً) |
+| `ADMIN_PASSWORD` | كلمة مرور الإدارة الأولية | مطلوب؛ لا توجد كلمة مرور افتراضية |
 | `WINDY_WEBCAMS_API_KEY` | مفتاح كاميرات Windy (اختياري) | — |
-| `AISSTREAM_API_KEY` | مفتاح بث AISStream (اختياري) | — |
+| `AISSTREAM_API_KEY` | مفتاح بث AISStream (اختياري ومؤقت) | — |
+| `EIA_API_KEY` | مفتاح EIA لأسعار النفط اليومية | — |
 | `COPERNICUS_CLIENT_ID` / `_SECRET` | حساب Copernicus (اختياري) | — |
 | `RATE_LIMIT_PER_MINUTE` | حد الطلبات لكل IP | `240` |
 
@@ -44,7 +45,7 @@ USGS · NASA EONET · NASA GIBS · CISA KEV · Open-Meteo · ADSB.lol · OpenSky
 Open Waters AIS · Where the ISS at? · CelesTrak TLE · GDELT · RSS · OpenStreetMap Overpass ·
 World Bank · Safecast · TeleGeography · UNHCR · IODA · NVD · disease.sh · OFAC SDN · Aviation Weather
 
-**مصادر تتطلب مفتاحاً (تُعرض حالتها بصدق ولا تُختلق بياناتها):** Windy Webcams · AISStream · Copernicus/Sentinel-2
+**مصادر تتطلب مفتاحاً (تُعرض حالتها بصدق ولا تُختلق بياناتها):** Windy Webcams · AISStream (ينتهي 31-12-2026) · EIA · Copernicus/Sentinel-2
 
 ## الاختبارات
 
@@ -62,7 +63,7 @@ pytest -q
 
 ## ملاحظات صريحة
 
-- الأسعار الحيّة للنفط والمؤشرات تتطلب مزوداً مرخصاً — لا تُعرض أسعار ثابتة كأسعار حية.
+- أسعار النفط اليومية من EIA تتطلب `EIA_API_KEY`، ولا تُعرض كأنها تداول لحظي.
 - طبقات بلا مصدر حيّ مفتوح تُعلن كـ«مرجعية» ولا تُملأ ببيانات وهمية.
 - لا تُعرض نقاط الممرات البحرية كسفن حقيقية.
 - التصنيف العسكري للطائرات يعتمد على علم المصدر فقط دون استنتاج.

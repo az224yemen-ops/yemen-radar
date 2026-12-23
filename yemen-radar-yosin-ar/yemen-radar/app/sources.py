@@ -16,7 +16,7 @@ import httpx
 
 from .config import (
     AISSTREAM_API_KEY, COPERNICUS_CLIENT_ID, COPERNICUS_CLIENT_SECRET,
-    FETCH_TIMEOUT, WINDY_WEBCAMS_API_KEY,
+    EIA_API_KEY, FETCH_TIMEOUT, WINDY_WEBCAMS_API_KEY,
 )
 
 UA = "YOSIN-Ar-Radar/3.0 (+https://yemen-radar.onrender.com)"
@@ -64,7 +64,13 @@ SOURCE_REGISTRY: List[Dict[str, Any]] = [
         "key": "aisstream", "name": "AISStream", "url": "wss://stream.aisstream.io/v0/stream",
         "data_type": "AIS سفن (بث)", "category": "الملاحة", "refresh_seconds": 60,
         "requires_key": True, "key_env": "AISSTREAM_API_KEY",
-        "rate_limit_note": "يتطلب مفتاح AISSTREAM_API_KEY (اشتراك مجاني)",
+        "rate_limit_note": "بث WebSocket؛ الخدمة معلن إيقافها في 31-12-2026",
+    },
+    {
+        "key": "eia", "name": "U.S. Energy Information Administration", "url": "https://api.eia.gov/v2/",
+        "data_type": "أسعار مرجعية يومية للنفط", "category": "الطاقة", "refresh_seconds": 3600,
+        "requires_key": True, "key_env": "EIA_API_KEY",
+        "rate_limit_note": "يتطلب مفتاح EIA مجاني؛ أسعار يومية وليست تداولاً لحظياً",
     },
     {
         "key": "cisa_kev", "name": "CISA KEV", "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
@@ -128,6 +134,7 @@ def key_available(key: str) -> bool:
         return True
     return bool({
         "AISSTREAM_API_KEY": AISSTREAM_API_KEY,
+        "EIA_API_KEY": EIA_API_KEY,
         "WINDY_WEBCAMS_API_KEY": WINDY_WEBCAMS_API_KEY,
         "COPERNICUS_CLIENT_ID": COPERNICUS_CLIENT_ID,
     }.get(env))
@@ -394,6 +401,113 @@ async def fetch_openwaters_ais() -> List[Dict[str, Any]]:
             "last_seen": _parse_dt(v.get("last_seen")),
             "source": "Open Waters AIS",
         })
+    return out
+
+
+async def fetch_aisstream_ais(read_seconds: float = 10.0) -> List[Dict[str, Any]]:
+    """لقطة محدودة من بث AISStream ضمن مناطق اليمن والبحر الأحمر والمحيط الهندي."""
+    if not AISSTREAM_API_KEY:
+        raise RuntimeError("مفتاح AISSTREAM_API_KEY غير مضبوط")
+    try:
+        import websockets
+    except ImportError as exc:
+        raise RuntimeError("حزمة websockets غير مثبتة") from exc
+
+    boxes = [
+        [[12.0, 32.0], [30.0, 44.0]],   # البحر الأحمر
+        [[10.0, 42.0], [17.0, 56.0]],   # باب المندب وخليج عدن
+        [[4.0, 48.0], [25.0, 72.0]],    # بحر العرب والمحيط الهندي
+        [[21.0, 54.0], [28.0, 62.0]],   # خليج عمان
+    ]
+    out: Dict[str, Dict[str, Any]] = {}
+    async with websockets.connect(
+        "wss://stream.aisstream.io/v0/stream",
+        open_timeout=8, close_timeout=2, ping_interval=20, ping_timeout=20,
+        compression="deflate", max_size=2**20,
+    ) as ws:
+        await ws.send(json.dumps({
+            "APIKey": AISSTREAM_API_KEY,
+            "BoundingBoxes": boxes,
+            "FilterMessageTypes": [
+                "PositionReport", "StandardClassBPositionReport",
+                "ExtendedClassBPositionReport", "LongRangeAISBroadcastMessage",
+            ],
+        }))
+        deadline = asyncio.get_running_loop().time() + max(3.0, min(read_seconds, 20.0))
+        while asyncio.get_running_loop().time() < deadline:
+            remaining = deadline - asyncio.get_running_loop().time()
+            try:
+                raw = await asyncio.wait_for(ws.recv(), timeout=remaining)
+            except asyncio.TimeoutError:
+                break
+            except Exception as exc:
+                # انقطاع البث بعد استقبال بعض الرسائل لا يلغي اللقطة الجزئية.
+                if out:
+                    break
+                raise RuntimeError(f"AISStream WebSocket: {str(exc)[:120]}") from exc
+            try:
+                packet = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+            except (ValueError, UnicodeDecodeError):
+                continue
+            message_type = packet.get("MessageType", "")
+            message = packet.get("Message") or {}
+            position = message.get(message_type) or {}
+            if message_type not in (
+                "PositionReport", "StandardClassBPositionReport",
+                "ExtendedClassBPositionReport", "LongRangeAISBroadcastMessage",
+            ):
+                continue
+            lat, lon = position.get("Latitude"), position.get("Longitude")
+            if not _valid_coords(lat, lon):
+                continue
+            meta = packet.get("MetaData") or {}
+            mmsi = position.get("UserID") or meta.get("MMSI")
+            if not mmsi:
+                continue
+            out[str(mmsi)] = {
+                "mmsi": str(mmsi),
+                "name": (meta.get("ShipName") or "").strip() or None,
+                "imo": meta.get("IMO") or None,
+                "ship_type": meta.get("ShipType") or None,
+                "speed": position.get("Sog"),
+                "heading": position.get("TrueHeading") or position.get("Cog"),
+                "lat": float(lat), "lon": float(lon),
+                "last_seen": _parse_dt(position.get("Timestamp")),
+                "source": "AISStream",
+                "message_type": message_type,
+            }
+    return list(out.values())
+
+
+async def fetch_eia_energy() -> List[Dict[str, Any]]:
+    """أحدث أسعار EIA اليومية المعلنة لسعر برنت وWTI؛ لا تُحوّل إلى أسعار لحظية."""
+    if not EIA_API_KEY:
+        raise RuntimeError("مفتاح EIA_API_KEY غير مضبوط")
+    series = [
+        ("PET.RBRTE.D", "خام برنت", "USD/برميل"),
+        ("PET.RWTC.D", "غرب تكساس WTI", "USD/برميل"),
+    ]
+    out: List[Dict[str, Any]] = []
+    async with _client() as client:
+        for series_id, name, unit in series:
+            response = await client.get(
+                f"https://api.eia.gov/v2/seriesid/{series_id}",
+                params={"api_key": EIA_API_KEY, "length": 1},
+            )
+            response.raise_for_status()
+            payload = response.json()
+            rows = ((payload.get("response") or {}).get("data") or [])
+            if not rows:
+                continue
+            row = rows[0]
+            value = row.get("value")
+            out.append({
+                "series_id": series_id, "name": name, "unit": unit,
+                "value": float(value) if value is not None else None,
+                "period": row.get("period"), "status": "online" if value is not None else "no_data",
+                "source": "U.S. Energy Information Administration (EIA)",
+                "source_url": f"https://www.eia.gov/opendata/",
+            })
     return out
 
 

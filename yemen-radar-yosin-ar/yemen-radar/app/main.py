@@ -249,7 +249,9 @@ def on_startup() -> None:
         ingest.ensure_source_rows(db)
         # إنشاء حساب إدارة أولي فقط إن لم يوجد أي مستخدم
         if not db.scalar(select(func.count(User.id))):
-            pwd = BOOTSTRAP_ADMIN_PASSWORD or "YosinAr!2026"
+            if not BOOTSTRAP_ADMIN_PASSWORD:
+                raise RuntimeError("ADMIN_PASSWORD مطلوب لإنشاء حساب الإدارة الأولي؛ لا يوجد حساب افتراضي آمن")
+            pwd = BOOTSTRAP_ADMIN_PASSWORD
             db.add(User(username=BOOTSTRAP_ADMIN_USER, password_hash=hash_password(pwd), role="admin"))
             db.commit()
             log.warning("تم إنشاء حساب الإدارة الأولي: %s (غيّر كلمة المرور فوراً)", BOOTSTRAP_ADMIN_USER)
@@ -592,13 +594,22 @@ async def api_live_ais(region: Optional[str] = None, ship_type: Optional[str] = 
     async def _go():
         results = []
         errors = []
-        for key, fn in (("digitraffic", src.fetch_digitraffic_ais), ("openwaters", src.fetch_openwaters_ais)):
+        for key, fn in (
+            ("aisstream", src.fetch_aisstream_ais),
+            ("digitraffic", src.fetch_digitraffic_ais),
+            ("openwaters", src.fetch_openwaters_ais),
+        ):
             try:
                 results.extend(await fn())
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{key}: {str(exc)[:120]}")
-        for v in results:
-            v["region"] = src.region_of(v["lat"], v["lon"])
+        # إزالة التكرار حسب MMSI مع إعطاء أولوية لآخر بث AISStream.
+        unique = {}
+        for vessel in results:
+            vessel["region"] = src.region_of(vessel["lat"], vessel["lon"])
+            identity = str(vessel.get("mmsi") or f'{vessel["lat"]:.5f},{vessel["lon"]:.5f}')
+            unique[identity] = vessel
+        results = list(unique.values())
         return {"status": "online" if results else "connected_no_data", "count": len(results),
                 "vessels": results, "errors": errors, "updated_at": _iso(utcnow()),
                 "notice": "لا تُعرض نقاط الممرات كسفن — فقط رسائل AIS حقيقية"}
@@ -714,20 +725,33 @@ async def api_live_fx():
 
 @app.get("/api/live/energy")
 async def api_live_energy():
-    return {
-        "status": "reference",
-        "notice": "أسعار النفط والغاز تتطلب مزوداً مرخصاً — لا تُعرض أسعار ثابتة كأسعار حية",
-        "benchmarks": [
-            {"name": "برنت", "unit": "USD/برميل", "value": None, "status": "requires_provider"},
-            {"name": "غرب تكساس", "unit": "USD/برميل", "value": None, "status": "requires_provider"},
-            {"name": "الغاز الطبيعي", "unit": "USD/MMBtu", "value": None, "status": "requires_provider"},
-        ],
-        "chokepoints": [
-            {"name": "باب المندب", "daily_flow_mbd": 8.8, "note": "تقدير EIA 2023"},
-            {"name": "مضيق هرمز", "daily_flow_mbd": 20.9, "note": "تقدير EIA 2023"},
-            {"name": "قناة السويس", "daily_flow_mbd": 9.2, "note": "تقدير EIA 2023"},
-        ],
-    }
+    async def _go():
+        if not src.EIA_API_KEY:
+            return {
+                "status": "requires_key",
+                "notice": "أضف EIA_API_KEY في متغيرات Render لتفعيل الأسعار اليومية الحقيقية.",
+                "provider": "U.S. Energy Information Administration (EIA)",
+                "benchmarks": [
+                    {"name": "خام برنت", "unit": "USD/برميل", "value": None, "status": "requires_key"},
+                    {"name": "غرب تكساس WTI", "unit": "USD/برميل", "value": None, "status": "requires_key"},
+                ],
+            }
+        try:
+            rows = await src.fetch_eia_energy()
+            return {
+                "status": "online" if rows else "no_data",
+                "provider": "U.S. Energy Information Administration (EIA)",
+                "notice": "بيانات يومية منشورة من EIA وليست أسعار تداول لحظية.",
+                "benchmarks": rows,
+            }
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "status": "error",
+                "provider": "U.S. Energy Information Administration (EIA)",
+                "benchmarks": [],
+                "error": str(exc)[:200],
+            }
+    return await _cached("energy", 3600, _go)
 
 
 @app.get("/api/live/markets")
