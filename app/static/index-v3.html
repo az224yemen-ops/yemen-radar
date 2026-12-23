@@ -372,8 +372,8 @@ footer.foot b{color:#c9d8ea}
   .sidebar.is-collapsed{max-height:58px;overflow:hidden}
   .sidebar.is-collapsed .side-actions,.sidebar.is-collapsed .layer-search,.sidebar.is-collapsed .layer-list{display:none}
   .layout{display:flex;flex-direction:column}
-  .map-wrap{order:2}
-  .sidebar{order:1}
+  .map-wrap{order:1}
+  .sidebar{order:2}
   #map{height:64svh;min-height:360px;max-height:720px}
 }
 @media(max-width:520px){
@@ -2233,13 +2233,20 @@ YOGI.SOURCES = {
     document.getElementById("layerSearch").addEventListener("input", renderLayerList);
     renderSceneControls();
     var sidebarToggle = document.getElementById("btnSidebarToggle");
-    if (sidebarToggle) sidebarToggle.addEventListener("click", function () {
+    if (sidebarToggle) {
       var side = document.querySelector(".sidebar");
-      var collapsed = side.classList.toggle("is-collapsed");
-      sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
-      sidebarToggle.textContent = collapsed ? "إظهار الطبقات" : "طيّ الطبقات";
-      setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 100);
-    });
+      if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) {
+        side.classList.add("is-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", "false");
+        sidebarToggle.textContent = "إظهار الطبقات";
+      }
+      sidebarToggle.addEventListener("click", function () {
+        var collapsed = side.classList.toggle("is-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+        sidebarToggle.textContent = collapsed ? "إظهار الطبقات" : "طيّ الطبقات";
+        setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 100);
+      });
+    }
     document.getElementById("btnLang").addEventListener("click", function () { state.lang = state.lang === "ar" ? "en" : "ar"; applyLang(); });
     document.getElementById("btnRefresh").addEventListener("click", refreshAll);
     document.getElementById("drawerClose").addEventListener("click", closeDrawer);
