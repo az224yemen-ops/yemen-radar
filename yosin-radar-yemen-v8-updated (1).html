@@ -725,7 +725,7 @@
         const radius = e.layer === "earthquakes" ? Math.max(5, Math.min(11, (e.mag || 4) * 1.4)) : (e.sev === "critical" ? 7 : 5);
         L.circleMarker([e.lat, e.lon], {
           radius, color: "#04070d", weight: 1.2, fillColor: col, fillOpacity: 0.92
-        }).bindTooltip(e.title).bindPopup(formatEventPopup(e)).addTo(gWorld);
+        }).bindTooltip(escapeHtml(e.title)).bindPopup(formatEventPopup(e)).addTo(gWorld);
       });
 
       const syncLabel = document.getElementById("syncClock")?.textContent || "--:--";
@@ -738,7 +738,7 @@
           const radius = e.layer === "earthquakes" ? Math.max(5, Math.min(10, (e.mag || 4) * 1.35)) : (e.sev === "critical" ? 6.5 : 4.8);
           L.circleMarker([e.lat, e.lon], {
             radius, color: "#04070d", weight: 1.1, fillColor: e.sev === "critical" ? "#ef4444" : col, fillOpacity: 0.92
-          }).bindTooltip(e.title).bindPopup(formatEventPopup(e)).addTo(sc.grp);
+          }).bindTooltip(escapeHtml(e.title)).bindPopup(formatEventPopup(e)).addTo(sc.grp);
         });
         const statusEl = document.getElementById(`${sc.id}_status`);
         if (statusEl) {
@@ -805,7 +805,7 @@
         ok++;
         (d.features || []).slice(0, 35).forEach(f => {
           const coords = f.geometry && f.geometry.coordinates;
-          if (!Array.isArray(coords) || !Number.isFinite(coords[0]) || !Number.isFinite(coords[1])) return;
+          if (!Array.isArray(coords) || !Number.isFinite(coords[0]) || !Number.isFinite(coords[1]) || coords[1] < -90 || coords[1] > 90 || coords[0] < -180 || coords[0] > 180) return;
           evs.push({
             layer: "earthquakes", title: f.properties?.title || "زلزال",
             sev: (f.properties?.mag || 0) >= 5.5 ? "critical" : "high",
