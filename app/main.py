@@ -3614,7 +3614,11 @@ async def ingest_rss(s: Session = Depends(get_db), u=Depends(admin)):
     known_feed_urls = {url for _, url in feeds}
     for configured in configured_sources:
         feed_url = str(configured.url or "").strip()
-        feed_path = httpx.URL(feed_url).path.casefold() if feed_url else ""
+        try:
+            feed_path = httpx.URL(feed_url).path.casefold() if feed_url else ""
+        except Exception:
+            # A malformed URL in the editorial source directory must not abort RSS ingestion.
+            continue
         looks_like_feed = any(token in feed_path for token in (".rss", ".xml", "/feed", "/rss", "/atom"))
         if feed_url and looks_like_feed and feed_url not in known_feed_urls and is_public_http_url(feed_url):
             feeds.append(((configured.name or "مصدر إداري")[:120], feed_url))
