@@ -2970,29 +2970,18 @@ YOGI.SOURCES = {
   var globalCache = null;
   function renderGlobal() {
     var el = $("x-global");
-    if (globalCache) { el.innerHTML = globalCache; bindGlobal(); return; }
-    el.innerHTML = '<h2>🌍 ' + esc(tr("nav")) + '</h2><p class="x-sub">' + ALL_SRC.length + ' مصدراً حقيقياً في ' + CATS.length + ' فئة — تُجلب العناوين مباشرة من الخلاصات.</p><div id="xGlobalBody"><div class="x-muted">جارٍ جلب الخلاصات…</div></div>';
-    var picks = [
-      ["BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml"], ["Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"],
-      ["Defense News", "https://www.defensenews.com/arc/outboundfeeds/rss/"], ["The War Zone", "https://www.twz.com/feed"],
-      ["Bellingcat", "https://www.bellingcat.com/feed/"], ["CISA KEV", "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"],
-      ["Krebs", "https://krebsonsecurity.com/feed/"], ["TechCrunch", "https://techcrunch.com/feed/"],
-      ["MIT Tech Review", "https://www.technologyreview.com/feed/"], ["MarketWatch", "https://feeds.marketwatch.com/marketwatch/topstories/"],
-      ["EIA", "https://www.eia.gov/rss/todayinenergy.xml"], ["OilPrice", "https://oilprice.com/rss/main"],
-      ["GDACS", "https://www.gdacs.org/xml/rss.xml"], ["WHO", "https://www.who.int/rss-feeds/news-english.xml"],
-      ["SpaceNews", "https://spacenews.com/feed/"], ["ReliefWeb", "https://reliefweb.int/updates/rss.xml"]
-    ];
-    Promise.all(picks.map(function (p) {
-      if (/\.json/.test(p[1])) return J(p[1], 15000).then(function (j) { return (j.vulnerabilities || []).slice(0, 4).map(function (v) { return { title: v.vendorProject + " " + v.product + " — " + v.vulnerabilityName, url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", date: v.dateAdded, src: "CISA KEV" }; }); }).catch(function () { return []; });
-      return rss(p[1], 4).then(function (a) { return a.map(function (x) { x.src = x.src || p[0]; return x; }); });
-    })).then(function (res) {
-      var all = [].concat.apply([], res).filter(function (x) { return x.title; });
-      all.sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
-      var html = '<div class="x-grid x-g2">' + all.slice(0, 40).map(function (n) {
-        return '<a class="x-card" style="display:block;text-decoration:none;color:inherit" href="' + esc(n.url) + '" target="_blank" rel="noopener"><div style="font-size:12.5px;font-weight:600;line-height:1.5">' + esc(n.title) + '</div><div class="x-muted" style="margin-top:6px">' + esc(n.src || "") + " · " + esc(n.date ? new Date(n.date).toLocaleString("ar-YE") : "") + "</div></a>";
-      }).join("") + "</div>";
-      globalCache = '<h2>🌍 ' + esc(tr("nav")) + '</h2><p class="x-sub">' + ALL_SRC.length + ' مصدراً حقيقياً في ' + CATS.length + ' فئة — تُجلب العناوين مباشرة من الخلاصات.</p>' + html;
-      el.innerHTML = globalCache;
+    el.innerHTML = '<h2>🌍 ' + esc(tr("nav")) + '</h2><p class="x-sub">مواد عربية منشورة بعد المراجعة التحريرية — دليل المصادر العالمي متاح في تبويب المصادر.</p><div id="xGlobalBody"><div class="x-muted">جارٍ تحميل الأخبار العربية المعتمدة…</div></div>';
+    fetchJSON("/api/public/news?limit=60&lang=ar",18000).then(function(rows){
+      var list=(Array.isArray(rows)?rows:[]).filter(function(x){return x.title && /[\\u0600-\\u06ff]{4}/.test(x.title);});
+      if(!list.length){$("xGlobalBody").innerHTML='<div class="x-card">لا توجد أخبار عربية معتمدة للنشر حالياً. راجع قائمة الأخبار في لوحة الإدارة.</div>';return;}
+      $("xGlobalBody").innerHTML='<div class="x-grid x-g2">'+list.slice(0,40).map(function(n){
+        var title=esc(n.title), source=esc(n.source_name||"رادار اليمن");
+        var meta=[n.category||"أخبار",n.location||n.country||"",n.published_at||n.ingested_at||""].filter(Boolean).join(" · ");
+        var url=n.source_url||n.publisher_url||"#";
+        return '<a class="x-card" style="display:block;text-decoration:none;color:inherit" href="'+esc(url)+'" target="_blank" rel="noopener"><div style="font-size:12.5px;font-weight:600;line-height:1.7">'+title+'</div><div class="x-muted" style="margin-top:6px">'+source+' · '+esc(meta)+'</div></a>';
+      }).join("")+'</div>';
+    }).catch(function(){
+      $("xGlobalBody").innerHTML='<div class="x-card">تعذر تحميل الأخبار العربية المعتمدة. أعد المحاولة لاحقاً.</div>';
     });
   }
   function bindGlobal() {}
