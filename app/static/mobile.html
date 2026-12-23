@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>رادار اليمن | YOSIN Ar v9-mobile — MONITOR (48 Layers + Live Tracking + Dark Basemap)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #04070d;
+      --panel: #0a101b;
+      --panel-2: #0f1828;
+      --panel-3: #152238;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #e6edf7;
+      --muted: #8fa3bf;
+      --accent: #22d3ee;
+      --accent-2: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #10b981;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif; overflow-x: hidden;
+    }
+
+    .ticker-strip {
+      position: sticky; top: 48px; z-index: 920;
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 4px 10px; background: #050911; border-bottom: 1px solid var(--border);
+    }
+    .ticker-row {
+      display: flex; align-items: center; gap: 8px; overflow: hidden;
+      background: rgba(15, 24, 40, 0.92); border: 1px solid rgba(148,163,184,0.16);
+      border-radius: 6px; padding: 3px 8px; font-size: 11.5px;
+    }
+    .ticker-badge {
+      flex-shrink: 0; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 10.5px;
+    }
+    .badge-urgent { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
+    .badge-energy { background: rgba(245,158,11,0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .badge-forecast { background: rgba(34,211,238,0.18); color: #67e8f9; border: 1px solid rgba(34,211,238,0.38); }
+    .marquee { flex: 1; overflow: hidden; white-space: nowrap; position: relative; }
+    .marquee-track { display: inline-block; padding-inline-start: 100%; animation: tickerMove 34s linear infinite; }
+    .ticker-row.paused .marquee-track { animation-play-state: paused; }
+    @keyframes tickerMove { 0% { transform: translateX(0); } 100% { transform: translateX(100%); } }
+    html[dir="ltr"] .marquee-track { animation-name: tickerMoveLtr; }
+    @keyframes tickerMoveLtr { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+
+    .ctrl-drawer {
+      position: fixed; top: 96px; inset-inline-end: 12px; z-index: 980;
+      width: 310px; max-height: calc(100vh - 116px); overflow-y: auto;
+      background: rgba(8, 13, 24, 0.98); border: 1px solid var(--accent);
+      border-radius: 10px; padding: 12px; display: none; flex-direction: column; gap: 9px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.75);
+    }
+    .ctrl-drawer.open { display: flex; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 5px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .ctrl-group label { display: flex; justify-content: space-between; align-items: center; font-size: 12px; cursor: pointer; }
+    .tile-status-chip { font-size: 10.5px; color: var(--muted); }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 950;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 12px; background: #060a12; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .top-left, .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; background: rgba(16,185,129,0.16); color: #34d399;
+      border: 1px solid rgba(16,185,129,0.35); font-size: 11.5px; font-weight: 700;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    button, input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 9px; font-size: 12px; outline: none;
+    }
+    button { cursor: pointer; }
+    button:hover, button.active { border-color: var(--accent); color: var(--accent); }
+    .tab-main { background: #16a34a; border-color: #22c55e; color: #fff; font-weight: 700; }
+    .mission-btn { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid #10b981; font-weight: 700; }
+
+    /* الخريطة العالمية الرئيسية */
+    .hero-shell {
+      position: relative; width: 100%; height: 36vh; min-height: 310px; max-height: 440px;
+      background: #04070d; overflow: hidden; border-bottom: 1px solid var(--border);
+    }
+    #worldMap { width: 100%; height: 100%; background: #04070d; }
+    .leaflet-container { background: #04070d !important; }
+    .tile-dark-filter { filter: invert(94%) hue-rotate(180deg) brightness(86%) contrast(118%) saturate(0.75); }
+    .tile-sat-filter { filter: brightness(92%) contrast(108%); }
+    .tile-osm-filter { filter: none; }
+
+    /* لوحة الطبقات (48 طبقة) */
+    .panel-layers {
+      position: absolute; top: 10px; inset-inline-start: 10px; z-index: 650;
+      width: 260px; max-height: calc(100% - 76px);
+      background: rgba(10,16,27,0.96); border: 1px solid var(--border); border-radius: 9px;
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+    }
+    .panel-layers.collapsed .pl-body, .panel-layers.collapsed .pl-tools { display: none; }
+    .pl-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 12.5px; }
+    .pl-tools { padding: 6px; border-bottom: 1px solid var(--border); display: flex; gap: 4px; flex-wrap: wrap; }
+    .pl-body { overflow-y: auto; padding: 5px; display: flex; flex-direction: column; gap: 2px; }
+    .pl-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 7px; border-radius: 6px; font-size: 11.5px; cursor: pointer; }
+    .pl-row:hover { background: var(--panel-2); }
+    .pl-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .pl-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .chk { width: 15px; height: 15px; border-radius: 3px; background: #2563eb; color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+    .chk.off { background: transparent; border: 1px solid #64748b; color: transparent; }
+    .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; background: var(--panel-3); color: var(--accent); border: 1px solid var(--border); }
+
+    /* شريط الوقت والأوضاع */
+    .panel-time {
+      position: absolute; top: 10px; inset-inline-start: 322px; z-index: 650;
+      background: rgba(10,16,27,0.94); border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 8px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap;
+    }
+    .tbtn { padding: 4px 9px; font-size: 11.5px; font-weight: 700; }
+    .tbtn.active { background: #16a34a; border-color: #22c55e; color: #fff; }
+
+    .panel-status {
+      position: absolute; top: 10px; inset-inline-end: 58px; z-index: 650;
+      background: rgba(10,16,27,0.94); border: 1px solid var(--border); border-radius: 8px;
+      padding: 5px 10px; display: flex; gap: 7px; align-items: center; font-size: 11px; flex-wrap: wrap;
+    }
+
+    /* مؤشر عاجل تلقائي على الخريطة */
+    .urgent-banner {
+      position: absolute; bottom: 54px; inset-inline-start: 322px; z-index: 650;
+      max-width: min(560px, calc(100% - 350px));
+      background: rgba(127, 29, 29, 0.92); border: 1px solid #f87171; color: #fef2f2;
+      border-radius: 8px; padding: 7px 12px; font-size: 12px; display: flex; gap: 8px; align-items: center;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+    }
+    .urgent-tag { background: #ef4444; color: #fff; padding: 2px 7px; border-radius: 999px; font-weight: 700; font-size: 10.5px; flex-shrink: 0; }
+
+    .panel-signal {
+      position: absolute; bottom: 54px; inset-inline-end: 12px; z-index: 650;
+      width: 290px; background: rgba(10,16,27,0.95); border: 1px solid var(--accent); border-radius: 9px;
+      padding: 10px; font-size: 11.5px;
+    }
+
+    .panel-legend {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 650;
+      background: rgba(10,16,27,0.96); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 11.5px;
+    }
+    .ldot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-inline-end: 4px; }
+
+    /* الخرائط المتعددة مع اختيار طبقة وخلفية سوداء لكل خريطة */
+    .wrap { max-width: 1580px; margin: 0 auto; padding: 16px 14px 56px; display: flex; flex-direction: column; gap: 16px; }
+    .sec { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 12px; }
+    .sec-head h2 { margin: 0; font-size: 16.5px; }
+    .sec-head p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+    .maps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(370px, 1fr)); gap: 12px; }
+    .map-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; }
+    .map-card-h { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; }
+    .map-card-controls { display: flex; gap: 5px; align-items: center; min-width: 0; }
+    .map-card-controls select { flex: 1 1 0; width: 100%; max-width: 175px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .scene-data-status { padding: 4px 9px; color: var(--muted); font-size: 10.5px; border-bottom: 1px solid var(--border); }
+    .scene-data-status.has-data { color: #6ee7b7; }
+    .map-box { height: 260px; width: 100%; background: #04070d; }
+
+    .live-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .strip-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px; }
+    .chan-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+    .chan-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .preview-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+    .tool-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 11px; display: flex; flex-direction: column; gap: 5px; }
+    .tool-card h3 { margin: 0; font-size: 13px; color: var(--accent-2); }
+    .tool-val { font-size: 16px; font-weight: 700; }
+    .tool-meta { font-size: 11px; color: var(--muted); }
+
+    .news-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; }
+    .feed-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+    .feed-h { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; }
+    .feed-list { max-height: 320px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+    .feed-item { background: var(--panel); border: 1px solid var(--border); border-radius: 7px; padding: 9px; font-size: 12px; }
+    .feed-item a { color: var(--accent); text-decoration: none; font-weight: 700; display: block; margin-bottom: 3px; }
+
+
+    /* استجابة كاملة للجوال والشاشات الصغيرة */
+    .btn-mobile-layers { display: none; }
+    @media (max-width: 900px) {
+      .topbar { padding: 6px 8px; gap: 6px; }
+      .top-left, .top-right { width: 100%; justify-content: space-between; }
+      .top-left button, .top-right button, .top-right input, .top-right select {
+        font-size: 11px; padding: 4px 7px;
+      }
+      .ticker-strip { top: auto; position: relative; padding: 3px 6px; }
+      .ticker-row { font-size: 10.5px; padding: 3px 6px; }
+      .hero-shell { height: 36dvh; min-height: 260px; max-height: 350px; }
+      .btn-mobile-layers { display: inline-flex; align-items: center; gap: 4px; }
+      .panel-layers {
+        position: absolute; top: 42px; inset-inline-start: 8px; inset-inline-end: auto;
+        width: min(230px, calc(100% - 16px)); max-height: 62%; z-index: 760;
+      }
+      .panel-layers.collapsed { max-height: none; width: min(190px, calc(100% - 16px)); }
+      .panel-time {
+        top: auto; bottom: 48px; inset-inline: 8px;
+        justify-content: center; padding: 4px 6px; gap: 3px;
+      }
+      .tbtn { padding: 3px 6px; font-size: 10.5px; }
+      .panel-status {
+        top: 8px; inset-inline: 8px; justify-content: center;
+        padding: 4px 6px; gap: 4px; font-size: 10px;
+      }
+      .panel-layers:not(.collapsed) ~ .panel-status { display: none; }
+      .panel-layers .pl-head { min-height: 34px; }
+      .pl-tools { gap: 3px; }
+      .pl-tools input { min-width: 0 !important; width: 100%; }
+      .pl-row { padding: 5px 5px; font-size: 10.5px; }
+      .map-card-h { align-items: flex-start; }
+      .map-card-controls { width: 100%; }
+      .map-card-controls select { flex: 1; max-width: 50%; font-size: 10px; padding: 4px 5px; }
+      .scene-data-status { font-size: 10px; }
+      .urgent-banner, .panel-signal { display: none; }
+      .panel-legend {
+        bottom: 6px; inset-inline: 8px; left: auto; transform: none;
+        padding: 4px 8px; gap: 7px; font-size: 10px; justify-content: center;
+      }
+      .maps-grid { grid-template-columns: minmax(0, 1fr); }
+      .map-box { height: 220px; }
+      .live-strip { grid-template-columns: 1fr; }
+      .news-grid { grid-template-columns: 1fr; }
+      .tools-grid { grid-template-columns: 1fr; }
+      .ctrl-drawer {
+        top: auto; bottom: 0; inset-inline: 0; width: 100%;
+        max-height: 75dvh; border-radius: 14px 14px 0 0; z-index: 990;
+      }
+    }
+
+    @media (max-width: 1050px) {
+      .live-strip { grid-template-columns: 1fr; }
+      .urgent-banner, .panel-signal { display: none; }
+      .panel-time { inset-inline-start: 10px; top: auto; bottom: 54px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-left">
+      <button type="button" class="tab-main" onclick="scrollToId('hero')">الرئيسية</button>
+      <button type="button" onclick="scrollToId('multi-maps')">الخرائط المتعددة</button>
+      <button type="button" onclick="scrollToId('live-strip')">الكاميرات والأخبار</button>
+      <button type="button" onclick="scrollToId('intel-tools')">الأدوات والمؤشرات</button>
+      <button type="button" onclick="scrollToId('newsroom')">غرفة الأخبار</button>
+      <span class="live-pill"><span class="dot"></span> مباشر · 48 طبقة</span>
+    </div>
+    <div class="top-right">
+      <select id="scopeSelect">
+        <option value="global">عالمي</option>
+        <option value="yemen">اليمن والبحر الأحمر</option>
+        <option value="mena">الشرق الأوسط</option>
+      </select>
+      <button type="button" class="mission-btn" id="btnMission">MISSION</button>
+      <input id="searchBox" type="search" placeholder="بحث في الأحداث/الطيران/السفن..." />
+      <button type="button" id="btnRefresh">تحديث فوري</button>
+      <button type="button" id="btnDrawer" class="mission-btn">لوحة التحكم</button>
+      <button type="button" id="btnMobileLayers" class="btn-mobile-layers">☷ الطبقات 48</button>
+    </div>
+  </header>
+
+
+  <div class="ticker-strip" id="tickerStrip">
+    <div class="ticker-row" id="rowUrgent">
+      <span class="ticker-badge badge-urgent">عاجل</span>
+      <div class="marquee"><div class="marquee-track" id="trackUrgent">جاري جلب الأخبار العاجلة من GDELT...</div></div>
+    </div>
+    <div class="ticker-row" id="rowEnergy">
+      <span class="ticker-badge badge-energy">الطاقة</span>
+      <div class="marquee"><div class="marquee-track" id="trackEnergy">برنت: مرجعي · خام غرب تكساس: مرجعي · الغاز الطبيعي: مرجعي · ممرات البحر الأحمر وباب المندب قيد الرصد</div></div>
+    </div>
+    <div class="ticker-row" id="rowForecast">
+      <span class="ticker-badge badge-forecast">التنبؤ</span>
+      <div class="marquee"><div class="marquee-track" id="trackForecast">جاري جلب بيانات الأرصاد والتنبؤ من Open-Meteo...</div></div>
+    </div>
+  </div>
+
+  <aside class="ctrl-drawer" id="ctrlDrawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong>🎛 لوحة التحكم المركزية</strong>
+      <button type="button" id="btnCloseDrawer" style="padding:2px 7px;">✕</button>
+    </div>
+    <div class="ctrl-group">
+      <strong style="font-size:12px;color:var(--accent);">الأشرطة المتحركة العلوية</strong>
+      <label><span>شريط عاجل</span><input type="checkbox" id="chkTickUrgent" checked /></label>
+      <label><span>شريط الطاقة</span><input type="checkbox" id="chkTickEnergy" checked /></label>
+      <label><span>شريط التنبؤ</span><input type="checkbox" id="chkTickForecast" checked /></label>
+      <label><span>إيقاف/تشغيل الحركة</span><input type="checkbox" id="chkTickPause" /></label>
+    </div>
+    <div class="ctrl-group">
+      <strong style="font-size:12px;color:var(--accent);">الخريطة العالمية الرئيسية</strong>
+      <select id="drawerBase">
+        <option value="sat">أقمار صناعية (Esri / Fallback)</option>
+        <option value="dark">الوضع الليلي / الأسود (OSM Dark)</option>
+        <option value="osm">خريطة قياسية (OSM)</option>
+      </select>
+      <select id="drawerInterval">
+        <option value="30000">تحديث كل 30 ثانية</option>
+        <option value="60000">تحديث كل 60 ثانية</option>
+        <option value="120000">تحديث كل 120 ثانية</option>
+      </select>
+      <div style="display:flex;gap:5px;">
+        <button type="button" id="drawerAllOn" style="flex:1;">تفعيل 48 طبقة</button>
+        <button type="button" id="drawerReset" style="flex:1;">الافتراضي</button>
+      </div>
+    </div>
+    <div class="tile-status-chip" id="tileHealthNote">حالة البلاطات: فحص تلقائي + طبقة سواحل احتياطية نشطة</div>
+  </aside>
+
+  <section class="hero-shell" id="hero">
+    <aside class="panel-layers" id="layersPanel">
+      <div class="pl-head">
+        <span>الطبقات <span class="pill" id="activeCount">0</span> / 48</span>
+        <button type="button" id="btnToggleLayers" style="padding:1px 6px;">▼</button>
+      </div>
+      <div class="pl-tools">
+        <input id="layerFilter" type="search" placeholder="بحث في 48 طبقة..." style="flex:1;min-width:130px;" />
+        <button type="button" id="btnAllLayers" style="padding:3px 7px;font-size:11px;">الكل</button>
+        <button type="button" id="btnResetLayers" style="padding:3px 7px;font-size:11px;">افتراضي</button>
+      </div>
+      <div class="pl-body" id="layersBody"></div>
+    </aside>
+
+    <div class="panel-time">
+      <button type="button" class="tbtn" data-win="1h">1h</button>
+      <button type="button" class="tbtn" data-win="6h">6h</button>
+      <button type="button" class="tbtn active" data-win="24h">24h</button>
+      <button type="button" class="tbtn" data-win="48h">48h</button>
+      <button type="button" class="tbtn" data-win="7d">7d</button>
+      <button type="button" class="tbtn" data-win="all">الكل</button>
+      <span class="pill" id="utcStamp">UTC --:--:--</span>
+    </div>
+
+    <div class="panel-status">
+      <span>المصادر: <strong id="kpiSources">0</strong></span>
+      <span>الأحداث: <strong id="kpiEvents">0</strong></span>
+      <span>طيران: <strong id="kpiAir">0</strong></span>
+      <span>سفن/مدار: <strong id="kpiShips">0</strong></span>
+      <button type="button" class="base-btn active" data-base="dark">Dark</button>
+      <button type="button" class="base-btn" data-base="esri">Sat</button>
+      <button type="button" class="base-btn" data-base="osm">OSM</button>
+    </div>
+
+    <div id="worldMap"></div>
+
+    <div class="urgent-banner" id="urgentBanner">
+      <span class="urgent-tag">عاجل تلقائي</span>
+      <span id="urgentText">جاري رصد الأحداث الجوية والبحرية والزلازل في الوقت الفعلي...</span>
+    </div>
+
+    <div class="panel-signal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <strong>حالة اتصال المصادر</strong>
+        <span class="pill" id="convScore">بانتظار فحص 8 مصادر</span>
+      </div>
+      <div style="color:var(--muted);line-height:1.5;">
+        عدد المصادر التي استجابت للطلب الحالي · آخر مزامنة: <span id="syncClock">--:--</span>
+      </div>
+    </div>
+
+    <div class="panel-legend">
+      <strong>دليل الرموز</strong>
+      <span><i class="ldot" style="background:#ef4444;"></i>عاجل / صراع</span>
+      <span><i class="ldot" style="background:#f59e0b;"></i>متصاعد / عسكري</span>
+      <span><i class="ldot" style="background:#38bdf8;"></i>طيران ADS-B</span>
+      <span><i class="ldot" style="background:#10b981;"></i>سفن / AIS / مدار</span>
+      <span><i class="ldot" style="background:#a3e635;"></i>نووي / إشعاع</span>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <!-- خرائط متعددة مع اختيار طبقة وخلفية سوداء في كل خريطة -->
+    <section class="sec" id="multi-maps">
+      <div class="sec-head">
+        <div>
+          <h2>🗺 بوابات الخرائط التفاعلية</h2>
+          <p>أربع نوافذ مستقلة؛ اختر طبقة واحدة لكل نافذة. لا تظهر مؤشرات تجريبية عند غياب مصدر جغرافي موثوق.</p>
+        </div>
+      </div>
+      <div class="maps-grid" id="multiMapsGrid"></div>
+    </section>
+
+    <!-- الكاميرات والأخبار المباشرة -->
+    <section class="sec" id="live-strip">
+      <div class="live-strip">
+        <div class="strip-card">
+          <div class="chan-bar" id="camTabs">
+            <strong style="margin-inline-end:6px;">كاميرات (23):</strong>
+            <button type="button" class="chan-btn active" data-cam="الكل">الكل</button>
+            <button type="button" class="chan-btn" data-cam="الشرق الأوسط">الشرق الأوسط</button>
+            <button type="button" class="chan-btn" data-cam="الفضاء">الفضاء</button>
+          </div>
+          <div class="preview-box">
+            <div><strong id="camTitle">باب المندب / عدن — رصد ساحلي</strong><div class="tool-meta" id="camMeta">مرجع مفتوح</div></div>
+            <a id="camLink" href="https://www.windy.com/" target="_blank" rel="noopener" class="pill">فتح ↗</a>
+          </div>
+        </div>
+        <div class="strip-card">
+          <div class="chan-bar" id="tvTabs">
+            <strong style="margin-inline-end:6px;">أخبار (93):</strong>
+            <button type="button" class="chan-btn active" data-tv="BLOOMBERG">BLOOMBERG</button>
+            <button type="button" class="chan-btn" data-tv="ALJAZEERA">ALJAZEERA</button>
+            <button type="button" class="chan-btn" data-tv="ALARABIYA">ALARABIYA</button>
+            <button type="button" class="chan-btn" data-tv="SKYNEWS">SKYNEWS</button>
+          </div>
+          <div class="preview-box">
+            <div><strong id="tvTitle">BLOOMBERG — بث مباشر</strong><div class="tool-meta">يُفتح في نافذة مستقلة</div></div>
+            <a id="tvLink" href="https://www.youtube.com/@BloombergGlobalNews/live" target="_blank" rel="noopener" class="pill">فتح البث ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- الأدوات والمؤشرات -->
+    <section class="sec" id="intel-tools">
+      <div class="sec-head">
+        <div>
+          <h2>📊 المؤشرات المباشرة والمرجعية</h2>
+          <p>حالة الجلب المباشر لكل مصدر مع توضيح الحدود.</p>
+        </div>
+      </div>
+      <div class="tools-grid" id="toolsGrid"></div>
+    </section>
+
+    <!-- غرفة الأخبار -->
+    <section class="sec" id="newsroom">
+      <div class="sec-head">
+        <div><h2>📰 غرفة الأخبار الحية والخلاصات</h2></div>
+      </div>
+      <div class="news-grid">
+        <div class="feed-box">
+          <div class="feed-h"><span>GDELT الأخبار</span><span class="pill" id="newsCnt">0</span></div>
+          <div class="feed-list" id="newsList"></div>
+        </div>
+        <div class="feed-box">
+          <div class="feed-h"><span>CISA KEV / NVD</span><span class="pill" id="feedCnt">0</span></div>
+          <div class="feed-list" id="feedList"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+  (() => {
+    const LAYERS_48 = [
+      ["strikes", "هجمات وإطلاقات مباشرة", "🎯", "#ef4444", true],
+      ["hotspots", "بؤر استخباراتية", "📍", "#f97316", true],
+      ["conflicts", "مناطق نزاع وأزمات", "⚔️", "#dc2626", true],
+      ["military_air", "الرحلات الجوية العسكرية", "🛩", "#f59e0b", true],
+      ["flights_live", "المجال الجوي المباشر (ADS-B)", "✈️", "#38bdf8", true],
+      ["ships_live", "تتبع السفن والملاحة (AIS/مرجع)", "🚢", "#10b981", true],
+      ["orbital_iss", "تتبع المدار (ISS/أقمار)", "🛰", "#a855f7", true],
+      ["earthquakes", "الزلازل المباشرة (USGS)", "🌋", "#eab308", true],
+      ["cables", "الكابلات البحرية", "🔌", "#06b6d4", true],
+      ["nuclear", "مواقع نووية", "☢️", "#a3e635", true],
+      ["jamming", "أجهزة تشويش غاما", "📡", "#fb7185", false],
+      ["radiation", "مراقبة الإشعاع", "🌡", "#22d3ee", false],
+      ["bases", "قواعد عسكرية", "🏛", "#60a5fa", true],
+      ["ports", "الموانئ والأرصفة", "⚓", "#34d399", false],
+      ["airfields", "المطارات والمدارج", "🛫", "#93c5fd", false],
+      ["pipelines", "خطوط الأنابيب", "🛢", "#fb923c", false],
+      ["power_grid", "شبكات الكهرباء", "⚡", "#facc15", false],
+      ["desal", "محطات التحلية", "💧", "#38bdf8", false],
+      ["storms", "العواصف والمنخفضات", "🌀", "#818cf8", false],
+      ["fires", "الحرائق الحرارية", "🔥", "#ef4444", false],
+      ["dust", "العواصف الغبارية", "🌫", "#d6d3d1", false],
+      ["currents", "تيارات البحر الأحمر", "🌊", "#2dd4bf", false],
+      ["chokepoints", "نقاط الاختناق البحرية", "🚧", "#f43f5e", true],
+      ["notam", "تنبيهات المجال الجوي NOTAM", "⚠️", "#fbbf24", false],
+      ["radar_zones", "نطاقات التغطية الرادارية", "📶", "#a78bfa", false],
+      ["telecom", "مراكز الاتصالات", "📻", "#38bdf8", false],
+      ["substations", "محطات التحويل", "🔌", "#fb923c", false],
+      ["refineries", "المصافي والخزانات", "🏭", "#f97316", false],
+      ["dams", "السدود والحواجز", "🧱", "#60a5fa", false],
+      ["floods", "مخاطر السيول", "🌧", "#38bdf8", false],
+      ["seismic_arc", "النشاط التكتوني", "📐", "#eab308", false],
+      ["volcano", "المراقبة البركانية", "⛰", "#ef4444", false],
+      ["sat_pass", "عبور الأقمار الصناعية", "🛸", "#c084fc", false],
+      ["cyber_alerts", "إنذارات سيبرانية", "🛡", "#f43f5e", false],
+      ["bgp_routes", "مسارات BGP", "🕸", "#22d3ee", false],
+      ["dns_health", "صحة DNS الإقليمية", "🌐", "#34d399", false],
+      ["outages", "انقطاعات الإنترنت (IODA)", "📉", "#ef4444", false],
+      ["trade_corridors", "ممرات التجارة", "📦", "#38bdf8", false],
+      ["customs", "المنافذ الحدودية", "🛂", "#94a3b8", false],
+      ["relief_hubs", "مراكز الإغاثة", "🏥", "#4ade80", false],
+      ["health_sites", "المرافق الطبية", "➕", "#f87171", false],
+      ["weather_live", "الطقس والمناخ (Open-Meteo)", "⛅", "#38bdf8", true],
+      ["sea_temp", "حرارة سطح البحر", "🌡", "#fb923c", false],
+      ["eonet", "ظواهر NASA EONET", "🌍", "#a3e635", false],
+      ["osm_snap", "لقطة OSM المحلية", "🗺", "#22d3ee", true],
+      ["gdelt_hot", "بؤر GDELT", "📰", "#f59e0b", false],
+      ["travel_adv", "نصائح السفر", "🧳", "#eab308", false],
+      ["mil_alerts", "تنبيهات عسكرية مدمجة", "🚨", "#ef4444", true]
+    ];
+
+    const MIL_CALLSIGNS = ["RCH", "CNV", "HKY", "ASY", "LAGR", "BOXER", "FORTE", "REAPER", "JAKE", "DUKE", "VALOR"];
+
+    const SEED_EVENTS = []; // لا تُعرض مواقع افتراضية على أنها أحداث حقيقية.
+
+    const CABLES = [
+      [[31.2, 32.3], [21.5, 38.5], [13.6, 42.6], [12.5, 43.4], [12.2, 48.0], [19.0, 72.8]],
+      [[12.6, 43.4], [4.5, 55.0], [1.3, 103.8]]
+    ];
+
+    const state = {
+      active: new Set(LAYERS_48.filter(x => x[4]).map(x => x[0])),
+      events: [...SEED_EVENTS],
+      news: [],
+      feeds: [],
+      query: "",
+      liveOk: 0
+    };
+
+    // خلفية بدون CartoDB نهائياً:
+    // Dark: OSM مع فئة CSS داكنة (يظهر كخريطة سوداء/ليلة واضحة بدون API KEY REQUIRED)
+    // Sat: Esri World Imagery
+    // OSM: OpenStreetMap قياسي
+    let tileErrors = 0, tileLoads = 0;
+    function attachTileEvents(layer, label) {
+      layer.on("tileload", () => {
+        tileLoads++;
+        const el = document.getElementById("tileHealthNote");
+        if (el) el.textContent = `حالة البلاطات: متصل (${label}) · محمّلة: ${tileLoads}`;
+      });
+      layer.on("tileerror", () => {
+        tileErrors++;
+        const el = document.getElementById("tileHealthNote");
+        if (el) el.textContent = `حالة البلاطات: تراجع محلي نشط (${label}) · أخطاء: ${tileErrors}`;
+      });
+      return layer;
+    }
+    function makeDarkTile() {
+      return attachTileEvents(L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, className: "tile-dark-filter"
+      }), "Dark/OSM");
+    }
+    function makeSatTile() {
+      return attachTileEvents(L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 18, className: "tile-sat-filter"
+      }), "Esri Sat");
+    }
+    function makeOsmTile() {
+      return attachTileEvents(L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, className: "tile-osm-filter"
+      }), "OSM");
+    }
+    // طبقة شبكة وخطوط جغرافية عالمية لضمان وضوح الخريطة الرئيسية في كل الأحوال
+    const WORLD_GRID_GEO = [
+      [[12.58, 43.33], [12.78, 45.01], [14.54, 49.12], [22.0, 59.5], [26.5, 56.2], [29.8, 48.8]],
+      [[31.2, 32.3], [27.5, 34.0], [21.5, 38.5], [14.8, 42.95], [12.58, 43.33]],
+      [[35.0, -5.0], [36.0, 14.0], [31.5, 34.5], [29.5, 48.0], [24.0, 58.0], [18.0, 72.0]]
+    ];
+
+    // رسم سواحل وخطوط مرجعية عالمية وإقليمية احتياطية على Canvas/SVG لعدم بقاء الخريطة سوداء صماء
+    const REGION_COASTLINES = [
+      [[31.5, 34.5], [31.2, 32.3], [27.5, 34.0], [21.5, 38.5], [14.8, 42.95], [12.58, 43.33], [12.78, 45.01], [14.54, 49.12], [16.5, 53.0], [22.0, 59.5], [26.5, 56.2], [29.8, 48.8]],
+      [[12.58, 43.33], [11.8, 43.4], [11.5, 51.2], [4.5, 48.5], [-4.0, 39.8], [-15.0, 40.5], [-26.0, 33.0], [-34.5, 18.5]],
+      [[31.2, 32.3], [31.5, 25.0], [36.8, 10.2], [35.5, -5.5], [21.0, -17.0], [5.0, -2.0], [4.0, 9.5], [-6.0, 12.2], [-18.0, 11.8], [-34.5, 18.5]],
+      [[36.0, 35.8], [37.0, 27.0], [41.0, 29.0], [42.0, 41.5], [30.0, 50.0], [25.0, 56.5], [22.0, 68.0], [8.0, 77.5], [19.0, 72.8], [22.0, 89.0], [1.3, 103.8]],
+      [[36.5, -6.0], [43.5, 3.0], [43.3, 6.0], [45.5, 12.3], [40.8, 14.2], [38.0, 23.7], [45.4, 12.3], [51.5, 4.5], [53.5, 9.9], [59.3, 18.0], [60.2, 25.0], [70.0, 28.0]]
+    ];
+    function addCoastlineFallback(mapInstance) {
+      const grp = L.layerGroup().addTo(mapInstance);
+      REGION_COASTLINES.forEach(line => {
+        L.polyline(line, {
+          color: "rgba(103, 232, 249, 0.34)",
+          weight: 1.5,
+          interactive: false
+        }).addTo(grp);
+      });
+      return grp;
+    }
+
+    function ensureBaseOverlay(mapInstance) {
+      WORLD_GRID_GEO.forEach(poly => {
+        L.polyline(poly, { color: "rgba(148,163,184,0.22)", weight: 1.2, dashArray: "4 4", interactive: false }).addTo(mapInstance);
+      });
+    }
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    function safeHttpUrl(value) {
+      try {
+        const url = new URL(String(value || ""), window.location.origin);
+        return (url.protocol === "http:" || url.protocol === "https:") ? url.href : "#";
+      } catch { return "#"; }
+    }
+
+    function switchBaseLayer(mapInstance, mode, syncMainControls = true) {
+      mapInstance.eachLayer(layer => {
+        if (layer instanceof L.TileLayer) mapInstance.removeLayer(layer);
+      });
+      const next = mode === "sat" ? makeSatTile() : mode === "osm" ? makeOsmTile() : makeDarkTile();
+      next.setZIndex(1);
+      next.addTo(mapInstance);
+      if (syncMainControls) {
+        document.querySelectorAll(".base-btn").forEach(btn =>
+          btn.classList.toggle("active", btn.dataset.base === (mode === "sat" ? "esri" : mode))
+        );
+        const dSel = document.getElementById("drawerBase");
+        if (dSel) dSel.value = mode;
+      }
+      setTimeout(() => mapInstance.invalidateSize(), 80);
+      return next;
+    }
+
+    const worldMap = L.map("worldMap", { center: [20, 0], zoom: 2.4, minZoom: 2, worldCopyJump: true, preferCanvas: true });
+    let worldBase = makeDarkTile();
+    worldBase.setZIndex(1);
+    worldBase.addTo(worldMap);
+    const gratGroup = L.layerGroup().addTo(worldMap);
+    for (let lat = -60; lat <= 75; lat += 15) {
+      L.polyline([[lat, -180], [lat, 180]], { color: "rgba(56,189,248,0.10)", weight: 1, interactive: false }).addTo(gratGroup);
+    }
+    for (let lon = -180; lon <= 180; lon += 30) {
+      L.polyline([[-80, lon], [80, lon]], { color: "rgba(56,189,248,0.10)", weight: 1, interactive: false }).addTo(gratGroup);
+    }
+    const gWorld = L.layerGroup().addTo(worldMap);
+
+    // 4 خرائط متعددة مستقلة بخلفية سوداء واختيار طبقة لكل خريطة
+    const SCENE_CONFIGS = [
+      { id: "sc1", title: "مشهد 1 — الصراع والهجمات", defaultLayer: "conflicts", center: [15, 44], zoom: 5 },
+      { id: "sc2", title: "مشهد 2 — المجال الجوي والعسكري", defaultLayer: "flights_live", center: [18, 43], zoom: 4 },
+      { id: "sc3", title: "مشهد 3 — السفن والكابلات", defaultLayer: "ships_live", center: [14, 46], zoom: 4 },
+      { id: "sc4", title: "مشهد 4 — الزلازل والمدار", defaultLayer: "earthquakes", center: [20, 38], zoom: 3 }
+    ];
+    const scenes = [];
+
+    function buildSceneMaps() {
+      const grid = document.getElementById("multiMapsGrid");
+      grid.innerHTML = "";
+      SCENE_CONFIGS.forEach(sc => {
+        const card = document.createElement("div");
+        card.className = "map-card";
+        const opts = LAYERS_48.map(([id, lbl]) => `<option value="${id}" ${id === sc.defaultLayer ? "selected" : ""}>${lbl}</option>`).join("");
+        card.innerHTML = `
+          <div class="map-card-h">
+            <span>${sc.title}</span>
+            <div class="map-card-controls">
+              <select data-sc-layer="${sc.id}">${opts}</select>
+              <select data-sc-bg="${sc.id}"><option value="dark">Dark</option><option value="sat">Sat</option><option value="osm">OSM</option></select>
+            </div>
+          </div>
+          <div class="scene-data-status" data-sc-status="${sc.id}">بانتظار بيانات موثقة لهذه الطبقة</div>
+          <div id="${sc.id}" class="map-box"></div>
+        `;
+        grid.appendChild(card);
+
+        const m = L.map(sc.id, { center: sc.center, zoom: sc.zoom, preferCanvas: true });
+        let base = makeDarkTile().addTo(m);
+        const grp = L.layerGroup().addTo(m);
+        const entry = { id: sc.id, layer: sc.defaultLayer, map: m, base, grp };
+        scenes.push(entry);
+
+        card.querySelector(`[data-sc-layer="${sc.id}"]`).addEventListener("change", e => {
+          entry.layer = e.target.value;
+          renderAll();
+        });
+        card.querySelector(`[data-sc-bg="${sc.id}"]`).addEventListener("change", e => {
+          entry.base = switchBaseLayer(entry.map, e.target.value, false);
+        });
+      });
+    }
+
+    window.scrollToId = id => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+
+    async function safeJson(url, ms = 12000) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const r = await fetch(url, {
+          signal: ctrl.signal,
+          cache: "no-store",
+          credentials: "same-origin",
+          headers: { "Accept": "application/json" }
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
+    async function optionalJson(url, ms = 12000) {
+      try { return { ok: true, data: await safeJson(url, ms), error: "" }; }
+      catch (error) { return { ok: false, data: null, error: String(error?.message || error) }; }
+    }
+
+    function addGeoEvent(target, layer, title, lat, lon, sev = "info", extra = {}) {
+      if (lat === null || lat === undefined || lon === null || lon === undefined || lat === "" || lon === "") return;
+      const latitude = Number(lat), longitude = Number(lon);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return;
+      target.push({
+        layer, title: String(title || "إشارة جغرافية"),
+        lat: latitude, lon: longitude, sev,
+        source: extra.source || "", observed_at: extra.observed_at || null
+      });
+    }
+
+    function classifyStoredEvent(item) {
+      const value = `${item.category || ""} ${item.title || ""} ${item.summary || ""}`.toLowerCase();
+      if (/earthquake|seismic|زلزال|هزة أرضية/.test(value)) return "earthquakes";
+      if (/aircraft|aviation|flight|طيران|رحلة جوية/.test(value)) return "flights_live";
+      if (/ship|vessel|maritime|ais|سفينة|سفن|ناقلة|ملاحة بحرية/.test(value)) return "ships_live";
+      if (/nuclear|radiation|نووي|إشعاع/.test(value)) return "nuclear";
+      if (/cyber|ransomware|malware|سيبراني|اختراق إلكتروني/.test(value)) return "cyber_alerts";
+      if (/weather|storm|flood|rain|طقس|عاصفة|سيول|أمطار/.test(value)) return "weather_live";
+      if (/wildfire|fire|حريق|حرائق/.test(value)) return "fires";
+      if (/port|harbor|ميناء|موانئ/.test(value)) return "ports";
+      if (/missile|strike|attack|conflict|war|قصف|صاروخ|هجوم|اشتباك|نزاع|معارك/.test(value)) return "conflicts";
+      return "hotspots";
+    }
+
+    function isArabicHeadline(value) {
+      const text = String(value || "");
+      const letters = text.match(/[A-Za-z\u0600-\u06FF]/g) || [];
+      const arabic = text.match(/[\u0600-\u06FF]/g) || [];
+      return arabic.length >= 4 && arabic.length / Math.max(1, letters.length) >= 0.25;
+    }
+
+    function formatSourceStatus(item) {
+      const status = String(item?.status || "unknown").toLowerCase();
+      if (status === "online") return "متصل";
+      if (status === "partial") return "جزئي";
+      if (status === "stale") return "بيانات قديمة";
+      if (status === "connecting") return "جارٍ الاتصال";
+      if (status === "connected_no_recent_positions") return "متصل دون مواقع حديثة";
+      if (status === "rate_limited") return "مهلة من المزود";
+      if (status === "offline") return "غير متصل";
+      if (status === "unconfigured") return "غير مهيأ";
+      return "غير معروف";
+    }
+
+    async function refreshLive() {
+      const now = new Date();
+      document.getElementById("utcStamp").textContent = "UTC " + now.toISOString().slice(11, 19);
+      document.getElementById("syncClock").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      // Operational feeds use YOSIN's own API routes; provider polling and limits remain server-side.
+      const checks = await Promise.all([
+        optionalJson("/api/events", 15000),
+        optionalJson("/api/live/aircraft?lat=16&lon=45&radius=250", 18000),
+        optionalJson("/api/live/military", 18000),
+        optionalJson("/api/live/ais/openwaters/regions?area=all", 24000),
+        optionalJson("/api/live/earth-events", 24000),
+        optionalJson("/api/orbital/iss", 14000),
+        optionalJson("/api/live/fx", 18000),
+        optionalJson("/api/live/cyber", 24000),
+        optionalJson("/api/public/news?limit=30&region=yemen&lang=ar", 16000),
+        optionalJson("/api/ticker/breaking", 16000),
+        optionalJson("/api/ticker/markets", 16000),
+        optionalJson("/api/sources/health", 16000),
+        optionalJson("/api/public/alerts", 12000)
+      ]);
+
+      const [stored, aircraft, military, ais, earth, iss, fx, cyber, newsroom, breaking, markets, health, alerts] = checks;
+      const evs = [];
+      const news = (newsroom.data && Array.isArray(newsroom.data) ? newsroom.data : [])
+        .filter(item => isArabicHeadline(item.title))
+        .map(item => ({
+          source: item.source_name || "مصدر معتمد",
+          title: String(item.title || ""),
+          meta: item.published_at || item.event_at || "",
+          url: safeHttpUrl(item.source_url || item.publisher_url || "#")
+        }));
+
+      (Array.isArray(stored.data) ? stored.data : []).forEach(item => {
+        const layer = classifyStoredEvent(item);
+        const risk = String(item.risk_level || item.confidence || "").toLowerCase();
+        const sev = /critical|حرج/.test(risk) ? "critical" :
+          /high|مرتفع/.test(risk) ? "high" :
+          /medium|متوسط/.test(risk) ? "medium" : "info";
+        addGeoEvent(evs, layer, item.title || item.summary, item.latitude, item.longitude, sev, {
+          source: item.source_name, observed_at: item.event_at || item.published_at
+        });
+      });
+
+      (aircraft.data?.states || []).forEach((item, index) => {
+        if (!Array.isArray(item)) return;
+        const callsign = String(item[1] || item[0] || `غير معروف ${index + 1}`).trim();
+        addGeoEvent(evs, "flights_live", `رحلة ${callsign}`, item[6], item[5], "info", { source: aircraft.data?.source });
+      });
+
+      (military.data?.ac || []).forEach((item, index) => {
+        const callsign = String(item.flight || item.hex || `إشارة ${index + 1}`).trim();
+        addGeoEvent(evs, "military_air", `إشارة طيران عسكري مرصودة ${callsign}`, item.lat, item.lon, "high", { source: military.data?.source });
+      });
+
+      (ais.data?.vessels || []).forEach((item, index) => {
+        const vessel = item.name || item.mmsi || `سفينة ${index + 1}`;
+        addGeoEvent(evs, "ships_live", `سفينة ${vessel}`, item.latitude, item.longitude, "info", {
+          source: item.source || "Open Waters AIS", observed_at: item.observed_at
+        });
+      });
+
+      (earth.data?.events || []).forEach(item => {
+        const category = String(item.category || "").toLowerCase();
+        const layer = /wildfire|fire|حريق/.test(category) ? "fires" :
+          /volcano|بركان/.test(category) ? "volcano" : "eonet";
+        addGeoEvent(evs, layer, item.title || "ظاهرة طبيعية من NASA EONET",
+          item.latitude, item.longitude, "high", { source: "NASA EONET", observed_at: item.date });
+      });
+
+      if (iss.data) {
+        addGeoEvent(evs, "orbital_iss", "محطة الفضاء الدولية (ISS)",
+          iss.data.latitude, iss.data.longitude, "info", { source: "WhereTheISS" });
+      }
+
+      const weatherPoints = [["عدن", 12.78, 45.01], ["الحديدة", 14.8, 42.95], ["صنعاء", 15.37, 44.19], ["المكلا", 14.54, 49.12]];
+      const weatherResults = await Promise.all(weatherPoints.map(async ([name, lat, lon]) => {
+        const result = await optionalJson(
+          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m`,
+          10000
+        );
+        if (result.ok && result.data?.current) {
+          addGeoEvent(evs, "weather_live",
+            `أرصاد ${name}: ${result.data.current.temperature_2m ?? "--"}°C · رياح ${result.data.current.wind_speed_10m ?? "--"} كم/س`,
+            lat, lon, "info", { source: "Open-Meteo" });
+        }
+        return result;
+      }));
+
+      const cyberItems = cyber.data?.items || [];
+      const feeds = cyberItems.map(item => ({
+        source: "CISA KEV",
+        title: `${item.cveID || ""}: ${item.vulnerabilityName || "ثغرة أمنية"}`,
+        meta: item.dateAdded || "",
+        url: safeHttpUrl(`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(item.cveID || "")}`)
+      }));
+
+      const breakingItems = (Array.isArray(breaking.data) ? breaking.data : [])
+        .filter(item => isArabicHeadline(item.title));
+      const urgentItems = breakingItems.length
+        ? breakingItems.slice(0, 8).map(item => `● ${item.title}`)
+        : news.slice(0, 8).map(item => `● ${item.title}`);
+      document.getElementById("trackUrgent").textContent =
+        urgentItems.length ? urgentItems.join("   |   ") : "لا توجد تحديثات عاجلة عربية منشورة حالياً.";
+
+      const energyItems = markets.data?.energy || [];
+      const predictionItems = markets.data?.prediction || [];
+      const fxRows = fx.data?.rates || [];
+      let fxText = "بيانات أسعار الصرف غير متاحة حالياً";
+      if (Array.isArray(fxRows)) {
+        const eur = fxRows.find(row => row.quote === "EUR")?.rate;
+        const gbp = fxRows.find(row => row.quote === "GBP")?.rate;
+        const parts = [];
+        if (Number(eur) > 0) parts.push(`EUR/USD: ${(1 / Number(eur)).toFixed(3)}`);
+        if (Number(gbp) > 0) parts.push(`GBP/USD: ${(1 / Number(gbp)).toFixed(3)}`);
+        if (parts.length) fxText = parts.join(" · ");
+      } else if (fxRows && typeof fxRows === "object") {
+        if (Number(fxRows.EUR) > 0) fxText = `EUR/USD: ${(1 / Number(fxRows.EUR)).toFixed(3)}`;
+      }
+      const energyText = energyItems.length
+        ? energyItems.slice(0, 5).map(item => [item.headline, item.value, item.change_text].filter(Boolean).join(" ")).join("   |   ")
+        : fxText;
+      document.getElementById("trackEnergy").textContent = energyText || "لا توجد تحديثات طاقة منشورة حالياً.";
+
+      const wxEvents = evs.filter(event => event.layer === "weather_live");
+      const forecastText = predictionItems.length
+        ? predictionItems.slice(0, 5).map(item => [item.headline, item.value, item.change_text].filter(Boolean).join(" ")).join("   |   ")
+        : wxEvents.map(item => `● ${item.title}`).join("   |   ");
+      document.getElementById("trackForecast").textContent =
+        forecastText || "لا توجد بيانات تنبؤ متاحة حالياً.";
+
+      state.events = evs;
+      state.news = news;
+      state.feeds = feeds;
+      const sourceChecks = [aircraft, military, ais, earth, iss, fx, cyber, ...weatherResults];
+      const sourceOk = sourceChecks.filter(item => item.ok).length;
+      state.liveOk = sourceOk;
+      document.getElementById("kpiSources").textContent = sourceOk;
+      const score = document.getElementById("convScore");
+      if (score) score.textContent = `${sourceOk} / ${sourceChecks.length} استجاب`;
+
+      document.getElementById("newsList").innerHTML = news.length
+        ? news.map(item => `<div class="feed-item"><a href="${safeHttpUrl(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.title)}</a><div class="tool-meta">${escapeHTML(item.source)} · ${escapeHTML(item.meta)}</div></div>`).join("")
+        : `<div class="tool-meta" style="padding:10px;text-align:center;">لا توجد أخبار عربية معتمدة متاحة حالياً.</div>`;
+      document.getElementById("feedList").innerHTML = feeds.length
+        ? feeds.map(item => `<div class="feed-item"><a href="${safeHttpUrl(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.title)}</a><div class="tool-meta">${escapeHTML(item.source)} · ${escapeHTML(item.meta)}</div></div>`).join("")
+        : `<div class="tool-meta" style="padding:10px;text-align:center;">لا توجد تحديثات CISA متاحة حالياً.</div>`;
+      document.getElementById("newsCnt").textContent = news.length;
+      document.getElementById("feedCnt").textContent = feeds.length;
+
+      const healthRows = health.data?.sources || [];
+      const statusSummary = healthRows.slice(0, 5).map(item =>
+        `${escapeHTML(item.source || "مصدر")}: ${formatSourceStatus(item)}`
+      ).join(" · ");
+      document.getElementById("toolsGrid").innerHTML = [
+        ["إجمالي الطبقات", "48 طبقة", "تفعيل/إخفاء وبحث فوري"],
+        ["المجال الجوي ADS-B", `${evs.filter(item => item.layer === "flights_live").length} رحلة`, aircraft.data?.notice || (aircraft.ok ? aircraft.data?.source || "استجابة من وسيط الخادم" : "المصدر غير متاح حالياً")],
+        ["الرحلات العسكرية", `${evs.filter(item => item.layer === "military_air").length} إشارة`, military.data?.notice || (military.ok ? military.data?.source || "استجابة من وسيط الخادم" : "المصدر غير متاح حالياً")],
+        ["السفن AIS", `${evs.filter(item => item.layer === "ships_live").length} موقع`, ais.data?.notice || ais.data?.coverage || (ais.ok ? "استجابة من وسيط AIS" : "المصدر غير متاح حالياً")],
+        ["حالة المصادر", `${sourceOk} / ${sourceChecks.length}`, statusSummary || "بانتظار تقرير صحة المصادر"]
+      ].map(([title, value, meta]) =>
+        `<div class="tool-card"><h3>${escapeHTML(title)}</h3><div class="tool-val">${escapeHTML(value)}</div><div class="tool-meta">${escapeHTML(meta)}</div></div>`
+      ).join("");
+
+      const alertItems = Array.isArray(alerts.data) ? alerts.data : [];
+      if (!breakingItems.length && !news.length && alertItems.length) {
+        document.getElementById("urgentText").textContent = alertItems[0].title || "تنبيه عام";
+      }
+      renderAll();
+    }
+
+    buildSceneMaps();
+
+    const layersPanel = document.getElementById("layersPanel");
+    if (window.innerWidth <= 900 && layersPanel) layersPanel.classList.add("collapsed");
+    document.getElementById("btnMobileLayers")?.addEventListener("click", () => {
+      layersPanel?.classList.toggle("collapsed");
+      setTimeout(() => {
+        worldMap.invalidateSize();
+        scenes.forEach(s => s.map.invalidateSize());
+      }, 120);
+    });
+    window.addEventListener("resize", () => {
+      worldMap.invalidateSize();
+      scenes.forEach(s => s.map.invalidateSize());
+    });
+
+    renderLayersPanel();
+    refreshLive();
+
+    let refreshTimer = setInterval(refreshLive, 30000);
+    const drawer = document.getElementById("ctrlDrawer");
+    document.getElementById("btnDrawer").addEventListener("click", () => drawer.classList.toggle("open"));
+    document.getElementById("btnCloseDrawer").addEventListener("click", () => drawer.classList.remove("open"));
+    document.getElementById("chkTickUrgent").addEventListener("change", e => { document.getElementById("rowUrgent").style.display = e.target.checked ? "flex" : "none"; });
+    document.getElementById("chkTickEnergy").addEventListener("change", e => { document.getElementById("rowEnergy").style.display = e.target.checked ? "flex" : "none"; });
+    document.getElementById("chkTickForecast").addEventListener("change", e => { document.getElementById("rowForecast").style.display = e.target.checked ? "flex" : "none"; });
+    document.getElementById("chkTickPause").addEventListener("change", e => {
+      document.querySelectorAll(".ticker-row").forEach(r => r.classList.toggle("paused", e.target.checked));
+    });
+    document.getElementById("drawerBase").addEventListener("change", e => { worldBase = switchBaseLayer(worldMap, e.target.value); });
+    document.getElementById("drawerInterval").addEventListener("change", e => {
+      clearInterval(refreshTimer);
+      refreshTimer = setInterval(refreshLive, Number(e.target.value) || 30000);
+    });
+    document.getElementById("drawerAllOn").addEventListener("click", () => { state.active = new Set(LAYERS_48.map(x => x[0])); renderAll(); });
+    document.getElementById("drawerReset").addEventListener("click", () => { state.active = new Set(LAYERS_48.filter(x => x[4]).map(x => x[0])); renderAll(); });
+
+
+    document.getElementById("btnToggleLayers").addEventListener("click", () => document.getElementById("layersPanel").classList.toggle("collapsed"));
+    document.getElementById("layerFilter").addEventListener("input", renderLayersPanel);
+    document.getElementById("btnAllLayers").addEventListener("click", () => { state.active = new Set(LAYERS_48.map(x => x[0])); renderAll(); });
+    document.getElementById("btnResetLayers").addEventListener("click", () => { state.active = new Set(LAYERS_48.filter(x => x[4]).map(x => x[0])); renderAll(); });
+    document.getElementById("searchBox").addEventListener("input", e => { state.query = e.target.value; renderAll(); });
+    document.getElementById("btnRefresh").addEventListener("click", refreshLive);
+    document.getElementById("btnMission").addEventListener("click", () => worldMap.setView([13.8, 44.2], 6));
+    document.getElementById("scopeSelect").addEventListener("change", e => {
+      if (e.target.value === "yemen") worldMap.setView([15.2, 46.5], 6);
+      else if (e.target.value === "mena") worldMap.setView([25, 42], 4);
+      else worldMap.setView([20, 0], 2.4);
+    });
+    document.querySelectorAll(".base-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".base-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      worldBase = switchBaseLayer(worldMap, b.dataset.base === "esri" ? "sat" : b.dataset.base);
+    }));
+    document.querySelectorAll(".tbtn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".tbtn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      renderAll();
+    }));
+    document.querySelectorAll("#camTabs .chan-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll("#camTabs .chan-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      document.getElementById("camTitle").textContent = `محطة رصد — ${b.dataset.cam}`;
+    }));
+    document.querySelectorAll("#tvTabs .chan-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll("#tvTabs .chan-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      document.getElementById("tvTitle").textContent = `${b.dataset.tv} — بث مباشر`;
+    }));
+  })();
+  </script>
+</body>
+</html>
