@@ -400,6 +400,40 @@ footer.foot b{color:#c9d8ea}
   .map-scene-pending{display:none}
 }
 </style>
+
+<style>
+/* Floating layer dock: keep all 48 controls inside the map footprint. */
+.layout{display:block;min-height:0}
+.map-wrap{position:relative;min-width:0;isolation:isolate}
+.map-layer-dock{position:absolute;z-index:1100;top:148px;inset-inline-end:12px;display:flex;flex-direction:column;align-items:flex-end;gap:7px;max-width:calc(100% - 24px);pointer-events:none}
+.map-layer-trigger{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 13px;border:1px solid #00cde8;border-radius:9px;background:rgba(5,20,32,.96);color:#e8fbff;font:inherit;font-size:12px;font-weight:800;box-shadow:0 5px 18px #0008;cursor:pointer;backdrop-filter:blur(8px)}
+.map-layer-trigger:hover{background:#103344}
+.map-layer-panel,.map-layer-dock .sidebar{pointer-events:auto;width:min(360px,calc(100vw - 36px));max-height:min(68vh,590px);margin:0;padding:12px;background:rgba(7,14,23,.97);border:1px solid #29445c;border-radius:12px;box-shadow:0 12px 34px #0009;overflow:auto;overscroll-behavior:contain;backdrop-filter:blur(12px)}
+.map-layer-dock .sidebar.is-collapsed{display:none}
+.map-layer-dock .sidebar h2{position:sticky;top:-12px;z-index:2;margin:-2px -2px 9px;padding:5px 2px 9px;background:#0b1420}
+.map-layer-dock .sidebar-toggle{display:none}
+.map-layer-dock .layer-list{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.map-layer-dock .layer-row{min-width:0;padding:7px 6px;font-size:11px}
+.map-layer-dock .layer-row .tag{display:none}
+@media(max-width:820px){
+ .map-layer-dock{top:148px;inset-inline-end:8px;max-width:calc(100% - 16px)}
+ .map-layer-trigger{min-height:42px;padding:9px 12px;font-size:12px}
+ .map-layer-dock .sidebar{width:min(340px,calc(100vw - 24px));max-height:62svh;padding:10px}
+ .map-layer-dock .layer-list{grid-template-columns:1fr 1fr}
+ .map-layer-dock .layer-row{font-size:10.5px;gap:5px}
+ #map{height:62svh;min-height:340px;max-height:720px}
+}
+@media(max-width:520px){
+ .map-layer-dock{top:142px;inset-inline-end:7px}
+ .map-layer-dock .sidebar{max-height:58svh}
+ .map-layer-dock .layer-list{grid-template-columns:1fr 1fr}
+ .map-layer-dock .layer-row .nm{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:920px){
+ .map-layer-dock{top:112px}
+ .map-layer-dock .sidebar{max-height:52vh}
+}
+</style>
 </head>
 <body>
 
@@ -451,15 +485,7 @@ footer.foot b{color:#c9d8ea}
 
 <!-- ============ LAYOUT ============ -->
 <div class="layout">
-  <aside class="sidebar">
-    <h2><span><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></span><button type="button" id="btnSidebarToggle" class="sidebar-toggle" aria-expanded="true">طيّ الطبقات</button></h2>
-    <div class="side-actions">
-      <button class="btn sm" id="btnAllOn" data-i18n="allOn">تفعيل الكل</button>
-      <button class="btn sm" id="btnAllOff" data-i18n="allOff">إخفاء الكل</button>
-    </div>
-    <input class="layer-search" id="layerSearch" type="search" placeholder="ابحث في الطبقات…" data-i18n-ph="searchLayers">
-    <div class="layer-list" id="layerList"></div>
-  </aside>
+
 
   <main class="map-wrap">
     <div class="map-scenes" aria-label="مشاهد الخريطة">
@@ -474,6 +500,19 @@ footer.foot b{color:#c9d8ea}
       <div id="mapStyleInfo" class="map-style-info">OpenStreetMap</div>
     </div>
     <div id="map"></div>
+    <div class="map-layer-dock">
+      <button type="button" id="btnSidebarToggle" class="map-layer-trigger" aria-expanded="false">☷ الطبقات 48</button>
+  <aside class="sidebar is-collapsed">
+    <h2><span><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></span></h2>
+    <div class="side-actions">
+      <button class="btn sm" id="btnAllOn" data-i18n="allOn">تفعيل الكل</button>
+      <button class="btn sm" id="btnAllOff" data-i18n="allOff">إخفاء الكل</button>
+    </div>
+    <input class="layer-search" id="layerSearch" type="search" placeholder="ابحث في الطبقات…" data-i18n-ph="searchLayers">
+    <div class="layer-list" id="layerList"></div>
+  </aside>
+    </div>
+
     <div class="map-overlay map-stats">
       <div class="stat"><b id="statEvents">0</b><span data-i18n="events">حدث</span></div>
       <div class="stat"><b id="statLayers">0</b><span data-i18n="activeLayers">طبقة نشطة</span></div>
@@ -1030,7 +1069,7 @@ YOGI.SOURCES = {
 
   /* ================= MAP ================= */
   function initMap() {
-    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
+    state.map = L.map("map", { center: [20, 0], zoom: 2, minZoom: 2, maxZoom: 18, zoomControl: true, attributionControl: true });
     state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
     state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
     var hybridImagery = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" });
@@ -2294,16 +2333,13 @@ YOGI.SOURCES = {
     var sidebarToggle = document.getElementById("btnSidebarToggle");
     if (sidebarToggle) {
       var side = document.querySelector(".sidebar");
-      if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) {
-        side.classList.add("is-collapsed");
-        sidebarToggle.setAttribute("aria-expanded", "false");
-        sidebarToggle.textContent = "إظهار الطبقات";
-      }
+      side.classList.add("is-collapsed");
+      sidebarToggle.setAttribute("aria-expanded", "false");
+      sidebarToggle.textContent = "☷ الطبقات " + LAYERS.length;
       sidebarToggle.addEventListener("click", function () {
         var collapsed = side.classList.toggle("is-collapsed");
         sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
-        sidebarToggle.textContent = collapsed ? "إظهار الطبقات" : "طيّ الطبقات";
-        setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 100);
+        sidebarToggle.textContent = collapsed ? "☷ الطبقات " + LAYERS.length : "✕ إخفاء الطبقات";
       });
     }
     document.getElementById("btnLang").addEventListener("click", function () { state.lang = state.lang === "ar" ? "en" : "ar"; applyLang(); });
