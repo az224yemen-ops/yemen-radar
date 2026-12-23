@@ -357,7 +357,7 @@ YOGI.LAYERS = [
   { id: "storage", ar: "منشآت التخزين", en: "Storage Facilities", icon: "🏗", color: "#fcbf49", kind: "live", live: "osmStorage", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
   { id: "fuel", ar: "نقص الوقود", en: "Fuel Shortages", icon: "⚙️", color: "#e76f51", kind: "hybrid", live: "wbFuel", source: "World Bank energy indicators (live) + field reference", url: "https://data.worldbank.org" },
   { id: "datacenters", ar: "مراكز البيانات", en: "Data Centers", icon: "🖥", color: "#7b2cbf", kind: "hybrid", live: "osmDatacenters", source: "OpenStreetMap Overpass API (live) + registry reference", url: "https://www.datacentermap.com" },
-  { id: "milactivity", ar: "نشاط عسكري", en: "Military Activity", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "OpenSky Network states/all (live, OAuth2 when key set)", url: "https://opensky-network.org" },
+  { id: "milactivity", ar: "حركة الطيران", en: "Air Traffic", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "ADSB.lol مع OpenSky كبديل عبر وسيط الخادم", url: "https://api.adsb.lol" },
   { id: "ships", ar: "تتبع حركة السفن", en: "Live Ship Tracking", icon: "🚢", color: "#00f5d4", kind: "reference", source: "AIS requires licensed feed (MarineTraffic/AISStream) — reference snapshot", url: "https://www.marinetraffic.com" },
   { id: "shipping", ar: "طرق التجارة", en: "Trade Routes", icon: "⚓️", color: "#48cae4", kind: "reference", source: "EIA / UNCTAD chokepoint reference", url: "https://www.eia.gov" },
   { id: "flights", ar: "تتبع الحركة الجوية", en: "Live Air Traffic", icon: "✈️", color: "#90e0ef", kind: "live", live: "adsbRegion", source: "OpenSky Network states/all (live, Yemen region)", url: "https://opensky-network.org" },
@@ -461,10 +461,7 @@ YOGI.DATA = {
     { lat: 15.37, lon: 44.19, name: "مركز بيانات — صنعاء", nameEn: "Data center — Sanaa", sev: "medium", detail: "مركز بيانات اتصالات." },
     { lat: 12.79, lon: 45.02, name: "مركز بيانات — عدن", nameEn: "Data center — Aden", sev: "medium", detail: "مركز بيانات اتصالات." }
   ],
-  milactivity: [
-    { lat: 15.0, lon: 45.0, name: "نشاط عسكري — مأرب", nameEn: "Military activity — Marib", sev: "high", detail: "تحركات وحدات." },
-    { lat: 13.3, lon: 43.3, name: "نشاط بحري — باب المندب", nameEn: "Naval activity — Bab al-Mandab", sev: "high", detail: "دوريات بحرية." }
-  ],
+  milactivity: [],
   ships: [
     { lat: 12.6, lon: 43.4, name: "سفينة حاويات — باب المندب", nameEn: "Container ship — Bab al-Mandab", sev: "medium", detail: "عبور تجاري." },
     { lat: 13.0, lon: 45.0, name: "ناقلة نفط — خليج عدن", nameEn: "Oil tanker — Gulf of Aden", sev: "medium", detail: "عبور تجاري." },
@@ -976,7 +973,7 @@ YOGI.SOURCES = {
       ]).then(function (r) {
         var q = r[0].features || [], ac = r[1].states || [], art = r[2].articles || [];
         out.textContent = "تقرير آلي — " + new Date().toLocaleString("ar-YE") + "\n\n" +
-          "• زلازل 4.5+ (24س): " + q.length + "\n• طائرات عسكرية مرصودة: " + ac.length + "\n• تغطية إخبارية لليمن (GDELT): " + art.length + "\n\n" +
+          "• زلازل 4.5+ (24س): " + q.length + "\n• طائرات مرصودة: " + ac.length + "\n• تغطية إخبارية لليمن (GDELT): " + art.length + "\n\n" +
           "النقاط المحورية:\n" + (q.length > 20 ? "• نشاط زلزالي مرتفع\n" : "") + (ac.length > 300 ? "• كثافة طيران عسكري مرتفعة\n" : "") + (art.length > 10 ? "• تغطية إعلامية مكثفة\n" : "") + (!q.length && !ac.length ? "• لا إشارات كافية\n" : "");
         $("xaMeta").textContent = "آخر تحديث: " + new Date().toLocaleTimeString("ar-YE");
       });
