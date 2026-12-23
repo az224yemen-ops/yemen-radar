@@ -106,7 +106,7 @@
     analysisAdmin:
       '<div class="box"><h2>مذكرة التحليل</h2><p class="meta">تُحفظ المذكرة في هذا المتصفح فقط.</p><textarea id="rMemo" rows="12" placeholder="الوقائع المؤكدة، الادعاءات غير المحسومة، الفرضيات البديلة، فجوات المعلومات، الاستنتاج ومستوى الثقة…"></textarea><div class="row"><button class="btn primary" id="rMemoSave">حفظ المذكرة</button><button class="btn" id="rMemoCopy">نسخ المذكرة</button><button class="btn" id="rBriefBuild">إعداد موجز من بيانات المنصة</button></div><div id="rBriefResult" class="box" style="white-space:pre-wrap"></div></div>',
     customEvents:
-      '<div class="box"><h2>إضافة حدث مخصص إلى الخريطة</h2><p class="meta">يحفظ الحدث محلياً في هذا المتصفح، ولا يضيف سجلاً إلى قاعدة بيانات الأخبار.</p><form id="rCustomForm"><div class="grid2"><div><label>الطبقة</label><select name="layerId" id="rCustomLayer"></select></div><div><label>الاسم العربي</label><input name="name" required maxlength="180"></div><div><label>الاسم الإنجليزي</label><input name="nameEn" maxlength="180"></div><div><label>خط العرض</label><input name="lat" type="number" min="-90" max="90" step="any" required></div><div><label>خط الطول</label><input name="lon" type="number" min="-180" max="180" step="any" required></div><div><label>الخطورة</label><select name="sev"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select></div><div><label>المصدر</label><input name="source" maxlength="240"></div></div><label>التفاصيل</label><textarea name="detail" rows="3"></textarea><button class="btn primary" type="submit">إضافة الحدث</button></form></div><div class="box"><h2>الأحداث المخصصة الحالية</h2><div class="scroll" id="rCustomRows"></div></div>'
+      '<div class="box"><h2>إضافة حدث مخصص إلى الخريطة</h2><p class="meta">يحفظ الحدث في قاعدة بيانات المنصة، مع التحقق من الإحداثيات قبل إضافته إلى الخريطة.</p><form id="rCustomForm"><div class="grid2"><div><label>الطبقة</label><select name="layerId" id="rCustomLayer"></select></div><div><label>الاسم العربي</label><input name="name" required maxlength="180"></div><div><label>الاسم الإنجليزي</label><input name="nameEn" maxlength="180"></div><div><label>خط العرض</label><input name="lat" type="number" min="-90" max="90" step="any" required></div><div><label>خط الطول</label><input name="lon" type="number" min="-180" max="180" step="any" required></div><div><label>الخطورة</label><select name="sev"><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium" selected>متوسط</option><option value="low">منخفض</option></select></div><div><label>رابط المصدر</label><input name="source" type="url" maxlength="1000" placeholder="https://"></div></div><label>التفاصيل</label><textarea name="detail" rows="3"></textarea><button class="btn primary" type="submit">إضافة الحدث</button></form></div><div class="box"><h2>الأحداث المخصصة الحالية</h2><div class="scroll" id="rCustomRows"></div></div>'
   };
 
   panelDefs.forEach(function (p) {
@@ -471,7 +471,7 @@
     }
     try {
       await post("/api/admin/custom-events", {
-        title:d.name, summary:d.detail, location:d.name, latitude:lat, longitude:lon,
+        title:d.name, summary:[d.detail, d.nameEn ? "الاسم الإنجليزي: " + d.nameEn : ""].filter(Boolean).join("\n"), location:d.name, latitude:lat, longitude:lon,
         source_url:d.source || "", confidence:"غير متحقق", risk_level:d.sev || "low"
       });
       e.currentTarget.reset(); await loadCustom();
