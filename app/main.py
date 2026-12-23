@@ -394,6 +394,50 @@ def home(request: Request):
         }
     )
 
+def intelligence_page(page: str, slug: str = ""):
+    template = Path("app/static/intelligence-portal.html")
+    if not template.is_file():
+        raise HTTPException(500, "ملف بوابة المعلومات غير موجود")
+    content = template.read_text(encoding="utf-8")
+    content = content.replace('data-page="__PAGE__"', 'data-page="' + escape(page, quote=True) + '"')
+    content = content.replace('data-slug="__SLUG__"', 'data-slug="' + escape(slug, quote=True) + '"')
+    return HTMLResponse(content=content, headers={
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0"
+    })
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def intelligence_dashboard():
+    return intelligence_page("dashboard")
+
+
+@app.get("/tools", response_class=HTMLResponse)
+def intelligence_tools():
+    return intelligence_page("tools")
+
+
+@app.get("/tools/{tool_slug}", response_class=HTMLResponse)
+def intelligence_tool(tool_slug: str):
+    return intelligence_page("tool", tool_slug)
+
+
+@app.get("/crises", response_class=HTMLResponse)
+def intelligence_crises():
+    return intelligence_page("crises")
+
+
+@app.get("/chokepoints", response_class=HTMLResponse)
+def intelligence_chokepoints():
+    return intelligence_page("chokepoints")
+
+
+@app.get("/chokepoints/{chokepoint_slug}", response_class=HTMLResponse)
+def intelligence_chokepoint(chokepoint_slug: str):
+    return intelligence_page("choke", chokepoint_slug)
+
+
 @app.get("/admin", response_class=HTMLResponse)
 def admin_page(request: Request):
     no_cache = {
