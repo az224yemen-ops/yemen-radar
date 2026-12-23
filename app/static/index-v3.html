@@ -2032,8 +2032,10 @@ YOGI.SOURCES = {
       var meta=metaFn?metaFn(x):[x.source_name||"",x.category||"",x.published_at||x.created_at||""].filter(Boolean).join(" · ");
       var detail=String(x.summary||x.details||x.evidence||x.report||"").trim();
       if(!url && Array.isArray(x.source_urls) && x.source_urls.length) url=x.source_urls[0];
+      url=String(url||"").trim();
+      var safeUrl=/^https?:\/\//i.test(url) || /^\/fact-check\/[a-z0-9_-]+(?:\?.*)?$/i.test(url);
       var inner='<b>'+esc(title)+'</b>'+(detail?'<small>'+esc(detail.slice(0,420))+'</small>':'')+'<small>'+esc(meta)+'</small>';
-      return url?'<a class="public-item" href="'+esc(url)+'" target="_blank" rel="noopener">'+inner+'</a>':'<div class="public-item">'+inner+'</div>';
+      return safeUrl?'<a class="public-item" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+inner+'</a>':'<div class="public-item">'+inner+'</div>';
     }).join("");
   }
   function loadPublicSections() {
