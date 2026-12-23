@@ -603,7 +603,7 @@ def public_news(limit: int = 30, category: str = "", region: str = "", lang: str
     if region == "yemen":
         rows = [x for x in rows if is_yemen_regionally_relevant(x.title, x.summary)]
     elif region == "redsea":
-        redsea_terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة", "مضيق هرمز", "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "hodeidah", "hormuz")
+        redsea_terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة", "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "hodeidah")
         rows = [x for x in rows if any(term in ((x.title or "") + " " + (x.summary or "") + " " + (x.location or "")).casefold() for term in redsea_terms)]
     if lang == "ar":
         rows = [x for x in rows if is_arabic_headline(x.title)]
