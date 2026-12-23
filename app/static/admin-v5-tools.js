@@ -472,7 +472,7 @@
     try {
       await post("/api/admin/custom-events", {
         title:d.name, summary:[d.detail, d.nameEn ? "الاسم الإنجليزي: " + d.nameEn : ""].filter(Boolean).join("\n"), location:d.name, latitude:lat, longitude:lon,
-        source_url:d.source || "", confidence:"غير متحقق", risk_level:d.sev || "low"
+        layer_id:d.layerId || "hotspots", source_url:d.source || "", confidence:"غير متحقق", risk_level:d.sev || "low"
       });
       e.currentTarget.reset(); await loadCustom();
       note("تم حفظ الحدث المخصص في قاعدة الأخبار وسيظهر على الخريطة بعد التحديث.");
