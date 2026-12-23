@@ -3292,23 +3292,23 @@ YOGI.SOURCES = {
 
   /* ---------- 16. PWA ---------- */
   function installPWA() {
-    var manifest = {
-      name: "رادار اليمن | YOSIN Ar", short_name: "YOSIN Ar", start_url: ".", display: "standalone",
-      background_color: "#070b12", theme_color: "#070b12", dir: "rtl", lang: "ar",
-      icons: [{ src: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="32" fill="#0d1420"/><text x="96" y="120" font-size="96" text-anchor="middle">🛰</text></svg>'), sizes: "192x192", type: "image/svg+xml" }]
-    };
-    var blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-    var link = document.createElement("link"); link.rel = "manifest"; link.href = URL.createObjectURL(blob);
-    document.head.appendChild(link);
-    if ("serviceWorker" in navigator) {
-      var sw = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>self.clients.claim());self.addEventListener('fetch',e=>{e.respondWith(caches.open('yosin-v1').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(x=>{try{c.put(e.request,x.clone())}catch(_){}return x}).catch(()=>r))))});";
-      try {
-        var swUrl = URL.createObjectURL(new Blob([sw], { type: "text/javascript" }));
-        navigator.serviceWorker.register(swUrl).catch(function () {});
-      } catch (e) {}
+    var manifestLink = document.querySelector('link[rel="manifest"]');
+    if (!manifestLink) {
+      manifestLink = document.createElement("link");
+      manifestLink.rel = "manifest";
+      document.head.appendChild(manifestLink);
     }
-    if (window.__deferredPrompt) { window.__deferredPrompt.prompt(); }
-    else alert("تم تجهيز التطبيق للتثبيت. استخدم قائمة المتصفح ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على سطح المكتب يمكن تغليفه بـ Tauri (راجع ملف tauri.conf.json المرفق).");
+    manifestLink.href = "/static/manifest.json";
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
+    }
+
+    if (window.__deferredPrompt) {
+      window.__deferredPrompt.prompt();
+    } else {
+      alert("تم تجهيز التطبيق للتثبيت. استخدم قائمة المتصفح ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على سطح المكتب يمكن تغليفه بـ Tauri (راجع ملف tauri.conf.json المرفق).");
+    }
   }
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__deferredPrompt = e; });
 
