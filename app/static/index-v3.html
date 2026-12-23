@@ -1954,11 +1954,53 @@ YOGI.SOURCES = {
   }
 
   /* ================= BOOT ================= */
+  function renderPublicBox(id, rows, field, metaFn, urlFn) {
+    var host=document.getElementById(id); if(!host) return;
+    if(!Array.isArray(rows)||!rows.length){host.innerHTML='<div class="public-empty">لا توجد مواد منشورة في هذا القسم حالياً.</div>';return;}
+    host.innerHTML=rows.slice(0,12).map(function(x){
+      var title=String(x[field]||x.title||x.claim||"");
+      var url=urlFn?urlFn(x):(x.source_url||x.publisher_url||"");
+      var meta=metaFn?metaFn(x):[x.source_name||"",x.category||"",x.published_at||x.created_at||""].filter(Boolean).join(" · ");
+      var inner='<b>'+esc(title)+'</b><small>'+esc(meta)+'</small>';
+      return url?'<a class="public-item" href="'+esc(url)+'" target="_blank" rel="noopener">'+inner+'</a>':'<div class="public-item">'+inner+'</div>';
+    }).join("");
+  }
+  function loadPublicSections() {
+    var defs=[
+      ["yemen","/api/public/news?limit=30&lang=ar&region=yemen","publicBoxYemen","title"],
+      ["redsea","/api/public/news?limit=30&lang=ar&region=redsea","publicBoxRedsea","title"],
+      ["security","/api/public/news?limit=30&lang=ar&category=أمن","publicBoxSecurity","title"],
+      ["politics","/api/public/news?limit=30&lang=ar&category=سياسة","publicBoxPolitics","title"],
+      ["economy","/api/public/news?limit=30&lang=ar&category=اقتصاد","publicBoxEconomy","title"],
+      ["humanitarian","/api/public/news?limit=30&lang=ar&category=إنساني","publicBoxHumanitarian","title"],
+      ["alerts","/api/public/alerts","publicBoxAlerts","title"],
+      ["assessments","/api/public/assessments","publicBoxAssessments","title"],
+      ["verification","/api/public/verifications","publicBoxVerification","claim"]
+    ];
+    var settings=fetchJSON("/api/ticker/settings",12000).catch(function(){return {};});
+    return Promise.all([settings].concat(defs.map(function(d){return fetchJSON(d[1],16000).catch(function(){return [];});}))).then(function(all){
+      var cfg=all[0]||{};
+      defs.forEach(function(d,i){
+        var rows=all[i+1]||[];
+        var box=document.querySelector('[data-public-box="'+d[0]+'"]');
+        var setting=cfg["box_"+d[0]];
+        if(box) box.hidden=!!(setting && setting.enabled===false);
+        renderPublicBox(d[2],rows,d[3],function(x){
+          return [x.source_name||x.analyst||"",x.category||x.region||x.verdict||"",x.published_at||x.assessed_at||x.created_at||""].filter(Boolean).join(" · ");
+        },function(x){
+          return x.source_url||x.publisher_url||(x.slug?"/verify/"+encodeURIComponent(x.slug):"");
+        });
+      });
+    });
+  }
+
   function refreshAll() {
     if (state.refreshing) return;
     state.refreshing = true;
     LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
     loadNews().then(function () { renderFeeds(); });
+    loadPublicTickerChannels();
+    loadPublicSections();
     loadSpaceflightFeed();
     state.lastRefresh = new Date();
     updateCounts();
@@ -1991,9 +2033,11 @@ YOGI.SOURCES = {
     // live fetchers for every layer that declares one
     LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
 
-    // Existing Yemen Radar database + public feeds
+    // Existing Yemen Radar database + admin-approved Arabic feeds
     loadRadarEvents();
     loadNews().then(function () { renderFeeds(); });
+    loadPublicTickerChannels();
+    loadPublicSections();
     loadSpaceflightFeed();
 
     renderLayerList(); renderLayerSections(); renderIntel(); updateCounts();
