@@ -1038,7 +1038,7 @@ YOGI.SOURCES = {
     var hybridRoads = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Transportation © Esri" });
     state.baseLayers.hybrid = L.layerGroup([hybridImagery, hybridPlaces, hybridRoads]);
     state.baseLayers.topo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Topographic basemap © Esri" });
-    state.spaceImageDate = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    state.spaceImageDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
     state.baseLayers.spaceview = L.tileLayer("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/" + state.spaceImageDate + "/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", {
       maxZoom: 18, maxNativeZoom: 9, attribution: "NASA GIBS / VIIRS SNPP — near real-time daily imagery"
     });
