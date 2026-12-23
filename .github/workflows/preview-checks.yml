@@ -1,0 +1,94 @@
+name: Validate YOSIN Ar preview
+
+on:
+  push:
+    branches:
+      - integration/yosin-v3-v5-preview
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Compile FastAPI backend
+        run: python -m py_compile app/main.py
+      - name: Validate preview files and inline JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          files = [
+              Path("app/static/index-v3.html"),
+              Path("app/static/admin-v5.html"),
+              Path("app/static/mobile.html"),
+          ]
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.current = None
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      kind = (attrs.get("type") or "").lower()
+                      self.current = kind in ("", "text/javascript", "application/javascript", "module")
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.current:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      source = "".join(self.parts)
+                      if source.strip():
+                          self.scripts.append(source)
+                      self.current = None
+                      self.parts = []
+
+          count = 0
+          for page in files:
+              if not page.is_file():
+                  if page.name == "mobile.html":
+                      print("Optional mobile.html not present; desktop preview remains testable.")
+                      continue
+                  raise SystemExit(f"Required preview file missing: {page}")
+              parser = ScriptExtractor()
+              parser.feed(page.read_text(encoding="utf-8"))
+              parser.close()
+              for index, source in enumerate(parser.scripts):
+                  target = Path("/tmp") / f"{page.stem}-{index}.js"
+                  target.write_text(source, encoding="utf-8")
+                  count += 1
+          print(f"Extracted {count} inline JavaScript blocks for Node syntax checks.")
+          PY
+          for file in /tmp/index-v3-*.js /tmp/admin-v5-*.js /tmp/mobile-*.js; do
+            [ ! -f "$file" ] || node --check "$file"
+          done
+      - name: Validate PWA manifest and service worker
+        run: |
+          python -m json.tool app/static/manifest.json > /dev/null
+          node --check app/static/sw.js
+          grep -q 'def service_worker' app/main.py
+          grep -q 'Service-Worker-Allowed' app/main.py
+          grep -q 'rel="manifest" href="/static/manifest.json"' app/static/index-v3.html
+          grep -q 'navigator.serviceWorker.register("/sw.js"' app/static/index-v3.html
+      - name: Verify core integration markers
+        run: |
+          grep -q '"/api/live/aircraft' app/static/index-v3.html
+          grep -q '"/api/live/aircraft' app/static/admin-v5.html
+          grep -q 'def live_aircraft' app/main.py
+          grep -q 'def admin(req: Request)' app/main.py

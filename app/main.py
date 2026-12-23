@@ -348,6 +348,21 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    worker_path = Path("app/static/sw.js")
+    if not worker_path.is_file():
+        raise HTTPException(404, "ملف Service Worker غير موجود")
+    return Response(
+        content=worker_path.read_text(encoding="utf-8"),
+        media_type="application/javascript",
+        headers={
+            "Service-Worker-Allowed": "/",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+    )
+
+
 MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
 
 @app.get("/", response_class=HTMLResponse)
@@ -355,7 +370,7 @@ def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
 
     mobile_path = Path("app/static/mobile.html")
-    desktop_path = Path("app/static/index-v2.html")
+    desktop_path = Path("app/static/index-v3.html")
 
     is_mobile = any(k in ua for k in MOBILE_AGENTS)
     page = mobile_path if is_mobile and mobile_path.is_file() else desktop_path
@@ -379,15 +394,10 @@ def admin_page(request: Request):
         "Pragma": "no-cache",
         "Expires": "0"
     }
-    try:
-        admin(request)
-    except HTTPException:
-        login_html = Path("app/static/login.html").read_text(encoding="utf8")
-        return HTMLResponse(content=login_html, headers=no_cache)
-    return HTMLResponse(
-        content=Path("app/static/admin.html").read_text(encoding="utf8"),
-        headers=no_cache
-    )
+    admin_v5_path = Path("app/static/admin-v5.html")
+    if not admin_v5_path.is_file():
+        raise HTTPException(500, "ملف لوحة الإدارة V5 غير موجود")
+    return HTMLResponse(content=admin_v5_path.read_text(encoding="utf8"), headers=no_cache)
 
 @app.post("/api/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...)):
