@@ -4213,6 +4213,12 @@ async def auto_ingest_loop():
 
 @app.on_event("startup")
 async def on_startup():
+    # Local preview safety switch: use an isolated SQLite database and do not
+    # seed data or start background ingestion/market/AIS tasks.
+    preview_mode = os.getenv("YOSIN_PREVIEW_MODE", "").strip().lower() in {"1", "true", "yes", "on"}
+    if preview_mode:
+        print("YOSIN PREVIEW MODE: background jobs and automatic seeding are disabled.")
+        return
     seed_if_empty()
     seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
