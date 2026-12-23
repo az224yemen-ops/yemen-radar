@@ -31,7 +31,7 @@ button{font-family:inherit;cursor:pointer}
 .ticker-label{flex:0 0 auto;display:flex;align-items:center;gap:6px;height:100%;padding:0 14px;font-weight:700;font-size:12px;letter-spacing:.3px;white-space:nowrap;z-index:2}
 .ticker-label.breaking{background:#c1121f;color:#fff}
 .ticker-label.energy{background:#0b6e4f;color:#eafff6}
-.ticker-label.forecast{background:#1d4ed8;color:#eaf2ff}
+.ticker-label.forecast{background:#1d4ed8;color:#eaf2ff}\n.ticker-label.field{background:#075985;color:#e0f2fe}\n.ticker-label.political{background:#4338ca;color:#eef2ff}
 .ticker-track{display:flex;align-items:center;gap:0;white-space:nowrap;animation:scroll-x 60s linear infinite;will-change:transform}
 .ticker:hover .ticker-track{animation-play-state:paused}
 .ticker-item{display:inline-flex;align-items:center;gap:8px;padding:0 22px;font-size:12.5px;color:#c9d7ea;border-inline-end:1px solid #1a2638}
@@ -204,6 +204,21 @@ footer.foot b{color:#c9d8ea}
   .ticker-label{padding:0 9px;font-size:10.5px}
   .ticker-item{font-size:11.5px;padding:0 14px}
 }
+/* Admin-managed public content boxes */
+#adminPublicSections{max-width:1500px;margin:0 auto;padding:18px 22px 28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#adminPublicSections .public-box{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#adminPublicSections .public-box[hidden]{display:none!important}
+#adminPublicSections .public-box-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:#0b1320;border-bottom:1px solid var(--line)}
+#adminPublicSections .public-box-head h3{margin:0;font-size:13px}
+#adminPublicSections .public-box-list{max-height:330px;overflow:auto}
+#adminPublicSections .public-item{display:block;padding:11px 13px;border-bottom:1px solid #142033;color:var(--txt)}
+#adminPublicSections .public-item:last-child{border-bottom:0}
+#adminPublicSections .public-item b{display:block;font-size:12.5px;line-height:1.65}
+#adminPublicSections .public-item small{display:block;margin-top:5px;color:var(--muted);font-size:10.5px}
+#adminPublicSections .public-empty{padding:20px;text-align:center;color:var(--muted);font-size:12px}
+@media(max-width:1000px){#adminPublicSections{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#adminPublicSections{grid-template-columns:1fr;padding:14px}}
+
 </style>
 <style>
 /* v3 additions */
@@ -339,6 +354,14 @@ footer.foot b{color:#c9d8ea}
     <div class="ticker-track" id="tickerBreaking"><div class="ticker-item">جارٍ تحميل الأخبار العاجلة…</div></div>
   </div>
   <div class="ticker">
+    <div class="ticker-label field">📍 <span>رصد ميداني</span></div>
+    <div class="ticker-track" id="tickerField"><div class="ticker-item">بانتظار الأخبار الميدانية المعتمدة…</div></div>
+  </div>
+  <div class="ticker">
+    <div class="ticker-label political">🌐 <span>سياسي واقتصادي</span></div>
+    <div class="ticker-track" id="tickerPolitical"><div class="ticker-item">بانتظار المتابعة المعتمدة…</div></div>
+  </div>
+  <div class="ticker">
     <div class="ticker-label energy">⚡ <span data-i18n="energy">الطاقة</span></div>
     <div class="ticker-track" id="tickerEnergy"><div class="ticker-item">جارٍ تحميل مؤشرات الطاقة…</div></div>
   </div>
@@ -432,6 +455,18 @@ footer.foot b{color:#c9d8ea}
         <div class="news-list" id="feedList"><div class="news-empty">جارٍ تحميل الخلاصات…</div></div>
       </div>
     </div>
+  </section>
+
+  <section id="adminPublicSections" aria-label="الأقسام العامة التي تتحكم بها لوحة الإدارة">
+    <article class="public-box" data-public-box="yemen"><div class="public-box-head"><h3>🇾🇪 أخبار اليمن</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxYemen"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="redsea"><div class="public-box-head"><h3>🌊 البحر الأحمر والملاحة</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxRedsea"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="security"><div class="public-box-head"><h3>🛡 الأمن والتطورات الميدانية</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxSecurity"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="politics"><div class="public-box-head"><h3>🏛 السياسة والدبلوماسية</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxPolitics"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="economy"><div class="public-box-head"><h3>📈 الاقتصاد والطاقة</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxEconomy"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="humanitarian"><div class="public-box-head"><h3>🤝 الشأن الإنساني</h3><span class="meta">معتمد</span></div><div class="public-box-list" id="publicBoxHumanitarian"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="alerts"><div class="public-box-head"><h3>🚨 التنبيهات</h3><span class="meta">من الإدارة</span></div><div class="public-box-list" id="publicBoxAlerts"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="assessments"><div class="public-box-head"><h3>🧭 التقييمات والتحذيرات</h3><span class="meta">موثقة</span></div><div class="public-box-list" id="publicBoxAssessments"><div class="public-empty">جارٍ التحميل…</div></div></article>
+    <article class="public-box" data-public-box="verification"><div class="public-box-head"><h3>✅ مركز التحقق</h3><span class="meta">منشور</span></div><div class="public-box-list" id="publicBoxVerification"><div class="public-empty">جارٍ التحميل…</div></div></article>
   </section>
 
   <!-- Live intelligence -->
@@ -1775,21 +1810,22 @@ YOGI.SOURCES = {
     }).catch(function () { return []; });
   }
   function loadNews() {
-    var jobs = [
-      rss2json("https://feeds.bbci.co.uk/news/world/rss.xml", "BBC World"),
-      rss2json("https://www.aljazeera.com/xml/rss/all.xml", "Al Jazeera"),
-      rss2json("https://www.iaea.org/feeds/news", "IAEA"),
-      rss2json("https://www.who.int/rss-feeds/news-english.xml", "WHO"),
-      fetchJSON("/api/public/news?limit=30", 18000).catch(function () { return []; })
-    ];
-    return Promise.all(jobs).then(function (res) {
-      var dbItems = (Array.isArray(res[4]) ? res[4] : []).map(function (r) { return { title: r.title, url: r.source_url || r.publisher_url || "", date: r.published_at || r.event_at || r.ingested_at, source: r.source_name || "رادار اليمن" }; });
-      var all = dbItems.concat([].concat.apply([], res.slice(0, 4)));
+    return fetchJSON("/api/public/news?limit=60&lang=ar", 18000).then(function (rows) {
       var seen = {}, uniq = [];
-      all.forEach(function (n) { if (n.title && !seen[n.title]) { seen[n.title] = 1; uniq.push(n); } });
-      if (uniq.length) state.news = uniq.slice(0, 30);
+      (Array.isArray(rows) ? rows : []).forEach(function (r) {
+        var title = String(r.title || "").trim();
+        if (!title || !/[\\u0600-\\u06ff]{4}/.test(title) || seen[title]) return;
+        seen[title] = 1;
+        uniq.push({ id:r.id, title:title, summary:r.summary || "", url:r.source_url || r.publisher_url || "", date:r.published_at || r.event_at || r.ingested_at, source:r.source_name || "رادار اليمن", category:r.category || "أخبار", country:r.country || "", location:r.location || "" });
+      });
+      state.news = uniq.slice(0, 60);
       renderNews(); renderTickers();
       return state.news;
+    }).catch(function (e) {
+      console.warn("Approved Arabic newsroom unavailable:", e && e.message || e);
+      state.news = [];
+      renderNews(); renderTickers();
+      return [];
     });
   }
   function renderNews() {
@@ -1826,11 +1862,36 @@ YOGI.SOURCES = {
 
   /* ================= TICKERS ================= */
   function tickerItem(text, cls) { return '<span class="ticker-item">' + (cls ? '<span class="dot"></span>' : "") + text + "</span>"; }
+  var publicTickerState = { settings:null, breaking:[], field:[], political_economic:[] };
+  function loadPublicTickerChannels() {
+    return Promise.all([
+      fetchJSON("/api/ticker/settings",12000).catch(function(){return {}; }),
+      fetchJSON("/api/ticker/channel/breaking?lang=ar",12000).catch(function(){return []; }),
+      fetchJSON("/api/ticker/channel/field?lang=ar",12000).catch(function(){return []; }),
+      fetchJSON("/api/ticker/channel/political_economic?lang=ar",12000).catch(function(){return []; })
+    ]).then(function(r){
+      publicTickerState.settings=r[0]||{};
+      publicTickerState.breaking=Array.isArray(r[1])?r[1]:[];
+      publicTickerState.field=Array.isArray(r[2])?r[2]:[];
+      publicTickerState.political_economic=Array.isArray(r[3])?r[3]:[];
+      renderTickers();
+    });
+  }
+  function renderManagedTicker(id, key, fallback) {
+    var node=document.getElementById(id); if(!node) return;
+    var cfg=publicTickerState.settings && publicTickerState.settings[key] || {enabled:true,speed_seconds:150};
+    if(cfg.enabled===false){node.innerHTML=tickerItem("هذا الشريط متوقف من لوحة الإدارة");node.style.animation="none";return;}
+    var rows=publicTickerState[key]||[];
+    var html=rows.slice(0,20).map(function(x){return tickerItem("<b>"+esc(x.source_name||x.category||"رادار اليمن")+"</b> "+esc(x.title),true);});
+    if(!html.length) html=[tickerItem(fallback)];
+    var joined=html.join("");
+    node.innerHTML=joined+joined;
+    node.style.animation="scroll-x "+Math.max(60,Math.min(300,Number(cfg.speed_seconds)||150))+"s linear infinite";
+  }
   function renderTickers() {
-    var breaking = state.news.slice(0, 10).map(function (n) { return tickerItem("<b>" + esc(n.source || "") + "</b> " + esc(n.title), true); });
-    if (!breaking.length) breaking = [tickerItem("لا توجد عناوين متاحة حالياً")];
-    var bHtml = breaking.join("");
-    document.getElementById("tickerBreaking").innerHTML = bHtml + bHtml;
+    renderManagedTicker("tickerBreaking","breaking","لا توجد أخبار عاجلة عربية معتمدة حالياً");
+    renderManagedTicker("tickerField","field","لا توجد أخبار ميدانية عربية معتمدة ذات إحداثيات صحيحة حالياً");
+    renderManagedTicker("tickerPolitical","political_economic","لا توجد متابعة سياسية واقتصادية عربية معتمدة حالياً");
 
     var w = state.live.weather && state.live.weather.current;
     var energy = [];
