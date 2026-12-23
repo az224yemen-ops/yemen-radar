@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<title>رادار اليمن | YOSIN Ar</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="/static/intelligence-portal.css">
+</head>
+<body data-page="__PAGE__" data-slug="__SLUG__">
+<header class="topbar">
+ <a class="brand" href="/dashboard"><span class="brand-mark">YR</span><span><b>رادار اليمن | YOSIN Ar</b><small>ارصد الحدث، تحقق من المصدر، افهم المشهد</small></span></a>
+ <nav class="nav"><a href="/dashboard">مركز المعلومات</a><a href="/chokepoints">الممرات البحرية</a><a href="/crises">الأزمات</a><a href="/tools">مركز الأدوات</a></nav>
+ <span class="system-tag">مرصد جيوسياسي</span>
+</header>
+<main class="wrap">
+ <section class="page-head"><div><div class="eyebrow" id="eyebrow">YOSIN AR INTELLIGENCE</div><h1 id="page-title">مركز المعلومات</h1><p id="page-description">صورة تشغيلية للبيانات الواردة من المصادر.</p></div><div class="head-actions"><span class="refresh-state" id="refresh-state">قراءة المصادر عند فتح الصفحة</span><button id="refresh-btn" class="btn btn-primary" type="button">تحديث العرض</button></div></section>
+ <section id="metrics" class="metrics" aria-live="polite"></section>
+ <section id="main-content" class="main-content">
+  <div class="panel map-panel"><div class="panel-head"><div><h2 id="map-heading">الخريطة التشغيلية</h2><p id="map-caption">المواقع الجغرافية الموثقة فقط</p></div><div class="map-tools"><button class="map-style active" data-style="dark">داكن</button><button class="map-style" data-style="street">شوارع</button><button class="map-style" data-style="satellite">قمر صناعي</button><button class="map-style" data-style="hybrid">هجين</button></div></div><div class="live-layerbar" id="live-layerbar"><label><input type="checkbox" data-layer="events" checked> الأحداث</label><label><input type="checkbox" data-layer="aircraft" checked> الطيران ADS-B</label><label><input type="checkbox" data-layer="military" checked> الطيران العسكري المرصود</label><label><input type="checkbox" data-layer="ships" checked> السفن AIS</label><label><input type="checkbox" data-layer="earth" checked> الكوارث NASA</label><label><input type="checkbox" data-layer="cameras"> الكاميرات العامة</label><label><input type="checkbox" data-layer="iss" checked> محطة الفضاء ISS</label><span id="live-indicator">● رصد المصادر</span></div><div id="map" role="img" aria-label="خريطة الرصد الجغرافي"></div><div class="map-foot"><span id="map-status">بانتظار تحميل البيانات الجغرافية</span><span>لا تُعرض مواقع تقديرية أو تجريبية</span></div></div>
+  <aside class="side-column"><section class="panel"><div class="panel-head"><div><h2 id="side-heading">آخر الأحداث</h2><p>سجلات فعلية من واجهة الرصد</p></div></div><div id="latest-list" class="item-list"><div class="empty">جارٍ قراءة السجلات…</div></div></section><section class="panel"><div class="panel-head"><div><h2>حالة المصادر</h2><p>الحالة المسجلة وليست ضماناً لاستمرار الاتصال</p></div></div><div id="source-list" class="source-list"><div class="empty">جارٍ قراءة الحالة…</div></div></section></aside>
+ </section>
+ <section id="catalogue" class="catalogue"></section>
+ <section id="detail-content" class="detail-content"></section>
+ <footer><span>رادار اليمن | YOSIN Ar</span><span>تعرض المنصة البيانات المتاحة من مصادرها؛ غياب الإشارة لا يعني انتفاء الحدث.</span></footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="/static/intelligence-portal.js"></script>
+</body></html>
