@@ -467,15 +467,8 @@
 
     const MIL_CALLSIGNS = ["RCH", "CNV", "HKY", "ASY", "LAGR", "BOXER", "FORTE", "REAPER", "JAKE", "DUKE", "VALOR"];
 
-    const SEED_EVENTS = [
-      { layer: "chokepoints", title: "باب المندب — نقطة اختناق بحرية", sev: "critical", lat: 12.58, lon: 43.33 },
-      { layer: "conflicts", title: "قطاع البحر الأحمر والحديدة", sev: "critical", lat: 14.8, lon: 42.95 },
-      { layer: "ports", title: "ميناء عدن — محور لوجستي", sev: "high", lat: 12.78, lon: 44.98 },
-      { layer: "ships_live", title: "سفينة شحن مرجعية — خليج عدن", sev: "info", lat: 12.15, lon: 46.4 },
-      { layer: "ships_live", title: "ناقلة طاقة مرجعية — جنوب البحر الأحمر", sev: "high", lat: 13.45, lon: 42.85 },
-      { layer: "nuclear", title: "مرجع نووي إقليمي", sev: "medium", lat: 28.83, lon: 50.88 },
-      { layer: "osm_snap", title: "محور صافر — الطاقة", sev: "medium", lat: 15.98, lon: 46.95 }
-    ];
+    // لا تُعرض أي علامات ثابتة أو افتراضية؛ تُرسم فقط المواقع القادمة من مصادر فعلية.
+    const SEED_EVENTS = [];
 
     const CABLES = [
       [[31.2, 32.3], [21.5, 38.5], [13.6, 42.6], [12.5, 43.4], [12.2, 48.0], [19.0, 72.8]],
@@ -563,9 +556,12 @@
       const next = mode === "sat" ? makeSatTile() : mode === "osm" ? makeOsmTile() : makeDarkTile();
       next.setZIndex(1);
       next.addTo(mapInstance);
-      document.querySelectorAll(".base-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.base === (mode === "sat" ? "esri" : mode)));
-      const dSel = document.getElementById("drawerBase");
-      if (dSel) dSel.value = mode;
+      // عناصر اختيار الخلفية العامة تخص الخريطة الرئيسية فقط؛ لا تغيّر حالة المشاهد الأخرى.
+      if (mapInstance === worldMap) {
+        document.querySelectorAll(".base-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.base === (mode === "sat" ? "esri" : mode)));
+        const dSel = document.getElementById("drawerBase");
+        if (dSel) dSel.value = mode;
+      }
       setTimeout(() => mapInstance.invalidateSize(), 80);
       return next;
     }
@@ -671,7 +667,10 @@
     function dedupeEvents(list) {
       const seen = new Set();
       return list.filter(e => {
-        if (typeof e.lat !== "number" || typeof e.lon !== "number" || Number.isNaN(e.lat) || Number.isNaN(e.lon)) return false;
+        if (!e || !LAYERS_48.some(x => x[0] === e.layer)) return false;
+        if (!Number.isFinite(e.lat) || !Number.isFinite(e.lon)) return false;
+        if (e.lat < -90 || e.lat > 90 || e.lon < -180 || e.lon > 180) return false;
+        if (typeof e.title !== "string" || !e.title.trim()) return false;
         const k = eventKey(e);
         if (seen.has(k)) return false;
         seen.add(k);
@@ -679,22 +678,31 @@
       });
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[ch]);
+    }
+
     function formatEventPopup(e) {
       const meta = LAYERS_48.find(x => x[0] === e.layer);
       const layerName = meta ? meta[1] : e.layer;
       const extra = [];
-      if (e.mag !== undefined) extra.push(`القوة: <strong>${e.mag}M</strong>`);
-      if (e.time) extra.push(`الوقت: ${new Date(e.time).toISOString().replace("T", " ").slice(0, 16)} UTC`);
-      if (e.callsign) extra.push(`نداء: ${e.callsign}`);
-      if (e.alt !== undefined) extra.push(`الارتفاع: ${Math.round(e.alt)} م`);
-      if (e.vel !== undefined) extra.push(`السرعة: ${Math.round(e.vel)} م/ث`);
+      if (e.mag !== undefined && Number.isFinite(Number(e.mag))) extra.push(`القوة: <strong>${escapeHtml(e.mag)}M</strong>`);
+      if (e.time) {
+        const date = new Date(e.time);
+        if (!Number.isNaN(date.getTime())) extra.push(`الوقت: ${date.toISOString().replace("T", " ").slice(0, 16)} UTC`);
+      }
+      if (e.callsign) extra.push(`نداء: ${escapeHtml(e.callsign)}`);
+      if (e.alt !== undefined && Number.isFinite(Number(e.alt))) extra.push(`الارتفاع: ${Math.round(e.alt)} م`);
+      if (e.vel !== undefined && Number.isFinite(Number(e.vel))) extra.push(`السرعة: ${Math.round(e.vel)} م/ث`);
       return `
         <div style="min-width:190px;font-size:12px;line-height:1.55;">
-          <div style="font-weight:700;margin-bottom:4px;">${e.title}</div>
-          <div>الطبقة: ${layerName}</div>
-          <div>الأهمية: ${e.sev || "info"}</div>
+          <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(e.title)}</div>
+          <div>الطبقة: ${escapeHtml(layerName)}</div>
+          <div>الأهمية: ${escapeHtml(e.sev || "info")}</div>
           ${extra.map(x => `<div>${x}</div>`).join("")}
-          <div style="color:#64748b;font-size:10.5px;">الإحداثيات: ${Number(e.lat).toFixed(2)}, ${Number(e.lon).toFixed(2)}</div>
+          <div style="color:#64748b;font-size:10.5px;">الإحداثيات: ${e.lat.toFixed(2)}, ${e.lon.toFixed(2)}</div>
         </div>
       `;
     }
@@ -704,10 +712,6 @@
       state.events = uniqueEvents;
 
       gWorld.clearLayers();
-      if (state.active.has("cables")) {
-        CABLES.forEach(line => L.polyline(line, { color: "#22d3ee", weight: 2, opacity: 0.78 }).addTo(gWorld));
-      }
-
       const q = state.query.trim().toLowerCase();
       const filtered = uniqueEvents.filter(e => state.active.has(e.layer) && (!q || e.title.toLowerCase().includes(q)));
 
@@ -725,7 +729,8 @@
         sc.grp.clearLayers();
         const meta = LAYERS_48.find(x => x[0] === sc.layer);
         const col = meta ? meta[3] : "#38bdf8";
-        if (sc.layer === "cables" || sc.layer === "ships_live" || sc.layer === "chokepoints") {
+        // لا تُعرض مسارات الكابلات المرجعية على أنها سفن أو أحداث حية.
+        if (sc.layer === "cables") {
           CABLES.forEach(line => L.polyline(line, { color: "#22d3ee", weight: 1.8, opacity: 0.8 }).addTo(sc.grp));
         }
         const scEvents = uniqueEvents.filter(e => e.layer === sc.layer && (!q || e.title.toLowerCase().includes(q)));
@@ -780,19 +785,23 @@
       try {
         const d = await safeJsonFetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson");
         ok++;
-        (d.features || []).slice(0, 35).forEach(f => evs.push({
-          layer: "earthquakes", title: f.properties.title || "زلزال",
-          sev: (f.properties.mag || 0) >= 5.5 ? "critical" : "high",
-          mag: f.properties.mag, time: f.properties.time,
-          lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0]
-        }));
+        (d.features || []).slice(0, 35).forEach(f => {
+          const coords = f.geometry && f.geometry.coordinates;
+          if (!Array.isArray(coords) || !Number.isFinite(coords[0]) || !Number.isFinite(coords[1])) return;
+          evs.push({
+            layer: "earthquakes", title: f.properties?.title || "زلزال",
+            sev: (f.properties?.mag || 0) >= 5.5 ? "critical" : "high",
+            mag: f.properties?.mag, time: f.properties?.time,
+            lat: coords[1], lon: coords[0]
+          });
+        });
       } catch {}
 
       // 2) الطيران المباشر OpenSky (اليمن والبحر الأحمر والشرق الأوسط)
       try {
         const d = await safeJsonFetch("https://opensky-network.org/api/states/all?lamin=10&lomin=32&lamax=34&lomax=58");
         ok++;
-        (d.states || []).slice(0, 45).filter(s => typeof s[6] === "number" && typeof s[5] === "number").forEach((s, i) => {
+        (d.states || []).filter(s => Array.isArray(s) && Number.isFinite(s[6]) && Number.isFinite(s[5])).slice(0, 45).forEach((s, i) => {
           const cs = (s[1] || "").trim() || `FLT-${i}`;
           const isMil = MIL_CALLSIGNS.some(p => cs.toUpperCase().startsWith(p));
           evs.push({
@@ -828,7 +837,7 @@
         ok++;
         (d.articles || []).forEach((a, i) => {
           news.push({ source: "GDELT", title: a.title || "تقرير", meta: a.domain || "", url: a.url || "#" });
-          if (i < 4) evs.push({ layer: "gdelt_hot", title: a.title || "بؤرة إعلامية", sev: "high", lat: 13.5 + i * 0.6, lon: 43.5 + i * 0.8 });
+          // GDELT لا يوفّر هنا إحداثيات موثقة؛ نعرض الخبر نصياً ولا نخترع له موقعاً على الخريطة.
         });
       } catch {}
 
