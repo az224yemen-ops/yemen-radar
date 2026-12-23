@@ -602,6 +602,9 @@ def public_news(limit: int = 30, category: str = "", region: str = "", lang: str
     rows = s.scalars(stmt.order_by(Event.id.desc()).limit(2000)).all()
     if region == "yemen":
         rows = [x for x in rows if is_yemen_regionally_relevant(x.title, x.summary)]
+    elif region == "redsea":
+        redsea_terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة", "مضيق هرمز", "red sea", "bab el-mandeb", "bab al-mandab", "gulf of aden", "hodeidah", "hormuz")
+        rows = [x for x in rows if any(term in ((x.title or "") + " " + (x.summary or "") + " " + (x.location or "")).casefold() for term in redsea_terms)]
     if lang == "ar":
         rows = [x for x in rows if is_arabic_headline(x.title)]
     elif lang == "en":
@@ -665,6 +668,8 @@ def public_ticker_settings(s: Session = Depends(get_db)):
     defaults = {"breaking": {"enabled": True, "speed_seconds": 150},
                 "field": {"enabled": True, "speed_seconds": 150},
                 "political_economic": {"enabled": True, "speed_seconds": 150}}
+    for section in ["yemen","redsea","security","politics","economy","humanitarian","alerts","assessments","verification"]:
+        defaults["box_" + section] = {"enabled": True, "speed_seconds": 150}
     for channel, row in defaults.items():
         setting = s.get(TickerSetting, channel)
         if setting:
@@ -678,7 +683,7 @@ def admin_ticker_settings(s: Session = Depends(get_db), u=Depends(admin)):
 
 @app.put("/api/admin/ticker/settings")
 def update_ticker_settings(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
-    for channel in ("breaking", "field", "political_economic"):
+    for channel in ("breaking", "field", "political_economic", "box_yemen", "box_redsea", "box_security", "box_politics", "box_economy", "box_humanitarian", "box_alerts", "box_assessments", "box_verification"):
         values = d.get(channel)
         if not isinstance(values, dict): continue
         speed = values.get("speed_seconds", 150)
