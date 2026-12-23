@@ -594,6 +594,8 @@ YOGI.SOURCES = {
   var KEY="yogi_admin_v1", VKEY="yogi_verify_v1";
   var store={custom:[],disabled:[],settings:{interval:3,lang:"ar"}};
   try{var s=JSON.parse(localStorage.getItem(KEY)||"null");if(s)store=Object.assign(store,s);}catch(e){}
+  // Remove legacy browser-stored OpenSky credentials; credentials belong in server Environment only.
+  if(store.settings && store.settings.opensky){delete store.settings.opensky;try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
   var verify=[];try{verify=JSON.parse(localStorage.getItem(VKEY)||"[]")||[];}catch(e){}
   var liveEvents=[], liveStatus={}, news=[];
   function $(id){return document.getElementById(id);}
