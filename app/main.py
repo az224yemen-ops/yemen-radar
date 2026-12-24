@@ -383,10 +383,11 @@ MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile"
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    # لوحة القيادة الرسمية متجاوبة؛ لا نعتمد على ملف mobile.html غير الموجود في المستودع.
-    page = Path("app/static/yosin-preview/index.html")
+    # نقطة تشغيل التطبيق الرسمي: واجهة YOSIN Ar التشغيلية الكاملة (index-v3).
+    # مجلد yosin-preview يبقى منفصلاً للمعاينة ولا يُستخدم كواجهة الإنتاج.
+    page = Path("app/static/index-v3.html")
     if not page.is_file():
-        raise HTTPException(500, "ملف لوحة القيادة الرسمية غير موجود")
+        raise HTTPException(500, "ملف تشغيل التطبيق الرسمي غير موجود")
     return HTMLResponse(
         content=page.read_text(encoding="utf8"),
         headers={
