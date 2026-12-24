@@ -1,0 +1,33 @@
+name: Inspect YOSIN preview archive
+on:
+  push:
+    branches:
+      - inspect/yosin-preview-archive
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect and extract archive
+        run: |
+          set -euo pipefail
+          unzip -l yosin-ar-preview/yosin-ar-preview.zip > /tmp/archive-list.txt
+          mkdir -p /tmp/yosin-preview
+          unzip -q yosin-ar-preview/yosin-ar-preview.zip -d /tmp/yosin-preview
+          find /tmp/yosin-preview -maxdepth 4 -type f | sort > /tmp/extracted-files.txt
+          {
+            echo "ARCHIVE CONTENTS"
+            cat /tmp/archive-list.txt
+            echo
+            echo "EXTRACTED FILES"
+            cat /tmp/extracted-files.txt
+          } > archive-inspection.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yosin-preview-inspection
+          path: |
+            /tmp/yosin-preview
+            archive-inspection.txt
+          retention-days: 2
