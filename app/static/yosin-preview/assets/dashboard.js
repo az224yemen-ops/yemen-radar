@@ -21,7 +21,7 @@
 
   async function loadLayers() {
     const d = await YR.api("/api/layers");
-    state.layers = d.layers;
+    state.layers = d.layers || [];
     state.layers.forEach(l => { state.active[l.id] = l.enabled !== false; });
     renderLayers();
     updateStats();
@@ -106,19 +106,59 @@
 
   async function loadDashboard() {
     try {
-      const d = await YR.api("/api/dashboard");
-      state.data = d;
-      renderKpis(d);
-      renderEvents(d.events);
-      renderNews(d.news);
-      renderAlerts(d.alerts);
-      renderSources(d.sources);
-      renderUpdateLog(d);
-      drawEvents(d.events);
-      YR.setLive(true, "مباشر");
+      const [summary, eventRows, newsRows, alertRows, health] = await Promise.all([
+        YR.api("/api/dashboard"),
+        YR.api("/api/events"),
+        YR.api("/api/public/news?limit=50&lang=ar"),
+        YR.api("/api/public/alerts"),
+        YR.api("/api/sources/health")
+      ]);
+      const events = (Array.isArray(eventRows) ? eventRows : []).map(e => ({
+        ...e,
+        lat: Number(e.lat ?? e.latitude),
+        lon: Number(e.lon ?? e.longitude),
+        source: e.source || e.source_name || e.ingestion_source || "",
+        region: e.region || e.location || e.country || "غير محدد",
+        category: e.category || "حدث",
+        severity: e.severity || "notable",
+        received_at: e.received_at || e.created_at || e.event_at
+      }));
+      const news = (Array.isArray(newsRows) ? newsRows : []).map(n => ({
+        ...n, source: n.source || n.source_name || "", status: n.status || n.workflow_status || "approved"
+      }));
+      const alerts = Array.isArray(alertRows) ? alertRows : [];
+      const sources = (health.sources || []).map(x => ({
+        name: x.source || x.name || "مصدر",
+        data_type: x.data_type || x.source_type || "رصد مباشر",
+        last_status: x.status || "unknown",
+        last_success_at: x.observed_at || x.fetched_at,
+        last_attempt_at: x.fetched_at,
+        last_count: x.count == null ? "—" : x.count
+      }));
+      const online = sources.filter(x => ["online", "partial", "connected"].includes(x.last_status)).length;
+      const data = {
+        counts: {
+          events: summary.events ?? events.length,
+          news: news.length,
+          news_approved: news.length,
+          sources_online: online,
+          sources: sources.length,
+          alerts: alerts.length
+        },
+        events, news, alerts, sources
+      };
+      state.data = data;
+      renderKpis(data);
+      renderEvents(events);
+      renderNews(news);
+      renderAlerts(alerts);
+      renderSources(sources);
+      renderUpdateLog(data);
+      drawEvents(events);
+      YR.setLive(true, "بيانات الخادم");
     } catch (e) {
-      YR.setLive(false, "خطأ");
-      YR.toast("تعذر تحميل لوحة القيادة: " + e.message, "err");
+      YR.setLive(false, "غير متصل");
+      YR.toast("تعذر تحميل بيانات الخادم: " + e.message, "err");
     }
   }
 
@@ -149,7 +189,7 @@
     host.querySelectorAll("[data-ev]").forEach(el => {
       el.addEventListener("click", () => {
         const ev = events.find(x => x.id == el.dataset.ev);
-        if (ev) { state.map.setView([ev.lat, ev.lon], 8); showEventModal(ev); }
+        if (ev) { if (Number.isFinite(ev.lat) && Number.isFinite(ev.lon)) state.map.setView([ev.lat, ev.lon], 8); showEventModal(ev); }
       });
     });
   }
@@ -163,7 +203,7 @@
       </div>
       <p>${YR.esc(ev.summary || "—")}</p>
       <table style="margin-top:10px">
-        <tr><td class="muted">الإحداثيات</td><td class="mono">${ev.lat.toFixed(4)}, ${ev.lon.toFixed(4)}</td></tr>
+        <tr><td class="muted">الإحداثيات</td><td class="mono">${Number.isFinite(ev.lat) && Number.isFinite(ev.lon) ? ev.lat.toFixed(4) + ", " + ev.lon.toFixed(4) : "غير متاحة"}</td></tr>
         <tr><td class="muted">المصدر</td><td>${YR.esc(ev.source || "—")}</td></tr>
         <tr><td class="muted">تاريخ النشر</td><td>${YR.fmtTime(ev.published_at)}</td></tr>
         <tr><td class="muted">الاستقبال</td><td>${YR.fmtTime(ev.received_at)}</td></tr>
@@ -230,7 +270,7 @@
     if (state.markers.__events) state.map.removeLayer(state.markers.__events);
     const group = L.layerGroup();
     events.forEach(e => {
-      if (e.lat == null || e.lon == null) return;
+      if (!Number.isFinite(e.lat) || !Number.isFinite(e.lon)) return;
       const color = SEV_COLOR[e.severity] || "#00e5ff";
       const mk = L.circleMarker([e.lat, e.lon], {
         radius: e.severity === "critical" ? 8 : e.severity === "high" ? 6.5 : 5,
