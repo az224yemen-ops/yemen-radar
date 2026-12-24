@@ -9,6 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -243,7 +245,7 @@
             { id: 'admin', icon: 'fa-shield-halved', label: 'الإدارة', href: '/admin' }
         ];
 
-        const tickers = [
+        let tickers = [
             { text: '🇾🇪 اليمن: اشتباكات في محافظة مأرب وسط تصعيد عسكري', type: 'urgent' },
             { text: '🛢️ أسعار النفط ترتفع بنسبة 2.3% بعد تصريحات أوبك+', type: 'economy' },
             { text: '🚢 البحر الأحمر: مرور 47 سفينة عبر باب المندب خلال 24 ساعة', type: 'maritime' },
@@ -253,7 +255,7 @@
             { text: '🇺🇳 مجلس الأمن يعقد جلسة طارئة حول الوضع في اليمن', type: 'diplomacy' }
         ];
 
-        const dashboardStats = [
+        let dashboardStats = [
             { label: 'الطيران', value: '1,247', icon: 'fa-plane', color: 'cyan', delta: '+23' },
             { label: 'السفن', value: '89', icon: 'fa-ship', color: 'cyan', delta: '+5' },
             { label: 'الأقمار', value: '156', icon: 'fa-satellite', color: 'green', delta: '--' },
@@ -262,7 +264,7 @@
             { label: 'التنبيهات', value: '7', icon: 'fa-bell', color: 'red', delta: '+2' }
         ];
 
-        const sourceStatuses = [
+        let sourceStatuses = [
             { name: 'OpenSky Network', type: 'طيران', status: 'active', records: 1247, geo: 1247, updated: 'منذ 5 ثوان' },
             { name: 'MarineTraffic', type: 'ملاحة', status: 'active', records: 89, geo: 89, updated: 'منذ 12 ثانية' },
             { name: 'USGS Earthquakes', type: 'زلازل', status: 'active', records: 12, geo: 12, updated: 'منذ 2 دقيقة' },
@@ -284,7 +286,7 @@
             'maps': ['الخرائط']
         };
 
-        const conflicts = [
+        let conflicts = [
             { title: 'اشتباكات مأرب', region: 'اليمن', status: 'active', severity: 'high', updated: 'منذ 10 دقائق' },
             { title: 'البحر الأحمر', region: 'اليمن', status: 'active', severity: 'critical', updated: 'منذ 2 دقيقة' },
             { title: 'غزة', region: 'فلسطين', status: 'active', severity: 'critical', updated: 'منذ 5 دقائق' },
@@ -292,7 +294,7 @@
             { title: 'أوكرانيا', region: 'أوروبا', status: 'active', severity: 'high', updated: 'منذ 15 دقيقة' }
         ];
 
-        const newsFeed = [
+        let newsFeed = [
             { title: 'السعودية تعلن عن حزمة مساعدات جديدة لليمن بقيمة 500 مليون دولار', source: 'واس', time: 'منذ 15 دقيقة', verified: true },
             { title: 'الحوثيون يعلنون استهداف سفينة حربية أمريكية في البحر الأحمر', source: 'المسيرة', time: 'منذ 32 دقيقة', verified: false },
             { title: 'البنتاغون يؤكد اعتراض صاروخ حوثي باتجاه إيلات', source: 'CNN', time: 'منذ 44 دقيقة', verified: true },
@@ -346,10 +348,7 @@
                 <!-- Map Section -->
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 fade-in">
                     <div class="lg:col-span-2 map-container glow-cyan" style="border: 1px solid rgba(0, 229, 255, 0.2);">
-                        <iframe src="https://www.openstreetmap.org/export/embed.html?bbox=35,12,55,20&layer=mapnik" 
-                                title="الخريطة الرئيسية - الشرق الأوسط" 
-                                loading="lazy"
-                                style="min-height: 500px;"></iframe>
+                        <div id="main-live-map" role="application" aria-label="خريطة الأحداث الحية" style="position:absolute;inset:0;min-height:500px;"></div>
                         <div class="absolute top-3 left-3 flex gap-2 z-10">
                             <span class="text-xs px-2 py-1 rounded bg-black/60 text-cyan backdrop-blur-sm border border-cyan/30">
                                 <i class="fas fa-crosshairs ml-1"></i>اليمن - البحر الأحمر
@@ -594,6 +593,75 @@
         }
 
         // ============================================================
+        // LIVE API INTEGRATION — read-only public endpoints
+        // ============================================================
+        const API_BASE = 'https://yemen-radar.onrender.com';
+        let liveGeoJSON = null;
+        let liveMap = null;
+        let liveRefreshAt = null;
+        const numberFormat = value => Number(value || 0).toLocaleString('en-US');
+        async function apiGet(path) {
+            const response = await fetch(API_BASE + path, { method: 'GET', headers: { 'Accept': 'application/json' }, mode: 'cors', cache: 'no-store' });
+            if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + path);
+            return response.json();
+        }
+        async function refreshLiveData() {
+            const results = await Promise.allSettled([
+                apiGet('/api/dashboard'),
+                apiGet('/api/public/news?limit=8&region=yemen&lang=ar'),
+                apiGet('/api/public/alerts'),
+                apiGet('/api/sources/health'),
+                apiGet('/api/geojson'),
+                apiGet('/api/live/aircraft'),
+                apiGet('/api/live/ais/openwaters'),
+                apiGet('/api/live/earth-events')
+            ]);
+            const val = i => results[i].status === 'fulfilled' ? results[i].value : null;
+            const dashboard = val(0), news = val(1), alerts = val(2), health = val(3), geo = val(4), aircraft = val(5), ais = val(6), earth = val(7);
+            if (dashboard) {
+                dashboardStats = [
+                    {label:'الأحداث',value:numberFormat(dashboard.events),icon:'fa-bolt',color:'orange',delta:'قاعدة البيانات'},
+                    {label:'المصادر',value:numberFormat(dashboard.sources),icon:'fa-database',color:'cyan',delta:'مسجلة'},
+                    {label:'التحقق',value:numberFormat(dashboard.verifications),icon:'fa-circle-check',color:'green',delta:'سجلات'},
+                    {label:'التنبيهات',value:numberFormat(dashboard.alerts),icon:'fa-bell',color:'red',delta:'نشطة'},
+                    {label:'الأخبار',value:numberFormat(news?.length || 0),icon:'fa-newspaper',color:'cyan',delta:'معتمدة منشورة'},
+                    {label:'الأحداث الجغرافية',value:numberFormat(geo?.features?.length || 0),icon:'fa-map-marker-alt',color:'green',delta:'بإحداثيات'}
+                ];
+                conflicts = (dashboard.latest || []).slice(0,5).map(x=>({title:x.title||'حدث مسجل',region:x.location||x.country||'غير محدد',severity:(x.risk_level||'').toLowerCase().includes('high')?'critical':'high',updated:x.published_at||'مسجل'}));
+            }
+            if (news) newsFeed = news.slice(0,8).map(x=>({title:x.title,source:x.source_name||'مصدر غير محدد',time:x.published_at||x.event_at||'',verified:x.workflow_status==='approved'}));
+            if (alerts) window.liveAlerts = alerts;
+            if (health?.sources) sourceStatuses = health.sources.map(x=>({name:x.source,type:x.source==='Open Waters AIS'?'ملاحة':x.source==='ADSB.lol'?'طيران':x.source, status:['online','partial'].includes(x.status)?'active':['stale','unknown','connecting','connected_no_recent_positions'].includes(x.status)?'warning':'error',records:x.count??0,geo:x.count??0,updated:x.fetched_at||x.observed_at||x.detail||x.status}));
+            if (geo) liveGeoJSON = geo;
+            window.liveTelemetry = {aircraft,ais,earth,updatedAt:new Date().toISOString(),errors:results.map((x,i)=>x.status==='rejected'?i:null).filter(x=>x!==null)};
+            liveRefreshAt = new Date();
+            const status = document.getElementById('status-text');
+            if (status) status.textContent = results.some(x=>x.status==='fulfilled') ? 'متصل بالخادم — بيانات المصدر حسب الحالة' : 'تعذر الاتصال بالخادم';
+            const update = document.getElementById('update-time');
+            if (update) update.textContent = 'آخر تحديث: ' + liveRefreshAt.toLocaleTimeString('ar-SA');
+            if (currentPage === 'dashboard' || currentPage === 'sources') {
+                const content=document.getElementById('page-content');
+                if(content){ const fn=routes[currentPage]; content.innerHTML=fn(); if(currentPage==='dashboard') initLiveMap(); }
+            }
+        }
+        function initLiveMap() {
+            const el=document.getElementById('main-live-map');
+            if(!el || !window.L) return;
+            if(liveMap){liveMap.remove();liveMap=null;}
+            liveMap=L.map(el,{zoomControl:true}).setView([15.2,47.5],5);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(liveMap);
+            (liveGeoJSON?.features||[]).forEach(feature=>{
+                const c=feature.geometry?.coordinates||[], p=feature.properties||{};
+                if(c.length>=2 && Number.isFinite(+c[0]) && Number.isFinite(+c[1])) {
+                    L.circleMarker([+c[1],+c[0]],{radius:6,color:'#00e5ff',weight:2,fillColor:'#ffb020',fillOpacity:.85})
+                    .bindPopup('<b>'+String(p.title||'حدث').replace(/[<>&"]/g,'')+'</b><br>'+String(p.location||p.country||'').replace(/[<>&"]/g,'')+'<br><small>'+String(p.source_name||'')+'</small>').addTo(liveMap);
+                }
+            });
+            setTimeout(()=>liveMap?.invalidateSize(),150);
+        }
+        // ============================================================
+
+        // ============================================================
         // STATE & ROUTING
         // ============================================================
 
@@ -655,7 +723,8 @@
             });
 
             // Update time
-            document.getElementById('update-time').textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar-SA');
+            document.getElementById('update-time').textContent = liveRefreshAt ? 'آخر تحديث: ' + liveRefreshAt.toLocaleTimeString('ar-SA') : 'آخر تحديث: جارٍ الاتصال بالخادم...';
+            if (currentPage === 'dashboard') initLiveMap();
         }
 
         // ============================================================
@@ -728,6 +797,8 @@
         // ============================================================
 
         mount();
+        refreshLiveData();
+        setInterval(refreshLiveData, 60000);
 
         // Periodic ticker update
         setInterval(() => {
