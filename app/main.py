@@ -548,7 +548,11 @@ def developer_overview(s: Session = Depends(get_db), u=Depends(developer_admin))
         s.execute(text("SELECT 1"))
         counts = {
             "events": s.scalar(select(func.count(Event.id))) or 0,
-            "sources": s.scalar(select(func.count(Source.id))) or 0,
+            # Keep the legacy source registry count separate from operational source metrics.
+            "source_registry_records": s.scalar(select(func.count(Source.id))) or 0,
+            "monitor_sources": s.scalar(select(func.count(MonitorSource.id))) or 0,
+            "event_source_names": s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_name), ""))))) or 0,
+            "event_source_urls": s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_url), ""))))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id))) or 0,
             "audit_records": s.scalar(select(func.count(Audit.id))) or 0,
         }
