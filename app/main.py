@@ -378,10 +378,14 @@ def home(request: Request):
     ua = (request.headers.get("user-agent") or "").lower()
 
     mobile_path = Path("app/static/mobile.html")
-    desktop_path = Path("app/static/index-v3.html")
+    preview_path = Path("app/static/yosin-preview/index.html")
+    legacy_path = Path("app/static/index-v3.html")
 
     is_mobile = any(k in ua for k in MOBILE_AGENTS)
-    page = mobile_path if is_mobile and mobile_path.is_file() else desktop_path
+    if is_mobile and mobile_path.is_file():
+        page = mobile_path
+    else:
+        page = preview_path if preview_path.is_file() else legacy_path
 
     if not page.is_file():
         raise HTTPException(500, "ملف الصفحة الرئيسية غير موجود")
@@ -393,6 +397,16 @@ def home(request: Request):
             "Pragma": "no-cache",
             "Expires": "0"
         }
+    )
+
+@app.get("/legacy", response_class=HTMLResponse)
+def legacy_home():
+    legacy_path = Path("app/static/index-v3.html")
+    if not legacy_path.is_file():
+        raise HTTPException(404, "الواجهة السابقة غير موجودة")
+    return HTMLResponse(
+        content=legacy_path.read_text(encoding="utf8"),
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
 @app.get("/admin", response_class=HTMLResponse)
