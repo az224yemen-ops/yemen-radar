@@ -354,6 +354,14 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+# عنوان لوحة القيادة الرسمي هو الجذر. عنوان المعاينة القديم يعيد المستخدم إليه.
+@app.get("/preview", include_in_schema=False)
+@app.get("/preview/", include_in_schema=False)
+@app.get("/preview/index.html", include_in_schema=False)
+def preview_dashboard_redirect():
+    return RedirectResponse("/", status_code=308)
+
+# تبقى صفحات الأقسام وأصولها متاحة تحت /preview أثناء الانتقال.
 app.mount("/preview", StaticFiles(directory="app/static/yosin-preview", html=True), name="yosin_preview")
 
 @app.get("/sw.js", include_in_schema=False)
@@ -374,22 +382,11 @@ def service_worker():
 MOBILE_AGENTS = ("android","iphone","ipod","blackberry","windows phone","mobile","opera mini")
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    ua = (request.headers.get("user-agent") or "").lower()
-
-    mobile_path = Path("app/static/mobile.html")
-    preview_path = Path("app/static/yosin-preview/index.html")
-    legacy_path = Path("app/static/index-v3.html")
-
-    is_mobile = any(k in ua for k in MOBILE_AGENTS)
-    if is_mobile and mobile_path.is_file():
-        page = mobile_path
-    else:
-        page = preview_path if preview_path.is_file() else legacy_path
-
+def home():
+    # لوحة القيادة الرسمية متجاوبة؛ لا نعتمد على ملف mobile.html غير الموجود في المستودع.
+    page = Path("app/static/yosin-preview/index.html")
     if not page.is_file():
-        raise HTTPException(500, "ملف الصفحة الرئيسية غير موجود")
-
+        raise HTTPException(500, "ملف لوحة القيادة الرسمية غير موجود")
     return HTMLResponse(
         content=page.read_text(encoding="utf8"),
         headers={
