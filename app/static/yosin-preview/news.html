@@ -69,10 +69,9 @@
   <button class="btn sm" id="btnNewsRefresh">⟳ تحديث</button>
 </div>
 <div class="tabs">
-  <button class="tab active" data-status="">الكل</button>
-  <button class="tab" data-status="raw">أولية</button>
-  <button class="tab" data-status="reviewed">مراجَعة</button>
-  <button class="tab" data-status="approved">معتمدة</button>
+  <button class="tab active" data-region="">كل المناطق</button>
+  <button class="tab" data-region="yemen">اليمن</button>
+  <button class="tab" data-region="redsea">البحر الأحمر</button>
 </div>
 <div class="toolbar">
   <input type="search" id="newsSearch" placeholder="ابحث في الأخبار…">
@@ -105,44 +104,22 @@
 <script src="assets/core.js"></script>
 
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-  const YR = window.YR;
-  let status = "";
-  async function load() {
-    const q = document.getElementById("newsSearch").value.trim();
-    const cat = document.getElementById("newsCategory").value;
-    const params = new URLSearchParams({ limit: 200 });
-    if (status) params.set("status", status);
-    if (q) params.set("q", q);
-    if (cat) params.set("category", cat);
-    try {
-      const d = { news: await YR.api("/api/public/news?limit=100&lang=all") };
-      d.news = d.news.filter(n => (!q || [n.title,n.summary,n.source_name,n.country,n.location].join(" ").toLowerCase().includes(q.toLowerCase())) && (!cat || n.category === cat));
-      d.total = d.news.length;
-      document.getElementById("newsMeta").textContent = d.total + " خبر";
-      const host = document.getElementById("newsList");
-      if (!d.news.length) { host.innerHTML = '<div class="empty">لا توجد أخبار مطابقة</div>'; return; }
-      host.innerHTML = d.news.map(n => `
-        <div class="item">
-          <div class="item-title"><a href="${YR.esc((n.source_url || n.publisher_url || "#"))}" target="_blank" rel="noopener">${YR.esc(n.title)}</a></div>
-          <div class="item-meta">
-            <span class="tag green">منشور تحريرياً</span>
-            <span>${YR.esc(n.source || "—")}</span>
-            <span>${YR.esc(n.category)}</span>
-            <span>${YR.fmtTime(n.published_at || n.received_at)}</span>
-          </div>
-        </div>`).join("");
-    } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
-  }
-  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
-    t.classList.add("active"); status = t.dataset.status; load();
-  }));
-  document.getElementById("newsSearch").addEventListener("input", load);
-  document.getElementById("newsCategory").addEventListener("change", load);
-  document.getElementById("btnNewsRefresh").addEventListener("click", load);
-  YR.onRefresh = load;
-  load();
+document.addEventListener("DOMContentLoaded",()=>{
+ const YR=window.YR;let region="";
+ async function load(){
+  const q=document.getElementById("newsSearch").value.trim().toLowerCase(),cat=document.getElementById("newsCategory").value;
+  const params=new URLSearchParams({limit:"100",lang:"all"});if(region)params.set("region",region);if(cat)params.set("category",cat);
+  try{
+   const rows=await YR.api("/api/public/news?"+params.toString());
+   const items=(Array.isArray(rows)?rows:[]).filter(x=>!q||[x.title,x.summary,x.source_name,x.country,x.location].join(" ").toLowerCase().includes(q));
+   document.getElementById("newsMeta").textContent=items.length+" خبر منشور";
+   document.getElementById("newsList").innerHTML=items.length?items.map(x=>{const u=x.source_url||x.publisher_url||"";return `<div class="item"><div class="item-title">${u?`<a href="${YR.esc(u)}" target="_blank" rel="noopener noreferrer">${YR.esc(x.title)}</a>`:YR.esc(x.title)}</div>
+    <div class="item-meta"><span class="tag green">منشور تحريرياً</span><span>${YR.esc(x.source_name||"—")}</span><span>${YR.esc(x.category||"—")}</span><span>${YR.esc(x.country||x.location||"—")}</span><span>${YR.fmtTime(x.published_at||x.event_at||x.ingested_at)}</span></div>
+    ${x.summary?`<p class="muted small">${YR.esc(x.summary)}</p>`:""}</div>`;}).join(""):'<div class="empty">لا توجد أخبار منشورة مطابقة حالياً</div>';
+  }catch(e){YR.toast("تعذر تحميل الأخبار المنشورة: "+e.message,"err");}
+ }
+ document.querySelectorAll(".tab[data-region]").forEach(t=>t.addEventListener("click",()=>{document.querySelectorAll(".tab[data-region]").forEach(x=>x.classList.remove("active"));t.classList.add("active");region=t.dataset.region||"";load();}));
+ document.getElementById("newsSearch").addEventListener("input",load);document.getElementById("newsCategory").addEventListener("change",load);document.getElementById("btnNewsRefresh").addEventListener("click",load);YR.onRefresh=load;load();
 });
 </script>
 
