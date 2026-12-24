@@ -39,17 +39,54 @@
     setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 3600);
   };
 
-  YR.api = async function (url, opts) {
+  // Live-only map adapters; no generated or simulated positions.
+  YR.previewLayers = [
+    { id: "events", ar: "الأحداث المسجلة", en: "Radar events", kind: "live", enabled: true, source: "قاعدة رادار اليمن", color: "#ff3b3b" },
+    { id: "aircraft", ar: "حركة الطيران", en: "ADS-B aircraft", kind: "live", enabled: false, source: "ADSB.lol / OpenSky", color: "#00e5ff" },
+    { id: "earth", ar: "الأحداث الطبيعية", en: "NASA EONET", kind: "live", enabled: false, source: "NASA EONET", color: "#2dff8a" },
+    { id: "cameras", ar: "الكاميرات", en: "Live cameras", kind: "live", enabled: false, source: "مصادر الكاميرات", color: "#a855f7" }
+  ];
+
+  async function fetchJson(url, opts) {
     const res = await fetch(url, Object.assign({ credentials: "same-origin", cache: "no-store" }, opts || {}));
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
     if (!res.ok) {
-      const msg = (data && (data.detail || data.error)) || `HTTP ${res.status}`;
+      const msg = (data && (data.detail || data.error)) || ("HTTP " + res.status);
       const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
       err.status = res.status;
       throw err;
     }
     return data;
+  }
+
+  YR.api = async function (url, opts) {
+    if (url === "/api/layers") return { layers: YR.previewLayers };
+    const match = url.match(/^\/api\/layers\/([^/]+)\/data$/);
+    if (match) {
+      const id = decodeURIComponent(match[1]);
+      if (id === "events") {
+        const d = await fetchJson("/api/geojson", opts);
+        return { items: (d.features || []).map(f => {
+          const p = f.properties || {}, xy = (f.geometry || {}).coordinates || [];
+          return { id: p.id, title: p.title, detail: p.summary || p.location || p.country || "", lat: Number(p.latitude ?? xy[1]), lon: Number(p.longitude ?? xy[0]), url: p.source_url };
+        }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)) };
+      }
+      if (id === "aircraft") {
+        const d = await fetchJson("/api/live/aircraft?lat=15.5&lon=45&radius=250", opts);
+        return { items: (d.states || []).map(a => ({ title: a[1] || a[0] || "Aircraft", detail: [a[2], a[3] ? "ارتفاع " + a[3] : ""].filter(Boolean).join(" · "), lon: Number(a[5]), lat: Number(a[6]), source: d.source })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
+      }
+      if (id === "earth") {
+        const d = await fetchJson("/api/live/earth-events", opts);
+        return { items: (d.events || []).map(e => ({ title: e.title, detail: e.category, lat: Number(e.latitude), lon: Number(e.longitude), url: e.url || e.source_url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source, fetched_at: d.fetched_at, stale: d.stale };
+      }
+      if (id === "cameras") {
+        const d = await fetchJson("/api/live/cameras", opts);
+        return { items: (d.cameras || []).map(x => ({ title: x.name || x.title || "Camera", detail: x.location || x.source || "", lat: Number(x.latitude ?? x.lat), lon: Number(x.longitude ?? x.lon), url: x.url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source };
+      }
+      throw new Error("هذه الطبقة غير موصولة بمصدر بيانات في الخادم");
+    }
+    return fetchJson(url, opts);
   };
 
   // ---------- Modal ----------
