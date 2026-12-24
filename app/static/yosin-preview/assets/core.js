@@ -117,7 +117,7 @@
   }
   YR.api = async function (url, opts) {
     if (url === "/api/layers") return {layers:await layerCatalogue()};
-    const match=url.match(/^\\/api\\/layers\\/([^/]+)\\/data$/);
+    const match=url.match(/^\/api\/layers\/([^/]+)\/data$/);
     if (match) {
       const id=decodeURIComponent(match[1]);
       const layer=(await layerCatalogue()).find(x=>x.id===id)||{};
