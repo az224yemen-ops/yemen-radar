@@ -1,137 +1,32 @@
-/* صفحة الأداة — رادار اليمن | YOSIN Ar */
-(function () {
-  "use strict";
-  const YR = window.YR;
-  const slug = window.TOOL_SLUG;
-  let map = null;
-
-  const CONFIG = {
-    aircraft: { api: "/api/live/aircraft", listKey: "aircraft", title: "الطائرات", color: "#00e5ff" },
-    military: { api: "/api/live/military", listKey: "aircraft", title: "الطائرات العسكرية", color: "#ff3b3b" },
-    ais: { api: "/api/live/ais", listKey: "vessels", title: "السفن", color: "#2dff8a" },
-    satellites: { api: "/api/live/satellites", listKey: null, title: "الأقمار الصناعية", color: "#a855f7" },
-    earthquakes: { api: "/api/live/earthquakes", listKey: "events", title: "الزلازل", color: "#ffb020" },
-    weather: { api: "/api/live/weather", listKey: "items", title: "الطقس", color: "#00e5ff" },
-    cameras: { api: "/api/live/cameras", listKey: "cameras", title: "الكاميرات", color: "#a855f7" },
-    cyber: { api: "/api/live/cyber", listKey: "items", title: "الثغرات", color: "#ff3b3b" },
-    energy: { api: "/api/live/energy", listKey: null, title: "الطاقة", color: "#ffb020" },
-    markets: { api: "/api/live/markets", listKey: null, title: "الأسواق", color: "#2dff8a" },
-    conflicts: { api: "/api/events", listKey: "events", title: "الأحداث", color: "#ff3b3b" },
-    chokepoints: { api: "/api/chokepoints", listKey: "chokepoints", title: "الممرات", color: "#00e5ff" },
-  };
-
-  function initMap() {
-    map = YR.makeMap("toolMap", { center: [15.5, 45.0], zoom: 5, base: "dark" });
-    const sel = document.createElement("select");
-    sel.id = "basemapSel";
-    sel.innerHTML = Object.keys(YR.BASEMAPS).map(k => `<option value="${k}">${YR.BASEMAPS[k].name}</option>`).join("");
-    sel.style.cssText = "position:absolute;top:10px;inset-inline-start:10px;z-index:600;width:auto";
-    document.getElementById("toolMap").appendChild(sel);
-    YR.bindBasemap(map, sel);
-  }
-
-  function notice(html, kind) {
-    document.getElementById("toolNotice").innerHTML = html ? `<div class="notice ${kind || ""}">${html}</div>` : "";
-  }
-
-  function renderList(items, cfg) {
-    const host = document.getElementById("toolList");
-    document.getElementById("dataMeta").textContent = items.length + " عنصر";
-    if (!items.length) { host.innerHTML = '<div class="empty">لا توجد بيانات متاحة حالياً</div>'; return; }
-    host.innerHTML = items.slice(0, 200).map((it, i) => `
-      <div class="item" data-idx="${i}">
-        <div class="item-title">${YR.esc(it.title || it.name || it.callsign || it.cveID || it.cve || "—")}</div>
-        <div class="item-meta">${YR.esc(it.detail || it.summary || it.source || it.category || "")}</div>
-      </div>`).join("");
-    host.querySelectorAll("[data-idx]").forEach(el => {
-      el.addEventListener("click", () => {
-        const it = items[+el.dataset.idx];
-        if (it.lat != null && it.lon != null) map.setView([it.lat, it.lon], 9);
-        YR.modal.open(it.title || it.name || "تفاصيل", `<pre class="mono small" style="white-space:pre-wrap">${YR.esc(JSON.stringify(it, null, 2))}</pre>`);
-      });
-    });
-  }
-
-  function renderTable(items, cfg) {
-    const host = document.getElementById("toolTable");
-    if (!items.length) { host.innerHTML = '<tbody><tr><td class="empty">لا توجد بيانات</td></tr></tbody>'; return; }
-    const keys = Object.keys(items[0]).filter(k => !["raw", "meta"].includes(k)).slice(0, 8);
-    host.innerHTML = `<thead><tr>${keys.map(k => `<th>${YR.esc(k)}</th>`).join("")}</tr></thead>
-      <tbody>${items.slice(0, 100).map(it => `<tr>${keys.map(k => {
-        let v = it[k];
-        if (v && typeof v === "object") v = JSON.stringify(v);
-        return `<td class="mono">${YR.esc(v == null ? "—" : String(v).slice(0, 120))}</td>`;
-      }).join("")}</tr>`).join("")}</tbody>`;
-  }
-
-  function drawMarkers(items, color) {
-    if (map._markers) map.removeLayer(map._markers);
-    const g = L.layerGroup();
-    let n = 0;
-    items.forEach(it => {
-      if (it.lat == null || it.lon == null) return;
-      const mk = L.circleMarker([it.lat, it.lon], {
-        radius: 5, color: color, fillColor: color, fillOpacity: 0.6, weight: 1.5,
-      });
-      mk.bindPopup(`<b>${YR.esc(it.title || it.name || it.callsign || "—")}</b><br>${YR.esc(it.detail || it.summary || "")}`);
-      g.addLayer(mk); n++;
-    });
-    g.addTo(map);
-    map._markers = g;
-    document.getElementById("mapMeta").textContent = n + " نقطة";
-  }
-
-  async function load() {
-    const cfg = CONFIG[slug];
-    if (!cfg) return;
-    try {
-      const d = await YR.api(cfg.api);
-      if (d.error) notice(`خطأ في المصدر: ${YR.esc(d.error)}`, "err");
-      else if (d.notice) notice(YR.esc(d.notice), "info");
-      else notice("");
-
-      if (slug === "satellites") {
-        const iss = d.iss;
-        const items = [];
-        if (iss) items.push({ title: "ISS (ZARYA)", detail: `${iss.altitude_km} كم · ${iss.velocity_kmh} كم/س`, lat: iss.lat, lon: iss.lon });
-        (d.tle || []).slice(0, 100).forEach(t => items.push({ title: t.name, detail: `NORAD ${t.norad_id} · ميل ${t.inclination}°` }));
-        renderList(items, cfg);
-        renderTable(items, cfg);
-        drawMarkers(items, cfg.color);
-        return;
-      }
-      if (slug === "energy" || slug === "markets") {
-        const items = [];
-        if (d.benchmarks) d.benchmarks.forEach(b => items.push({ title: b.name, detail: `${b.unit} — ${b.status}` }));
-        if (d.chokepoints) d.chokepoints.forEach(c => items.push({ title: c.name, detail: `${c.daily_flow_mbd} مليون برميل/يوم — ${c.note}` }));
-        if (d.fx && d.fx.rates) d.fx.rates.forEach(r => items.push({ title: `USD/${r.quote}`, detail: r.rate }));
-        renderList(items, cfg);
-        renderTable(items, cfg);
-        drawMarkers([], cfg.color);
-        return;
-      }
-      const items = (d[cfg.listKey] || []).map(x => ({
-        ...x,
-        title: x.title || x.name || x.callsign || x.cveID || x.cve || x.id,
-        detail: x.detail || x.summary || x.source || x.category || "",
-      }));
-      if (!items.length && !d.error) {
-        notice(`لا توجد بيانات حالياً من ${YR.esc(d.source || "المصدر")} — لم تُعرض أي نقاط تقديرية.` +
-          (d.notice ? " " + YR.esc(d.notice) : ""), "info");
-      }
-      renderList(items, cfg);
-      renderTable(items, cfg);
-      drawMarkers(items, cfg.color);
-    } catch (e) {
-      notice(`تعذر تحميل البيانات: ${YR.esc(e.message)}`, "err");
-      document.getElementById("toolList").innerHTML = '<div class="empty">خطأ في التحميل</div>';
-    }
-  }
-
-  document.addEventListener("DOMContentLoaded", () => {
-    initMap();
-    load();
-    document.getElementById("btnToolRefresh").addEventListener("click", load);
-    YR.onRefresh = load;
-  });
+/* YOSIN Ar — أدوات التشغيل مرتبطة بمصادر الخادم الفعلية */
+(function(){
+"use strict";
+const YR=window.YR,slug=window.TOOL_SLUG;let map=null;
+const C={aircraft:["الطائرات","#00e5ff"],military:["الطيران العسكري","#ff3b3b"],ais:["السفن AIS","#2dff8a"],satellites:["الأقمار الصناعية","#a855f7"],earthquakes:["الزلازل","#ffb020"],weather:["الطقس","#00e5ff"],cameras:["الكاميرات","#a855f7"],cyber:["الأمن السيبراني","#ff3b3b"],energy:["الطاقة","#ffb020"],markets:["أسعار الصرف","#2dff8a"],conflicts:["الأحداث","#ff3b3b"],chokepoints:["الممرات البحرية","#00e5ff"]};
+function norm(x){const lat=x.lat!=null?Number(x.lat):x.latitude!=null?Number(x.latitude):NaN,lon=x.lon!=null?Number(x.lon):x.longitude!=null?Number(x.longitude):NaN;return {...x,title:x.title||x.name||x.callsign||x.flight||x.cveID||x.hex||"—",detail:x.detail||x.summary||x.category||x.source||"",lat:Number.isFinite(lat)?lat:null,lon:Number.isFinite(lon)?lon:null};}
+async function external(url){const r=await fetch(url,{cache:"no-store"});let d={};try{d=await r.json();}catch(_){}if(!r.ok)throw Error(d.detail||"HTTP "+r.status);return d;}
+function notice(s,k){document.getElementById("toolNotice").innerHTML=s?`<div class="notice ${k||"info"}">${YR.esc(s)}</div>`:"";}
+function initMap(){map=YR.makeMap("toolMap",{center:[15.5,45],zoom:5,base:"dark"});const s=document.createElement("select");s.innerHTML=Object.keys(YR.BASEMAPS).map(k=>`<option value="${k}">${YR.BASEMAPS[k].name}</option>`).join("");s.style.cssText="position:absolute;top:10px;inset-inline-start:10px;z-index:600;width:auto";document.getElementById("toolMap").appendChild(s);YR.bindBasemap(map,s);}
+function render(items){document.getElementById("dataMeta").textContent=items.length+" عنصر";const host=document.getElementById("toolList");host.innerHTML=items.length?items.slice(0,200).map((x,i)=>`<div class="item" data-i="${i}"><div class="item-title">${YR.esc(x.title)}</div><div class="item-meta">${YR.esc(x.detail)}</div></div>`).join(""):'<div class="empty">لا توجد بيانات متاحة من المصدر حالياً</div>';
+host.querySelectorAll("[data-i]").forEach(el=>el.addEventListener("click",()=>{const x=items[+el.dataset.i];if(x.lat!=null&&x.lon!=null)map.setView([x.lat,x.lon],9);YR.modal.open(x.title,`<pre class="mono small" style="white-space:pre-wrap">${YR.esc(JSON.stringify(x,null,2))}</pre>`);}));
+const table=document.getElementById("toolTable");if(!items.length){table.innerHTML='<tbody><tr><td class="empty">لا توجد بيانات</td></tr></tbody>';return;}const keys=Object.keys(items[0]).slice(0,8);table.innerHTML=`<thead><tr>${keys.map(k=>`<th>${YR.esc(k)}</th>`).join("")}</tr></thead><tbody>${items.slice(0,100).map(x=>`<tr>${keys.map(k=>`<td class="mono">${YR.esc(x[k]==null?"—":String(x[k]).slice(0,120))}</td>`).join("")}</tr>`).join("")}</tbody>`;}
+function draw(items,color){if(map._markers)map.removeLayer(map._markers);const group=L.layerGroup();let n=0;items.forEach(x=>{if(x.lat==null||x.lon==null)return;L.circleMarker([x.lat,x.lon],{radius:5,color,fillColor:color,fillOpacity:.6,weight:1.5}).addTo(group).bindPopup(YR.esc(x.title));n++;});group.addTo(map);map._markers=group;document.getElementById("mapMeta").textContent=n+" نقطة";}
+async function load(){if(!C[slug])return;let d={},items=[],msg="",kind="info";try{
+switch(slug){
+case "aircraft":d=await YR.api("/api/live/aircraft?lat=15.5&lon=45&radius=250");items=(d.states||[]).map(x=>norm({title:x[1]||x[0],detail:[x[2],x[7]!=null?"ارتفاع "+Math.round(Number(x[7]))+" م":"",x[9]!=null?"سرعة "+Math.round(Number(x[9])*3.6)+" كم/س":""].filter(Boolean).join(" · "),lat:x[6],lon:x[5],source:d.source}));break;
+case "military":d=await YR.api("/api/live/military");items=(d.ac||[]).map(x=>norm({title:x.flight||x.r||x.hex,detail:[x.t,x.alt_baro,x.gs!=null?x.gs+" عقدة":""].filter(Boolean).join(" · "),lat:x.lat,lon:x.lon,source:d.source}));break;
+case "ais":d=await YR.api("/api/live/ais/openwaters/regions?area=all");items=(d.vessels||[]).map(x=>norm({title:x.name||"MMSI "+(x.mmsi||"—"),detail:[x.region,x.speed_knots!=null?x.speed_knots+" عقدة":"",x.course_degrees!=null?x.course_degrees+"°":""].filter(Boolean).join(" · "),lat:x.latitude,lon:x.longitude,source:x.source}));break;
+case "satellites":d=await YR.api("/api/orbital/iss");items=[norm({title:"محطة الفضاء الدولية ISS",detail:"ارتفاع "+Math.round(Number(d.altitude))+" كم · سرعة "+Math.round(Number(d.velocity))+" كم/س",lat:d.latitude,lon:d.longitude,source:"Where the ISS at?"})];msg="المتاح حالياً تتبع ISS فقط؛ لا توجد تغذية TLE كاملة موصولة.";break;
+case "earthquakes":d=await external("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson");items=(d.features||[]).map(f=>{const p=f.properties||{},xy=f.geometry?.coordinates||[];return norm({title:p.title,detail:"القوة "+p.mag+" · "+p.place,lat:xy[1],lon:xy[0],source:"USGS",url:p.url});});msg="USGS: زلازل آخر 24 ساعة بقوة 2.5 فأكثر.";break;
+case "weather":d=await external("https://api.open-meteo.com/v1/forecast?latitude=15.35&longitude=44.2&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&timezone=auto");{const x=d.current||{};items=[norm({title:"طقس صنعاء",detail:[x.temperature_2m+"°C","رطوبة "+x.relative_humidity_2m+"%","رياح "+x.wind_speed_10m+" كم/س","هطول "+x.precipitation+" مم"].join(" · "),lat:15.35,lon:44.2,source:"Open-Meteo"})];}msg="قراءة حالية لنقطة صنعاء فقط وليست نشرة تغطي اليمن كله.";break;
+case "cameras":d=await YR.api("/api/live/cameras");items=(d.items||[]).map(norm);break;
+case "cyber":d=await YR.api("/api/live/cyber");items=(d.items||[]).map(x=>norm({title:x.cveID||x.vulnerabilityName,detail:x.shortDescription||x.dateAdded,source:"CISA KEV"}));break;
+case "energy":d=await YR.api("/api/ticker/markets");items=(d.energy||[]).map(x=>norm({title:x.headline||x.name,detail:[x.value,x.change_text,x.source_name].filter(Boolean).join(" · "),source:x.source_name}));msg=items.length?"مؤشرات الطاقة المنشورة مع مصدرها؛ لا تُعامل كسعر نفط لحظي.":"لا يوجد مزود أسعار نفط مباشر مفعّل؛ لن نعرض أسعاراً ثابتة على أنها حية.";break;
+case "markets":d=await YR.api("/api/live/fx");items=(d.rates||[]).map(x=>norm({title:"USD/"+(x.quote||x.currency||""),detail:String(x.rate||x.value||"—")+" · "+(x.date||d.date||""),source:d.source}));msg="أسعار صرف مرجعية من Frankfurter وليست أسعار السوق المحلية أو الأسهم.";break;
+case "conflicts":{const rows=await YR.api("/api/events");items=(Array.isArray(rows)?rows:[]).map(x=>norm({title:x.title,detail:[x.category,x.country,x.location,x.source_name].filter(Boolean).join(" · "),lat:x.latitude,lon:x.longitude,source:x.source_name}));break;}
+case "chokepoints":d=await external((window.YR_BASE||"/preview/")+"data/chokepoints.json");items=(d.chokepoints||[]).map(x=>norm({title:x.name,detail:x.desc+" · مرجع جغرافي ثابت",lat:x.lat,lon:x.lon}));msg="نقاط مرجعية جغرافية ثابتة وليست قياسات لحركة السفن أو تدفق النفط.";break;
+}
+if(d.notice)msg=[msg,d.notice].filter(Boolean).join(" ");if(d.status==="stale"||d.stale)msg=[msg,"البيانات مخزنة مؤقتاً وقد لا تكون آنية."].filter(Boolean).join(" ");notice(msg,kind);render(items);draw(items,C[slug][1]);
+}catch(e){notice("تعذر تحميل المصدر: "+e.message,"err");render([]);draw([],C[slug][1]);}}
+document.addEventListener("DOMContentLoaded",()=>{initMap();load();document.getElementById("btnToolRefresh").addEventListener("click",load);YR.onRefresh=load;});
 })();
