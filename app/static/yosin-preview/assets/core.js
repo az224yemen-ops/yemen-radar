@@ -68,50 +68,116 @@
   }
 
   let layerCataloguePromise = null;
+  let layerCataloguePromise = null;
   async function layerCatalogue() {
-    if (!layerCataloguePromise) layerCataloguePromise = fetch((window.YR_BASE || "/preview/") + "data/layers.json", {cache:"no-store"}).then(r => { if (!r.ok) throw new Error("تعذر تحميل دليل الطبقات"); return r.json(); }).then(d => {
-      const base = new Set(["terrain","satellite"]), live = new Set(["flights","milactivity","ships","natural","fires","cameras","orbital"]), hybrid = new Set(["hotspots","conflict","protests","missiles","drones","yemenalerts","yemen_priority"]);
-      YR.previewLayers = (d.layers || []).map(x => ({...x, kind: base.has(x.id) ? "base" : live.has(x.id) ? "live" : hybrid.has(x.id) ? "hybrid" : "reference", enabled: x.id === "hotspots"})); return YR.previewLayers;
+    if (!layerCataloguePromise) layerCataloguePromise = fetch((window.YR_BASE || "/preview/") + "data/layers.json", {cache:"no-store"}).then(r => {
+      if (!r.ok) throw new Error("تعذر تحميل دليل الطبقات"); return r.json();
+    }).then(d => {
+      const base = new Set(["terrain","satellite","daynight"]);
+      const live = new Set(["flights","milactivity","ships","natural","fires","cameras","orbital"]);
+      const hybrid = new Set(["hotspots","conflict","protests","missiles","drones","yemenalerts"]);
+      const names = {
+        hotspots:"أحداث المرصد — مطابقة نصية، وليس GDELT",
+        conflict:"أحداث المرصد — مطابقة نصية أولية",
+        protests:"أحداث المرصد — مطابقة نصية أولية",
+        missiles:"أحداث المرصد — مطابقة نصية أولية",
+        drones:"أحداث المرصد — مطابقة نصية أولية",
+        yemenalerts:"أحداث المرصد — مطابقة نصية أولية",
+        orbital:"تتبع ISS فقط — لا توجد تغذية TLE كاملة",
+        natural:"NASA EONET — أحداث طبيعية، وليس USGS",
+        cameras:"OpenEye — وفق توفر الكتالوج العام"
+      };
+      YR.previewLayers = (d.layers || []).map(x => ({
+        ...x,
+        kind: base.has(x.id) ? "base" : live.has(x.id) ? "live" : hybrid.has(x.id) ? "hybrid" : "reference",
+        enabled: x.id === "hotspots",
+        source: names[x.id] || (base.has(x.id) ? x.source : live.has(x.id) ? x.source : "ملف مرجعي محفوظ — لا يوجد موصل حي موثق")
+      }));
+      return YR.previewLayers;
     }).catch(() => YR.previewLayers);
     return layerCataloguePromise;
   }
-  YR.api = async function (url, opts) {
-    if (url === "/api/layers") return { layers: await layerCatalogue() };
-    const match = url.match(/^\/api\/layers\/([^/]+)\/data$/);
-    if (match) {
-      const id = decodeURIComponent(match[1]);
-      if (id === "events") {
-        const d = await fetchJson("/api/geojson", opts);
-        return { items: (d.features || []).map(f => {
-          const p = f.properties || {}, xy = (f.geometry || {}).coordinates || [];
-          return { id: p.id, title: p.title, detail: p.summary || p.location || p.country || "", lat: coord(p.latitude ?? xy[1]), lon: coord(p.longitude ?? xy[0]), url: p.source_url };
-        }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)) };
-      }
-      if (id === "aircraft") {
-        const d = await fetchJson("/api/live/aircraft?lat=15.5&lon=45&radius=250", opts);
-        return { items: (d.states || []).map(a => ({ title: a[1] || a[0] || "Aircraft", detail: [a[2], a[3] ? "ارتفاع " + a[3] : ""].filter(Boolean).join(" · "), lon: coord(a[5]), lat: coord(a[6]), source: d.source })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
-      }
-      if (id === "ais") {
-        const d = await fetchJson("/api/live/ais/openwaters/regions?area=all", opts);
-        return { items: (d.vessels || []).map(v => ({
-          title: v.name || ("MMSI " + (v.mmsi || "غير معروف")),
-          detail: [v.region, v.speed_knots != null ? v.speed_knots + " عقدة" : "", v.course_degrees != null ? "اتجاه " + v.course_degrees + "°" : ""].filter(Boolean).join(" · "),
-          lat: coord(v.latitude), lon: coord(v.longitude), source: v.source
-        })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
-      }
-      if (id === "earth") {
-        const d = await fetchJson("/api/live/earth-events", opts);
-        return { items: (d.events || []).map(e => ({ title: e.title, detail: e.category, lat: coord(e.latitude), lon: coord(e.longitude), url: e.url || e.source_url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source, fetched_at: d.fetched_at, stale: d.stale };
-      }
-      if (id === "cameras") {
-        const d = await fetchJson("/api/live/cameras", opts);
-        return { items: (d.items || []).map(x => ({ title: x.name || x.title || "Camera", detail: x.location || x.source || "", lat: coord(x.latitude ?? x.lat), lon: coord(x.longitude ?? x.lon), url: x.url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source };
-      }
-      throw new Error("هذه الطبقة غير موصولة بمصدر بيانات في الخادم");
+  async function loadReferenceLayer(id, layer, opts) {
+    const path = (window.YR_BASE || "/preview/") + "data/layers/" + encodeURIComponent(id) + ".json";
+    const data = await fetchJson(path, opts);
+    if (data.status && data.status !== "online") {
+      return {items:[],source:data.source || layer.source,status:"offline",
+        notice:data.note || "لم ينجح آخر جلب لهذا المصدر؛ لم تُعرض بيانات قديمة على أنها حية."};
     }
-    return fetchJson(url, opts);
+    const items = (Array.isArray(data.items) ? data.items : []).map(x => ({
+      title:x.title || x.name || x.country || x.id || layer.ar,
+      detail:x.detail || (x.value != null ? String(x.value) : x.year ? "السنة "+x.year : ""),
+      lat:coord(x.lat ?? x.latitude), lon:coord(x.lon ?? x.longitude),
+      source:data.source || layer.source, url:x.url || x.source_url
+    }));
+    const coords = items.filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon));
+    return {items:coords,source:data.source || layer.source,status:"reference",
+      notice:"بيانات مرجعية محفوظة في الحزمة وليست بثاً آنياً. وقت الملف: "+(data.updated_at || "غير محدد")+
+        (items.length && !coords.length ? "؛ عناصر هذه الطبقة لا تتضمن إحداثيات قابلة للرسم." : "")};
+  }
+  YR.api = async function (url, opts) {
+    if (url === "/api/layers") return {layers:await layerCatalogue()};
+    const match=url.match(/^\\/api\\/layers\\/([^/]+)\\/data$/);
+    if (match) {
+      const id=decodeURIComponent(match[1]);
+      const layer=(await layerCatalogue()).find(x=>x.id===id)||{};
+      if (id==="events" || id==="hotspots") {
+        const d=await fetchJson("/api/geojson",opts);
+        return {items:(d.features||[]).map(f=>{const p=f.properties||{},xy=(f.geometry||{}).coordinates||[];
+          return {id:p.id,title:p.title||"حدث مرصود",detail:p.summary||p.location||p.country||"",lat:coord(p.latitude??xy[1]),lon:coord(p.longitude??xy[0]),url:p.source_url};})
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),source:"قاعدة أحداث المرصد",status:"online"};
+      }
+      if (["conflict","protests","missiles","drones","yemenalerts","yemen_priority"].includes(id)) {
+        const d=await fetchJson("/api/geojson",opts);
+        const terms={conflict:["نزاع","اشتباك","قتال","هجوم","غارة","conflict","clash","attack"],
+          protests:["احتجاج","تظاهر","protest"],missiles:["صاروخ","صواريخ","missile"],drones:["مسيّرة","مسيرة","drone","uav"],
+          yemenalerts:["اليمن","yemen","باب المندب","البحر الأحمر","عدن"],yemen_priority:["اليمن","yemen","صنعاء","عدن","مأرب","تعز","الحديدة","صعدة"]};
+        const rows=(d.features||[]).map(f=>{const p=f.properties||{},xy=(f.geometry||{}).coordinates||[];
+          return {title:p.title||"حدث مرصود",detail:p.summary||p.location||p.country||"",category:p.category||"",country:p.country||"",location:p.location||"",
+            lat:coord(p.latitude??xy[1]),lon:coord(p.longitude??xy[0]),url:p.source_url};})
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon));
+        const words=terms[id]||terms.yemen_priority;
+        const items=rows.filter(x=>words.some(w=>(x.title+" "+x.detail+" "+x.category+" "+x.country+" "+x.location).toLowerCase().includes(w.toLowerCase())));
+        return {items,source:"أحداث المرصد — مطابقة نصية أولية",status:"partial",notice:"هذه مطابقة نصية وليست تصنيفاً مستقلاً أو تأكيداً للحدث."};
+      }
+      if (id==="flights" || id==="aircraft") {
+        const d=await fetchJson("/api/live/aircraft?lat=15.5&lon=45&radius=250",opts);
+        return {items:(d.states||[]).map(a=>({title:a[1]||a[0]||"طائرة مرصودة",detail:[a[2],a[7]!=null?"ارتفاع "+Math.round(Number(a[7]))+" م":""].filter(Boolean).join(" · "),lon:coord(a[5]),lat:coord(a[6]),source:d.source}))
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),source:d.source,status:d.status,notice:d.notice};
+      }
+      if (id==="milactivity") {
+        const d=await fetchJson("/api/live/military",opts);
+        return {items:(d.ac||[]).map(a=>({title:a.flight||a.r||a.hex||"طائرة عسكرية مرصودة",detail:[a.t,a.alt_baro,a.gs].filter(Boolean).join(" · "),lat:coord(a.lat),lon:coord(a.lon),source:d.source}))
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),source:d.source,status:d.status,notice:d.notice};
+      }
+      if (id==="ships" || id==="ais") {
+        const d=await fetchJson("/api/live/ais/openwaters/regions?area=all",opts);
+        return {items:(d.vessels||[]).map(v=>({title:v.name||("MMSI "+(v.mmsi||"غير معروف")),
+          detail:[v.region,v.speed_knots!=null?v.speed_knots+" عقدة":"",v.course_degrees!=null?"اتجاه "+v.course_degrees+"°":""].filter(Boolean).join(" · "),
+          lat:coord(v.latitude),lon:coord(v.longitude),source:v.source})).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),
+          source:d.source,status:d.status,notice:d.notice};
+      }
+      if (id==="natural" || id==="fires" || id==="earth") {
+        const d=await fetchJson("/api/live/earth-events",opts);let rows=d.events||[];
+        if(id==="fires")rows=rows.filter(x=>/fire|wildfire|حريق|حرائق/i.test(x.category||""));
+        return {items:rows.map(x=>({title:x.title,detail:x.category,lat:coord(x.latitude),lon:coord(x.longitude),url:x.url||x.source_url}))
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),source:d.source,status:d.stale?"stale":"online",notice:d.stale?"بيانات مخزنة مؤقتاً؛ تحقق من وقت آخر تحديث.":""};
+      }
+      if (id==="cameras") {
+        const d=await fetchJson("/api/live/cameras",opts);
+        return {items:(d.items||[]).map(x=>({title:x.title||"كاميرا عامة",detail:x.category||x.source||"",lat:coord(x.lat),lon:coord(x.lon),url:x.url}))
+          .filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lon)),source:d.source,status:d.cached?"stale":"online",notice:d.notice};
+      }
+      if (id==="orbital") {
+        const d=await fetchJson("/api/orbital/iss",opts);
+        return {items:[{title:"محطة الفضاء الدولية ISS",detail:"ارتفاع "+Math.round(Number(d.altitude))+" كم · سرعة "+Math.round(Number(d.velocity))+" كم/س",lat:coord(d.latitude),lon:coord(d.longitude)}],
+          source:"Where the ISS at?",status:d.stale?"stale":"online",notice:"الموصل الحالي يعرض ISS فقط؛ لا يغطي جميع الأقمار الصناعية."};
+      }
+      if (layer.kind==="reference") return loadReferenceLayer(id,layer,opts);
+      throw new Error("لا يوجد موصل حي موثق لهذه الطبقة؛ لم تُعرض نقاط تقديرية.");
+    }
+    return fetchJson(url,opts);
   };
-
   // ---------- Modal ----------
   YR.modal = {
     open(title, bodyHtml, footHtml) {
@@ -132,7 +198,7 @@
 
   YR.statusTag = function (st) {
     const map = {
-      online: ["green", "متصل"], connected_no_data: ["cyan", "متصل دون بيانات"],
+      online: ["green", "متصل"], partial: ["orange", "مطابقة نصية"], stale: ["orange", "متأخر"], reference: ["gray", "مرجعي"], connected_no_data: ["cyan", "متصل دون بيانات"],
       connected_no_recent_positions: ["cyan", "متصل دون بيانات حديثة"],
       limited: ["orange", "محدود"], rate_limited: ["orange", "محدود (429)"],
       requires_key: ["purple", "يتطلب مفتاح"], error: ["red", "خطأ"],
