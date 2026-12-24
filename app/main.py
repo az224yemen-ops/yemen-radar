@@ -69,6 +69,15 @@ QASessionLocal = (
 )
 Base = declarative_base()
 signer = URLSafeSerializer(SECRET, salt="yr-session")
+# Separate, fail-closed developer authentication. Never reuse the admin session.
+DEVELOPER_USER = (os.getenv("DEVELOPER_USERNAME") or "").strip()
+DEVELOPER_PASS = (os.getenv("DEVELOPER_PASSWORD") or "").strip()
+DEVELOPER_SECRET = (os.getenv("DEVELOPER_SECRET") or "").strip()
+developer_signer = (
+    URLSafeSerializer(DEVELOPER_SECRET, salt="yr-developer-session")
+    if DEVELOPER_SECRET else None
+)
+APP_STARTED_AT = datetime.now(timezone.utc)
 
 class Event(Base):
     __tablename__ = "events"
@@ -464,6 +473,117 @@ def logout():
 
 @app.get("/api/me")
 def me(u=Depends(admin)): return {"user": u}
+
+
+# ===== Developer console: separate authentication + read-only diagnostics =====
+def developer_admin(req: Request):
+    if developer_signer is None or not DEVELOPER_USER or not DEVELOPER_PASS:
+        raise HTTPException(503, "حساب المطوّر غير مهيأ على الخادم")
+    token = req.cookies.get("yr_dev_session")
+    if not token:
+        raise HTTPException(401, "يلزم تسجيل دخول المطوّر")
+    try:
+        data = developer_signer.loads(token)
+        if data.get("exp", 0) < datetime.now(timezone.utc).timestamp():
+            raise ValueError("expired")
+        if data.get("role") != "developer":
+            raise ValueError("invalid role")
+        return data.get("user", "developer")
+    except Exception:
+        raise HTTPException(401, "انتهت جلسة المطوّر")
+
+
+@app.get("/developer", response_class=HTMLResponse)
+def developer_page():
+    path = Path("app/static/developer.html")
+    if not path.is_file():
+        raise HTTPException(500, "ملف لوحة المطوّر غير موجود")
+    html = path.read_text(encoding="utf8")
+    html = html.replace("__DEV_AUTH_READY__", "true" if developer_signer and DEVELOPER_USER and DEVELOPER_PASS else "false")
+    return HTMLResponse(content=html, headers={
+        "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+        "Pragma": "no-cache",
+        "Expires": "0",
+    })
+
+
+@app.post("/developer/login")
+def developer_login(request: Request, username: str = Form(...), password: str = Form(...)):
+    if developer_signer is None or not DEVELOPER_USER or not DEVELOPER_PASS:
+        raise HTTPException(503, "أضف DEVELOPER_USERNAME وDEVELOPER_PASSWORD وDEVELOPER_SECRET في Render")
+    if not secrets.compare_digest(username, DEVELOPER_USER) or not secrets.compare_digest(password, DEVELOPER_PASS):
+        raise HTTPException(401, "بيانات دخول المطوّر غير صحيحة")
+    token = developer_signer.dumps({
+        "user": username,
+        "role": "developer",
+        "exp": datetime.now(timezone.utc).timestamp() + 3600,
+    })
+    response = RedirectResponse("/developer", 303)
+    response.set_cookie(
+        "yr_dev_session", token, httponly=True,
+        secure=request.url.scheme == "https", samesite="strict",
+        max_age=3600, path="/",
+    )
+    return response
+
+
+@app.post("/developer/logout")
+def developer_logout():
+    response = RedirectResponse("/developer", 303)
+    response.delete_cookie("yr_dev_session", path="/")
+    return response
+
+
+@app.get("/api/developer/me")
+def developer_me(u=Depends(developer_admin)):
+    return {"user": u, "role": "developer"}
+
+
+@app.get("/api/developer/overview")
+def developer_overview(s: Session = Depends(get_db), u=Depends(developer_admin)):
+    db_status = "connected"
+    db_error = None
+    counts = {}
+    try:
+        s.execute(text("SELECT 1"))
+        counts = {
+            "events": s.scalar(select(func.count(Event.id))) or 0,
+            "sources": s.scalar(select(func.count(Source.id))) or 0,
+            "alerts": s.scalar(select(func.count(Alert.id))) or 0,
+            "audit_records": s.scalar(select(func.count(Audit.id))) or 0,
+        }
+    except Exception as exc:
+        db_status = "error"
+        db_error = type(exc).__name__
+    try:
+        pool_checked_out = engine.pool.checkedout()
+    except Exception:
+        pool_checked_out = None
+    return {
+        "product": "رادار اليمن | YOSIN Ar",
+        "version": app.version,
+        "python": platform.python_version(),
+        "started_at": APP_STARTED_AT.isoformat(),
+        "uptime_seconds": max(0, int((datetime.now(timezone.utc) - APP_STARTED_AT).total_seconds())),
+        "database": {
+            "status": db_status,
+            "dialect": engine.dialect.name,
+            "pool_checked_out": pool_checked_out,
+            "error_type": db_error,
+        },
+        "counts": counts,
+        "api_routes": len([route for route in app.routes if getattr(route, "path", None)]),
+        "configuration": {
+            "admin_password": bool(ADMIN_PASS),
+            "stable_session_secret": bool(os.getenv("SECRET_KEY")),
+            "qa_database_configured": bool(QA_DATABASE_URL),
+            "developer_auth_configured": bool(developer_signer and DEVELOPER_USER and DEVELOPER_PASS),
+        },
+        "access": "read-only",
+    }
+
+
+# ===== قراءة عامة (تغذي واجهة YOSIN Ar) =====
 
 # ===== قراءة عامة (تغذي واجهة YOSIN Ar) =====
 @app.get("/api/dashboard")
