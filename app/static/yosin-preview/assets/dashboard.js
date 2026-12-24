@@ -115,8 +115,8 @@
       ]);
       const events = (Array.isArray(eventRows) ? eventRows : []).map(e => ({
         ...e,
-        lat: Number(e.lat ?? e.latitude),
-        lon: Number(e.lon ?? e.longitude),
+        lat: e.lat == null && e.latitude == null ? NaN : Number(e.lat ?? e.latitude),
+        lon: e.lon == null && e.longitude == null ? NaN : Number(e.lon ?? e.longitude),
         source: e.source || e.source_name || e.ingestion_source || "",
         region: e.region || e.location || e.country || "غير محدد",
         category: e.category || "حدث",
@@ -299,6 +299,7 @@
     document.getElementById("btnAllOn").addEventListener("click", () => {
       state.layers.forEach(l => state.active[l.id] = true);
       renderLayers(); updateStats();
+      state.layers.filter(l => l.kind !== "base").forEach(l => loadLayerData(l.id));
     });
     document.getElementById("btnAllOff").addEventListener("click", () => {
       state.layers.forEach(l => { if (l.kind !== "base") state.active[l.id] = false; });
