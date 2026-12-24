@@ -346,6 +346,60 @@ footer.foot b{color:#c9d8ea}
 }
 </style>
 
+<style>
+/* YOSIN Ar multi-scene map + mobile ergonomics */
+/* Basemap selector */
+.map-style-switch{position:relative;z-index:840;padding:8px 12px;background:rgba(5,12,20,.96);border-bottom:1px solid #24384d}
+.map-style-title{font-size:11px;color:#a9bdcf;margin-bottom:6px}
+.map-style-buttons{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.map-style-btn{flex:0 0 auto;min-height:36px;padding:7px 13px;border:1px solid #30465b;border-radius:8px;background:#0b1927;color:#c9d8e7;font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
+.map-style-btn.active{border-color:#22d3ee;background:#103344;color:#fff;box-shadow:inset 0 0 0 1px #22d3ee55}
+.map-style-info{font-size:10px;color:#8298ad;min-height:15px;line-height:1.5}
+@media(max-width:820px){.map-style-switch{padding:7px 10px}.map-style-btn{min-height:42px;padding:9px 13px;font-size:12px}}
+
+.map-scenes{position:relative;z-index:850;padding:9px 12px;background:rgba(7,14,23,.97);border-bottom:1px solid #24384d}
+.map-scene-head{display:flex;align-items:center;gap:9px;color:#e5eef8;font-size:12px}
+.map-scene-head span,.map-scene-description{color:#8fa5bb;font-size:11px}
+.map-scene-buttons{display:flex;gap:7px;overflow-x:auto;padding:8px 0 3px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.scene-btn{flex:0 0 auto;min-height:36px;padding:7px 13px;border:1px solid #29445c;border-radius:8px;background:#0c1a29;color:#c6d7e8;font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
+.scene-btn.active{border-color:#00cde8;background:#103044;color:#fff;box-shadow:inset 0 0 0 1px #00cde855}
+.scene-btn:focus-visible,.sidebar-toggle:focus-visible{outline:2px solid #00e5ff;outline-offset:2px}
+.map-scene-description{margin:4px 0 0;line-height:1.6}
+.map-scene-pending{margin-top:6px;color:#9fb2c5;font-size:11px}
+.map-scene-pending summary{cursor:pointer;padding:4px 0}
+#mapScenePending{display:flex;flex-wrap:wrap;gap:6px;padding:7px 0}
+.scene-pending-item{display:inline-flex;flex-wrap:wrap;gap:5px;padding:5px 8px;border:1px solid #344255;border-radius:7px;background:#0b1521;color:#c3d1df}
+.scene-pending-item small{color:#e5b85c}
+.sidebar-toggle{display:none;background:#102236;border:1px solid #29445c;color:#cfe3f5;border-radius:7px;padding:6px 9px;font-size:11px;min-height:34px}
+@media(max-width:820px){
+  .map-scenes{padding:8px 10px}
+  .map-scene-buttons{gap:6px;margin-inline:-2px}
+  .scene-btn{min-height:42px;padding:9px 13px;font-size:12px}
+  .map-scene-pending summary{min-height:36px;display:flex;align-items:center}
+  .sidebar-toggle{display:inline-flex;align-items:center;justify-content:center}
+  .sidebar{max-height:340px;overflow:auto;transition:max-height .18s ease}
+  .sidebar.is-collapsed{max-height:58px;overflow:hidden}
+  .sidebar.is-collapsed .side-actions,.sidebar.is-collapsed .layer-search,.sidebar.is-collapsed .layer-list{display:none}
+  .layout{display:flex;flex-direction:column}
+  .map-wrap{order:1}
+  .sidebar{order:2}
+  #map{height:64svh;min-height:360px;max-height:720px}
+}
+@media(max-width:520px){
+  .map-scene-head{font-size:11.5px}
+  .map-scene-head span{font-size:10px}
+  .map-scene-description{font-size:10.5px}
+  #map{height:62svh;min-height:340px}
+  .map-overlay{max-width:calc(100vw - 16px)}
+  .leaflet-control-zoom a{width:38px!important;height:38px!important;line-height:38px!important}
+}
+@media(orientation:landscape) and (max-height:520px) and (max-width:920px){
+  .sidebar{max-height:125px}
+  .sidebar.is-collapsed{max-height:48px}
+  #map{height:72svh;min-height:250px}
+  .map-scene-pending{display:none}
+}
+</style>
 </head>
 <body>
 
@@ -398,7 +452,7 @@ footer.foot b{color:#c9d8ea}
 <!-- ============ LAYOUT ============ -->
 <div class="layout">
   <aside class="sidebar">
-    <h2><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></h2>
+    <h2><span><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></span><button type="button" id="btnSidebarToggle" class="sidebar-toggle" aria-expanded="true">طيّ الطبقات</button></h2>
     <div class="side-actions">
       <button class="btn sm" id="btnAllOn" data-i18n="allOn">تفعيل الكل</button>
       <button class="btn sm" id="btnAllOff" data-i18n="allOff">إخفاء الكل</button>
@@ -408,6 +462,17 @@ footer.foot b{color:#c9d8ea}
   </aside>
 
   <main class="map-wrap">
+    <div class="map-scenes" aria-label="مشاهد الخريطة">
+      <div class="map-scene-head"><strong>مشاهد الخريطة</strong><span>اختر نطاق العرض</span></div>
+      <div class="map-scene-buttons" id="mapSceneButtons"></div>
+      <p class="map-scene-description" id="mapSceneDescription">الصورة العامة للمنصة والطبقات الحالية.</p>
+      <details class="map-scene-pending"><summary>طبقات إضافية قيد ربط المصادر والتحقق</summary><div id="mapScenePending"></div></details>
+    </div>
+    <div class="map-style-switch" aria-label="تغيير نوع عرض الخريطة">
+      <div class="map-style-title">نوع عرض الخريطة</div>
+      <div id="mapStyleButtons" class="map-style-buttons"></div>
+      <div id="mapStyleInfo" class="map-style-info">OpenStreetMap</div>
+    </div>
     <div id="map"></div>
     <div class="map-overlay map-stats">
       <div class="stat"><b id="statEvents">0</b><span data-i18n="events">حدث</span></div>
@@ -567,8 +632,9 @@ footer.foot b{color:#c9d8ea}
 window.YOGI = window.YOGI || {};
 
 YOGI.LAYERS = [
-  { id: "terrain", ar: "استكشاف الأرض", en: "Terrain Explorer", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
+  { id: "terrain", ar: "خريطة الشوارع", en: "Street Map", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
   { id: "satellite", ar: "صور الأقمار الصناعية", en: "Satellite Imagery", icon: "🛰", color: "#5b8def", kind: "base", source: "Esri World Imagery", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" },
+  { id: "spaceview", ar: "صور فضائية شبه مباشرة", en: "Near-Real-Time Satellite View", icon: "🌐", color: "#22d3ee", kind: "base", source: "NASA GIBS VIIRS SNPP — near real-time imagery", url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor" },
   { id: "hotspots", ar: "بؤر استخباراتية", en: "Intelligence Hotspots", icon: "🎯", color: "#ff4d6d", kind: "hybrid", live: "gdeltHotspots", source: "GDELT DOC 2.0 (live) + OSINT reference", url: "https://api.gdeltproject.org" },
   { id: "conflict", ar: "مناطق نزاع", en: "Conflict Zones", icon: "⚔️", color: "#e63946", kind: "hybrid", live: "gdeltConflict", source: "GDELT DOC 2.0 (live) + ACLED/UCDP reference", url: "https://ucdp.uu.se" },
   { id: "bases", ar: "قواعد عسكرية", en: "Military Bases", icon: "🏛", color: "#c77dff", kind: "live", live: "osmMilitary", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
@@ -823,6 +889,71 @@ YOGI.SOURCES = {
   var D = window.YOGI.DATA;
   var S = window.YOGI.SOURCES;
 
+  var SCENES = [
+    { id: "overview", ar: "المشهد الشامل", en: "Overview", desc: "الصورة العامة للمنصة والطبقات الحالية.", layers: null },
+    { id: "conflict", ar: "الصراع والأحداث", en: "Conflict & Events", desc: "الأحداث المنشورة والنزاع والاحتجاجات والنزوح والتقارير المفتوحة؛ التقارير النصية ليست تتبعاً ميدانياً.", layers: ["hotspots","conflict","missiles","drones","protests","ucdp","displacement","yemenalerts","sanctions","jamming","netoutages","cyberthreats","cyberincidents","fuel","economy","fragility","resilience"] },
+    { id: "air", ar: "المجال الجوي والفضاء", en: "Airspace & Space", desc: "بيانات الطيران العامة وأحوال الطقس والبيانات المدارية المتاحة.", layers: ["milactivity","flights","flightdelays","airemergency","orbital","spaceports","weather","climate","daynight","roads","spaceview"] },
+    { id: "sea", ar: "السفن والملاحة", en: "Maritime & Cables", desc: "الملاحة البحرية والممرات التجارية والكابلات والبيانات البحرية العامة.", layers: ["ships","shipping","straits","cables","water","weather","daynight"] },
+    { id: "earth", ar: "الأرض والبيئة", en: "Earth & Environment", desc: "الزلازل والظواهر الطبيعية والحرائق والطقس والإشعاع والبيئة.", layers: ["natural","fires","radiation","climate","weather","orbital","disease","water","daynight","roads","spaceview"] }
+  ];
+  var SCENE_PENDING = [
+    "تنبيهات المجال الجوي NOTAM","الموانئ والأرصفة التجارية","المطارات والمدارج العامة",
+    "شبكات الكهرباء ومحطات التحويل (عرض تجميعي)","محطات التحلية","المصافي والخزانات (عرض تجميعي)",
+    "السدود والحواجز","مخاطر السيول والفيضانات","النشاط التكتوني والبراكين",
+    "تيارات البحر الأحمر وحرارة سطح البحر","العواصف الغبارية والمنخفضات",
+    "مسارات BGP وصحة DNS الإقليمية","مراكز الاتصالات (عرض عام)","المنافذ الحدودية",
+    "مراكز الإغاثة والمرافق الطبية","لقطة OSM المحلية","بؤر GDELT المكانية بعد التحقق",
+    "نطاقات تغطية الرصد العامة","نصائح السفر","التنبيهات العسكرية المدمجة",
+    "DarkSatOSM (تحديد المقصود ومصدر الخرائط)",
+    "البنية التحتية الحيوية: خطوط الأنابيب والتخزين ومراكز البيانات والصناعة والمعادن (عرض تجميعي آمن)",
+    "القواعد والمنشآت العسكرية والمواقع النووية وأجهزة غاما (مراجع عامة بلا إحداثيات دقيقة)",
+    "الكاميرات العامة: دليل ومصدر البث دون كشف مواقع حساسة"
+  ];
+  function sceneById(id) { return SCENES.filter(function (s) { return s.id === id; })[0] || SCENES[0]; }
+  function isLayerInScene(layerId) {
+    var scene = sceneById(state.scene || "overview");
+    return !scene.layers || scene.layers.indexOf(layerId) >= 0;
+  }
+  function renderSceneControls() {
+    var host = document.getElementById("mapSceneButtons");
+    if (!host) return;
+    host.innerHTML = SCENES.map(function (scene) {
+      var selected = state.scene === scene.id;
+      return '<button type="button" class="scene-btn' + (selected ? ' active' : '') + '" data-scene="' + scene.id + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' + esc(state.lang === "ar" ? scene.ar : scene.en) + '</button>';
+    }).join("");
+    host.querySelectorAll("[data-scene]").forEach(function (button) {
+      button.addEventListener("click", function () { setScene(button.getAttribute("data-scene")); });
+    });
+    var desc = document.getElementById("mapSceneDescription");
+    if (desc) {
+      var current = sceneById(state.scene);
+      desc.textContent = state.lang === "ar" ? current.desc : current.en + " — " + current.desc;
+    }
+    var pending = document.getElementById("mapScenePending");
+    if (pending) pending.innerHTML = SCENE_PENDING.map(function (name) {
+      return '<span class="scene-pending-item">' + esc(name) + ' <small>قيد ربط مصدر موثوق</small></span>';
+    }).join("");
+  }
+  function setScene(sceneId) {
+    state.scene = sceneById(sceneId).id;
+    Object.keys(state.markers).forEach(function (layerId) {
+      (state.markers[layerId] || []).forEach(function (marker) {
+        var show = state.active[layerId] !== false && isLayerInScene(layerId);
+        if (show && !state.map.hasLayer(marker)) marker.addTo(state.map);
+        else if (!show && state.map.hasLayer(marker)) state.map.removeLayer(marker);
+      });
+    });
+    LAYERS.forEach(function (layer) {
+      if (layer.live && isLayerInScene(layer.id) && state.active[layer.id] !== false &&
+          (!state.status[layer.id] || state.status[layer.id].state === "error")) loadLayerLive(layer);
+    });
+    renderSceneControls();
+    renderLayerList();
+    updateCounts();
+    if (state.map) setTimeout(function () { state.map.invalidateSize({ pan: false }); }, 80);
+  }
+
+
   var state = {
     lang: "ar",
     active: {},
@@ -837,6 +968,7 @@ YOGI.SOURCES = {
     baseLayers: {},
     currentBase: "terrain",
     dayNight: false,
+    scene: "overview",
     lastRefresh: null,
     refreshing: false
   };
@@ -901,6 +1033,15 @@ YOGI.SOURCES = {
     state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
     state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
     state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
+    var hybridImagery = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Imagery © Esri" });
+    var hybridPlaces = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Labels © Esri" });
+    var hybridRoads = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Transportation © Esri" });
+    state.baseLayers.hybrid = L.layerGroup([hybridImagery, hybridPlaces, hybridRoads]);
+    state.baseLayers.topo = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Topographic basemap © Esri" });
+    state.spaceImageDate = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+    state.baseLayers.spaceview = L.tileLayer("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/" + state.spaceImageDate + "/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg", {
+      maxZoom: 18, maxNativeZoom: 9, attribution: "NASA GIBS / VIIRS SNPP — near real-time daily imagery"
+    });
     state.baseLayers.terrain.addTo(state.map);
     state.map.on("click", function () { closeDrawer(); });
   }
@@ -909,6 +1050,36 @@ YOGI.SOURCES = {
     Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
     state.baseLayers[id].addTo(state.map);
     state.currentBase = id;
+    ["terrain","satellite","hybrid","spaceview","topo"].forEach(function (k) {
+      state.active[k] = (k === id);
+    });
+    renderMapStyleControls();
+    if (document.getElementById("layerList")) renderLayerList();
+  }
+  var MAP_STYLES = [
+    { id: "terrain", ar: "الشوارع", en: "Street", title: "OpenStreetMap" },
+    { id: "satellite", ar: "قمر صناعي", en: "Satellite", title: "Esri World Imagery" },
+    { id: "hybrid", ar: "هجين", en: "Hybrid", title: "Satellite imagery with place labels and roads" },
+    { id: "spaceview", ar: "فضائي حديث", en: "Near-real-time space", title: "NASA GIBS VIIRS" },
+    { id: "topo", ar: "تضاريس", en: "Topographic", title: "Esri World Topographic Map" }
+  ];
+  function renderMapStyleControls() {
+    var host = document.getElementById("mapStyleButtons");
+    if (!host) return;
+    host.innerHTML = MAP_STYLES.map(function (style) {
+      var selected = state.currentBase === style.id;
+      return '<button type="button" class="map-style-btn' + (selected ? ' active' : '') + '" data-map-style="' + style.id + '" aria-pressed="' + (selected ? 'true' : 'false') + '" title="' + esc(style.title) + '">' + esc(state.lang === "ar" ? style.ar : style.en) + '</button>';
+    }).join("");
+    host.querySelectorAll("[data-map-style]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var styleId = button.getAttribute("data-map-style");
+        setBase(styleId);
+      });
+    });
+    var info = document.getElementById("mapStyleInfo");
+    if (info) info.textContent = state.currentBase === "spaceview"
+      ? "NASA GIBS · VIIRS SNPP · " + state.spaceImageDate + " · صور يومية شبه مباشرة وليست بث فيديو"
+      : (MAP_STYLES.filter(function (s) { return s.id === state.currentBase; })[0] || MAP_STYLES[0]).title;
   }
   function toggleDayNight(on) {
     state.dayNight = on;
@@ -940,7 +1111,7 @@ YOGI.SOURCES = {
     var marker = L.marker([ev.lat, ev.lon], { icon: makeIcon(layer, ev.sev, false), title: ev.name });
     marker.on("click", function (e) { L.DomEvent.stopPropagation(e); openDrawer(ev, marker); });
     marker.bindPopup(popupHtml(ev), { maxWidth: 300 });
-    if (state.active[layer.id] !== false) marker.addTo(state.map);
+    if (state.active[layer.id] !== false && isLayerInScene(layer.id)) marker.addTo(state.map);
     state.markers[layer.id] = state.markers[layer.id] || [];
     state.markers[layer.id].push(marker);
     state.events.push(ev);
@@ -967,14 +1138,15 @@ YOGI.SOURCES = {
     var layer = layerById(layerId);
     if (!layer) return;
     if (layer.kind === "base") {
-      if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
+      if (["terrain","satellite","spaceview","hybrid","topo"].indexOf(layerId) >= 0) { if (on) setBase(layerId); else if (state.currentBase === layerId) state.active[layerId] = true; }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
       (state.markers[layerId] || []).forEach(function (m) {
-        if (on) { if (!state.map.hasLayer(m)) m.addTo(state.map); }
+        if (on && isLayerInScene(layerId)) { if (!state.map.hasLayer(m)) m.addTo(state.map); }
         else if (state.map.hasLayer(m)) state.map.removeLayer(m);
       });
     }
+    if (on && isLayerInScene(layerId) && layer.live && (!state.status[layerId] || state.status[layerId].state === "error")) loadLayerLive(layer);
     updateCounts();
     renderLayerList();
   }
@@ -2070,7 +2242,7 @@ YOGI.SOURCES = {
   function refreshAll() {
     if (state.refreshing) return;
     state.refreshing = true;
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    LAYERS.forEach(function (l) { if (l.live && isLayerInScene(l.id)) loadLayerLive(l); });
     loadNews().then(function () { renderFeeds(); });
     loadPublicTickerChannels();
     loadPublicSections();
@@ -2084,8 +2256,9 @@ YOGI.SOURCES = {
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
+    // All 48 registered layers are enabled by default; basemap selection remains exclusive.
     LAYERS.forEach(function (l) { state.active[l.id] = true; });
+    ["satellite","hybrid","spaceview","topo"].forEach(function (id) { state.active[id] = false; });
 
     // render reference datasets for every layer that has them
     LAYERS.forEach(function (l) {
@@ -2103,8 +2276,8 @@ YOGI.SOURCES = {
       }
     } catch (e) {}
 
-    // live fetchers for every layer that declares one
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    // Load live sources only for the selected scene to reduce mobile startup traffic.
+    LAYERS.forEach(function (l) { if (l.live && isLayerInScene(l.id)) loadLayerLive(l); });
 
     // Existing Yemen Radar database + admin-approved Arabic feeds
     loadRadarEvents();
@@ -2116,6 +2289,23 @@ YOGI.SOURCES = {
     renderLayerList(); renderLayerSections(); renderIntel(); updateCounts();
 
     document.getElementById("layerSearch").addEventListener("input", renderLayerList);
+    renderSceneControls();
+    renderMapStyleControls();
+    var sidebarToggle = document.getElementById("btnSidebarToggle");
+    if (sidebarToggle) {
+      var side = document.querySelector(".sidebar");
+      if (window.matchMedia && window.matchMedia("(max-width: 820px)").matches) {
+        side.classList.add("is-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", "false");
+        sidebarToggle.textContent = "إظهار الطبقات";
+      }
+      sidebarToggle.addEventListener("click", function () {
+        var collapsed = side.classList.toggle("is-collapsed");
+        sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+        sidebarToggle.textContent = collapsed ? "إظهار الطبقات" : "طيّ الطبقات";
+        setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 100);
+      });
+    }
     document.getElementById("btnLang").addEventListener("click", function () { state.lang = state.lang === "ar" ? "en" : "ar"; applyLang(); });
     document.getElementById("btnRefresh").addEventListener("click", refreshAll);
     document.getElementById("drawerClose").addEventListener("click", closeDrawer);
