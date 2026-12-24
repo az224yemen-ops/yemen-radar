@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05090f">
+<title>الاستخبارات — رادار اليمن | YOSIN Ar</title>
+<meta name="description" content="ارصد الحدث، تحقق من المصدر، افهم المشهد — منصة استخبارات جيوسياسية ببيانات حقيقية">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305090f'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2300e5ff' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%2300e5ff' stroke-width='1.5' opacity='.6'/%3E%3Cpath d='M32 32 L32 12' stroke='%2300e5ff' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23ffb020'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html" aria-label="رادار اليمن | YOSIN Ar">
+      <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="rg" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#00e5ff" stop-opacity=".28"/>
+            <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="#0b1420" stroke="#1b2c42"/>
+        <circle cx="32" cy="32" r="22" fill="url(#rg)"/>
+        <circle cx="32" cy="32" r="20" fill="none" stroke="#00e5ff" stroke-width="2.2" opacity=".85"/>
+        <circle cx="32" cy="32" r="12" fill="none" stroke="#00e5ff" stroke-width="1.4" opacity=".5"/>
+        <circle cx="32" cy="32" r="5" fill="none" stroke="#00e5ff" stroke-width="1.2" opacity=".35"/>
+        <path d="M32 32 L32 12" stroke="#00e5ff" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M32 32 L46 40" stroke="#00e5ff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <circle cx="32" cy="32" r="3.2" fill="#ffb020"/>
+        <text x="32" y="58" text-anchor="middle" font-family="monospace" font-size="9" font-weight="700" fill="#00e5ff">YR</text>
+      </svg>
+      <span class="brand-text">
+        <b>رادار اليمن</b>
+        <span>YOSIN Ar</span>
+      </span>
+    </a>
+    <nav class="nav" id="mainNav">
+      <a href="index.html" class="">لوحة القيادة</a>
+      <a href="tools.html" class="">الأدوات</a>
+      <a href="news.html" class="">الأخبار</a>
+      <a href="crises.html" class="">الأزمات</a>
+      <a href="chokepoints.html" class="">الممرات البحرية</a>
+      <a href="intelligence.html" class="active">الاستخبارات</a>
+      <a href="sources.html" class="">المصادر</a>
+      <a href="admin.html" class="">الإدارة</a>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="livePill"><span class="dot" id="liveDot"></span><span id="liveText">مباشر</span></span>
+      <button class="btn sm" id="btnRefresh" title="تحديث البيانات">⟳ تحديث</button>
+      <button class="btn sm menu-toggle" id="menuToggle" aria-label="القائمة">☰</button>
+    </div>
+  </div>
+</header>
+
+
+<div class="tickerbar" id="tickerBar">
+  <div class="ticker-track" id="tickerTrack">
+    <span class="ticker-item"><b>YOSIN Ar</b> ارصد الحدث، تحقق من المصدر، افهم المشهد</span>
+  </div>
+</div>
+
+
+<main class="wrap">
+
+<div class="page-head">
+  <div><h1>مركز الاستخبارات</h1><p>التصنيف والربط والتنبيهات وخطوط زمنية بمنهجية معلنة</p></div>
+</div>
+<div class="notice info">
+  <b>منهجية مؤشر الثقة:</b> غير محقق (0) · مصدر واحد (1) · مؤكد بمصادر متعددة (2) · متنازع عليه (—).
+  لا تُنشأ درجات مخاطر دون بيانات ومنهجية واضحة.
+</div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+  <div class="card">
+    <div class="card-head"><h2>توزيع الأحداث حسب التصنيف</h2></div>
+    <div class="card-body tight"><div class="list" id="catDist"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>توزيع الأحداث حسب المنطقة</h2></div>
+    <div class="card-body tight"><div class="list" id="regDist"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>التنبيهات النشطة</h2></div>
+    <div class="card-body tight"><div class="list" id="intAlerts"></div></div>
+  </div>
+</div>
+<div class="card" style="margin-top:12px">
+  <div class="card-head"><h2>الخط الزمني للأحداث</h2></div>
+  <div class="card-body tight"><div class="list scroll" id="timeline" style="max-height:420px"></div></div>
+</div>
+
+</main>
+
+<div id="toasts"></div>
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle">—</h3><button class="btn sm" id="modalClose">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>window.YR_BASE="/preview/";</script>
+<script src="assets/core.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const YR = window.YR;
+  try {
+    const d = await YR.api("/api/events?limit=500");
+    const byCat = {}, byReg = {};
+    d.events.forEach(e => {
+      byCat[e.category] = (byCat[e.category] || 0) + 1;
+      byReg[e.region] = (byReg[e.region] || 0) + 1;
+    });
+    const renderDist = (host, obj) => {
+      const entries = Object.entries(obj).sort((a, b) => b[1] - a[1]);
+      document.getElementById(host).innerHTML = entries.length
+        ? entries.map(([k, v]) => `<div class="item"><div class="item-title">${YR.esc(k)}</div><div class="item-meta"><span class="tag cyan">${v}</span></div></div>`).join("")
+        : '<div class="empty">لا توجد بيانات</div>';
+    };
+    renderDist("catDist", byCat);
+    renderDist("regDist", byReg);
+    document.getElementById("timeline").innerHTML = d.events.slice(0, 100).map(e => `
+      <div class="item">
+        <div class="item-title">${YR.esc(e.title)}</div>
+        <div class="item-meta">${YR.severityTag(e.severity)}<span>${YR.esc(e.region)}</span><span>${YR.fmtTime(e.received_at)}</span></div>
+      </div>`).join("") || '<div class="empty">لا توجد أحداث</div>';
+    const a = await YR.api("/api/alerts");
+    document.getElementById("intAlerts").innerHTML = a.alerts.length
+      ? a.alerts.map(x => `<div class="item"><div class="item-title">${YR.esc(x.title)}</div><div class="item-meta">${YR.severityTag(x.severity)}<span>${YR.esc(x.region || "")}</span></div></div>`).join("")
+      : '<div class="empty">لا توجد تنبيهات</div>';
+  } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
+});
+</script>
+
+</body>
+</html>

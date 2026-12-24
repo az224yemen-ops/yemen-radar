@@ -1,0 +1,1 @@
+{"layer": "netoutages", "status": "error", "count": 0, "items": [], "source": "IODA", "note": "Client error '400 Bad Request' for url 'https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?limit=100'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400", "updated_at": "2026-12-23T23:24:53.620996+00:00"}

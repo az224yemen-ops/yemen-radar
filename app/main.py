@@ -354,6 +354,7 @@ EVENT_KEYS = ["id","title","summary","category","country","location","latitude",
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+app.mount("/preview", StaticFiles(directory="app/static/yosin-preview", html=True), name="yosin_preview")
 
 @app.get("/sw.js", include_in_schema=False)
 def service_worker():

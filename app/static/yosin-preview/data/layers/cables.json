@@ -1,0 +1,1 @@
+{"layer": "cables", "status": "error", "count": 0, "items": [], "source": "TeleGeography", "note": "Client error '404 Not Found' for url 'https://raw.githubusercontent.com/telegeography/www.submarinecablemap.com/master/public/api/v2/cable/cable-geo.json'\nFor more information check: https://developer", "updated_at": "2026-12-23T23:23:36.087788+00:00"}

@@ -1,0 +1,1 @@
+{"available": false, "requires_key": true, "key_env": "WINDY_WEBCAMS_API_KEY", "cameras": [], "source": "Windy Webcams", "message": "يتطلب هذا المصدر مفتاح WINDY_WEBCAMS_API_KEY — لم تُعرض نقاط تقديرية"}
