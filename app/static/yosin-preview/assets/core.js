@@ -250,7 +250,7 @@
       const d = await YR.api("/api/dashboard");
       const items = [];
       (d.ticker || []).forEach(t => items.push({ text: t.text, tag: "عاجل" }));
-      (d.events || []).slice(0, 12).forEach(e => items.push({ text: e.title, tag: e.category }));
+      (d.latest || []).slice(0, 12).forEach(e => items.push({ text: e.title, tag: e.category }));
       if (!items.length) return;
       const html = items.map(i =>
         `<span class="ticker-item"><b>${YR.esc(i.tag)}</b> ${YR.esc(i.text)}</span>`
