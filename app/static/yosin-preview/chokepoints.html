@@ -98,16 +98,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   const YR = window.YR;
   const map = YR.makeMap("cpMap", { center: [20, 45], zoom: 4, base: "dark" });
   try {
-    const d = await YR.api("/api/chokepoints");
+    const d = await fetch((window.YR_BASE || "/preview/") + "data/chokepoints.json", {cache:"no-store"}).then(r => { if (!r.ok) throw new Error("تعذر تحميل مرجع الممرات"); return r.json(); });
     document.getElementById("cpList").innerHTML = d.chokepoints.map(c => `
       <div class="item" data-lat="${c.lat}" data-lon="${c.lon}">
         <div class="item-title">⚓ ${YR.esc(c.name)}</div>
         <div class="item-meta"><span>${YR.esc(c.desc)}</span></div>
-        <div class="item-meta"><span class="tag cyan">${c.daily_flow_mbd} مليون برميل/يوم</span><span>عرض ${c.width_km} كم</span></div>
+        <div class="item-meta"><span class="tag gray">مرجع جغرافي ثابت</span><span>إحداثيات ${c.lat}, ${c.lon}</span></div>
       </div>`).join("");
     d.chokepoints.forEach(c => {
       L.circleMarker([c.lat, c.lon], { radius: 8, color: "#00e5ff", fillColor: "#00e5ff", fillOpacity: 0.5, weight: 2 })
-        .addTo(map).bindPopup(`<b>${YR.esc(c.name)}</b><br>${YR.esc(c.desc)}<br><span style="color:#8ba0ba">${c.daily_flow_mbd} مليون برميل/يوم</span>`);
+        .addTo(map).bindPopup(`<b>${YR.esc(c.name)}</b><br>${YR.esc(c.desc)}<br><span style="color:#8ba0ba">موقع مرجعي ثابت — ليس تدفقاً لحظياً</span>`);
     });
     document.querySelectorAll("#cpList .item").forEach(el => {
       el.addEventListener("click", () => map.setView([+el.dataset.lat, +el.dataset.lon], 7));

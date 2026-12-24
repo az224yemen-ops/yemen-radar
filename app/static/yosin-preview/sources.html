@@ -94,7 +94,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const YR = window.YR;
   async function load() {
     try {
-      const d = await YR.api("/api/sources");
+      const d = await YR.api("/api/sources/health");
+      d.count = (d.sources || []).length;
+      d.sources = (d.sources || []).map(x => ({name:x.source,url:x.source_url,data_type:"حالة اتصال المصدر",last_status:x.status,last_success_at:x.fetched_at,last_count:x.count,last_geo_count:"—",total_errors:"—",rate_limit_note:x.detail,refresh_seconds:x.max_age_seconds}));
       document.getElementById("srcCount").textContent = d.count + " مصدر";
       document.getElementById("srcTable").innerHTML = `
         <thead><tr><th>المصدر</th><th>النوع</th><th>الحالة</th><th>آخر نجاح</th><th>سجلات</th><th>جغرافية</th><th>أخطاء</th><th>حدود الاستخدام</th><th>التحديث</th></tr></thead>

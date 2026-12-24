@@ -67,8 +67,16 @@
     return data;
   }
 
+  let layerCataloguePromise = null;
+  async function layerCatalogue() {
+    if (!layerCataloguePromise) layerCataloguePromise = fetch((window.YR_BASE || "/preview/") + "data/layers.json", {cache:"no-store"}).then(r => { if (!r.ok) throw new Error("تعذر تحميل دليل الطبقات"); return r.json(); }).then(d => {
+      const base = new Set(["terrain","satellite"]), live = new Set(["flights","milactivity","ships","natural","fires","cameras","orbital"]), hybrid = new Set(["hotspots","conflict","protests","missiles","drones","yemenalerts","yemen_priority"]);
+      YR.previewLayers = (d.layers || []).map(x => ({...x, kind: base.has(x.id) ? "base" : live.has(x.id) ? "live" : hybrid.has(x.id) ? "hybrid" : "reference", enabled: x.id === "hotspots"})); return YR.previewLayers;
+    }).catch(() => YR.previewLayers);
+    return layerCataloguePromise;
+  }
   YR.api = async function (url, opts) {
-    if (url === "/api/layers") return { layers: YR.previewLayers };
+    if (url === "/api/layers") return { layers: await layerCatalogue() };
     const match = url.match(/^\/api\/layers\/([^/]+)\/data$/);
     if (match) {
       const id = decodeURIComponent(match[1]);

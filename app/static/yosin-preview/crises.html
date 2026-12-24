@@ -67,7 +67,7 @@
 <div class="page-head">
   <div><h1>الأزمات والتطورات الجيوسياسية</h1><p>حقائق مؤكدة منفصلة عن التحليل والتقدير</p></div>
 </div>
-<div class="notice info">الحقائق المعروضة مستمدة من مصادر حقيقية. أي تحليل أو تقدير يُوسم صراحةً ولا يُخلط بالحقائق.</div>
+<div class="notice info">تُحتسب الأعداد من سجلات الأحداث والأخبار المنشورة المطابقة نصياً؛ ولا تمثل قياساً مستقلاً لشدة الأزمة.</div>
 <div class="grid" id="crisisGrid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
 <div class="card" style="margin-top:12px">
   <div class="card-head"><h2>الأحداث المرتبطة</h2><span class="meta" id="crisisEvMeta">—</span></div>
@@ -93,7 +93,11 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const YR = window.YR;
   try {
-    const d = await YR.api("/api/crises");
+    const d = await fetch((window.YR_BASE || "/preview/") + "data/crises.json", {cache:"no-store"}).then(r => { if (!r.ok) throw new Error("تعذر تحميل دليل الأزمات"); return r.json(); });
+    const allEvents = await YR.api("/api/events");
+    const allNews = await YR.api("/api/public/news?limit=100&lang=all");
+    const crisisTerms = {yemen_conflict:["اليمن","yemen","صنعاء","عدن"],red_sea_shipping:["البحر الأحمر","باب المندب","خليج عدن","red sea"],gaza:["غزة","gaza"],iran_nuclear:["إيران","iran","نووي"],sudan:["السودان","sudan"]};
+    d.crises.forEach(c => { const terms=crisisTerms[c.id]||[c.region||c.name]; const match=x=>terms.some(t=>[x.title,x.summary,x.country,x.location].join(" ").toLowerCase().includes(t.toLowerCase())); c.events=allEvents.filter(match).length; c.news=allNews.filter(match).length; c.status="ملف متابعة"; });
     document.getElementById("crisisGrid").innerHTML = d.crises.map(c => `
       <div class="card">
         <div class="card-head"><h2>${YR.esc(c.name)}</h2><span class="tag orange">${YR.esc(c.status)}</span></div>
@@ -105,10 +109,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </div>
       </div>`).join("");
-    const ev = await YR.api("/api/events?limit=100");
+    const ev = { events: await YR.api("/api/events") }; ev.count = ev.events.length;
     document.getElementById("crisisEvMeta").textContent = ev.count + " حدث";
     document.getElementById("crisisEvents").innerHTML = `<thead><tr><th>العنوان</th><th>التصنيف</th><th>المنطقة</th><th>الخطورة</th><th>المصدر</th></tr></thead>
-      <tbody>${ev.events.map(e => `<tr><td>${YR.esc(e.title)}</td><td>${YR.esc(e.category)}</td><td>${YR.esc(e.region)}</td><td>${YR.severityTag(e.severity)}</td><td class="mono">${YR.esc(e.source)}</td></tr>`).join("")}</tbody>`;
+      <tbody>${ev.events.map(e => `<tr><td>${YR.esc(e.title)}</td><td>${YR.esc(e.category)}</td><td>${YR.esc(e.country || e.location || "—")} </td><td>${YR.severityTag(e.risk_level)}</td><td class="mono">${YR.esc(e.source_name || "—")} </td></tr>`).join("")}</tbody>`;
   } catch (e) { YR.toast("خطأ: " + e.message, "err"); }
 });
 </script>

@@ -109,7 +109,7 @@
 document.addEventListener("DOMContentLoaded", async () => {
   const YR = window.YR;
   try {
-    const d = await YR.api("/api/events?limit=500");
+    const d = { events: await YR.api("/api/events") };
     const byCat = {}, byReg = {};
     d.events.forEach(e => {
       byCat[e.category] = (byCat[e.category] || 0) + 1;
@@ -126,9 +126,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("timeline").innerHTML = d.events.slice(0, 100).map(e => `
       <div class="item">
         <div class="item-title">${YR.esc(e.title)}</div>
-        <div class="item-meta">${YR.severityTag(e.severity)}<span>${YR.esc(e.region)}</span><span>${YR.fmtTime(e.received_at)}</span></div>
+        <div class="item-meta">${YR.severityTag(e.risk_level)}<span>${YR.esc(e.region)}</span><span>${YR.fmtTime((e.published_at || e.event_at || e.ingested_at))}</span></div>
       </div>`).join("") || '<div class="empty">لا توجد أحداث</div>';
-    const a = await YR.api("/api/alerts");
+    const a = { alerts: await YR.api("/api/public/alerts") };
     document.getElementById("intAlerts").innerHTML = a.alerts.length
       ? a.alerts.map(x => `<div class="item"><div class="item-title">${YR.esc(x.title)}</div><div class="item-meta">${YR.severityTag(x.severity)}<span>${YR.esc(x.region || "")}</span></div></div>`).join("")
       : '<div class="empty">لا توجد تنبيهات</div>';

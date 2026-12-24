@@ -65,7 +65,7 @@
 <main class="wrap">
 
 <div class="page-head">
-  <div><h1>غرفة الأخبار</h1><p>الأخبار الأولية منفصلة عن المعتمدة تحريرياً — مع منع التكرار</p></div>
+  <div><h1>غرفة الأخبار</h1><p>الأخبار المعتمدة تحريرياً فقط — مع البحث والتصفية حسب التصنيف</p></div>
   <button class="btn sm" id="btnNewsRefresh">⟳ تحديث</button>
 </div>
 <div class="tabs">
@@ -116,15 +116,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (q) params.set("q", q);
     if (cat) params.set("category", cat);
     try {
-      const d = await YR.api("/api/news?" + params);
+      const d = { news: await YR.api("/api/public/news?limit=100&lang=all") };
+      d.news = d.news.filter(n => (!q || [n.title,n.summary,n.source_name,n.country,n.location].join(" ").toLowerCase().includes(q.toLowerCase())) && (!cat || n.category === cat));
+      d.total = d.news.length;
       document.getElementById("newsMeta").textContent = d.total + " خبر";
       const host = document.getElementById("newsList");
       if (!d.news.length) { host.innerHTML = '<div class="empty">لا توجد أخبار مطابقة</div>'; return; }
       host.innerHTML = d.news.map(n => `
         <div class="item">
-          <div class="item-title"><a href="${YR.esc(n.url)}" target="_blank" rel="noopener">${YR.esc(n.title)}</a></div>
+          <div class="item-title"><a href="${YR.esc((n.source_url || n.publisher_url || "#"))}" target="_blank" rel="noopener">${YR.esc(n.title)}</a></div>
           <div class="item-meta">
-            ${YR.newsStatusTag(n.status)} ${YR.verifyTag(n.verification)}
+            <span class="tag green">منشور تحريرياً</span>
             <span>${YR.esc(n.source || "—")}</span>
             <span>${YR.esc(n.category)}</span>
             <span>${YR.fmtTime(n.published_at || n.received_at)}</span>
