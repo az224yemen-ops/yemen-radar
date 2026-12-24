@@ -51,7 +51,9 @@ footer{padding:25px 0;color:#62788d;text-align:center;font-size:10px}
  <section class="grid">
   <div class="card"><div class="label">حالة قاعدة البيانات</div><div id="dbValue" class="value">—</div><div id="dbMeta" class="small">فحص اتصال مباشر</div></div>
   <div class="card"><div class="label">الأحداث المسجلة</div><div id="events" class="value">—</div><div class="small">سجلات المنصة</div></div>
-  <div class="card"><div class="label">المصادر</div><div id="sources" class="value">—</div><div class="small">مصادر الرصد المسجلة</div></div>
+  <div class="card"><div class="label">مصادر الرصد المهيأة</div><div id="monitorSources" class="value">—</div><div class="small">قائمة مصادر المراقبة</div></div>
+  <div class="card"><div class="label">أسماء مصادر الأحداث</div><div id="eventSourceNames" class="value">—</div><div class="small">أسماء مميزة مرتبطة بالأحداث</div></div>
+  <div class="card"><div class="label">روابط المصادر المسجلة</div><div id="eventSourceUrls" class="value">—</div><div class="small">روابط مميزة مرتبطة بالأحداث</div></div>
   <div class="card"><div class="label">التنبيهات</div><div id="alerts" class="value">—</div><div class="small">إجمالي سجلات التنبيه</div></div>
  </section>
  <div class="two">
@@ -97,7 +99,7 @@ async function load(){
   $('dbValue').textContent=db.status==='connected'?'متصل':'خطأ';
   $('dbValue').style.color=db.status==='connected'?'var(--green)':'var(--red)';
   $('dbMeta').textContent=(db.dialect||'—')+(db.pool_checked_out==null?'':' · اتصالات نشطة: '+db.pool_checked_out);
-  $('events').textContent=fmt(c.events);$('sources').textContent=fmt(c.sources);$('alerts').textContent=fmt(c.alerts);
+  $('events').textContent=fmt(c.events);$('monitorSources').textContent=fmt(c.monitor_sources);$('eventSourceNames').textContent=fmt(c.event_source_names);$('eventSourceUrls').textContent=fmt(c.event_source_urls);$('alerts').textContent=fmt(c.alerts);
   $('dbStatus').textContent=db.status==='connected'?'سليم':'غير سليم';$('dbStatus').className='status '+(db.status==='connected'?'ok':'bad');
   $('auditCount').textContent=fmt(c.audit_records);$('routeCount').textContent=fmt(d.api_routes);
   $('version').textContent=d.version||'—';$('python').textContent=d.python||'—';$('uptime').textContent=duration(d.uptime_seconds);$('dialect').textContent=db.dialect||'—';
