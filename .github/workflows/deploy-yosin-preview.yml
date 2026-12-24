@@ -1,0 +1,93 @@
+name: Deploy YOSIN preview safely
+on:
+  push:
+    branches:
+      - deploy/yosin-preview-route
+permissions:
+  contents: write
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout production main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract and prepare preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s yosin-ar-preview/yosin-ar-preview.zip
+          rm -rf app/static/yosin-preview
+          mkdir -p app/static/yosin-preview
+          unzip -q yosin-ar-preview/yosin-ar-preview.zip -d /tmp/yosin-package
+          src=/tmp/yosin-package/yosin-ar-preview
+          test -s "$src/index.html"
+          test -s "$src/assets/core.js"
+          cp -a "$src/." app/static/yosin-preview/
+          python - <<'PY'
+          from pathlib import Path
+          import re, json
+          root = Path("app/static/yosin-preview")
+          # Correct the base URL for both root and nested pages.
+          for page in root.rglob("*.html"):
+              s = page.read_text(encoding="utf-8")
+              s = s.replace('window.YR_BASE=""', 'window.YR_BASE="/preview/"')
+              s = re.sub(r'<a\\b[^>]*href=["\']admin\\.html["\'][^>]*>.*?</a>', '', s, flags=re.I|re.S)
+              page.write_text(s, encoding="utf-8")
+          core = root / "assets/core.js"
+          s = core.read_text(encoding="utf-8")
+          marker = '  YR.api = async function(url){'
+          banner = '''
+          // This package is a read-only snapshot preview, not the production live API.
+          YR.setLive = function () {
+            const dot = document.getElementById("liveDot");
+            const txt = document.getElementById("liveText");
+            if (dot) dot.className = "dot err";
+            if (txt) txt.textContent = "معاينة ثابتة";
+          };
+          document.addEventListener("DOMContentLoaded", function () {
+            if (document.querySelector(".preview-snapshot-notice")) return;
+            const n = document.createElement("div");
+            n.className = "preview-snapshot-notice";
+            n.setAttribute("role", "note");
+            n.textContent = "معاينة ثابتة للقراءة فقط — البيانات المرفقة لقطة مجمعة بتاريخ 23 ديسمبر 2026 وليست بثاً حياً. لوحة الإدارة الحقيقية متاحة عبر /admin.";
+            n.style.cssText = "margin:10px auto;max-width:1600px;padding:10px 14px;border:1px solid #9a6b22;border-radius:10px;background:#241b0d;color:#ffd28a;font:13px/1.7 system-ui";
+            document.body.prepend(n);
+          });
+          '''
+          if marker not in s:
+              raise SystemExit("Preview API shim marker not found")
+          s = s.replace(marker, banner + "\n" + marker, 1)
+          core.write_text(s, encoding="utf-8")
+          # Validate every JSON snapshot.
+          for f in root.rglob("*.json"):
+              json.loads(f.read_text(encoding="utf-8"))
+          # Keep the actual authenticated admin page as the only admin entry.
+          main = Path("app/main.py")
+          app = main.read_text(encoding="utf-8")
+          anchor = 'app.mount("/static", StaticFiles(directory="app/static"), name="static")'
+          mount = '\napp.mount("/preview", StaticFiles(directory="app/static/yosin-preview", html=True), name="yosin_preview")'
+          if mount.strip() not in app:
+              if anchor not in app:
+                  raise SystemExit("Static mount anchor not found in app/main.py")
+              app = app.replace(anchor, anchor + mount, 1)
+          main.write_text(app, encoding="utf-8")
+          PY
+          python -m py_compile app/main.py
+          test -s app/static/yosin-preview/index.html
+          test -s app/static/yosin-preview/assets/app.css
+          test -s app/static/yosin-preview/data/dashboard.json
+      - name: Commit preview deployment
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/main.py app/static/yosin-preview
+          if git diff --cached --quiet; then
+            echo "No preview changes to deploy."
+            exit 0
+          fi
+          git commit -m "Deploy YOSIN Ar preview under /preview"
+          git push origin HEAD:main
