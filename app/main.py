@@ -2,6 +2,7 @@ import os, io, csv, secrets, asyncio, json, math
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text, or_
@@ -353,6 +354,14 @@ def obj(x, keys): return {k: getattr(x, k) for k in keys}
 EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","source_updated_at","published_date_basis","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
+# Public read-only API access for the standalone YOSIN Ar frontend.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://yemen-radar-yosin-ar-live.onrender.com"],
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["Accept", "Content-Type"],
+)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 # عنوان لوحة القيادة الرسمي هو الجذر. عنوان المعاينة القديم يعيد المستخدم إليه.
 @app.get("/preview", include_in_schema=False)
