@@ -113,7 +113,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const byCat = {}, byReg = {};
     d.events.forEach(e => {
       byCat[e.category] = (byCat[e.category] || 0) + 1;
-      byReg[e.region] = (byReg[e.region] || 0) + 1;
+      const region = e.country || e.location || "غير محدد"; byReg[region] = (byReg[region] || 0) + 1;
     });
     const renderDist = (host, obj) => {
       const entries = Object.entries(obj).sort((a, b) => b[1] - a[1]);
@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("timeline").innerHTML = d.events.slice(0, 100).map(e => `
       <div class="item">
         <div class="item-title">${YR.esc(e.title)}</div>
-        <div class="item-meta">${YR.severityTag(e.risk_level)}<span>${YR.esc(e.region)}</span><span>${YR.fmtTime((e.published_at || e.event_at || e.ingested_at))}</span></div>
+        <div class="item-meta">${YR.severityTag(e.risk_level)}<span>${YR.esc(e.country || e.location || "غير محدد")}</span><span>${YR.fmtTime((e.published_at || e.event_at || e.ingested_at))}</span></div>
       </div>`).join("") || '<div class="empty">لا توجد أحداث</div>';
     const a = { alerts: await YR.api("/api/public/alerts") };
     document.getElementById("intAlerts").innerHTML = a.alerts.length
