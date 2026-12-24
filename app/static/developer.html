@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#05090f">
+<meta name="robots" content="noindex,nofollow">
+<title>YOSIN Ar | Developer Console</title>
+<style>
+:root{color-scheme:dark;--bg:#050a11;--panel:#0c1622;--panel2:#101e2c;--line:#203347;--text:#e7f1fa;--muted:#8da3b8;--cyan:#22d3ee;--gold:#ffb703;--green:#2dd4a7;--red:#ff6474;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% -20%,#123047 0,transparent 45%),var(--bg);color:var(--text);font:14px "Segoe UI",Tahoma,Arial,sans-serif;min-height:100vh}
+a{color:var(--cyan);text-decoration:none}button,input{font:inherit}
+.wrap{width:min(1200px,100%);margin:auto;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px}.logo{width:46px;height:46px;border:1px solid var(--cyan);border-radius:13px;display:grid;place-items:center;color:var(--cyan);font-weight:900;font-size:19px;background:#0c202d;box-shadow:0 0 26px #22d3ee18}
+h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:11px;margin-top:4px;letter-spacing:.3px}
+.header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.chip{border:1px solid var(--line);border-radius:999px;padding:7px 11px;color:var(--muted);font-size:11px}
+.btn{border:1px solid #2c5368;background:#102333;color:var(--cyan);padding:9px 13px;border-radius:9px;cursor:pointer;font-weight:700}.btn:hover{background:#173449}.btn.secondary{color:var(--text);border-color:var(--line);background:#0b1420}
+.login{width:min(440px,100%);margin:9vh auto;background:#0c1724;border:1px solid var(--line);border-radius:17px;padding:28px;box-shadow:0 24px 80px #0008}
+.login h2{margin:0 0 8px;font-size:20px}.login p{color:var(--muted);line-height:1.8;font-size:12px;margin:0 0 20px}
+label{display:block;color:#b9cad9;font-size:12px;margin:14px 0 7px}input{width:100%;padding:12px;border:1px solid #2a4055;border-radius:9px;background:#07111c;color:#fff;outline:none}input:focus{border-color:var(--cyan)}
+.login button{width:100%;margin-top:18px}.notice{margin-top:14px;padding:11px;border:1px solid #59451e;border-radius:9px;background:#211b10;color:#f5ca77;font-size:12px;line-height:1.8}
+.hidden{display:none!important}.section-title{display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;gap:12px}.section-title h2{font-size:15px;margin:0}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card,.panel{background:linear-gradient(145deg,#0e1a28,#0a131e);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}
+.card .label{font-size:11px;color:var(--muted)}.value{font:700 23px var(--mono);margin-top:10px;color:var(--cyan);overflow-wrap:anywhere}.small{font-size:11px;color:var(--muted);margin-top:6px}
+.two{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}.panel h3{font-size:13px;margin:0 0 14px}.status-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #1b2b3c;gap:10px}.status-row:last-child{border:0}.status-name{font-size:12px}.status{font-size:11px;padding:4px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.status.ok{color:var(--green);border-color:#175343;background:#0b211d}.status.bad{color:var(--red);border-color:#5c2830;background:#261218}.status.warn{color:var(--gold);border-color:#604a20;background:#241d10}
+.links{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.links a{border:1px solid var(--line);padding:9px 11px;border-radius:8px;font-size:12px}
+footer{padding:25px 0;color:#62788d;text-align:center;font-size:10px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.wrap{padding:16px}}
+@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.value{font-size:19px}.wrap{padding:12px}.login{padding:21px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><div class="logo">YR</div><div><h1>رادار اليمن | YOSIN Ar</h1><div class="sub">DEVELOPER CONSOLE · READ-ONLY MONITORING</div></div></div>
+ <div class="header-right"><span class="chip">بيئة الإنتاج · Production</span><span class="chip">صلاحيات مراقبة فقط</span></div>
+</header>
+<section id="login" class="login">
+ <h2>دخول المطوّر</h2><p>هذه مساحة تقنية مستقلة عن لوحة الإدارة التحريرية. لا تُعرض بيانات الاعتماد أو أسرار الخادم هنا.</p>
+ <div id="setup" class="notice hidden">لم يتم تهيئة حساب المطوّر بعد. أضف المتغيرات التالية في Render Environment: <b>DEVELOPER_USERNAME</b> و<b>DEVELOPER_PASSWORD</b> و<b>DEVELOPER_SECRET</b>، ثم أعد النشر.</div>
+ <form id="loginForm" method="post" action="/developer/login">
+  <label for="username">اسم مستخدم المطوّر</label><input id="username" name="username" autocomplete="username" required>
+  <label for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button class="btn" type="submit">تسجيل الدخول الآمن</button>
+ </form>
+ <div id="loginError" class="notice hidden"></div>
+</section>
+<main id="dashboard" class="hidden">
+ <div class="section-title"><h2>نظرة عامة على المنصة</h2><div class="header-right"><span id="updated" class="muted">—</span><button id="refresh" class="btn">تحديث الفحص</button><form method="post" action="/developer/logout"><button class="btn secondary" type="submit">خروج</button></form></div></div>
+ <section class="grid">
+  <div class="card"><div class="label">حالة قاعدة البيانات</div><div id="dbValue" class="value">—</div><div id="dbMeta" class="small">فحص اتصال مباشر</div></div>
+  <div class="card"><div class="label">الأحداث المسجلة</div><div id="events" class="value">—</div><div class="small">سجلات المنصة</div></div>
+  <div class="card"><div class="label">المصادر</div><div id="sources" class="value">—</div><div class="small">مصادر الرصد المسجلة</div></div>
+  <div class="card"><div class="label">التنبيهات</div><div id="alerts" class="value">—</div><div class="small">إجمالي سجلات التنبيه</div></div>
+ </section>
+ <div class="two">
+  <section class="panel"><h3>صحة التشغيل</h3>
+   <div class="status-row"><span class="status-name">اتصال قاعدة البيانات</span><span id="dbStatus" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">خدمة API</span><span id="apiStatus" class="status ok">متاحة</span></div>
+   <div class="status-row"><span class="status-name">جلسة المطوّر</span><span id="authStatus" class="status ok">محمية</span></div>
+   <div class="status-row"><span class="status-name">سجلات التدقيق</span><span id="auditCount" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">مسارات API المسجلة</span><span id="routeCount" class="status">—</span></div>
+  </section>
+  <section class="panel"><h3>بيئة التطبيق</h3>
+   <div class="status-row"><span class="status-name">إصدار التطبيق</span><span id="version" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">إصدار Python</span><span id="python" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">مدة التشغيل</span><span id="uptime" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">محرك قاعدة البيانات</span><span id="dialect" class="status">—</span></div>
+   <div class="status-row"><span class="status-name">اتصال QA المنفصل</span><span id="qa" class="status">—</span></div>
+  </section>
+ </div>
+ <div class="section-title"><h2>روابط أدوات التشغيل</h2><span class="muted">تفتح أدوات المزوّد في نافذة مستقلة</span></div>
+ <section class="panel"><div class="links">
+  <a href="https://dashboard.render.com/web/srv-dce6a3uc6qcc73982vpg" target="_blank" rel="noopener">Render · الخدمة والسجلات</a>
+  <a href="https://github.com/az224yemen-ops/yemen-radar" target="_blank" rel="noopener">GitHub · المستودع والإصدارات</a>
+  <a href="/docs" target="_blank" rel="noopener">API · OpenAPI Docs</a>
+ </div><p class="small">هذه اللوحة للقراءة والمراقبة فقط. لا تنفذ أوامر SQL أو تغييرات على قاعدة البيانات أو إعدادات الخادم أو عمليات النشر.</p></section>
+</main>
+<footer>YOSIN Ar · Secure Developer Workspace · Read-only diagnostics</footer>
+</div>
+<script>
+const AUTH_READY = __DEV_AUTH_READY__;
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n||0).toLocaleString('en-US');
+const duration = n => {n=Math.max(0,Number(n||0));const d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60);return (d?d+' يوم ':'')+h+' س '+m+' د';};
+function showLogin(message=''){ $('login').classList.remove('hidden');$('dashboard').classList.add('hidden');if(!AUTH_READY){$('setup').classList.remove('hidden');$('loginForm').classList.add('hidden');}if(message){$('loginError').textContent=message;$('loginError').classList.remove('hidden');}}
+function showDashboard(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');}
+async function load(){
+ try{
+  const r=await fetch('/api/developer/overview',{credentials:'same-origin',cache:'no-store'});
+  if(r.status===401){showLogin();return;}
+  if(r.status===503){showLogin('حساب المطوّر غير مهيأ على الخادم.');return;}
+  if(!r.ok)throw new Error('تعذر جلب حالة المنصة ('+r.status+')');
+  const d=await r.json(),c=d.counts||{},db=d.database||{},cfg=d.configuration||{};
+  showDashboard();
+  $('dbValue').textContent=db.status==='connected'?'متصل':'خطأ';
+  $('dbValue').style.color=db.status==='connected'?'var(--green)':'var(--red)';
+  $('dbMeta').textContent=(db.dialect||'—')+(db.pool_checked_out==null?'':' · اتصالات نشطة: '+db.pool_checked_out);
+  $('events').textContent=fmt(c.events);$('sources').textContent=fmt(c.sources);$('alerts').textContent=fmt(c.alerts);
+  $('dbStatus').textContent=db.status==='connected'?'سليم':'غير سليم';$('dbStatus').className='status '+(db.status==='connected'?'ok':'bad');
+  $('auditCount').textContent=fmt(c.audit_records);$('routeCount').textContent=fmt(d.api_routes);
+  $('version').textContent=d.version||'—';$('python').textContent=d.python||'—';$('uptime').textContent=duration(d.uptime_seconds);$('dialect').textContent=db.dialect||'—';
+  $('qa').textContent=cfg.qa_database_configured?'مهيأ':'غير مهيأ';$('qa').className='status '+(cfg.qa_database_configured?'ok':'warn');
+  $('updated').textContent='آخر فحص: '+new Date().toLocaleTimeString('ar');
+ }catch(e){showLogin(e.message);}
+}
+$('refresh').addEventListener('click',load);
+if(AUTH_READY)load();else showLogin();
+</script>
+</body></html>
