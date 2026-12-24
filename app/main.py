@@ -592,8 +592,16 @@ def developer_overview(s: Session = Depends(get_db), u=Depends(developer_admin))
 # ===== قراءة عامة (تغذي واجهة YOSIN Ar) =====
 @app.get("/api/dashboard")
 def dashboard(s: Session = Depends(get_db)):
+    # Public dashboard source metrics must reflect the operational registry,
+    # not the legacy editorial Source table (which may legitimately be empty).
+    monitor_sources = s.scalar(select(func.count(MonitorSource.id)).where(MonitorSource.active.is_(True))) or 0
+    event_source_names = s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_name), ""))))) or 0
+    event_source_urls = s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_url), ""))))) or 0
     return {"events": s.scalar(select(func.count(Event.id))) or 0,
-            "sources": s.scalar(select(func.count(Source.id))) or 0,
+            "sources": monitor_sources,
+            "monitor_sources": monitor_sources,
+            "event_source_names": event_source_names,
+            "event_source_urls": event_source_urls,
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
             "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
