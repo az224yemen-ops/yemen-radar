@@ -176,6 +176,27 @@
       if (layer.kind==="reference") return loadReferenceLayer(id,layer,opts);
       throw new Error("لا يوجد موصل حي موثق لهذه الطبقة؛ لم تُعرض نقاط تقديرية.");
     }
+    if (url.startsWith("/api/events?")) {
+      const rows=await fetchJson("/api/events",opts),params=new URLSearchParams(url.split("?")[1]||"");
+      let items=Array.isArray(rows)?rows:[],region=(params.get("region")||"").toLowerCase();
+      if(region)items=items.filter(x=>[x.title,x.summary,x.country,x.location].join(" ").toLowerCase().includes(region));
+      const limit=Math.max(1,Math.min(500,Number(params.get("limit")||100)));
+      return {events:items.slice(0,limit),count:items.length};
+    }
+    if (url.startsWith("/api/news?")) {
+      const params=new URLSearchParams(url.split("?")[1]||"");
+      const rows=await fetchJson("/api/public/news?limit=100&lang=all"+(params.get("region")?"&region="+encodeURIComponent(params.get("region")):""),opts);
+      const q=(params.get("q")||"").toLowerCase(),cat=params.get("category")||"";
+      const items=rows.filter(x=>(!q||[x.title,x.summary,x.source_name,x.country,x.location].join(" ").toLowerCase().includes(q))&&(!cat||x.category===cat));
+      return {news:items,total:items.length};
+    }
+    if (url==="/api/crises") return fetch((window.YR_BASE||"/preview/")+"data/crises.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("تعذر تحميل ملفات الأزمات");return r.json();});
+    if (url==="/api/chokepoints") return fetch((window.YR_BASE||"/preview/")+"data/chokepoints.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("تعذر تحميل مرجع الممرات");return r.json();});
+    if (url==="/api/alerts") return {alerts:await fetchJson("/api/public/alerts",opts)};
+    if (url==="/api/sources") {
+      const d=await fetchJson("/api/sources/health",opts);
+      return {count:(d.sources||[]).length,sources:(d.sources||[]).map(x=>({name:x.source,url:x.source_url,data_type:"حالة اتصال المصدر",last_status:x.status,last_success_at:x.fetched_at,last_count:x.count,last_geo_count:"—",total_errors:"—",rate_limit_note:x.detail,refresh_seconds:x.max_age_seconds}))};
+    }
     return fetchJson(url,opts);
   };
   // ---------- Modal ----------
