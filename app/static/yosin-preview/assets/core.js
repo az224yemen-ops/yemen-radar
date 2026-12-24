@@ -48,6 +48,12 @@
     { id: "cameras", ar: "الكاميرات العامة", en: "OpenEye public cameras", kind: "live", enabled: false, source: "OpenEye", color: "#a855f7" }
   ];
 
+  function coord(value) {
+    if (value === null || value === undefined || value === "") return NaN;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
   async function fetchJson(url, opts) {
     const res = await fetch(url, Object.assign({ credentials: "same-origin", cache: "no-store" }, opts || {}));
     let data = null;
@@ -70,28 +76,28 @@
         const d = await fetchJson("/api/geojson", opts);
         return { items: (d.features || []).map(f => {
           const p = f.properties || {}, xy = (f.geometry || {}).coordinates || [];
-          return { id: p.id, title: p.title, detail: p.summary || p.location || p.country || "", lat: Number(p.latitude ?? xy[1]), lon: Number(p.longitude ?? xy[0]), url: p.source_url };
+          return { id: p.id, title: p.title, detail: p.summary || p.location || p.country || "", lat: coord(p.latitude ?? xy[1]), lon: coord(p.longitude ?? xy[0]), url: p.source_url };
         }).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)) };
       }
       if (id === "aircraft") {
         const d = await fetchJson("/api/live/aircraft?lat=15.5&lon=45&radius=250", opts);
-        return { items: (d.states || []).map(a => ({ title: a[1] || a[0] || "Aircraft", detail: [a[2], a[3] ? "ارتفاع " + a[3] : ""].filter(Boolean).join(" · "), lon: Number(a[5]), lat: Number(a[6]), source: d.source })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
+        return { items: (d.states || []).map(a => ({ title: a[1] || a[0] || "Aircraft", detail: [a[2], a[3] ? "ارتفاع " + a[3] : ""].filter(Boolean).join(" · "), lon: coord(a[5]), lat: coord(a[6]), source: d.source })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
       }
       if (id === "ais") {
         const d = await fetchJson("/api/live/ais/openwaters/regions?area=all", opts);
         return { items: (d.vessels || []).map(v => ({
           title: v.name || ("MMSI " + (v.mmsi || "غير معروف")),
           detail: [v.region, v.speed_knots != null ? v.speed_knots + " عقدة" : "", v.course_degrees != null ? "اتجاه " + v.course_degrees + "°" : ""].filter(Boolean).join(" · "),
-          lat: Number(v.latitude), lon: Number(v.longitude), source: v.source
+          lat: coord(v.latitude), lon: coord(v.longitude), source: v.source
         })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), status: d.status, source: d.source, notice: d.notice };
       }
       if (id === "earth") {
         const d = await fetchJson("/api/live/earth-events", opts);
-        return { items: (d.events || []).map(e => ({ title: e.title, detail: e.category, lat: Number(e.latitude), lon: Number(e.longitude), url: e.url || e.source_url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source, fetched_at: d.fetched_at, stale: d.stale };
+        return { items: (d.events || []).map(e => ({ title: e.title, detail: e.category, lat: coord(e.latitude), lon: coord(e.longitude), url: e.url || e.source_url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source, fetched_at: d.fetched_at, stale: d.stale };
       }
       if (id === "cameras") {
         const d = await fetchJson("/api/live/cameras", opts);
-        return { items: (d.items || []).map(x => ({ title: x.name || x.title || "Camera", detail: x.location || x.source || "", lat: Number(x.latitude ?? x.lat), lon: Number(x.longitude ?? x.lon), url: x.url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source };
+        return { items: (d.items || []).map(x => ({ title: x.name || x.title || "Camera", detail: x.location || x.source || "", lat: coord(x.latitude ?? x.lat), lon: coord(x.longitude ?? x.lon), url: x.url })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)), source: d.source };
       }
       throw new Error("هذه الطبقة غير موصولة بمصدر بيانات في الخادم");
     }
