@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#060d15">
+<meta name="theme-color" content="#05090f">
 <meta name="robots" content="noindex,nofollow">
-<title>لوحة الإدارة | رادار اليمن — YOSIN Ar</title>
+<title>رادار اليمن | YOSIN Ar — مركز الإدارة</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#060d15;--panel:#0d1724;--panel2:#111d2c;--line:#22344a;--text:#e8f0f7;--muted:#8fa3bd;--accent:#22d3ee;--gold:#ffb703;--ok:#2dd4a7;--danger:#ff4d5e;--warn:#ffb703;--mono:"IBM Plex Mono",ui-monospace,monospace}
@@ -137,6 +137,51 @@ label{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 5px}
 #rEdCount{margin-inline-start:auto}
 #adminQuickSearch{width:min(230px,42vw)}
 @media(max-width:760px){#rEdRows .workflow-title{min-width:0}#rEdRows .workflow-actions .btn{flex:1 1 auto;justify-content:center}#rEdPager{align-items:stretch}#rEdPager .pager-actions{width:100%;justify-content:space-between}#adminQuickSearch{width:100%;max-width:none}}
+
+
+/* ===== YOSIN Ar current public-design alignment (visual only) ===== */
+:root{
+  color-scheme:dark;
+  --bg:#05090f;--panel:#0b1420;--panel2:#0d1b2a;--line:#1a2a3a;
+  --text:#e8f1f8;--muted:#8da3b8;--accent:#00e5ff;--gold:#ffb020;
+  --ok:#2dff8a;--danger:#ff3b3b;--warn:#ffb020;
+  --mono:"JetBrains Mono",ui-monospace,monospace
+}
+html,body{background:var(--bg);font-family:"Cairo","Inter","Segoe UI",Tahoma,Arial,sans-serif}
+#login{background:radial-gradient(ellipse at 50% 0%,rgba(0,229,255,.13),transparent 56%),radial-gradient(ellipse at 85% 90%,rgba(255,176,32,.06),transparent 42%),var(--bg)}
+#login main{border-color:rgba(0,229,255,.24);background:linear-gradient(145deg,rgba(13,27,42,.98),rgba(7,15,25,.98));box-shadow:0 24px 80px #0009,0 0 34px rgba(0,229,255,.06)}
+.logo{border-color:rgba(0,229,255,.6);background:linear-gradient(135deg,#00e5ff,#0077ff);color:#04101a;box-shadow:0 0 22px rgba(0,229,255,.14)}
+.brand-name{color:#f3f8fc;letter-spacing:.1px}
+.brand-en{color:#00cde8}
+#login h1{color:#f4f8fb}
+#login button{background:linear-gradient(135deg,#00e5ff,#00b8d4);border-color:#00e5ff;box-shadow:0 0 22px rgba(0,229,255,.13)}
+#login button:hover{filter:brightness(1.08)}
+#app.on{background:var(--bg)}
+aside{background:linear-gradient(180deg,#0b1420,#07111c);border-color:rgba(0,229,255,.15)}
+aside .brand{padding:7px 4px 13px;border-bottom:1px solid rgba(0,229,255,.12)}
+aside .logo{border-radius:11px}
+.nav button{color:#c4d5e3;transition:background .18s,border-color .18s,color .18s}
+.nav button:hover{background:rgba(0,229,255,.06);border-color:rgba(0,229,255,.12)}
+.nav button.active{background:linear-gradient(90deg,rgba(0,229,255,.12),rgba(0,119,255,.07));border-color:rgba(0,229,255,.32);color:#fff;box-shadow:inset -2px 0 #00e5ff}
+.nav .badge{color:#00e5ff}
+main{background:radial-gradient(ellipse at 95% 0%,rgba(0,229,255,.035),transparent 38%),var(--bg)}
+.topbar{padding:7px 2px 14px;border-bottom:1px solid rgba(0,229,255,.13)}
+.topbar h1{color:#f4f8fb}
+.topbar .sub{color:#8da3b8}
+.card,.box{background:linear-gradient(145deg,#0b1420,#0a1624);border-color:#1a3044;box-shadow:0 8px 26px rgba(0,0,0,.13)}
+.card b{color:#00e5ff}
+.btn{background:#0b1927;border-color:#20384d;color:#dceaf4;transition:.18s}
+.btn:hover{border-color:rgba(0,229,255,.5);background:#102236}
+.btn.primary{background:linear-gradient(135deg,#00e5ff,#00b8d4);border-color:#00e5ff;color:#04121b}
+input,select,textarea{background:#07111c;border-color:#20384d}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#00cde8;box-shadow:0 0 0 2px rgba(0,229,255,.1)}
+.tag.live,.tag.ok,.verdict.true{background:rgba(45,255,138,.09);border-color:rgba(45,255,138,.28);color:#2dff8a}
+.toast{background:#09231f;border-color:#17614e;color:#63f0c0}
+@media(max-width:1000px){
+ aside{background:#091522}
+ .nav{gap:5px}
+ .nav button{flex:1 1 auto;justify-content:center}
+}
 
 </style>
 </head>
