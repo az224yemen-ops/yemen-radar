@@ -121,7 +121,7 @@ class ApiV1ContractTests(unittest.TestCase):
             if item.get("provider_binding", {}).get("map_adapter_available")
         }
         self.assertEqual(adapters, {
-            "civil_adsb", "red_sea_ais", "bab_mandeb_ais",
+            "civil_adsb", "red_sea_ais", "bab_el_mandeb_ais",
             "gulf_of_aden_ais", "arabian_sea_gulf_ais",
         })
         self.assertTrue(all(
