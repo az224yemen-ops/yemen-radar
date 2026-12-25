@@ -68,7 +68,7 @@ jobs:
               sw = client.get("/sw.js")
               assert home.status_code == 200 and len(home.text) > 100_000 and "YOSIN Ar" in home.text
               assert admin.status_code == 200 and len(admin.text) > 50_000 and "YOSIN Ar" in admin.text
-              assert sw.status_code == 200 and "serviceWorker" in sw.text
+              assert sw.status_code == 200 and "CACHE_NAME" in sw.text and "CORE_ASSETS" in sw.text
               print("OK /, /admin, and /sw.js return the expected official assets")
 
           with engine.connect() as conn:
