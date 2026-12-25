@@ -4,7 +4,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, select, func, inspect, text, or_
+from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, CheckConstraint, Index, select, func, inspect, text, or_
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
 from itsdangerous import URLSafeSerializer
 from dotenv import load_dotenv
@@ -18,6 +18,7 @@ import feedparser
 from app.data_fetchers import fetch_energy_indicators
 from html import unescape, escape
 from html.parser import HTMLParser
+from app.schemas import SourceHealthResponse
 load_dotenv()
 
 class HTMLTextParser(HTMLParser):
@@ -101,6 +102,27 @@ class Source(Base):
     id = Column(Integer, primary_key=True); name = Column(String(250), nullable=False); url = Column(Text, default="")
     source_type = Column(String(80), default="إعلام"); reliability = Column(String(40), default="غير مصنف")
     notes = Column(Text, default=""); created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class SourceHealthCheck(Base):
+    """Append-only history of actual upstream source checks; separate from editorial reliability."""
+    __tablename__ = "source_health_checks"
+    id = Column(Integer, primary_key=True)
+    source_id = Column(Integer, ForeignKey("sources.id", ondelete="SET NULL"), nullable=True, index=True)
+    source_code = Column(String(80), nullable=False)
+    status = Column(String(12), nullable=False)
+    checked_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_success_at = Column(DateTime(timezone=True), nullable=True)
+    latency_ms = Column(Integer, nullable=True)
+    records_seen = Column(Integer, nullable=False, default=0)
+    error_code = Column(String(80), nullable=True)
+    error_summary = Column(String(500), nullable=True)
+    __table_args__ = (
+        CheckConstraint("status IN ('green', 'yellow', 'red')", name="ck_source_health_status"),
+        CheckConstraint("records_seen >= 0", name="ck_source_health_records_nonnegative"),
+        CheckConstraint("latency_ms IS NULL OR latency_ms >= 0", name="ck_source_health_latency_nonnegative"),
+        Index("ix_source_health_code_checked", "source_code", "checked_at"),
+    )
 
 class EventSource(Base):
     __tablename__ = "event_sources"
@@ -495,6 +517,29 @@ def dashboard(s: Session = Depends(get_db)):
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
             "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+
+@app.get("/api/v1/sources/health", response_model=list[SourceHealthResponse])
+def source_health(limit: int = 50, s: Session = Depends(get_db)):
+    limit = max(1, min(int(limit), 100))
+    rows = s.scalars(select(SourceHealthCheck).order_by(
+        SourceHealthCheck.checked_at.desc(), SourceHealthCheck.id.desc()
+    ).limit(limit)).all()
+    fields = ["source_code", "status", "checked_at", "last_success_at", "latency_ms",
+              "records_seen", "error_code", "error_summary"]
+    return [obj(row, fields) for row in rows]
+
+
+@app.get("/api/v1/sources/health/{source_code}", response_model=list[SourceHealthResponse])
+def source_health_history(source_code: str, limit: int = 50, s: Session = Depends(get_db)):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", source_code or ""):
+        raise HTTPException(400, "رمز المصدر غير صالح")
+    limit = max(1, min(int(limit), 100))
+    rows = s.scalars(select(SourceHealthCheck).where(
+        SourceHealthCheck.source_code == source_code
+    ).order_by(SourceHealthCheck.checked_at.desc(), SourceHealthCheck.id.desc()).limit(limit)).all()
+    fields = ["source_code", "status", "checked_at", "last_success_at", "latency_ms",
+              "records_seen", "error_code", "error_summary"]
+    return [obj(row, fields) for row in rows]
 
 # ===== Public orbital telemetry proxy (ISS) =====
 _iss_cache = {"at": 0.0, "data": None}
