@@ -80,7 +80,7 @@ async def check_provider(provider: dict[str, Any], client: httpx.AsyncClient) ->
     if not url:
         return {"key":provider["key"],"status":provider["auth"],"reachable":False,"live_data_confirmed":False,"checked_at":datetime.now(timezone.utc).isoformat(),"detail":provider["note"]}
     try:
-        response = await client.get(url, headers={"User-Agent":"YOSIN-Ar-Preview/0.2 (+read-only source health check)"})
+        response = await client.get(url, headers={"User-Agent":"YOSIN-Ar-Preview/0.3 (https://github.com/az224yemen-ops/yemen-radar)"})
         ok = 200 <= response.status_code < 400
         return {"key":provider["key"],"status":"reachable" if ok else "error","reachable":ok,"http_status":response.status_code,"live_data_confirmed":False,"checked_at":datetime.now(timezone.utc).isoformat(),"detail":"نقطة النهاية استجابت؛ لم يتم اعتماد بيانات الطبقة بعد." if ok else "فشل فحص نقطة النهاية؛ لا تُعرض كبيانات حية."}
     except (httpx.HTTPError, asyncio.TimeoutError) as exc:
