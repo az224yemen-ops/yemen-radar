@@ -270,8 +270,9 @@
         function renderNav(items, parentId = null) {
             return items.map(item => {
                 const hasChildren = item.children && item.children.length > 0;
-                const itemPage = String(item.href || '').replace(/^\\//, '');
-                const activeClass = itemPage === currentPage ? 'active bg-card-hover text-cyan' : 'text-gray-400 hover:text-gray-200';
+                const itemPage = String(item.href || '').replace(/^\//, '');
+                const isParentActive = hasChildren && currentPage.startsWith(itemPage + '/');
+                const activeClass = itemPage === currentPage || isParentActive ? 'active bg-card-hover text-cyan' : 'text-gray-400 hover:text-gray-200';
                 return `
                     <div class="nav-item-wrapper">
                         <a href="${item.href}" 
@@ -283,7 +284,7 @@
                             ${hasChildren ? '<i class="fas fa-chevron-down mr-auto text-xs text-gray-600 transition-transform"></i>' : ''}
                         </a>
                         ${hasChildren ? `
-                            <div class="subnav pl-4 mt-1 space-y-1 ${item.id === currentPage ? '' : 'hidden'}">
+                            <div class="subnav pl-4 mt-1 space-y-1 ${itemPage === currentPage || currentPage.startsWith(itemPage + '/') ? '' : 'hidden'}">
                                 ${renderNav(item.children, item.id)}
                             </div>
                         ` : ''}
@@ -697,7 +698,7 @@
             // Activate current nav
             document.querySelectorAll('[data-nav]').forEach(el => {
                 el.classList.remove('active', 'text-cyan', 'bg-card-hover');
-                if (String(el.getAttribute('href') || '').replace(/^\\//, '') === currentPage) {
+                if (String(el.getAttribute('href') || '').replace(/^\//, '') === currentPage) {
                     el.classList.add('active', 'text-cyan', 'bg-card-hover');
                 }
             });
@@ -726,7 +727,7 @@
             const navLink = e.target.closest('[data-nav]');
             if (navLink) {
                 e.preventDefault();
-                const page = String(navLink.getAttribute('href') || '').replace(/^\\//, '') || navLink.dataset.nav;
+                const page = String(navLink.getAttribute('href') || '').replace(/^\//, '') || navLink.dataset.nav;
                 if (page && routes[page]) {
                     currentPage = page;
                     mount();
@@ -779,9 +780,15 @@
         // INIT
         // ============================================================
 
-        mount();
-        refreshLiveData();
-        setInterval(refreshLiveData, 60000);
+        try {
+            mount();
+        } catch (error) {
+            console.error('YOSIN Ar initial render failed:', error);
+            const page = document.getElementById('page-content');
+            if (page) page.innerHTML = '<section class="m-4 rounded-xl border border-red-500/40 bg-card p-5 text-right"><h2 class="font-bold text-red-400">تعذر تحميل محتوى لوحة القيادة</h2><p class="mt-2 text-sm text-gray-300">تم احتواء خطأ الواجهة بدلاً من ترك الشاشة فارغة. أعد تحميل الصفحة، وإذا استمرت المشكلة أرسل لنا رسالة الخطأ من وحدة التحكم.</p></section>';
+        }
+        refreshLiveData().catch(error => console.error('YOSIN Ar data refresh failed:', error));
+        setInterval(() => refreshLiveData().catch(error => console.error('YOSIN Ar periodic refresh failed:', error)), 60000);
 
         // Periodic ticker update
         setInterval(() => {
