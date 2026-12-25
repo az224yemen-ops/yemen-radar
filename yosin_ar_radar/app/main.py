@@ -9,7 +9,7 @@ from app.maps.layer_guard import enforce_layers_on_startup
 from app.maps.router import router as maps_router
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-load_dotenv(BASE_DIR / ".env.example")
+load_dotenv(BASE_DIR / ".env")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
