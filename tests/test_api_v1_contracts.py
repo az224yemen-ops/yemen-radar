@@ -302,5 +302,49 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
 
+
+    def test_legacy_layer_catalog_preserves_48_ids_without_false_live_labels(self):
+        response = self.client.get("/api/layers")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 48)
+        self.assertEqual(len(payload["layers"]), 48)
+        by_id = {item["id"]: item for item in payload["layers"]}
+        self.assertEqual(len(by_id), 48)
+        self.assertEqual(by_id["flights"]["connection_state"], "adapter_available_not_health_checked")
+        self.assertEqual(by_id["ships"]["connection_state"], "adapter_available_not_health_checked")
+        self.assertFalse(by_id["flights"]["enabled"])
+        self.assertFalse(by_id["ships"]["enabled"])
+        self.assertTrue(all(
+            item["kind"] not in ("live", "hybrid")
+            for item in payload["layers"]
+            if item["id"] not in ("flights", "ships") and item["kind"] != "base"
+        ))
+
+    def test_legacy_flights_layer_converts_only_real_provider_positions(self):
+        provider_payload = {
+            "states": [["abc123", "TEST01", None, None, None, 45.0, 15.0, 9000, False, 120, 90]],
+            "count": 1, "source": "ADSB.lol", "source_url": "https://www.adsb.lol/",
+            "status": "online", "updated_at": "2026-12-25T00:00:00+00:00",
+            "cached": False,
+        }
+        with patch.object(api, "live_aircraft", new=AsyncMock(return_value=provider_payload)):
+            response = self.client.get("/api/layers/flights/data")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["items"][0]["title"], "TEST01")
+        self.assertEqual(payload["items"][0]["lat"], 15.0)
+        self.assertEqual(payload["items"][0]["lon"], 45.0)
+        self.assertEqual(payload["status"], "online")
+
+    def test_legacy_unsupported_layer_returns_empty_not_synthetic_items(self):
+        response = self.client.get("/api/layers/drones/data")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["items"], [])
+        self.assertEqual(payload["status"], "not_connected")
+        self.assertIn("لم تُعرض بيانات تقديرية", payload["notice"])
+
 if __name__ == "__main__":
     unittest.main()
