@@ -23,6 +23,7 @@
 
   var state = null;
   var timers = [];
+  var refreshSequence = 0;
   var regions = [
     { id: "red_sea_ais", area: "red_sea", label: "البحر الأحمر" },
     { id: "bab_mandeb_ais", area: "bab_mandeb", label: "باب المندب" },
@@ -80,6 +81,82 @@
       '<div class="yls-meta"><strong>' + escapeHtml(text) + '</strong><small>' + Number(count || 0) + ' سجل · ' + escapeHtml(time) + '</small></div>';
     if (note) row.title = String(note).slice(0, 240);
     panelRows[key] = { status: status, count: count, cached: cached };
+  }
+
+  function getRegistryPanel() {
+    var panel = document.getElementById("yosinLayerRegistry");
+    if (panel) return panel;
+    var host = document.querySelector(".sidebar");
+    if (!host) return null;
+    panel = document.createElement("section");
+    panel.id = "yosinLayerRegistry";
+    panel.className = "yosin-registry";
+    panel.innerHTML = '<div class="yrg-head"><b>سجل الطبقات الرسمي</b><span>48</span></div><div class="yrg-summary">جارٍ مطابقة الطبقات مع واجهات البيانات…</div><div class="yrg-list"></div>';
+    var list = host.querySelector("#layerList");
+    if (list && list.parentNode) list.parentNode.insertBefore(panel, list.nextSibling);
+    else host.appendChild(panel);
+    return panel;
+  }
+
+  var layerArabicNames = {
+    yemen_governorates: "محافظات اليمن", geopolitical_incidents: "الحوادث الجيوسياسية",
+    security_deployments: "الانتشار الأمني", diplomatic_missions: "البعثات الدبلوماسية",
+    areas_of_interest: "مناطق الاهتمام", verified_field_reports: "التقارير الميدانية المعتمدة",
+    civil_adsb: "الطيران المدني ADS-B", military_aviation_feed: "الطيران العسكري",
+    air_corridors: "الممرات الجوية", airports_hubs: "المطارات والمحاور",
+    flight_delays_notam: "تأخيرات الرحلات وإشعارات NOTAM", aviation_density_grid: "كثافة الحركة الجوية",
+    red_sea_ais: "AIS البحر الأحمر", bab_mandeb_ais: "AIS باب المندب",
+    gulf_of_aden_ais: "AIS خليج عدن", arabian_sea_gulf_ais: "AIS بحر العرب",
+    gulf_of_oman_ais: "AIS خليج عُمان", usgs_earthquakes: "الزلازل USGS",
+    public_webcams_yemen_reg: "كاميرات اليمن", public_webcams_redsea: "كاميرات البحر الأحمر",
+    satellite_imagery: "صور الأقمار الصناعية", satellite_tracks: "مسارات الأقمار",
+    missile_activity: "نشاط الصواريخ", drone_activity: "نشاط المسيّرات",
+    cyber_incidents: "الحوادث السيبرانية", nuclear_sites: "المواقع النووية",
+    energy_infrastructure: "بنية الطاقة", oil_gas_markets: "أسواق النفط والغاز"
+  };
+  var categoryArabic = {
+    events: "الأحداث", aviation: "الطيران", maritime: "الملاحة البحرية",
+    seismic: "الزلازل", cams: "الكاميرات", satellite: "الأقمار الصناعية",
+    threats: "التهديدات", markets: "الأسواق"
+  };
+
+  function loadLayerRegistry() {
+    getJson("/api/v1/maps/layers").then(function (payload) {
+      var panel = getRegistryPanel();
+      if (!panel) return;
+      var rows = Array.isArray(payload.items) ? payload.items : [];
+      var adapters = rows.filter(function (item) {
+        return item.provider_binding && item.provider_binding.map_adapter_available;
+      });
+      var summary = panel.querySelector(".yrg-summary");
+      summary.textContent = rows.length + " / " + Number(payload.locked_count || 48) +
+        " طبقة في السجل · " + adapters.length + " محول بيانات متاح · لا توجد طبقة مفعّلة تلقائياً";
+      var list = panel.querySelector(".yrg-list");
+      var query = (document.getElementById("layerSearch") && document.getElementById("layerSearch").value || "").trim().toLowerCase();
+      list.innerHTML = rows.filter(function (item) {
+        var label = layerArabicNames[item.key] || item.key;
+        return !query || (label + " " + item.key + " " + (item.provider || "")).toLowerCase().indexOf(query) >= 0;
+      }).map(function (item) {
+        var binding = item.provider_binding || {};
+        var available = !!binding.map_adapter_available;
+        var label = layerArabicNames[item.key] || item.key;
+        var provider = binding.source_key || item.provider || "غير محدد";
+        var stateLabel = available ? "محول متاح — غير مفعّل" :
+          (binding.state === "context_only" ? "سياق إخباري فقط" :
+          (binding.state === "ingest_only" ? "استيعاب فقط" :
+          (binding.state === "reference_only" ? "مرجعي" : "غير موصول")));
+        return '<div class="yrg-row"><div><b>' + escapeHtml(label) + '</b><small>' +
+          escapeHtml(categoryArabic[item.category] || item.category) + ' · ' + escapeHtml(provider) +
+          '</small></div><span class="' + (available ? "ready" : "pending") + '">' +
+          escapeHtml(stateLabel) + '</span></div>';
+      }).join("") || '<div class="yrg-empty">لا توجد طبقات مطابقة للبحث.</div>';
+      panel.dataset.loaded = "true";
+    }).catch(function (error) {
+      var panel = getRegistryPanel();
+      if (!panel) return;
+      panel.querySelector(".yrg-summary").textContent = "تعذر تحميل سجل الطبقات من API v1";
+      panel.querySelector(".yrg-list").textContent = String(error.message || error);
+    });
   }
 
   function removeLayerTracks(layerId) {
@@ -148,7 +225,8 @@
     }
   }
 
-  function aircraftRows(payload) {
+  function aircraftRows(payload, sequence) {
+    if (sequence !== refreshSequence) return;
     var rows = Array.isArray(payload.items) ? payload.items : [];
     var count = 0;
     removeLayerTracks("flights");
@@ -183,7 +261,8 @@
     updatePanel("aircraft", "الطيران المدني", status, count, payload.source, payload.updated_at, cached, payload.notice);
   }
 
-  function vesselRows(payload, region) {
+  function vesselRows(payload, region, sequence) {
+    if (sequence !== refreshSequence) return 0;
     var rows = Array.isArray(payload.items) ? payload.items : [];
     var count = 0;
     if (payload.cached || payload.stale || payload.status === "stale" || payload.status === "offline" || payload.status === "error") {
@@ -211,31 +290,36 @@
     return count;
   }
 
-  async function refreshAircraft() {
+  async function refreshAircraft(sequence) {
     try {
       var payload = await getJson("/api/v1/tracks/aviation?lat=15.5&lon=47.5&radius=150");
-      aircraftRows(payload);
+      if (sequence !== refreshSequence) return;
+      aircraftRows(payload, sequence);
     } catch (error) {
+      if (sequence !== refreshSequence) return;
       removeLayerTracks("flights");
       state.status.flights = { state: "error", count: 0, note: String(error) };
       updatePanel("aircraft", "الطيران المدني", "error", 0, "ADSB.lol", null, false, error.message);
     }
   }
 
-  async function refreshRegion(region) {
+  async function refreshRegion(region, sequence) {
     try {
       var payload = await getJson("/api/v1/tracks/maritime?area=" + encodeURIComponent(region.area));
-      vesselRows(payload, region);
+      if (sequence !== refreshSequence) return;
+      vesselRows(payload, region, sequence);
     } catch (error) {
+      if (sequence !== refreshSequence) return;
       updatePanel("ais-" + region.area, region.label, "error", 0, "Open Waters AIS", null, false, error.message);
     }
   }
 
   function refreshAll() {
     if (!state || !state.map) return;
+    var sequence = ++refreshSequence;
     removeLayerTracks("ships");
-    refreshAircraft();
-    regions.forEach(refreshRegion);
+    refreshAircraft(sequence);
+    regions.forEach(function (region) { refreshRegion(region, sequence); });
     setTimeout(function () {
       var events = document.getElementById("statEvents");
       if (events) events.textContent = String(state.events.length);
@@ -259,9 +343,20 @@
       ".yls-row b,.yls-row strong{display:block;font-size:10px}" +
       ".yls-row small{display:block;color:#8fa3bd;font-size:9px;margin-top:2px}" +
       ".yls-meta{text-align:left;flex:0 0 auto}" +
-      "@media(max-width:640px){.yosin-live-status{top:8px;inset-inline-end:8px;width:min(285px,calc(100% - 16px));padding:7px 8px}.yls-body{max-height:125px}}";
+      ".yosin-registry{margin:10px 0;padding:9px;border:1px solid #20364a;border-radius:8px;background:rgba(7,15,25,.96);color:#dbe8f7}" +
+      ".yrg-head{display:flex;justify-content:space-between;font-size:11px;color:#d9e8f8}" +
+      ".yrg-head span{color:#63d8ff;font:11px ui-monospace,monospace}" +
+      ".yrg-summary{margin:5px 0 7px;color:#91a7bf;font-size:9px;line-height:1.6}" +
+      ".yrg-list{display:grid;gap:4px;max-height:230px;overflow:auto}" +
+      ".yrg-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #1b2d40}" +
+      ".yrg-row b{display:block;font-size:10px}.yrg-row small{display:block;color:#8298b2;font-size:9px;margin-top:2px}" +
+      ".yrg-row>span{flex:0 0 auto;font-size:9px}.yrg-row .ready{color:#f5c66b}.yrg-row .pending{color:#91a7bf}.yrg-empty{padding:8px;color:#91a7bf;font-size:10px}" +
+      "@media(max-width:640px){.yosin-live-status{top:8px;inset-inline-end:8px;width:min(285px,calc(100% - 16px));padding:7px 8px}.yls-body{max-height:125px}.yrg-list{max-height:180px}}";
     document.head.appendChild(style);
     getStatusPanel();
+    loadLayerRegistry();
+    var search = document.getElementById("layerSearch");
+    if (search) search.addEventListener("input", loadLayerRegistry);
     refreshAll();
     timers.push(setInterval(refreshAll, 90000));
     // Existing refresh button also refreshes the server-backed live tracks.
