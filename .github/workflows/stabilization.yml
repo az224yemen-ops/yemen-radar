@@ -50,6 +50,34 @@ jobs:
           print(f"OK explicit migration is repeatable; {len(Base.metadata.tables)} tables exist")
           PY
 
+      - name: Smoke-test official routes without background writes
+        run: |
+          export DATABASE_URL="sqlite:////tmp/yosin-ar-stabilization.sqlite"
+          export ENABLE_BACKGROUND_JOBS="false"
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from sqlalchemy import text
+          from app.main import app, engine
+
+          with engine.connect() as conn:
+              before = conn.execute(text("SELECT COUNT(*) FROM events")).scalar_one()
+
+          with TestClient(app) as client:
+              home = client.get("/")
+              admin = client.get("/admin")
+              sw = client.get("/sw.js")
+              assert home.status_code == 200 and len(home.text) > 100_000 and "YOSIN Ar" in home.text
+              assert admin.status_code == 200 and len(admin.text) > 50_000 and "YOSIN Ar" in admin.text
+              assert sw.status_code == 200 and "serviceWorker" in sw.text
+              print("OK /, /admin, and /sw.js return the expected official assets")
+
+          with engine.connect() as conn:
+              after = conn.execute(text("SELECT COUNT(*) FROM events")).scalar_one()
+          if before != after:
+              raise SystemExit("Application startup changed event rows in the isolated test database")
+          print("OK startup created no demo events")
+          PY
+
       - name: Validate official pages, route mapping, and safe startup
         run: |
           python - <<'PY'
