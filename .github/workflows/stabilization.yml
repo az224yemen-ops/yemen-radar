@@ -27,6 +27,29 @@ jobs:
         run: |
           python -m py_compile app/main.py app/migrate.py
 
+      - name: Test explicit migrations against an isolated SQLite database
+        run: |
+          python -m pip install -r requirements.txt
+          export DATABASE_URL="sqlite:////tmp/yosin-ar-stabilization.sqlite"
+          python - <<'PY'
+          from app.main import engine
+          from sqlalchemy import inspect
+          if inspect(engine).has_table("events"):
+              raise SystemExit("Importing app.main unexpectedly created the events table")
+          print("OK importing app.main performs no schema creation")
+          PY
+          python -m app.migrate
+          python -m app.migrate
+          python - <<'PY'
+          from app.main import Base, engine
+          from sqlalchemy import inspect
+          inspector = inspect(engine)
+          missing = [name for name in Base.metadata.tables if not inspector.has_table(name)]
+          if missing:
+              raise SystemExit("Migration left missing tables: " + ", ".join(missing))
+          print(f"OK explicit migration is repeatable; {len(Base.metadata.tables)} tables exist")
+          PY
+
       - name: Validate official pages, route mapping, and safe startup
         run: |
           python - <<'PY'
