@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b12">
 <link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <title>رادار اليمن | YOSIN Ar — مرصد الاستخبارات الجيوسياسية</title>
 <meta name="description" content="لوحة استخبارات جيوسياسية في الوقت الفعلي: تتبع عسكري، بحري، جوي، سيبراني، وطبقات خريطة مرتبطة بمصادر بيانات حقيقية، ومركز تحقق من المعلومات.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -2481,7 +2482,7 @@ YOGI.SOURCES = {
       ["UNHCR", "https://api.unhcr.org/population/v1/population/?limit=5&yearFrom=2023"], ["IODA", "https://ioda.inetintel.cc.gatech.edu/api/v1/outages"],
       ["OFAC SDN", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV"], ["Safecast", "https://api.safecast.org/measurements.json?limit=20"],
       ["Open-Meteo", "https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m"],
-      ["GDELT", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json"],
+      ["GDELT", "/api/public/gdelt-doc?q=Yemen&maxrecords=10&timespan=7d"],
       ["Overpass", "https://overpass-api.de/api/interpreter"], ["TeleGeography", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"],
       ["OpenSky", "https://opensky-network.org/api/states/all"], ["ACLED API", "https://acleddata.com/api/acled/read"]
     ]}
@@ -2990,10 +2991,10 @@ YOGI.SOURCES = {
       ["Open-Meteo Hodeidah", "https://api.open-meteo.com/v1/forecast?latitude=14.80&longitude=42.95&current=temperature_2m,wind_speed_10m"],
       ["Open-Meteo Marine", "https://marine-api.open-meteo.com/v1/marine?latitude=12.6&longitude=43.4&current=wave_height"],
       ["Open-Meteo Air", "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.37&longitude=44.19&current=pm2_5"],
-      ["GDELT Yemen", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json"],
-      ["GDELT Conflict", "https://api.gdeltproject.org/api/v2/doc/doc?query=conflict&mode=artlist&maxrecords=10&format=json"],
+      ["GDELT Yemen", "/api/public/gdelt-doc?q=Yemen&maxrecords=10&timespan=7d"],
+      ["GDELT Conflict", "/api/public/gdelt-doc?q=conflict&maxrecords=10&timespan=7d"],
       ["Overpass API", "https://overpass-api.de/api/interpreter"],
-      ["Overpass Mirror", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"],
+      ["Overpass API", "https://overpass-api.de/api/interpreter"],
       ["TeleGeography Cables", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"],
       ["TeleGeography Landing", "https://www.submarinecablemap.com/api/v3/landing-point/landing-point-geo.json"],
       ["OpenSky States", "https://opensky-network.org/api/states/all"],
