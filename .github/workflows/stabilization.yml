@@ -27,11 +27,12 @@ jobs:
         run: |
           python -m py_compile app/main.py app/migrate.py
 
-      - name: Ensure official entry points exist and are not unexpectedly small
+      - name: Validate official pages, route mapping, and safe startup
         run: |
           python - <<'PY'
-          from pathlib import Path
+          import ast
           import re
+          from pathlib import Path
 
           required = {
               "app/static/index-v3.html": 100_000,
@@ -51,14 +52,32 @@ jobs:
               "root route serves index-v3": r'page = Path\("app/static/index-v3.html"\)',
               "admin route serves admin-v5": r'admin_v5_path = Path\("app/static/admin-v5.html"\)',
               "schema migration is an explicit function": r'def run_schema_migrations\(\):',
-              "startup does not call demo seed": r'async def on_startup\(\):[\s\S]{0,700}?(?!seed_if_empty\(\))',
           }
           for label, pattern in checks.items():
               if not re.search(pattern, source):
                   raise SystemExit(f"Entry-point regression: {label}")
               print(f"OK {label}")
-          if "Base.metadata.create_all(engine)" not in source:
-              raise SystemExit("Migration implementation unexpectedly missing")
+
+          tree = ast.parse(source)
+          funcs = {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+          if "run_schema_migrations" not in funcs:
+              raise SystemExit("Explicit migration function is missing")
+          startup = funcs.get("on_startup")
+          if startup is None:
+              raise SystemExit("FastAPI startup hook is missing")
+          startup_calls = {
+              node.func.id if isinstance(node.func, ast.Name)
+              else node.func.attr if isinstance(node.func, ast.Attribute) else ""
+              for node in ast.walk(startup) if isinstance(node, ast.Call)
+          }
+          if "seed_if_empty" in startup_calls or "run_schema_migrations" in startup_calls:
+              raise SystemExit("Startup must not run schema migrations or inject demo seed data")
+          if not any(isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                     and node.func.attr == "create_all" for node in ast.walk(funcs["run_schema_migrations"])):
+              raise SystemExit("Explicit migration function does not contain metadata.create_all")
+          if any(isinstance(node, (ast.With, ast.AsyncWith)) for node in tree.body):
+              raise SystemExit("A module-level context manager may be performing database writes")
+          print("OK startup is free of automatic schema migration and demo seed calls")
           PY
 
       - name: Check every standalone JavaScript file
