@@ -104,6 +104,18 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertNotIn("خبر يمني مخفي", titles)
         self.assertLessEqual(payload["count"], 2)
 
+    def test_map_layers_contract_returns_locked_catalog_without_claiming_live_data(self):
+        response = self.client.get("/api/v1/maps/layers")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["locked_count"], 48)
+        self.assertEqual(payload["count"], 48)
+        self.assertEqual(len(payload["items"]), 48)
+        self.assertTrue(all(item["enabled"] is False for item in payload["items"]))
+        self.assertTrue(all(item["health"] == "unconfigured" for item in payload["items"]))
+        keys = [item["key"] for item in payload["items"]]
+        self.assertEqual(len(keys), len(set(keys)))
+
     def test_dashboard_summary_uses_database_counts_and_utc(self):
         response = self.client.get("/api/v1/dashboard/summary")
         self.assertEqual(response.status_code, 200)
