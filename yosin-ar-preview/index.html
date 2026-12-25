@@ -618,7 +618,7 @@
                 apiGet('/api/public/alerts'),
                 apiGet('/api/sources/health'),
                 apiGet('/api/geojson'),
-                apiGet('/api/live/aircraft'),
+                apiGet('/api/live/aircraft?lat=15.2&lon=47.5&radius=250'),
                 apiGet('/api/live/ais/openwaters'),
                 apiGet('/api/live/earth-events')
             ]);
@@ -665,12 +665,32 @@
             liveMap = L.map(el, { zoomControl: true, preferCanvas: true, worldCopyJump: true }).setView([15.2, 47.5], 5);
             liveTileFallbackUsed = false;
             setLiveMapLayer(liveMapLayer || 'streets');
+            const safe = value => String(value ?? '').replace(/[<>&"]/g, '');
             (liveGeoJSON?.features || []).forEach(feature => {
                 const c = feature.geometry?.coordinates || [], p = feature.properties || {};
                 if (c.length >= 2 && Number.isFinite(+c[0]) && Number.isFinite(+c[1])) {
                     L.circleMarker([+c[1], +c[0]], {radius:6,color:'#00e5ff',weight:2,fillColor:'#ffb020',fillOpacity:.85})
-                        .bindPopup('<b>' + String(p.title || 'حدث').replace(/[<>&"]/g, '') + '</b><br>' + String(p.location || p.country || '').replace(/[<>&"]/g, '') + '<br><small>' + String(p.source_name || '') + '</small>').addTo(liveMap);
+                        .bindPopup('<b>' + safe(p.title || 'حدث') + '</b><br>' + safe(p.location || p.country || '') + '<br><small>' + safe(p.source_name || '') + '</small>').addTo(liveMap);
                 }
+            });
+            // Live public telemetry markers: only render records actually returned by providers.
+            (window.liveTelemetry?.aircraft?.states || []).forEach(v => {
+                const lat = Number(v?.[6]), lon = Number(v?.[5]);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180) return;
+                L.circleMarker([lat,lon], {radius:4,color:'#ffb020',weight:1,fillColor:'#ffb020',fillOpacity:.9})
+                    .bindPopup('<b>طائرة — ' + safe(String(v?.[1] || v?.[0] || 'غير معروف').trim()) + '</b><br><small>المصدر: ADS-B / OpenSky</small>').addTo(liveMap);
+            });
+            (window.liveTelemetry?.ais?.vessels || []).forEach(v => {
+                const lat = Number(v?.latitude ?? v?.lat), lon = Number(v?.longitude ?? v?.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180) return;
+                L.circleMarker([lat,lon], {radius:5,color:'#2dff8a',weight:1,fillColor:'#2dff8a',fillOpacity:.85})
+                    .bindPopup('<b>سفينة — ' + safe(v?.name || v?.ship_name || v?.mmsi || 'غير معروف') + '</b><br><small>MMSI: ' + safe(v?.mmsi || '—') + ' · AIS</small>').addTo(liveMap);
+            });
+            (window.liveTelemetry?.earth?.events || []).forEach(v => {
+                const lat = Number(v?.latitude), lon = Number(v?.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>90 || Math.abs(lon)>180) return;
+                L.circleMarker([lat,lon], {radius:5,color:'#ef4444',weight:1,fillColor:'#ef4444',fillOpacity:.8})
+                    .bindPopup('<b>' + safe(v?.title || 'حدث طبيعي') + '</b><br>' + safe(v?.category || 'NASA EONET') + '<br><small>NASA EONET</small>').addTo(liveMap);
             });
             [150, 500, 1200].forEach(delay => setTimeout(() => {
                 if (liveMap) liveMap.invalidateSize({animate:false});
