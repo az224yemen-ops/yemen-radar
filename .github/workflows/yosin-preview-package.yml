@@ -23,3 +23,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pytest -q
       - run: python build_package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yosin-ar-radar-preview-zip
+          path: yosin_ar_radar/dist/yosin_ar_radar_preview.zip
+          if-no-files-found: error
