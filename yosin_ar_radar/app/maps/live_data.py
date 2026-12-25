@@ -56,7 +56,7 @@ def normalize_adsb(payload: dict[str, Any], fetched_at: datetime | None = None) 
                 "registration":item.get("r"),"aircraft_type":item.get("t"),
                 "altitude_baro":item.get("alt_baro"),"ground_speed_kt":item.get("gs"),
                 "track_deg":item.get("track"),"position_age_seconds":age,
-                "fresh":age is not None and age <= 120,"source":"ADSB.lol"}})
+                "fresh":age is not None and 0 <= age <= 120,"source":"ADSB.lol"}})
     fresh_count=sum(1 for feature in features if feature["properties"]["fresh"])
     return {"type":"FeatureCollection","features":features,
         "meta":{"provider_time_ms":now_ms,"fresh_positions":fresh_count,
@@ -178,7 +178,7 @@ def normalize_openwaters(payload: dict[str, Any]) -> dict[str, Any]:
             reported=datetime.fromisoformat(str(seen).replace("Z","+00:00"))
             if reported.tzinfo is None:
                 reported=reported.replace(tzinfo=timezone.utc)
-            age=max(0.0,(now-reported.astimezone(timezone.utc)).total_seconds())
+            age=(now-reported.astimezone(timezone.utc)).total_seconds()
         except (TypeError,ValueError):
             age=None
         features.append({"type":"Feature","id":str(item.get("id") or props.get("mmsi") or ""),
@@ -187,7 +187,7 @@ def normalize_openwaters(payload: dict[str, Any]) -> dict[str, Any]:
                 "vessel_type":props.get("type"),"course_over_ground":props.get("cog"),
                 "speed_over_ground":props.get("sog"),"heading":props.get("heading"),
                 "navigation_status":props.get("nav_status"),"seen":seen,
-                "position_age_seconds":age,"fresh":age is not None and age<=1800,
+                "position_age_seconds":max(0.0,age) if age is not None else None,"fresh":age is not None and 0 <= age <= 1800,
                 "source":props.get("source"),"station":props.get("station"),
                 "message_type":props.get("msg_type"),"provider":"Open Waters AIS"}})
     fresh=sum(1 for f in features if f["properties"]["fresh"])
