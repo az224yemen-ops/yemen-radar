@@ -4282,6 +4282,10 @@ SEED_EVENTS = [
 ]
 
 def seed_if_empty():
+    # Synthetic starter incidents are for explicit local demos only; never seed public deployments.
+    if os.getenv("ENABLE_DEMO_SEED", "false").strip().lower() not in ("1", "true", "yes", "on"):
+        print("SEED: skipped (ENABLE_DEMO_SEED is not explicitly enabled)")
+        return
     s = SessionLocal()
     try:
         if s.scalar(select(func.count(Event.id))): return
