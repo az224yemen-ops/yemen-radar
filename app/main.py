@@ -710,6 +710,64 @@ async def public_yahoo_chart(symbol: str):
         return cached["payload"]
     raise HTTPException(502, "Yahoo Finance temporarily unavailable") from last_error
 
+# ===== Public aviation weather and GDELT DOC proxies =====
+# Server-side requests avoid browser CORS restrictions. Short TTL caches reduce upstream load.
+_public_metar_cache = {}
+_public_gdelt_doc_cache = {}
+
+@app.get("/api/public/metar")
+async def public_metar():
+    key = "yemen-fixed-stations"
+    now = time.monotonic()
+    cached = _public_metar_cache.get(key)
+    if cached and now - cached["at"] < 180:
+        return cached["payload"]
+    params = {"ids": "OYSN,OYAA,OYRN,OYHD", "format": "json"}
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-Weather/1.0"}) as client:
+            response = await client.get("https://aviationweather.gov/api/data/metar", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, list):
+            raise ValueError("Unexpected METAR response")
+        _public_metar_cache[key] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return cached["payload"]
+        raise HTTPException(502, "Aviation weather temporarily unavailable") from exc
+
+@app.get("/api/public/gdelt-doc")
+async def public_gdelt_doc(q: str, maxrecords: int = 8, timespan: str = "7d"):
+    query = (q or "").strip()[:300]
+    if not query:
+        raise HTTPException(400, "GDELT query is required")
+    maxrecords = max(1, min(int(maxrecords), 20))
+    if timespan not in ("24h", "7d", "30d"):
+        raise HTTPException(400, "Invalid GDELT timespan")
+    key = (query, maxrecords, timespan)
+    now = time.monotonic()
+    cached = _public_gdelt_doc_cache.get(key)
+    if cached and now - cached["at"] < 180:
+        return cached["payload"]
+    params = {"query": query, "mode": "ArtList", "format": "json",
+              "maxrecords": maxrecords, "timespan": timespan}
+    try:
+        async with httpx.AsyncClient(timeout=16.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-Intelligence/1.0"}) as client:
+            response = await client.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Unexpected GDELT response")
+        _public_gdelt_doc_cache[key] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return cached["payload"]
+        raise HTTPException(502, "GDELT document feed temporarily unavailable") from exc
+
 # ===== Public GDELT timeline proxy for intelligence indicators =====
 _gdelt_timeline_cache = {}
 
