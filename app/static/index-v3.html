@@ -422,6 +422,85 @@ footer.foot b{color:#c9d8ea}
 }
 </style>
 
+
+<style id="yosin-rtl-map-columns-v3">
+/* RTL dashboard: map occupies the main right area; layers stay in a fixed left rail. */
+.layout{
+  direction:rtl !important;
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) 320px !important;
+  grid-template-areas:"map rail" !important;
+  align-items:stretch !important;
+  gap:0 !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:0 !important;
+}
+.layout > .map-wrap{
+  grid-area:map !important;
+  grid-column:1 !important;
+  grid-row:1 !important;
+  direction:ltr !important;
+  position:relative !important;
+  width:100% !important;
+  min-width:0 !important;
+  height:clamp(480px,calc(100dvh - 190px),820px) !important;
+  max-height:calc(100dvh - 24px) !important;
+  overflow:hidden !important;
+  contain:layout paint !important;
+}
+.layout > .sidebar{
+  grid-area:rail !important;
+  grid-column:2 !important;
+  grid-row:1 !important;
+  direction:rtl !important;
+  position:sticky !important;
+  top:12px !important;
+  align-self:start !important;
+  width:320px !important;
+  min-width:0 !important;
+  height:clamp(480px,calc(100dvh - 190px),820px) !important;
+  max-height:calc(100dvh - 24px) !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  border-right:1px solid var(--line) !important;
+  border-left:0 !important;
+  overscroll-behavior:contain !important;
+  z-index:5 !important;
+}
+.layout > .map-wrap #map{
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+}
+@media(max-width:680px){
+  .layout{
+    display:flex !important;
+    flex-direction:column !important;
+    direction:rtl !important;
+  }
+  .layout > .sidebar{
+    position:relative !important;
+    top:auto !important;
+    width:100% !important;
+    height:auto !important;
+    max-height:38vh !important;
+    overflow-y:auto !important;
+    border:0 !important;
+    border-bottom:1px solid var(--line) !important;
+  }
+  .layout > .map-wrap{
+    position:relative !important;
+    width:100% !important;
+    height:62vh !important;
+    min-height:380px !important;
+    max-height:none !important;
+  }
+}
+</style>
+
 </head>
 <body>
 
@@ -3528,6 +3607,6 @@ YOGI.SOURCES = {
 })();
 </script>
 
-<script src="/static/yosin-v1-live.js?v=11" defer></script>
+<script src="/static/yosin-v1-live.js?v=12" defer></script>
 </body>
 </html>
