@@ -4,12 +4,19 @@
  const modes={live_candidate:["قابل للفحص","candidate"],source_candidate:["مصدر مرشح · يحتاج تحققاً","candidate"],reference_only:["مرجعي فقط","reference"],credentials_required:["يتطلب اعتماداً","blocked"],integration_required:["يتطلب تكاملاً","blocked"],editorial_only:["تحرير ومراجعة","reference"],derived_pending:["اشتقاق غير مفعّل","reference"],not_integrated:["غير مدمج","blocked"]};
  async function load(){try{const r=await fetch("/api/v1/maps/layers",{headers:{Accept:"application/json"}});if(!r.ok)throw Error("تعذر تحميل الكتالوج");const d=await r.json();document.getElementById("layer-count").textContent=d.locked_count;host.innerHTML=d.categories.map(c=>`<article class="category"><h3>${esc(c.name)} <small>${c.layers.length} طبقات</small></h3>${c.layers.map(l=>{const m=modes[l.mode]||["غير مهيأ","blocked"];return `<div class="layer"><div class="layer-info"><code dir="ltr">${esc(l.key)}</code><small>${esc(l.label)}</small></div><span class="status ${m[1]}">${m[0]}</span></div>`}).join("")}</article>`).join("");state.textContent="تم تحميل 8 فئات / 48 طبقة"}catch(e){state.textContent=e.message}}
  async function check(){checkButton.disabled=true;sourceState.textContent="جارٍ فحص نقاط النهاية العامة بمهلة محدودة…";try{const r=await fetch("/api/v1/maps/sources/check",{headers:{Accept:"application/json"}});if(!r.ok)throw Error("فشل فحص المصادر");const d=await r.json();sourceState.innerHTML=`استجابت ${d.reachable} من ${d.checked} نقاط فحص. <b>البيانات الحية المعتمدة: 0</b>`;document.getElementById("source-results").innerHTML=d.results.map(x=>`<div class="source-result"><span>${esc(x.key)}</span><b class="${x.reachable?"ok":"bad"}">${x.reachable?"متاح تقنياً":"غير متاح / غير مهيأ"}</b><small>${esc(x.detail||"")}</small></div>`).join("")}catch(e){sourceState.textContent=e.message}finally{checkButton.disabled=false}}
- let map=null;const activeLayers={};
+ let map=null,activeBase=null;const activeLayers={},baseLayers={};
  if(window.L&&document.getElementById("live-map")){
   map=L.map("live-map",{worldCopyJump:true}).setView([15.2,48.2],5);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap contributors"}).addTo(map);
+  baseLayers.osm=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"});
+  baseLayers.esri=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics"});
+  activeBase=baseLayers.osm.addTo(map);
   setTimeout(()=>map.invalidateSize(),100);
  }
+ document.querySelectorAll("[data-basemap]").forEach(button=>button.addEventListener("click",()=>{
+  const next=baseLayers[button.dataset.basemap];if(!map||!next)return;
+  if(activeBase)map.removeLayer(activeBase);activeBase=next.addTo(map);
+  mapState.textContent=button.dataset.basemap==="esri"?"خريطة الصور المرجعية من Esri.":"خريطة الطرق والحدود من OpenStreetMap.";
+ }));
  async function loadMapLayer(key,button){
   if(!map){mapState.textContent="تعذر تحميل مكتبة الخريطة.";return}
   if(button)button.disabled=true;
