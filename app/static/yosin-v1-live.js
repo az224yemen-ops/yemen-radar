@@ -39,16 +39,27 @@
   }
 
   function getStatusPanel() {
-    var panel = document.getElementById("yosinLiveFeedStatus");
-    if (panel) return panel;
-    var host = document.querySelector(".map-wrap");
+    var host = document.getElementById("liveFeedSidebar");
     if (!host) return null;
-    panel = document.createElement("section");
-    panel.id = "yosinLiveFeedStatus";
-    panel.className = "map-overlay yosin-live-status";
-    panel.setAttribute("aria-live", "polite");
-    panel.innerHTML = '<div class="yls-head"><b>تغذية التتبع المباشر</b><span>API v1</span></div><div class="yls-body"></div>';
-    host.appendChild(panel);
+
+    var panel = document.getElementById("yosinLiveFeedStatus");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "yosinLiveFeedStatus";
+      panel.setAttribute("aria-live", "polite");
+      panel.innerHTML = '<div class="yls-head"><b>تغذية التتبع المباشر</b><span>API v1</span></div><div class="yls-body"></div>';
+    }
+
+    // Move the existing panel instead of creating a duplicate or clearing the sidebar.
+    panel.className = "yosin-live-status";
+    if (panel.parentElement !== host) host.appendChild(panel);
+
+    // Leaflet must recalculate after the map's center column has settled.
+    if (state && state.map && typeof state.map.invalidateSize === "function") {
+      setTimeout(function () {
+        state.map.invalidateSize({ pan: false, debounceMoveend: true });
+      }, 200);
+    }
     return panel;
   }
 
@@ -386,10 +397,10 @@
     state = window.__yogi;
     if (!state || !state.map) return;
     var style = document.createElement("style");
-    style.textContent = ".yosin-live-status{top:12px;inset-inline-end:12px;z-index:850;width:min(360px,calc(100% - 24px));padding:9px 11px;color:#dbe8f7;background:rgba(5,12,21,.94)}" +
+    style.textContent = ".yosin-live-status{position:static!important;display:block;width:100%;max-width:100%;box-sizing:border-box;padding:0;color:#dbe8f7;background:transparent;border:0;box-shadow:none;backdrop-filter:none}" +
       ".yls-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#d9e8f8;margin-bottom:6px}" +
       ".yls-head span{font:10px ui-monospace,monospace;color:#65d9ff}" +
-      ".yls-body{display:grid;gap:5px;max-height:190px;overflow:auto}" +
+      ".yls-body{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;max-height:none;overflow:visible}" +
       ".yls-row{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #1d3044;padding-top:5px;font-size:10px}" +
       ".yls-row b,.yls-row strong{display:block;font-size:10px}" +
       ".yls-row small{display:block;color:#8fa3bd;font-size:9px;margin-top:2px}" +
@@ -402,7 +413,7 @@
       ".yrg-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #1b2d40}" +
       ".yrg-row b{display:block;font-size:10px}.yrg-row small{display:block;color:#8298b2;font-size:9px;margin-top:2px}" +
       ".yrg-row>span{flex:0 0 auto;font-size:9px}.yrg-row .ready{color:#f5c66b}.yrg-row .pending{color:#91a7bf}.yrg-empty{padding:8px;color:#91a7bf;font-size:10px}" +
-      "@media(max-width:640px){.yosin-live-status{top:8px;inset-inline-end:8px;width:min(285px,calc(100% - 16px));padding:7px 8px}.yls-body{max-height:125px}.yrg-list{max-height:180px}}";
+      "@media(max-width:640px){.yls-body{gap:6px}.yrg-list{max-height:180px}}";
     document.head.appendChild(style);
     getStatusPanel();
     loadLayerRegistry();
