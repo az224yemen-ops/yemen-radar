@@ -20,7 +20,7 @@ class ProviderBindingContractTests(unittest.TestCase):
 
     def test_public_adsb_and_ais_adapters_do_not_require_private_keys(self):
         by_key = {x["key"]: x for x in self.manifest["layers"]}
-        for key in ("civil_adsb", "red_sea_ais", "bab_el_mandeb_ais"):
+        for key in ("civil_adsb", "red_sea_ais", "bab_el_mandeb_ais", "gulf_of_aden_ais", "arabian_sea_gulf_ais"):
             binding = get_layer_provider_binding(by_key[key])
             self.assertFalse(binding["requires_key"])
             self.assertTrue(binding["map_adapter_available"])
