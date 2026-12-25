@@ -245,36 +245,23 @@
             { id: 'admin', icon: 'fa-shield-halved', label: 'الإدارة', href: '/admin' }
         ];
 
-        let tickers = [
-            { text: '🇾🇪 اليمن: اشتباكات في محافظة مأرب وسط تصعيد عسكري', type: 'urgent' },
-            { text: '🛢️ أسعار النفط ترتفع بنسبة 2.3% بعد تصريحات أوبك+', type: 'economy' },
-            { text: '🚢 البحر الأحمر: مرور 47 سفينة عبر باب المندب خلال 24 ساعة', type: 'maritime' },
-            { text: '🛩️ طيران التحالف ينفذ 12 غارة على مواقع في صنعاء', type: 'military' },
-            { text: '🌍 زلزال بقوة 5.2 درجة يضرب جنوب غرب إيران', type: 'environment' },
-            { text: '⚡ هجمات سيبرانية تستهدف منشآت حيوية في منطقة الخليج', type: 'cyber' },
-            { text: '🇺🇳 مجلس الأمن يعقد جلسة طارئة حول الوضع في اليمن', type: 'diplomacy' }
-        ];
+        // No hard-coded headlines; show a neutral state until live, approved items exist.
+        let tickers = [];
 
         let dashboardStats = [
-            { label: 'الطيران', value: '1,247', icon: 'fa-plane', color: 'cyan', delta: '+23' },
-            { label: 'السفن', value: '89', icon: 'fa-ship', color: 'cyan', delta: '+5' },
-            { label: 'الأقمار', value: '156', icon: 'fa-satellite', color: 'green', delta: '--' },
-            { label: 'الزلازل', value: '12', icon: 'fa-house-crack', color: 'orange', delta: '+3' },
-            { label: 'الأخبار', value: '4,291', icon: 'fa-newspaper', color: 'cyan', delta: '+89' },
-            { label: 'التنبيهات', value: '7', icon: 'fa-bell', color: 'red', delta: '+2' }
+            { label: "الأحداث", value: "—", icon: "fa-bolt", color: "orange", delta: "جارٍ التحميل" },
+            { label: "المصادر", value: "—", icon: "fa-database", color: "cyan", delta: "جارٍ التحميل" },
+            { label: "التحقق", value: "—", icon: "fa-circle-check", color: "green", delta: "جارٍ التحميل" },
+            { label: "التنبيهات", value: "—", icon: "fa-bell", color: "red", delta: "جارٍ التحميل" },
+            { label: "الأخبار", value: "—", icon: "fa-newspaper", color: "cyan", delta: "جارٍ التحميل" },
+            { label: "الأحداث الجغرافية", value: "—", icon: "fa-map-marker-alt", color: "green", delta: "جارٍ التحميل" }
         ];
+        let sourceStatuses = [];
+        window.liveAlerts = [];
+        let conflicts = [];
+        let newsFeed = [];
 
-        let sourceStatuses = [
-            { name: 'OpenSky Network', type: 'طيران', status: 'active', records: 1247, geo: 1247, updated: 'منذ 5 ثوان' },
-            { name: 'MarineTraffic', type: 'ملاحة', status: 'active', records: 89, geo: 89, updated: 'منذ 12 ثانية' },
-            { name: 'USGS Earthquakes', type: 'زلازل', status: 'active', records: 12, geo: 12, updated: 'منذ 2 دقيقة' },
-            { name: 'CelesTrak SAT', type: 'أقمار', status: 'warning', records: 156, geo: 156, updated: 'منذ 15 دقيقة' },
-            { name: 'GDACS', type: 'أزمات', status: 'active', records: 3, geo: 3, updated: 'منذ 8 دقائق' },
-            { name: 'NewsAPI', type: 'أخبار', status: 'active', records: 4291, geo: 0, updated: 'منذ 1 دقيقة' },
-            { name: 'Cyber News', type: 'سيبراني', status: 'error', records: 0, geo: 0, updated: 'منذ 45 دقيقة' }
-        ];
-
-        const breadcrumbs = {
+        const breadcrumbs = {        const breadcrumbs = {
             'dashboard': ['الرئيسية', 'لوحة القيادة'],
             'tools': ['الأدوات'],
             'sources': ['المصادر'],
@@ -339,8 +326,35 @@
         }
 
         function renderTicker(items) {
-            return items.map(t => `<span class="mx-4">${t.text}</span>`).join('') +
-                   items.map(t => `<span class="mx-4">${t.text}</span>`).join('');
+            if (!items || !items.length) return '<span class="mx-4 text-gray-500">لا توجد تحديثات عاجلة منشورة من مصادر موثوقة حالياً</span>';
+            return items.map(t => '<span class="mx-4">' + t.text + '</span>').join('') +
+                   items.map(t => '<span class="mx-4">' + t.text + '</span>').join('');
+        }
+        function sourceStatusLabel(status) {
+            return ({online:"متصل",partial:"متصل جزئياً",stale:"بيانات قديمة",unknown:"لم يُفحص بعد",connecting:"جارٍ الاتصال",connected_no_recent_positions:"متصل بلا مواقع حديثة",unconfigured:"غير مهيأ",payment_required:"يتطلب رصيداً/دفعاً",offline:"غير متصل"})[status] || "حالة غير معروفة";
+        }
+        function sourceStatusClass(status) {
+            if (status === "online" || status === "partial") return "active";
+            if (status === "unconfigured") return "offline";
+            if (status === "payment_required" || status === "stale" || status === "unknown" || status === "connecting" || status === "connected_no_recent_positions") return "warning";
+            return "error";
+        }
+        function sourceType(name) {
+            if (/ADSB|OpenSky/i.test(name)) return "طيران";
+            if (/AIS|Digitraffic|MyShipTracking/i.test(name)) return "ملاحة";
+            if (/EONET/i.test(name)) return "أحداث طبيعية";
+            if (/Camera|OpenEye/i.test(name)) return "كاميرات";
+            if (/Satellite/i.test(name)) return "صور أقمار صناعية";
+            return "مصدر بيانات";
+        }
+        function sourceLastSeen(item) {
+            const stamp = item.fetched_at || item.observed_at;
+            if (!stamp) return item.detail || sourceStatusLabel(item.status);
+            const seconds = Math.max(0, Math.floor((Date.now() - new Date(stamp).getTime()) / 1000));
+            if (!Number.isFinite(seconds)) return "وقت غير متاح";
+            if (seconds < 60) return "منذ " + seconds + " ثانية";
+            if (seconds < 3600) return "منذ " + Math.floor(seconds / 60) + " دقيقة";
+            return "منذ " + Math.floor(seconds / 3600) + " ساعة";
         }
 
         function renderDashboard() {
@@ -385,24 +399,10 @@
                             <div class="flex items-center gap-2 mb-2">
                                 <i class="fas fa-bell text-red text-xs"></i>
                                 <span class="text-xs font-medium text-red">تنبيهات نشطة</span>
-                                <span class="mr-auto text-xs text-gray-500">7</span>
+                                <span class="mr-auto text-xs text-gray-500">${(window.liveAlerts || []).length}</span>
                             </div>
                             <div class="space-y-1.5">
-                                <div class="flex items-center gap-2 text-xs">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-red"></span>
-                                    <span class="text-gray-300">هجوم سيبراني - مأرب</span>
-                                    <span class="mr-auto text-gray-600">2 د</span>
-                                </div>
-                                <div class="flex items-center gap-2 text-xs">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-orange"></span>
-                                    <span class="text-gray-300">تحليق مكثف - باب المندب</span>
-                                    <span class="mr-auto text-gray-600">12 د</span>
-                                </div>
-                                <div class="flex items-center gap-2 text-xs">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-orange"></span>
-                                    <span class="text-gray-300">نشاط زلزالي - خليج عدن</span>
-                                    <span class="mr-auto text-gray-600">34 د</span>
-                                </div>
+                                ${(window.liveAlerts || []).slice(0,3).map(a => '<div class="flex items-center gap-2 text-xs"><span class="w-1.5 h-1.5 rounded-full ' + (/critical|high|حرج|عال/i.test(a.severity || '') ? 'bg-red' : 'bg-orange') + '"></span><span class="text-gray-300">' + (a.title || 'تنبيه مسجل') + '</span><span class="mr-auto text-gray-600">' + (a.created_at ? new Date(a.created_at).toLocaleTimeString('ar-YE',{hour12:false}) : '') + '</span></div>').join('') || '<p class="text-xs text-gray-500">لا توجد تنبيهات نشطة مسجلة حالياً</p>'}
                             </div>
                         </div>
                     </div>
@@ -496,82 +496,31 @@
         }
 
         function renderSourcesPage() {
-            return `
-                <div class="fade-in">
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-lg font-bold text-white">مركز المصادر</h2>
-                        <button class="text-xs px-3 py-1.5 rounded bg-cyan/10 text-cyan border border-cyan/30 hover:bg-cyan/20 transition">تحديث الكل</button>
-                    </div>
-                    <div class="bg-card rounded-lg border border-gray-800 overflow-hidden">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-sm">
-                                <thead>
-                                    <tr class="border-b border-gray-800 text-xs text-gray-500">
-                                        <th class="text-right p-3">المصدر</th>
-                                        <th class="text-right p-3">النوع</th>
-                                        <th class="text-right p-3">الحالة</th>
-                                        <th class="text-right p-3">السجلات</th>
-                                        <th class="text-right p-3">الجغرافية</th>
-                                        <th class="text-right p-3">آخر تحديث</th>
-                                        <th class="text-right p-3">الإجراءات</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${sourceStatuses.map(s => `
-                                        <tr class="border-b border-gray-800/50 hover:bg-deep/30 transition">
-                                            <td class="p-3 text-gray-200 font-medium">${s.name}</td>
-                                            <td class="p-3 text-gray-400">${s.type}</td>
-                                            <td class="p-3">
-                                                <span class="flex items-center gap-1.5">
-                                                    <span class="status-dot ${s.status}"></span>
-                                                    <span class="text-xs ${s.status === 'active' ? 'text-green' : s.status === 'warning' ? 'text-orange' : 'text-red'}">
-                                                        ${s.status === 'active' ? 'متصل' : s.status === 'warning' ? 'متأخر' : 'خطأ'}
-                                                    </span>
-                                                </span>
-                                            </td>
-                                            <td class="p-3 stat-value text-xs text-gray-300">${s.records}</td>
-                                            <td class="p-3 stat-value text-xs text-gray-300">${s.geo}</td>
-                                            <td class="p-3 text-xs text-gray-500">${s.updated}</td>
-                                            <td class="p-3">
-                                                <button class="text-xs text-cyan hover:underline ml-2">تفاصيل</button>
-                                                <button class="text-xs text-gray-500 hover:text-red">إيقاف</button>
-                                            </td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="bg-card rounded-lg p-4 border border-gray-800">
-                            <h3 class="text-sm font-bold text-cyan mb-2">إحصائيات المصادر</h3>
-                            <div class="space-y-2 text-xs">
-                                <div class="flex justify-between"><span class="text-gray-500">إجمالي المصادر</span><span class="stat-value text-white">${sourceStatuses.length}</span></div>
-                                <div class="flex justify-between"><span class="text-gray-500">نشطة</span><span class="stat-value text-green">${sourceStatuses.filter(s => s.status === 'active').length}</span></div>
-                                <div class="flex justify-between"><span class="text-gray-500">تحذير</span><span class="stat-value text-orange">${sourceStatuses.filter(s => s.status === 'warning').length}</span></div>
-                                <div class="flex justify-between"><span class="text-gray-500">خطأ</span><span class="stat-value text-red">${sourceStatuses.filter(s => s.status === 'error').length}</span></div>
-                            </div>
-                        </div>
-                        <div class="bg-card rounded-lg p-4 border border-gray-800">
-                            <h3 class="text-sm font-bold text-orange mb-2">حدود الاستخدام</h3>
-                            <div class="space-y-2 text-xs">
-                                <div class="flex justify-between"><span class="text-gray-500">OpenSky</span><span class="stat-value text-gray-400">45/60 req/min</span></div>
-                                <div class="flex justify-between"><span class="text-gray-500">NewsAPI</span><span class="stat-value text-gray-400">89/100 req/day</span></div>
-                                <div class="flex justify-between"><span class="text-gray-500">USGS</span><span class="stat-value text-green">غير محدود</span></div>
-                            </div>
-                        </div>
-                        <div class="bg-card rounded-lg p-4 border border-gray-800">
-                            <h3 class="text-sm font-bold text-green mb-2">آخر التحديثات</h3>
-                            <div class="text-xs text-gray-400 leading-relaxed">
-                                <p>✓ OpenSky: 1,247 طائرة محدثة</p>
-                                <p>✓ MarineTraffic: 89 سفينة محدثة</p>
-                                <p>✗ Cyber News: فشل الاتصال</p>
-                                <p>✓ USGS: 12 زلزال محدث</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
+            const rows = sourceStatuses.map(s =>
+                '<tr class="border-b border-gray-800/50 hover:bg-deep/30 transition">' +
+                '<td class="p-3 text-gray-200 font-medium">' + s.name + '</td>' +
+                '<td class="p-3 text-gray-400">' + s.type + '</td>' +
+                '<td class="p-3"><span class="flex items-center gap-1.5"><span class="status-dot ' + s.status + '"></span>' +
+                '<span class="text-xs ' + (s.status === "active" ? "text-green" : s.status === "warning" ? "text-orange" : s.status === "offline" ? "text-gray-500" : "text-red") + '">' + s.statusLabel + '</span></span></td>' +
+                '<td class="p-3 stat-value text-xs text-gray-300">' + s.records + '</td>' +
+                '<td class="p-3 stat-value text-xs text-gray-500">' + s.geo + '</td>' +
+                '<td class="p-3 text-xs text-gray-500"><div>' + s.updated + '</div><div class="mt-1 text-gray-600">' + (s.detail || '') + '</div></td></tr>'
+            ).join("");
+            return '<div class="fade-in">' +
+                '<div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold text-white">مركز المصادر</h2>' +
+                '<button data-action="refresh-sources" class="text-xs px-3 py-1.5 rounded bg-cyan/10 text-cyan border border-cyan/30 hover:bg-cyan/20 transition">تحديث الكل</button></div>' +
+                '<div class="bg-card rounded-lg border border-gray-800 overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm">' +
+                '<thead><tr class="border-b border-gray-800 text-xs text-gray-500"><th class="text-right p-3">المصدر</th><th class="text-right p-3">النوع</th><th class="text-right p-3">الحالة</th><th class="text-right p-3">السجلات</th><th class="text-right p-3">العناصر الجغرافية</th><th class="text-right p-3">آخر فحص / التفاصيل</th></tr></thead>' +
+                '<tbody>' + (rows || '<tr><td colspan="6" class="p-6 text-center text-gray-500">جارٍ انتظار نتائج فحص المصادر…</td></tr>') + '</tbody></table></div></div>' +
+                '<div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                '<div class="bg-card rounded-lg p-4 border border-gray-800"><h3 class="text-sm font-bold text-cyan mb-2">ملخص حالة المصادر</h3><div class="space-y-2 text-xs">' +
+                '<div class="flex justify-between"><span class="text-gray-500">إجمالي المصادر</span><span class="stat-value text-white">' + sourceStatuses.length + '</span></div>' +
+                '<div class="flex justify-between"><span class="text-gray-500">متصلة</span><span class="stat-value text-green">' + sourceStatuses.filter(s => s.status === "active").length + '</span></div>' +
+                '<div class="flex justify-between"><span class="text-gray-500">تحذير / متأخرة</span><span class="stat-value text-orange">' + sourceStatuses.filter(s => s.status === "warning").length + '</span></div>' +
+                '<div class="flex justify-between"><span class="text-gray-500">غير مهيأة</span><span class="stat-value text-gray-400">' + sourceStatuses.filter(s => s.status === "offline").length + '</span></div>' +
+                '<div class="flex justify-between"><span class="text-gray-500">أخطاء اتصال</span><span class="stat-value text-red">' + sourceStatuses.filter(s => s.status === "error").length + '</span></div></div></div>' +
+                '<div class="bg-card rounded-lg p-4 border border-gray-800"><h3 class="text-sm font-bold text-orange mb-2">ملاحظات الرصد</h3><div class="text-xs text-gray-400 leading-relaxed">' +
+                '<p>الأعداد تعكس ما أبلغ به كل مزود في آخر فحص، ولا تعني بالضرورة تغطية اليمن.</p><p class="mt-2">لا نعرض عدد العناصر الجغرافية إلا إذا أعاده المصدر بصورة مستقلة.</p><p class="mt-2">حدود الاستخدام التجارية لا تُعرض دون بيانات موثقة من المزود.</p></div></div></div></div>';
         }
 
         function renderGenericPage(title, subtitle = '') {
@@ -631,7 +580,7 @@
             }
             if (news) newsFeed = news.slice(0,8).map(x=>({title:x.title,source:x.source_name||'مصدر غير محدد',time:x.published_at||x.event_at||'',verified:x.workflow_status==='approved'}));
             if (alerts) window.liveAlerts = alerts;
-            if (health?.sources) sourceStatuses = health.sources.map(x=>({name:x.source,type:x.source==='Open Waters AIS'?'ملاحة':x.source==='ADSB.lol'?'طيران':x.source, status:['online','partial'].includes(x.status)?'active':['stale','unknown','connecting','connected_no_recent_positions'].includes(x.status)?'warning':'error',records:x.count??0,geo:x.count??0,updated:x.fetched_at||x.observed_at||x.detail||x.status}));
+            if (health?.sources) sourceStatuses = health.sources.map(x=>({name:x.source,type:sourceType(x.source),rawStatus:x.status,status:sourceStatusClass(x.status),statusLabel:sourceStatusLabel(x.status),records:x.count == null ? '—' : numberFormat(x.count),geo:x.geo_count == null ? '—' : numberFormat(x.geo_count),updated:sourceLastSeen(x),detail:x.detail || '',sourceUrl:x.source_url || '',ageSeconds:x.age_seconds,maxAgeSeconds:x.max_age_seconds}));
             if (geo) liveGeoJSON = geo;
             window.liveTelemetry = {aircraft,ais,earth,updatedAt:new Date().toISOString(),errors:results.map((x,i)=>x.status==='rejected'?i:null).filter(x=>x!==null)};
             liveRefreshAt = new Date();
@@ -732,6 +681,16 @@
         // ============================================================
 
         document.addEventListener('click', function(e) {
+            const refreshSources = e.target.closest('[data-action="refresh-sources"]');
+            if (refreshSources) {
+                refreshSources.disabled = true;
+                refreshSources.textContent = 'جارٍ الفحص…';
+                refreshLiveData().finally(() => {
+                    const button = document.querySelector('[data-action="refresh-sources"]');
+                    if (button) { button.disabled = false; button.textContent = 'تحديث الكل'; }
+                });
+                return;
+            }
             // Navigation
             const navLink = e.target.closest('[data-nav]');
             if (navLink) {
@@ -806,7 +765,7 @@
         }, 30000);
 
         console.log('🚀 YOSIN Ar | رادار اليمن - منصة الاستخبارات الجيوسياسية');
-        console.log('📡 النظام فعال | جميع الأنظمة تعمل');
+        console.log('📡 تم تشغيل واجهة YOSIN Ar؛ حالة كل مصدر تُعرض حسب استجابته الفعلية.');
         console.log('🔗 https://yemen-radar-yosin-ar-live.onrender.com/');
     </script>
 </body>
