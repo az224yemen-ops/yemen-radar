@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 import httpx
 from app.maps.layer_guard import enforce_layers_on_startup
 from app.maps.sources import PROVIDERS, LAYER_BINDINGS, check_all_providers
-from app.maps.live_data import fetch_live_layer
+from app.maps.live_data import fetch_live_layer, fetch_gdelt_news
 
 router = APIRouter(prefix="/api/v1/maps", tags=["maps"])
 
@@ -28,6 +28,18 @@ async def check_sources():
     return {"checked":len(results),"reachable":sum(1 for item in results if item["reachable"]),
             "live_data_confirmed":0,"results":results,
             "warning":"حالة reachable تثبت استجابة نقطة النهاية فقط، ولا تثبت توافر سجلات جغرافية صالحة أو حداثتها."}
+
+@router.get("/intel/news")
+async def get_intel_news(
+    scope: str = Query("yemen", pattern="^(yemen|red_sea|middle_east)$"),
+    limit: int = Query(30, ge=1, le=75),
+):
+    try:
+        return await fetch_gdelt_news(scope=scope, limit=limit)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"GDELT request failed: {type(exc).__name__}")
+    except ValueError:
+        raise HTTPException(status_code=502, detail="GDELT returned an invalid or non-JSON response.")
 
 @router.get("/layers/{layer_key}/data")
 async def get_layer_data(
