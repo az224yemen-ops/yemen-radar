@@ -152,6 +152,10 @@
     var rows = Array.isArray(payload.items) ? payload.items : [];
     var count = 0;
     removeLayerTracks("flights");
+    if (payload.cached || payload.status === "stale" || payload.status === "offline" || payload.status === "error") {
+      updatePanel("aircraft", "الطيران المدني", payload.status || "stale", 0, payload.source, payload.updated_at, true, payload.notice);
+      return;
+    }
     rows.forEach(function (item) {
       // Existing ADS-B adapter emits OpenSky-compatible state vectors:
       // [icao24, callsign, ..., longitude, latitude, altitude_m, ..., speed_mps, heading]
@@ -182,6 +186,10 @@
   function vesselRows(payload, region) {
     var rows = Array.isArray(payload.items) ? payload.items : [];
     var count = 0;
+    if (payload.cached || payload.stale || payload.status === "stale" || payload.status === "offline" || payload.status === "error") {
+      updatePanel("ais-" + region.area, region.label, payload.status || "stale", 0, payload.source, payload.updated_at, true, payload.notice);
+      return 0;
+    }
     // Keep the shared "ships" map layer but distinguish each region in the popup/status panel.
     rows.forEach(function (item) {
       if (item.latitude == null || item.longitude == null) return;
