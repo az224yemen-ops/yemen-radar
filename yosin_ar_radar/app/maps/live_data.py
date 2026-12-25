@@ -28,10 +28,16 @@ def normalize_usgs(payload: dict[str, Any]) -> dict[str, Any]:
 
 def normalize_adsb(payload: dict[str, Any], fetched_at: datetime | None = None) -> dict[str, Any]:
     fetched_at=fetched_at or datetime.now(timezone.utc)
+    if not isinstance(payload,dict):
+        raise ValueError("ADS-B payload must be an object")
     aircraft=payload.get("ac") or []
+    if not isinstance(aircraft,list):
+        aircraft=[]
     now_ms=payload.get("now")
     features=[]
     for item in aircraft:
+        if not isinstance(item,dict):
+            continue
         lat,lon=item.get("lat"),item.get("lon")
         if not _valid_point(lat,lon):
             continue
