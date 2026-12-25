@@ -4364,6 +4364,9 @@ async def auto_ingest_loop():
 
 @app.on_event("startup")
 async def on_startup():
+    # Fail closed if the locked 48-layer baseline is missing or malformed.
+    # This validates configuration only; it does not connect or activate providers.
+    _load_yosin_layer_manifest()
     seed_if_empty()
     seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
