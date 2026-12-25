@@ -298,8 +298,8 @@
 
         function renderTicker(items) {
             if (!items || !items.length) return '<span class="mx-4 text-gray-500">لا توجد تحديثات عاجلة منشورة من مصادر موثوقة حالياً</span>';
-            return items.map(t => '<span class="mx-4">' + t.text + '</span>').join('') +
-                   items.map(t => '<span class="mx-4">' + t.text + '</span>').join('');
+            return items.map(t => '<span class="mx-4">' + escapeHtml(t.text) + '</span>').join('') +
+                   items.map(t => '<span class="mx-4">' + escapeHtml(t.text) + '</span>').join('');
         }
         function escapeHtml(value) {
             return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -552,7 +552,12 @@
                 ];
                 conflicts = (dashboard.latest || []).slice(0,5).map(x=>({title:x.title||'حدث مسجل',region:x.location||x.country||'غير محدد',severity:(x.risk_level||'').toLowerCase().includes('high')?'critical':'high',updated:x.published_at||'مسجل'}));
             }
-            if (news) newsFeed = news.slice(0,8).map(x=>({title:x.title,source:x.source_name||'مصدر غير محدد',time:x.published_at||x.event_at||'',verified:x.workflow_status==='approved'}));
+            if (news) {
+                newsFeed = news.slice(0,8).map(x=>({title:x.title,source:x.source_name||'مصدر غير محدد',time:x.published_at||x.event_at||'',verified:x.workflow_status==='approved'}));
+                // The API returns only editor-approved items explicitly published to the ticker.
+                tickers = news.slice(0,12).map(x=>({text:(x.title || 'تحديث منشور') + (x.source_name ? ' — ' + x.source_name : '')}));
+                document.getElementById('ticker-content').innerHTML = renderTicker(tickers);
+            }
             if (alerts) window.liveAlerts = alerts;
             if (health?.sources) sourceStatuses = health.sources.map(x=>({name:x.source,type:sourceType(x.source),rawStatus:x.status,status:sourceStatusClass(x.status),statusLabel:sourceStatusLabel(x.status),records:x.count == null ? '—' : numberFormat(x.count),geo:x.geo_count == null ? '—' : numberFormat(x.geo_count),updated:sourceLastSeen(x),detail:x.detail || '',sourceUrl:x.source_url || '',ageSeconds:x.age_seconds,maxAgeSeconds:x.max_age_seconds}));
             if (geo) liveGeoJSON = geo;
