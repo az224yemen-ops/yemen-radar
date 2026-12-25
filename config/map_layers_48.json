@@ -141,7 +141,7 @@
     {
       "category": "maritime",
       "key": "gulf_of_aden_ais",
-      "provider": "ais_gulf_aden",
+      "provider": null,
       "default_enabled": false,
       "requires_key": true,
       "enabled": false,
@@ -150,7 +150,7 @@
     {
       "category": "maritime",
       "key": "arabian_sea_gulf_ais",
-      "provider": "ais_arabian",
+      "provider": null,
       "default_enabled": false,
       "requires_key": true,
       "enabled": false,
@@ -159,7 +159,7 @@
     {
       "category": "maritime",
       "key": "ports_terminals",
-      "provider": "ports_open",
+      "provider": null,
       "default_enabled": true,
       "requires_key": false,
       "enabled": false,
@@ -168,7 +168,7 @@
     {
       "category": "maritime",
       "key": "suez_chokepoints",
-      "provider": "suez_ref",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -186,7 +186,7 @@
     {
       "category": "seismic",
       "key": "volcanic_activity",
-      "provider": "volcano_ref",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -195,7 +195,7 @@
     {
       "category": "seismic",
       "key": "tsunami_advisories",
-      "provider": "tsunami_official",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -204,7 +204,7 @@
     {
       "category": "seismic",
       "key": "wildfires_thermal",
-      "provider": "nasa_firms",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -213,7 +213,7 @@
     {
       "category": "seismic",
       "key": "floods_storms",
-      "provider": "noaa_events",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -222,7 +222,7 @@
     {
       "category": "seismic",
       "key": "fault_lines_ref",
-      "provider": "faults_ref",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -231,7 +231,7 @@
     {
       "category": "cams",
       "key": "public_webcams_yemen_reg",
-      "provider": "webcams_public",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -240,7 +240,7 @@
     {
       "category": "cams",
       "key": "port_cams_verified",
-      "provider": "port_cams",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -249,7 +249,7 @@
     {
       "category": "cams",
       "key": "traffic_cams_public",
-      "provider": "traffic_cams",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -258,7 +258,7 @@
     {
       "category": "cams",
       "key": "weather_cams",
-      "provider": "weather_cams",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -267,7 +267,7 @@
     {
       "category": "cams",
       "key": "news_broadcast_nodes",
-      "provider": "broadcast_nodes",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -276,7 +276,7 @@
     {
       "category": "cams",
       "key": "stream_health_overlay",
-      "provider": "stream_health",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -285,7 +285,7 @@
     {
       "category": "satellite",
       "key": "tle_recon_sat",
-      "provider": "tle_catalog",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -294,7 +294,7 @@
     {
       "category": "satellite",
       "key": "weather_sat_tracks",
-      "provider": "weather_tle",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -303,7 +303,7 @@
     {
       "category": "satellite",
       "key": "optical_imagery_index",
-      "provider": "sentinel_optical",
+      "provider": null,
       "default_enabled": false,
       "requires_key": true,
       "enabled": false,
@@ -312,7 +312,7 @@
     {
       "category": "satellite",
       "key": "sar_radar_footprints",
-      "provider": "sentinel_sar",
+      "provider": null,
       "default_enabled": false,
       "requires_key": true,
       "enabled": false,
@@ -321,7 +321,7 @@
     {
       "category": "satellite",
       "key": "ground_stations",
-      "provider": "ground_stations",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -330,7 +330,7 @@
     {
       "category": "satellite",
       "key": "orbit_coverage_belts",
-      "provider": "orbit_coverage",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -339,7 +339,7 @@
     {
       "category": "threats",
       "key": "maritime_risk_zones",
-      "provider": "risk_zones",
+      "provider": null,
       "default_enabled": true,
       "requires_key": false,
       "enabled": false,
@@ -348,7 +348,7 @@
     {
       "category": "threats",
       "key": "geo_alerts_feed",
-      "provider": "geo_alerts",
+      "provider": null,
       "default_enabled": true,
       "requires_key": false,
       "enabled": false,
@@ -357,7 +357,7 @@
     {
       "category": "threats",
       "key": "sanctions_restrictions",
-      "provider": "sanctions_official",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -366,7 +366,7 @@
     {
       "category": "threats",
       "key": "infrastructure_exposure",
-      "provider": "infra_registry",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -375,7 +375,7 @@
     {
       "category": "threats",
       "key": "cyber_comms_advisories",
-      "provider": "cyber_advisories",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -384,7 +384,7 @@
     {
       "category": "threats",
       "key": "escalation_heatmap",
-      "provider": "derived_assessment",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -393,7 +393,7 @@
     {
       "category": "markets",
       "key": "oil_terminals_ref",
-      "provider": "oil_terminals",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -402,7 +402,7 @@
     {
       "category": "markets",
       "key": "lng_pipelines_ref",
-      "provider": "lng_pipelines",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -411,7 +411,7 @@
     {
       "category": "markets",
       "key": "refineries_hubs",
-      "provider": "refineries",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -420,7 +420,7 @@
     {
       "category": "markets",
       "key": "bunker_fuel_ports",
-      "provider": "bunker_ports",
+      "provider": null,
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,
@@ -429,7 +429,7 @@
     {
       "category": "markets",
       "key": "freight_route_indices",
-      "provider": "freight_indices",
+      "provider": null,
       "default_enabled": true,
       "requires_key": true,
       "enabled": false,
@@ -438,7 +438,7 @@
     {
       "category": "markets",
       "key": "commodity_nodes",
-      "provider": "commodity_nodes",
+      "provider": null,
       "default_enabled": true,
       "requires_key": true,
       "enabled": false,
