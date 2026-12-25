@@ -347,6 +347,81 @@ footer.foot b{color:#c9d8ea}
 }
 </style>
 
+
+<style id="yosin-map-rail-layout-v2">
+/* Stable desktop composition: left layer rail + independent map viewport. */
+.layout{
+  direction:ltr !important;
+  display:grid !important;
+  grid-template-columns:320px minmax(0,1fr) !important;
+  grid-template-areas:"rail map" !important;
+  align-items:stretch !important;
+  gap:0 !important;
+  width:100%;
+  min-width:0;
+  min-height:0;
+}
+.layout > .sidebar{
+  grid-area:rail !important;
+  direction:rtl;
+  position:sticky !important;
+  top:12px !important;
+  align-self:start !important;
+  width:320px;
+  min-width:0;
+  height:clamp(440px,calc(100dvh - 150px),760px) !important;
+  max-height:calc(100dvh - 24px) !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  border-inline-end:0 !important;
+  border-right:1px solid var(--line) !important;
+  overscroll-behavior:contain;
+  z-index:5;
+}
+.layout > .map-wrap{
+  grid-area:map !important;
+  direction:ltr;
+  position:relative !important;
+  width:100%;
+  min-width:0 !important;
+  height:clamp(440px,calc(100dvh - 150px),760px) !important;
+  max-height:calc(100dvh - 24px) !important;
+  overflow:hidden !important;
+  contain:layout paint;
+}
+.layout > .map-wrap #map{
+  position:absolute !important;
+  inset:0 !important;
+  width:100% !important;
+  height:100% !important;
+  min-height:0 !important;
+}
+@media(max-width:760px){
+  .layout{
+    display:flex !important;
+    flex-direction:column !important;
+    direction:rtl !important;
+  }
+  .layout > .sidebar{
+    position:relative !important;
+    top:auto !important;
+    width:100% !important;
+    height:auto !important;
+    max-height:42vh !important;
+    overflow-y:auto !important;
+    border-right:0 !important;
+    border-bottom:1px solid var(--line) !important;
+  }
+  .layout > .map-wrap{
+    position:relative !important;
+    width:100% !important;
+    height:62vh !important;
+    min-height:380px !important;
+    max-height:none !important;
+  }
+}
+</style>
+
 </head>
 <body>
 
@@ -3453,6 +3528,6 @@ YOGI.SOURCES = {
 })();
 </script>
 
-<script src="/static/yosin-v1-live.js?v=10" defer></script>
+<script src="/static/yosin-v1-live.js?v=11" defer></script>
 </body>
 </html>
