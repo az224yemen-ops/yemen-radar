@@ -162,7 +162,7 @@
 
   function timestampMs(value) {
     if (value == null || value === "") return NaN;
-    if (typeof value === "number" || /^\\d+(?:\\.\\d+)?$/.test(String(value).trim())) {
+    if (typeof value === "number" || /^\d+(?:\.\d+)?$/.test(String(value).trim())) {
       var numeric = Number(value);
       return numeric > 100000000000 ? numeric : numeric * 1000;
     }
