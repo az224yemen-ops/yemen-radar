@@ -40,14 +40,15 @@ def get_layer_provider_binding(layer: dict[str, Any]) -> dict[str, Any]:
             "source_key": None,
             "adapter": None,
             "state": "unconfigured",
-            "requires_key": False,
+            "requires_key": bool(layer.get("requires_key")),
             "map_adapter_available": False,
         }
     return {
         "provider_id": provider,
         **binding,
         "map_adapter_available": binding["adapter"] in {
-            "aviation_tracks", "maritime_tracks:red_sea", "maritime_tracks:bab_mandeb"
+            "aviation_tracks", "maritime_tracks:red_sea", "maritime_tracks:bab_mandeb",
+            "maritime_tracks:gulf_aden", "maritime_tracks:arabian_sea"
         },
     }
 
