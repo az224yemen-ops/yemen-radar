@@ -46,5 +46,37 @@
  document.querySelectorAll("[data-map-layer]").forEach(button=>button.addEventListener("click",()=>loadMapLayer(button.dataset.mapLayer,button)));
  const clear=document.getElementById("clear-map");
  if(clear)clear.addEventListener("click",()=>{Object.values(activeLayers).forEach(layer=>map&&map.removeLayer(layer));Object.keys(activeLayers).forEach(key=>delete activeLayers[key]);mapState.textContent="تم مسح طبقات البيانات."});
+
+ const gibsDate=document.getElementById("gibs-date"),gibsButton=document.getElementById("toggle-gibs");
+ let gibsLayer=null;
+ if(gibsDate){
+  const d=new Date(Date.now()-2*86400000);
+  gibsDate.value=d.toISOString().slice(0,10);
+ }
+ if(gibsButton)gibsButton.addEventListener("click",()=>{
+  if(!map){mapState.textContent="تعذر تحميل مكتبة الخريطة.";return}
+  if(gibsLayer){map.removeLayer(gibsLayer);gibsLayer=null;gibsButton.textContent="صور NASA VIIRS";mapState.textContent="تم إخفاء طبقة صور NASA.";return}
+  const date=gibsDate&&gibsDate.value;
+  if(!date){mapState.textContent="اختر تاريخاً صالحاً لصور الأقمار.";return}
+  gibsLayer=L.tileLayer("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/"+encodeURIComponent(date)+"/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg",{maxZoom:12,maxNativeZoom:9,opacity:.78,attribution:"NASA GIBS / VIIRS SNPP"});
+  gibsLayer.on("tileerror",()=>{mapState.textContent="تعذر تحميل بعض بلاطات NASA لهذا التاريخ أو مستوى التكبير؛ تحقق من توافر المشهد."});
+  gibsLayer.addTo(map);gibsButton.textContent="إخفاء صور NASA";
+  mapState.textContent="طلب صور NASA VIIRS بتاريخ "+date+"؛ قد تتأخر إتاحة الصور عن تاريخ الرصد.";
+ });
+ const gdeltButton=document.getElementById("refresh-gdelt"),gdeltScope=document.getElementById("gdelt-scope");
+ async function loadGdelt(){
+  if(!gdeltButton)return;
+  const status=document.getElementById("gdelt-state"),list=document.getElementById("gdelt-articles");
+  gdeltButton.disabled=true;status.textContent="جارٍ جلب موجز GDELT لآخر 24 ساعة…";
+  try{
+   const scope=gdeltScope?gdeltScope.value:"yemen";
+   const r=await fetch("/api/v1/maps/intel/news?scope="+encodeURIComponent(scope)+"&limit=30",{headers:{Accept:"application/json"}});
+   const data=await r.json();if(!r.ok)throw Error(data.detail||"تعذر جلب موجز GDELT");
+   status.textContent="وصل "+data.count+" مادة من GDELT. جميعها مراجع إخبارية غير معتمدة وغير محددة جغرافياً.";
+   list.innerHTML=data.articles.map(a=>`<article class="article-card"><a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a><div class="article-meta"><span>${esc(a.domain)}</span><span>${esc(a.language||"لغة غير محددة")}</span><span>${esc(a.source_country||"بلد المصدر غير محدد")}</span><span>${esc(a.published_at||"تاريخ غير متاح")}</span></div><div class="article-note">GDELT · غير متحقق · دون إحداثيات</div></article>`).join("")||"لا توجد نتائج ضمن النطاق والفترة المحددين.";
+  }catch(e){status.textContent=e.message;list.innerHTML=""}
+  finally{gdeltButton.disabled=false}
+ }
+ if(gdeltButton)gdeltButton.addEventListener("click",loadGdelt);
  checkButton.addEventListener("click",check);load();
 })();
