@@ -26,6 +26,7 @@ The adapters reuse existing fetchers and policy functions. They do not create a 
 ## Safety decisions
 
 - No production database migration or data write was introduced by this branch.
+- The locked 48-layer manifest is validated at application startup; malformed or missing configuration fails closed.
 - No source is marked connected merely because it is listed.
 - No aircraft, vessel, camera, satellite, or event coordinates are synthesized.
 - News publication continues to use the existing editorial approval gate.
