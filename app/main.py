@@ -2267,8 +2267,35 @@ def record_source_health(source, source_url, status, confidence, observed_at=Non
 def source_health():
     now = datetime.now(timezone.utc)
     result = []
-    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("Open Waters AIS","wss://ais.openwaters.io/v1/stream",120),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
+    for name, url, ttl in [("ADSB.lol","https://www.adsb.lol/docs/open-data/api",60),("OpenSky Network","https://opensky-network.org/",90),("Open Waters AIS","wss://ais.openwaters.io/v1/stream",120),("Digitraffic","https://meri.digitraffic.fi/api/ais/v1/locations",90),("MyShipTracking","https://api.myshiptracking.com/docs/vessels-in-zone",90),("AIS provider",os.getenv("AIS_UPSTREAM_WS_URL",""),45),("NASA EONET","https://eonet.gsfc.nasa.gov/",1800),("OpenEye Cameras","https://openeye.cam/docs",600)]:
         row = dict(SOURCE_HEALTH.get(name) or {"source":name,"source_url":url,"observed_at":None,"fetched_at":None,"status":"unconfigured" if name=="AIS provider" and not url else "unknown","confidence":"none","count":None,"detail":"لم يُسجل اتصال بعد"})
+        if name == "MyShipTracking" and not os.getenv("MYSHIPTRACKING_API_KEY", "").strip() and name not in SOURCE_HEALTH:
+            row.update({"status":"unconfigured","confidence":"none","count":None,"detail":"يتطلب MYSHIPTRACKING_API_KEY؛ لم يُرسل طلب إلى المزود"})
+        if name == "Open Waters AIS":
+            state = OPENWATERS_STATE
+            last_message = state.get("last_message_at")
+            age_message = None
+            if last_message:
+                try: age_message = max(0, int((now-datetime.fromisoformat(last_message.replace("Z","+00:00"))).total_seconds()))
+                except Exception: pass
+            if state.get("connected") and age_message is not None and age_message <= OPENWATERS_STALE_SECONDS:
+                ow_status, ow_detail = "online", "اتصال حي مع استقبال مواقع AIS"
+            elif state.get("connected"):
+                ow_status, ow_detail = "connected_no_recent_positions", "الاتصال قائم لكن لم تصل مواقع سفن حديثة"
+            elif state.get("connecting"):
+                ow_status, ow_detail = "connecting", "جارٍ إنشاء اتصال WebSocket"
+            elif state.get("last_error"):
+                ow_status, ow_detail = "offline", str(state.get("last_error"))[:250]
+            else:
+                ow_status, ow_detail = "offline", "لا يوجد اتصال نشط بمزود Open Waters"
+            row.update({"status":ow_status,"confidence":"community-AIS-live" if age_message is not None else "none",
+                        "count":len(state.get("vessels") or {}),"observed_at":last_message,
+                        "fetched_at":now.isoformat(),"detail":ow_detail,
+                        "role":state.get("role"),"limits":state.get("limits") or {},
+                        "last_control_type":state.get("last_control_type")})
+        if name == "MyShipTracking" and MYSHIPTRACKING_PAYMENT_BLOCKED_UNTIL and max(MYSHIPTRACKING_PAYMENT_BLOCKED_UNTIL.values()) > time.time():
+            row.update({"status":"payment_required","confidence":"none","count":0,
+                        "fetched_at":now.isoformat(),"detail":"مزود MyShipTracking أعاد 402 Payment Required؛ أوقفت إعادة المحاولة مؤقتاً"})
         fetched = row.get("fetched_at")
         if fetched:
             try:
@@ -2361,15 +2388,21 @@ async def live_earth_events():
             sources = item.get("sources") or []
             events.append({"title": item.get("title", "Natural event"), "category": (cats[0].get("title") if cats else "Natural event"), "date": geometry.get("date"), "latitude": lat, "longitude": lon, "source_url": sources[0].get("url") if sources else None, "url": item.get("link")})
         payload = {"events": events, "source": "NASA EONET", "source_url": "https://eonet.gsfc.nasa.gov/", "fetched_at": datetime.now(timezone.utc).isoformat(), "cached": False, "stale": False}
+        record_source_health("NASA EONET", payload["source_url"], "online", "provider-reported", payload["fetched_at"], payload["fetched_at"], len(events))
         EONET_CACHE.update({"expires": now + 900, "payload": payload})
         return payload
     except Exception as exc:
         print("NASA EONET ERROR:", repr(exc))
+        fetched = datetime.now(timezone.utc).isoformat()
         if EONET_CACHE["payload"] is not None:
             stale = dict(EONET_CACHE["payload"])
             stale["cached"] = True
             stale["stale"] = True
+            record_source_health("NASA EONET", "https://eonet.gsfc.nasa.gov/", "stale", "cached",
+                                 stale.get("fetched_at"), fetched, len(stale.get("events") or []), str(exc)[:250])
             return stale
+        record_source_health("NASA EONET", "https://eonet.gsfc.nasa.gov/", "offline", "none",
+                             fetched_at=fetched, detail=str(exc)[:250])
         raise HTTPException(502, "تعذر الاتصال بمصدر NASA EONET")
 
 BROADCAST_CACHE = {"expires": 0, "payload": None}
@@ -2479,12 +2512,20 @@ async def live_public_cameras(west: float = -180, south: float = -85, east: floa
                     items.append({"id": str(row.get("id") or ""), "title": "مجموعة كاميرات", "lat": lat, "lon": lon, "category": "cluster", "count": int(row.get("count") or 0), "kind": "cluster", "source": "OpenEye"})
             except (TypeError, ValueError): continue
         payload = {"available": True, "items": items, "total": data.get("total", len(items)), "free": data.get("free"), "mode": data.get("mode", "items"), "source": "OpenEye public camera catalogue", "source_url": "https://openeye.cam/docs", "updated_at": datetime.now(timezone.utc).isoformat(), "cached": False}
+        record_source_health("OpenEye Cameras", payload["source_url"], "online", "provider-reported",
+                             payload["updated_at"], payload["updated_at"], payload["total"])
         OPEN_EYE_CAMERA_CACHE[key] = {"expires": now + 180, "payload": payload}
         return payload
     except Exception as exc:
         print("PUBLIC CAMERA MAP ERROR:", repr(exc))
+        fetched = datetime.now(timezone.utc).isoformat()
         if cached:
-            stale = dict(cached["payload"]); stale["stale"] = True; return stale
+            stale = dict(cached["payload"]); stale["stale"] = True
+            record_source_health("OpenEye Cameras", "https://openeye.cam/docs", "stale", "cached",
+                                 stale.get("updated_at"), fetched, stale.get("total", len(stale.get("items") or [])), str(exc)[:250])
+            return stale
+        record_source_health("OpenEye Cameras", "https://openeye.cam/docs", "offline", "none",
+                             fetched_at=fetched, detail=str(exc)[:250])
         raise HTTPException(502, "تعذر الاتصال بفهرس الكاميرات العامة")
 
 @app.get("/api/live/cameras/{camera_id}")
