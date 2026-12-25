@@ -131,13 +131,28 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIn("لم يُعتمد", response.json()["detail"])
 
-    def test_layer_toggle_refuses_missing_provider_key(self):
+    def test_layer_toggle_allows_public_ais_preference_without_private_key(self):
         token = api.signer.dumps({
             "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
             "user": "test-admin",
         })
         response = self.client.post(
             "/api/v1/maps/layers/red_sea_ais/toggle",
+            json={"enabled": True},
+            cookies={"yr_session": token},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["enabled"])
+        self.assertEqual(response.json()["activation"], "not_connected")
+
+    def test_layer_toggle_still_refuses_missing_private_provider_key(self):
+        token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "user": "test-admin",
+        })
+        response = self.client.post(
+            "/api/v1/maps/layers/military_aviation_feed/toggle",
             json={"enabled": True},
             cookies={"yr_session": token},
             headers={"Origin": "http://testserver"},
