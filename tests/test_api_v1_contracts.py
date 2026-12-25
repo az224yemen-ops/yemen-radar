@@ -7,6 +7,7 @@ are then overridden with a fresh in-memory SQLite database per test case.
 import os
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, patch
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -154,6 +155,85 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertEqual(payload["alerts"]["active"], 1)
         self.assertEqual(payload["sources"]["registered"], 1)
         self.assertTrue(payload["generated_at"].endswith("+00:00"))
+
+
+    def test_aviation_v1_adapter_reuses_real_provider_payload(self):
+        provider_payload = {
+            "states": [["abc123", "TEST01", None, None, None, 45.0, 15.0, 9000, False, 120, 90]],
+            "count": 1, "source": "ADSB.lol", "source_url": "https://www.adsb.lol/",
+            "status": "online", "updated_at": "2026-12-25T00:00:00+00:00",
+            "cached": False,
+        }
+        with patch.object(api, "live_aircraft", new=AsyncMock(return_value=provider_payload)):
+            response = self.client.get("/api/v1/tracks/aviation?lat=15.5&lon=47.5&radius=150")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["source"], "ADSB.lol")
+        self.assertEqual(payload["items"][0][0], "abc123")
+
+    def test_maritime_v1_adapter_reuses_openwaters_region_payload(self):
+        provider_payload = {
+            "vessels": [{"mmsi": "123456789", "latitude": 13.2, "longitude": 44.1}],
+            "count": 1, "source": "Open Waters AIS", "status": "online",
+            "updated_at": "2026-12-25T00:00:00+00:00", "cached": True,
+        }
+        with patch.object(api, "live_ais_openwaters_regions", new=AsyncMock(return_value=provider_payload)):
+            response = self.client.get("/api/v1/tracks/maritime?area=bab_mandeb")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["items"][0]["mmsi"], "123456789")
+        self.assertTrue(payload["cached"])
+
+    def test_cameras_v1_adapter_reuses_openeye_catalog(self):
+        provider_payload = {
+            "items": [{"id": "cam-1", "lat": 13.0, "lon": 44.0}],
+            "total": 1, "available": True, "source": "OpenEye public camera catalogue",
+            "source_url": "https://openeye.cam/docs",
+            "updated_at": "2026-12-25T00:00:00+00:00", "cached": False,
+        }
+        with patch.object(api, "live_public_cameras", new=AsyncMock(return_value=provider_payload)):
+            response = self.client.get("/api/v1/cameras?west=42&south=12&east=46&north=16&zoom=6")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["status"], "online")
+        self.assertEqual(payload["items"][0]["id"], "cam-1")
+
+    def test_markets_v1_adapter_returns_database_backed_tickers(self):
+        with self.Session() as db:
+            db.add(api.TickerItem(
+                channel="energy", headline="Brent daily reference",
+                value="75.00", source_name="Test source",
+                source_url="https://example.com/market",
+                observed_at=api.datetime.now(api.timezone.utc).isoformat(),
+                status="active",
+            ))
+            db.commit()
+        response = self.client.get("/api/v1/markets")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["items"][0]["headline"], "Brent daily reference")
+
+    def test_layer_preferences_reset_requires_admin_and_clears_signed_cookie(self):
+        token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "user": "test-admin",
+        })
+        layer_token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "layers": {"usgs_earthquakes": True},
+        })
+        response = self.client.post(
+            "/api/v1/maps/layers/reset",
+            cookies={"yr_session": token, "yr_layer_state": layer_token},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["reset"])
+        self.assertIn("yr_layer_state", response.headers.get("set-cookie", ""))
 
 
 if __name__ == "__main__":
