@@ -1973,7 +1973,10 @@ OPENWATERS_REGION_TILES = {
 
 # Cache regional snapshots to respect the community provider limits.
 OPENWATERS_REGIONS_CACHE = {}
-OPENWATERS_REGIONS_CACHE_TTL = 60
+OPENWATERS_REGIONS_CACHE_TTL = 300
+OPENWATERS_RATE_LIMIT_UNTIL = 0.0
+OPENWATERS_LAST_TILE_REQUEST = 0.0
+OPENWATERS_TILE_REQUEST_LOCK = asyncio.Lock()
 
 @app.get("/api/live/ais/openwaters/regions")
 async def live_ais_openwaters_regions(area: str = "all"):
@@ -1993,10 +1996,26 @@ async def live_ais_openwaters_regions(area: str = "all"):
     }
 
     async def fetch_tile(region_id, region, bbox, client):
+        global OPENWATERS_RATE_LIMIT_UNTIL, OPENWATERS_LAST_TILE_REQUEST
         params = {"bbox": ",".join(str(value) for value in bbox)}
         try:
-            response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
-            response.raise_for_status()
+            async with OPENWATERS_TILE_REQUEST_LOCK:
+                if time.time() < OPENWATERS_RATE_LIMIT_UNTIL:
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters rate limit cooldown is active (HTTP 429)"}
+                wait_for = 1.25 - (time.monotonic() - OPENWATERS_LAST_TILE_REQUEST)
+                if wait_for > 0:
+                    await asyncio.sleep(wait_for)
+                if time.time() < OPENWATERS_RATE_LIMIT_UNTIL:
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters rate limit cooldown is active (HTTP 429)"}
+                OPENWATERS_LAST_TILE_REQUEST = time.monotonic()
+                response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
+                if response.status_code == 429:
+                    OPENWATERS_RATE_LIMIT_UNTIL = time.time() + 900
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters returned HTTP 429; requests paused for 15 minutes"}
+                response.raise_for_status()
             payload = response.json()
             rows = []
             for feature in payload.get("features", []) if isinstance(payload, dict) else []:
@@ -2041,11 +2060,11 @@ async def live_ais_openwaters_regions(area: str = "all"):
 
     successful = [item for item in results if item["ok"]]
     if not successful:
+        errors = [{"region_id": item["region_id"], "error": item["error"]} for item in results]
         if cache_entry:
             stale_payload = dict(cache_entry["payload"])
             stale_payload.update({
-                "cached": True, "stale": True, "status": "stale",
-                "errors": [{"region_id": item["region_id"], "error": item["error"]} for item in results],
+                "cached": True, "stale": True, "status": "stale", "errors": errors,
                 "notice": "تعذر تحديث المصدر؛ عُرضت آخر لقطة محفوظة مع تمييزها بأنها قديمة."
             })
             record_source_health(
@@ -2054,7 +2073,24 @@ async def live_ais_openwaters_regions(area: str = "all"):
                 stale_payload.get("count"), "تعذر تحديث جميع مربعات الرصد؛ عُرضت آخر لقطة محفوظة"
             )
             return stale_payload
-        raise HTTPException(502, "تعذر جلب لقطات AIS من جميع مربعات الرصد")
+        rate_limited = any("429" in str(item.get("error") or "") for item in results)
+        failed_payload = {
+            "provider": "openwaters", "source": "Open Waters AIS",
+            "source_url": "https://openwaters.io/ais/", "mode": "regional_http_snapshots",
+            "status": "rate_limited" if rate_limited else "offline",
+            "count": 0, "vessels": [], "regions": [], "errors": errors,
+            "fetched_at": datetime.now(timezone.utc).isoformat(), "cached": False,
+            "notice": ("فرض مصدر Open Waters مهلة طلبات (HTTP 429). أوقفنا المحاولات مؤقتاً لحماية الحصة." if rate_limited
+                       else "مصدر الملاحة غير متاح مؤقتاً؛ ستتم إعادة المحاولة لاحقاً.")
+        }
+        OPENWATERS_REGIONS_CACHE[cache_key] = {"expires": time.time() + OPENWATERS_REGIONS_CACHE_TTL,
+                                               "payload": failed_payload}
+        record_source_health(
+            "Open Waters AIS", "https://openwaters.io/ais/",
+            "rate_limited" if rate_limited else "offline", "unavailable",
+            None, failed_payload["fetched_at"], 0, failed_payload["notice"]
+        )
+        return failed_payload
 
     by_mmsi = {}
     for result in successful:
