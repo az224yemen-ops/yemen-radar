@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 import httpx
 
-HEADERS={"User-Agent":"YOSIN-Ar-Preview/0.2 (read-only public data client)","Accept":"application/geo+json, application/json"}
+HEADERS={"User-Agent":"YOSIN-Ar-Preview/0.3 (https://github.com/az224yemen-ops/yemen-radar)","Accept":"application/geo+json, application/json"}
 
 def _valid_point(lat: Any, lon: Any) -> bool:
     return isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and -90 <= lat <= 90 and -180 <= lon <= 180
