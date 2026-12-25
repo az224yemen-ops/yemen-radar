@@ -258,36 +258,7 @@
         ];
         let sourceStatuses = [];
         window.liveAlerts = [];
-        let conflicts = [];
-        let newsFeed = [];
-
-        const breadcrumbs = {
-            'dashboard': ['الرئيسية', 'لوحة القيادة'],
-            'tools': ['الأدوات'],
-            'sources': ['المصادر'],
-            'news': ['الأخبار'],
-            'intelligence': ['الاستخبارات'],
-            'crises': ['الأزمات'],
-            'chokepoints': ['الممرات البحرية'],
-            'admin': ['الإدارة'],
-            'maps': ['الخرائط']
-        };
-
-        let conflicts = [
-            { title: 'اشتباكات مأرب', region: 'اليمن', status: 'active', severity: 'high', updated: 'منذ 10 دقائق' },
-            { title: 'البحر الأحمر', region: 'اليمن', status: 'active', severity: 'critical', updated: 'منذ 2 دقيقة' },
-            { title: 'غزة', region: 'فلسطين', status: 'active', severity: 'critical', updated: 'منذ 5 دقائق' },
-            { title: 'السودان', region: 'السودان', status: 'active', severity: 'high', updated: 'منذ 30 دقيقة' },
-            { title: 'أوكرانيا', region: 'أوروبا', status: 'active', severity: 'high', updated: 'منذ 15 دقيقة' }
-        ];
-
-        let newsFeed = [
-            { title: 'السعودية تعلن عن حزمة مساعدات جديدة لليمن بقيمة 500 مليون دولار', source: 'واس', time: 'منذ 15 دقيقة', verified: true },
-            { title: 'الحوثيون يعلنون استهداف سفينة حربية أمريكية في البحر الأحمر', source: 'المسيرة', time: 'منذ 32 دقيقة', verified: false },
-            { title: 'البنتاغون يؤكد اعتراض صاروخ حوثي باتجاه إيلات', source: 'CNN', time: 'منذ 44 دقيقة', verified: true },
-            { title: 'اليمن يستضيف اجتماعاً لدول التحالف العربي لمناقشة الأمن البحري', source: 'الشرق الأوسط', time: 'منذ ساعة', verified: true },
-            { title: 'ارتفاع عدد ضحايا الفيضانات في الحديدة إلى 37 شخصاً', source: 'الأمم المتحدة', time: 'منذ ساعتين', verified: true }
-        ];
+        // Live-only collections are initialized above and populated after API responses.
 
         // ============================================================
         // RENDER FUNCTIONS
@@ -329,6 +300,9 @@
             if (!items || !items.length) return '<span class="mx-4 text-gray-500">لا توجد تحديثات عاجلة منشورة من مصادر موثوقة حالياً</span>';
             return items.map(t => '<span class="mx-4">' + t.text + '</span>').join('') +
                    items.map(t => '<span class="mx-4">' + t.text + '</span>').join('');
+        }
+        function escapeHtml(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         }
         function sourceStatusLabel(status) {
             return ({online:"متصل",partial:"متصل جزئياً",stale:"بيانات قديمة",unknown:"لم يُفحص بعد",connecting:"جارٍ الاتصال",connected_no_recent_positions:"متصل بلا مواقع حديثة",unconfigured:"غير مهيأ",payment_required:"يتطلب رصيداً/دفعاً",offline:"غير متصل"})[status] || "حالة غير معروفة";
@@ -498,13 +472,13 @@
         function renderSourcesPage() {
             const rows = sourceStatuses.map(s =>
                 '<tr class="border-b border-gray-800/50 hover:bg-deep/30 transition">' +
-                '<td class="p-3 text-gray-200 font-medium">' + s.name + '</td>' +
-                '<td class="p-3 text-gray-400">' + s.type + '</td>' +
+                '<td class="p-3 text-gray-200 font-medium">' + escapeHtml(s.name) + '</td>' +
+                '<td class="p-3 text-gray-400">' + escapeHtml(s.type) + '</td>' +
                 '<td class="p-3"><span class="flex items-center gap-1.5"><span class="status-dot ' + s.status + '"></span>' +
-                '<span class="text-xs ' + (s.status === "active" ? "text-green" : s.status === "warning" ? "text-orange" : s.status === "offline" ? "text-gray-500" : "text-red") + '">' + s.statusLabel + '</span></span></td>' +
+                '<span class="text-xs ' + (s.status === "active" ? "text-green" : s.status === "warning" ? "text-orange" : s.status === "offline" ? "text-gray-500" : "text-red") + '">' + escapeHtml(s.statusLabel) + '</span></span></td>' +
                 '<td class="p-3 stat-value text-xs text-gray-300">' + s.records + '</td>' +
                 '<td class="p-3 stat-value text-xs text-gray-500">' + s.geo + '</td>' +
-                '<td class="p-3 text-xs text-gray-500"><div>' + s.updated + '</div><div class="mt-1 text-gray-600">' + (s.detail || '') + '</div></td></tr>'
+                '<td class="p-3 text-xs text-gray-500"><div>' + escapeHtml(s.updated) + '</div><div class="mt-1 text-gray-600">' + escapeHtml(s.detail || '') + '</div></td></tr>'
             ).join("");
             return '<div class="fade-in">' +
                 '<div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold text-white">مركز المصادر</h2>' +
