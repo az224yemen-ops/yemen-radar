@@ -108,12 +108,22 @@
     flight_delays_notam: "تأخيرات الرحلات وإشعارات NOTAM", aviation_density_grid: "كثافة الحركة الجوية",
     red_sea_ais: "AIS البحر الأحمر", bab_el_mandeb_ais: "AIS باب المندب",
     gulf_of_aden_ais: "AIS خليج عدن", arabian_sea_gulf_ais: "AIS بحر العرب",
-    gulf_of_oman_ais: "AIS خليج عُمان", usgs_earthquakes: "الزلازل USGS",
-    public_webcams_yemen_reg: "كاميرات اليمن", public_webcams_redsea: "كاميرات البحر الأحمر",
-    satellite_imagery: "صور الأقمار الصناعية", satellite_tracks: "مسارات الأقمار",
-    missile_activity: "نشاط الصواريخ", drone_activity: "نشاط المسيّرات",
-    cyber_incidents: "الحوادث السيبرانية", nuclear_sites: "المواقع النووية",
-    energy_infrastructure: "بنية الطاقة", oil_gas_markets: "أسواق النفط والغاز"
+    ports_terminals: "الموانئ والمحطات", suez_chokepoints: "قناة السويس والمضائق",
+    usgs_earthquakes: "الزلازل USGS", volcanic_activity: "النشاط البركاني",
+    tsunami_advisories: "تحذيرات التسونامي", wildfires_thermal: "الحرائق والحرارة",
+    floods_storms: "السيول والعواصف", fault_lines_ref: "الصدوع الجيولوجية",
+    public_webcams_yemen_reg: "كاميرات اليمن العامة", port_cams_verified: "كاميرات الموانئ المعتمدة",
+    traffic_cams_public: "كاميرات المرور العامة", weather_cams: "كاميرات الطقس",
+    news_broadcast_nodes: "نقاط البث الإخباري", stream_health_overlay: "سلامة البث المباشر",
+    tle_recon_sat: "الأقمار المدارية TLE", weather_sat_tracks: "أقمار الطقس",
+    optical_imagery_index: "فهرس الصور البصرية", sar_radar_footprints: "بصمات رادار SAR",
+    ground_stations: "المحطات الأرضية", orbit_coverage_belts: "نطاقات التغطية المدارية",
+    maritime_risk_zones: "مناطق المخاطر البحرية", geo_alerts_feed: "خلاصة التنبيهات الجغرافية",
+    sanctions_restrictions: "العقوبات والقيود", infrastructure_exposure: "تعرض البنية التحتية",
+    cyber_comms_advisories: "تحذيرات الاتصالات السيبرانية", escalation_heatmap: "خريطة التصعيد",
+    oil_terminals_ref: "محطات النفط المرجعية", lng_pipelines_ref: "خطوط الغاز المسال",
+    refineries_hubs: "المصافي ومراكز الطاقة", bunker_fuel_ports: "موانئ وقود السفن",
+    freight_route_indices: "مؤشرات مسارات الشحن", commodity_nodes: "عقد السلع الأساسية"
   };
   var categoryArabic = {
     events: "الأحداث", aviation: "الطيران", maritime: "الملاحة البحرية",
@@ -131,7 +141,7 @@
       });
       var summary = panel.querySelector(".yrg-summary");
       summary.textContent = rows.length + " / " + Number(payload.locked_count || 48) +
-        " طبقة في السجل · " + adapters.length + " محول بيانات متاح · لا توجد طبقة مفعّلة تلقائياً";
+        " طبقة في السجل · " + adapters.length + " محولات معرفة · حالة التتبع الفعلية في لوحة المصدر أعلى الخريطة";
       var list = panel.querySelector(".yrg-list");
       var query = (document.getElementById("layerSearch") && document.getElementById("layerSearch").value || "").trim().toLowerCase();
       list.innerHTML = rows.filter(function (item) {
@@ -142,7 +152,7 @@
         var available = !!binding.map_adapter_available;
         var label = layerArabicNames[item.key] || item.key;
         var provider = binding.source_key || item.provider || "غير محدد";
-        var stateLabel = available ? "محول متاح — غير مفعّل" :
+        var stateLabel = available ? (item.key === "civil_adsb" ? "واجهة الطيران" : "واجهة السفن") :
           (binding.state === "context_only" ? "سياق إخباري فقط" :
           (binding.state === "ingest_only" ? "استيعاب فقط" :
           (binding.state === "reference_only" ? "مرجعي" : "غير موصول")));
