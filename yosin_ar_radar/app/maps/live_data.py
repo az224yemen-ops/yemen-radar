@@ -9,6 +9,15 @@ HEADERS={"User-Agent":"YOSIN-Ar-Preview/0.3 (https://github.com/az224yemen-ops/y
 def _valid_point(lat: Any, lon: Any) -> bool:
     return isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and -90 <= lat <= 90 and -180 <= lon <= 180
 
+def fresh_position_features(collection: dict[str, Any]) -> tuple[dict[str, Any], int, int]:
+    """Return only fresh, timestamp-valid points for plotting; retain counts separately."""
+    features=collection.get("features",[]) if isinstance(collection,dict) else []
+    fresh=[item for item in features if isinstance(item,dict) and isinstance(item.get("properties"),dict) and item["properties"].get("fresh") is True]
+    stale=max(0,len(features)-len(fresh))
+    result={"type":"FeatureCollection","features":fresh}
+    if isinstance(collection,dict) and "meta" in collection:
+        result["meta"]=collection["meta"]
+    return result,len(fresh),stale
 def normalize_usgs(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload,dict):
         raise ValueError("USGS payload must be an object")
@@ -80,10 +89,11 @@ async def fetch_live_layer(layer_key: str, lat: float=15.0, lon: float=48.0, rad
             response=await client.get(url)
             response.raise_for_status()
             data=normalize_adsb(response.json())
-            fresh=data["meta"]["fresh_positions"]
-            return {"layer_key":layer_key,"provider":"ADSB.lol","status":"live" if fresh else ("stale" if data["features"] else "empty"),
+            plot_data,fresh,stale=fresh_position_features(data)
+            return {"layer_key":layer_key,"provider":"ADSB.lol","status":"live" if fresh else ("stale" if stale else "empty"),
                 "live_data_confirmed":fresh>0,"record_count":len(data["features"]),
-                "fresh_positions":fresh,"fetched_at":data["meta"]["fetched_at"],"geojson":data}
+                "fresh_positions":fresh,"stale_positions":stale,
+                "fetched_at":data["meta"]["fetched_at"],"geojson":plot_data}
     raise KeyError(layer_key)
 
 import hashlib
@@ -208,9 +218,9 @@ async def fetch_openwaters_ais(layer_key: str) -> dict[str, Any]:
             raise ValueError("Open Waters returned a non-JSON response")
         payload=response.json()
     data=normalize_openwaters(payload)
-    fresh=data["meta"]["fresh_positions"]
-    return {"layer_key":layer_key,"provider":"Open Waters AIS","status":"live" if fresh else ("stale" if data["features"] else "empty"),
+    plot_data,fresh,stale=fresh_position_features(data)
+    return {"layer_key":layer_key,"provider":"Open Waters AIS","status":"live" if fresh else ("stale" if stale else "empty"),
         "live_data_confirmed":fresh>0,"record_count":len(data["features"]),
-        "fresh_positions":fresh,"fetched_at":data["meta"]["fetched_at"],
-        "attribution":data["meta"]["attribution"],"geojson":data,
+        "fresh_positions":fresh,"stale_positions":stale,"fetched_at":data["meta"]["fetched_at"],
+        "attribution":data["meta"]["attribution"],"geojson":plot_data,
         "note":"يُعرض مصدر كل تقرير وعمر آخر إشارة؛ تغطية المنطقة تعتمد على مستقبلات AIS المتاحة."}
