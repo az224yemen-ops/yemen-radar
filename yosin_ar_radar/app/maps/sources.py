@@ -20,7 +20,7 @@ PROVIDERS: list[dict[str, Any]] = [
     {"key":"acled","name":"ACLED","kind":"conflict_data","url":"https://acleddata.com/","auth":"key_required","coverage":"بيانات أحداث النزاع وفق شروط المزود","note":"يتطلب اعتماداً صالحاً؛ لم يُفعّل الاتصال."},
     {"key":"firms","name":"NASA FIRMS","kind":"earth_observation","url":"https://firms.modaps.eosdis.nasa.gov/","auth":"map_key_required","coverage":"حرائق ونقاط حرارية","note":"يتطلب MAP_KEY؛ لم يُفعّل الاتصال."},
     {"key":"copernicus","name":"Copernicus Data Space","kind":"earth_observation","url":"https://dataspace.copernicus.eu/","auth":"account_required","coverage":"كتالوج Sentinel وبيانات SAR","note":"يتطلب إعداد حساب/مصادقة؛ لم يُفعّل الاتصال."},
-    {"key":"openwaters","name":"OpenWaters AIS","kind":"maritime","url":"https://openwaters.io/","auth":"integration_required","coverage":"AIS وفق عقد/نطاق المزود","note":"لم يُضف عنوان API أو اعتماد في هذه الحزمة."},
+    {"key":"openwaters","name":"Open Waters AIS","kind":"maritime","url":"https://openwaters.io/api/ais/","check_url":"https://ais.openwaters.io/v1/vessels?bbox=12%2C42%2C20%2C52%26max_age=30m","auth":"anonymous_read","coverage":"لقطات سفن GeoJSON بنطاق جغرافي محدود","note":"قراءة مجهولة متاحة ضمن حدود المنطقة والطلبات؛ احتفظ بإسناد المصدر وتحقق من عمر كل تقرير."},
     {"key":"noaa_nws","name":"NOAA / NWS","kind":"weather_alerts","url":"https://www.weather.gov/documentation/services-web-api","auth":"none","coverage":"تنبيهات الطقس الأمريكية العامة","note":"لا تُستخدم كبديل عن تحذيرات تسونامي عالمية."},
 ]
 
@@ -37,10 +37,10 @@ LAYER_BINDINGS: dict[str, dict[str, Any]] = {
     "airports_hubs":{"sources":["osm_tiles"],"mode":"reference_only","label":"معالم جغرافية تحتاج تحققاً"},
     "flight_delays_notam":{"sources":[],"mode":"not_integrated","label":"لا يوجد مزود NOTAM مهيأ"},
     "aviation_density_grid":{"sources":["adsb_lol"],"mode":"derived_pending","label":"يتطلب تجميع سجلات ADS-B الفعلية"},
-    "red_sea_ais":{"sources":["openwaters"],"mode":"integration_required","label":"يتطلب تكامل AIS صالحاً"},
-    "bab_el_mandeb_ais":{"sources":["openwaters"],"mode":"integration_required","label":"يتطلب تكامل AIS صالحاً"},
-    "gulf_of_aden_ais":{"sources":["openwaters"],"mode":"integration_required","label":"يتطلب تكامل AIS صالحاً"},
-    "arabian_sea_gulf_ais":{"sources":["openwaters"],"mode":"integration_required","label":"يتطلب تكامل AIS صالحاً"},
+    "red_sea_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
+    "bab_el_mandeb_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
+    "gulf_of_aden_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
+    "arabian_sea_gulf_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
     "ports_terminals":{"sources":["osm_tiles"],"mode":"reference_only","label":"معالم موانئ مرجعية وليست حركة سفن"},
     "suez_chokepoints":{"sources":["osm_tiles"],"mode":"reference_only","label":"معالم جغرافية مرجعية"},
     "usgs_earthquakes":{"sources":["usgs_quakes"],"mode":"live_candidate","label":"سجل USGS؛ يلزم تحليل GeoJSON قبل العرض"},
