@@ -988,11 +988,16 @@ YOGI.SOURCES = {
     if (st.state === "live") {
       var extra = "";
       if (l.live && l.live.indexOf("adsb") === 0 && state.opensky) extra = state.opensky.fallback ? " · adsb.lol" : (state.opensky.auth ? " · OAuth2" : " · مجهول");
-      return '<span class="tag" title="' + esc(l.source || "") + '">' + t("liveTag") + " ✓" + extra + "</span>";
+      return '<span class="tag" title="' + esc(l.source || "") + '">' + (state.lang === "ar" ? "متصل ✓" : "Connected ✓") + extra + "</span>";
     }
-    if (st.state === "error") return '<span class="tag err">' + t("liveErr") + "</span>";
-    return '<span class="tag">' + t("liveTag") + "</span>";
+    if (st.state === "empty") return '<span class="tag" title="' + esc(l.source || "") + '">' + (state.lang === "ar" ? "متصل دون بيانات" : "Connected · no data") + "</span>";
+    if (st.state === "stale") return '<span class="tag ref" title="' + esc(st.dataAt || "") + '">' + (state.lang === "ar" ? "لقطة مخزنة" : "Cached snapshot") + "</span>";
+    if (st.state === "limited") return '<span class="tag err" title="' + esc(st.note || "") + '">' + (state.lang === "ar" ? "محدود" : "Rate limited") + "</span>";
+    if (st.state === "delayed") return '<span class="tag err" title="' + esc(st.note || "") + '">' + (state.lang === "ar" ? "متأخر" : "Delayed") + "</span>";
+    if (st.state === "error") return '<span class="tag err" title="' + esc(st.note || "") + '">' + t("liveErr") + "</span>";
+    return '<span class="tag">…</span>';
   }
+
   function renderLayerList() {
     var q = (document.getElementById("layerSearch").value || "").trim().toLowerCase();
     var host = document.getElementById("layerList");
@@ -1127,20 +1132,28 @@ YOGI.SOURCES = {
   }
   function overpass(query) {
     var u = "https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=" + encodeURIComponent(query);
-    var live = fetchJSON(u, 12000).then(function (r) {
-      if (r && r.elements && r.elements.length) return r;
-      throw new Error("empty");
-    });
-    var snap = function () {
+    return fetchJSON(u, 12000).then(function (r) {
+      if (r && Array.isArray(r.elements)) {
+        if (r.elements.length) return r;
+        throw new Error("Overpass returned no elements");
+      }
+      throw new Error("Invalid Overpass response");
+    }).catch(function (liveError) {
       var sn = snapshotFor(query);
-      if (sn && sn.elements && sn.elements.length) { var c = JSON.parse(JSON.stringify(sn)); c._snapshot = true; return c; }
-      return { elements: [] };
-    };
-    return live.catch(function () { return snap(); });
+      if (sn && sn.elements && sn.elements.length) {
+        var cached = JSON.parse(JSON.stringify(sn));
+        cached._snapshot = true;
+        return cached;
+      }
+      throw liveError;
+    });
   }
+
   function osmItems(res, layerId, sev, kindLabel) {
     var out = [];
     var snap = !!res._snapshot;
+    var snapshotAt = res.osm3s && res.osm3s.timestamp_osm_base
+      ? new Date(res.osm3s.timestamp_osm_base).toISOString() : "";
     (res.elements || []).forEach(function (el) {
       var lat = el.lat != null ? el.lat : (el.center && el.center.lat);
       var lon = el.lon != null ? el.lon : (el.center && el.center.lon);
@@ -1148,12 +1161,12 @@ YOGI.SOURCES = {
       var tg = el.tags || {};
       var nm = tg.name || tg["name:en"] || tg["name:ar"] || (kindLabel + " " + el.id);
       out.push({
-        id: layerId + "-" + el.id, lat: lat, lon: lon,
+        id: layerId + "-" + el.id, lat: lat, lon: lon, stale: snap,
         name: nm, nameEn: tg["name:en"] || nm,
-        detail: (snap ? "لقطة OSM حقيقية محدّثة (احتياط) — " : "OpenStreetMap (حي) — ") + kindLabel + (tg.operator ? " · " + tg.operator : "") + (tg.military ? " · " + tg.military : ""),
-        detailEn: (snap ? "Cached real OSM snapshot (fallback) — " : "OpenStreetMap (live) — ") + kindLabel + (tg.operator ? " · " + tg.operator : "") + (tg.military ? " · " + tg.military : ""),
-        sev: sev, time: new Date().toISOString(),
-        source: snap ? "OpenStreetMap snapshot (fallback)" : "OpenStreetMap Overpass (live)",
+        detail: (snap ? "لقطة OSM مخزنة — " : "OpenStreetMap (حي) — ") + kindLabel + (tg.operator ? " · " + tg.operator : "") + (tg.military ? " · " + tg.military : ""),
+        detailEn: (snap ? "Cached OSM snapshot — " : "OpenStreetMap (live) — ") + kindLabel + (tg.operator ? " · " + tg.operator : "") + (tg.military ? " · " + tg.military : ""),
+        sev: sev, time: snap ? snapshotAt : new Date().toISOString(),
+        source: snap ? "OpenStreetMap cached snapshot" : "OpenStreetMap Overpass (live)",
         url: "https://www.openstreetmap.org/" + (el.type || "node") + "/" + el.id
       });
     });
@@ -1348,10 +1361,18 @@ YOGI.SOURCES = {
     var urls = kind === "emg"
       ? ["https://api.adsb.lol/v2/squawk/7700", "https://api.adsb.lol/v2/squawk/7600", "https://api.adsb.lol/v2/squawk/7500"]
       : [kind === "mil" ? "https://api.adsb.lol/v2/mil" : "https://api.adsb.lol/v2/lat/15/lon/45/dist/250"];
-    return Promise.all(urls.map(function (u) { return fetchJSON(u, 20000).catch(function () { return { ac: [] }; }); })).then(function (res) {
+    return Promise.all(urls.map(function (u) {
+      return fetchJSON(u, 20000).then(function (data) {
+        return { ok: true, data: data };
+      }).catch(function (error) {
+        return { ok: false, error: error };
+      });
+    })).then(function (results) {
+      var successful = results.filter(function (r) { return r.ok; });
+      if (!successful.length) throw new Error("OpenSky and all ADSB.lol fallback endpoints failed");
       var out = [];
-      res.forEach(function (r) {
-        (r.ac || []).forEach(function (a) {
+      successful.forEach(function (result) {
+        (result.data.ac || []).forEach(function (a) {
           if (a.lat == null || a.lon == null) return;
           out.push({
             id: a.hex, lat: a.lat, lon: a.lon,
@@ -1370,6 +1391,7 @@ YOGI.SOURCES = {
       return out;
     });
   }
+
   function osOrAdsb(bbox, kind) {
     return openskyStates(bbox).then(function (st) {
       var ac = st.filter(function (s) { return s[6] != null && s[5] != null; });
@@ -1746,19 +1768,25 @@ YOGI.SOURCES = {
     renderLayerList();
     var watchdog = setTimeout(function () {
       if (state.status[layer.id] && state.status[layer.id].state === "loading") {
-        state.status[layer.id] = { state: "error", count: 0, at: new Date().toISOString(), note: "timeout" };
+        state.status[layer.id] = { state: "delayed", count: 0, at: new Date().toISOString(), note: "provider timeout" };
         renderLayerList(); renderLayerSections();
       }
     }, 20000);
     return LIVE[layer.live]().then(function (items) {
       clearTimeout(watchdog);
-      items = items || [];
-      var geo = items.filter(function (it) { return it.lat != null && it.lon != null; });
-      var feed = items.filter(function (it) { return it.lat == null || it.lon == null; });
+      items = Array.isArray(items) ? items : [];
+      var stale = items.some(function (it) { return !!(it && it.stale); });
+      var geo = items.filter(function (it) { return it && it.lat != null && it.lon != null; });
+      var feed = items.filter(function (it) { return it && (it.lat == null || it.lon == null); });
       clearLayerMarkers(layer.id);
-      geo.forEach(function (it) { addEvent(layer, it, { live: true }); });
+      geo.forEach(function (it) { addEvent(layer, it, { live: !it.stale }); });
       state.feeds[layer.id] = feed;
-      state.status[layer.id] = { state: "live", count: geo.length + feed.length, at: new Date().toISOString() };
+      state.status[layer.id] = {
+        state: stale ? "stale" : (items.length ? "live" : "empty"),
+        count: geo.length + feed.length, at: new Date().toISOString(),
+        dataAt: stale && items[0] ? items[0].time : "",
+        note: stale ? "cached provider snapshot" : ""
+      };
       updateCounts();
       renderLayerList();
       renderLayerSections();
@@ -1766,7 +1794,12 @@ YOGI.SOURCES = {
       return items;
     }).catch(function (e) {
       clearTimeout(watchdog);
-      state.status[layer.id] = { state: "error", count: 0, at: new Date().toISOString(), note: String(e && e.message || e) };
+      var message = String(e && e.message || e);
+      var limited = (e && e.status === 429) || /HTTP 429|rate.?limit|too many requests/i.test(message);
+      state.status[layer.id] = {
+        state: limited ? "limited" : "error",
+        count: 0, at: new Date().toISOString(), note: message
+      };
       renderLayerList();
       renderLayerSections();
       return [];
