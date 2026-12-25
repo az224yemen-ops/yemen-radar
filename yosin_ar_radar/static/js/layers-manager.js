@@ -28,18 +28,21 @@
    if(activeLayers[key]){map.removeLayer(activeLayers[key]);delete activeLayers[key]}
    if(data.geojson&&data.geojson.features&&data.geojson.features.length){
     activeLayers[key]=L.geoJSON(data.geojson,{
-     pointToLayer:(feature,latlng)=>L.circleMarker(latlng,{radius:key==="usgs_earthquakes"?7:5,color:key==="usgs_earthquakes"?"#ffb020":"#00d8ef",weight:1,fillOpacity:.82}),
+     pointToLayer:(feature,latlng)=>L.circleMarker(latlng,{radius:key==="usgs_earthquakes"?7:5,color:key==="usgs_earthquakes"?"#ffb020":key.endsWith("_ais")?"#2dff8a":"#00d8ef",weight:1,fillOpacity:.82}),
      onEachFeature:(feature,layer)=>{
       const p=feature.properties||{};
+      const isAis=key.endsWith("_ais");
       const lines=key==="usgs_earthquakes"
        ? `<b>زلزال ${esc(p.magnitude)}</b><br>${esc(p.place)}<br>${esc(p.time)}`
-       : `<b>طائرة ${esc(p.callsign||p.icao24)}</b><br>ICAO: ${esc(p.icao24)}<br>الارتفاع: ${esc(p.altitude_baro)}<br>السرعة: ${esc(p.ground_speed_kt)} عقدة<br>عمر الموقع: ${esc(p.position_age_seconds)} ثانية`;
+       : isAis
+        ? `<b>سفينة ${esc(p.name||p.mmsi)}</b><br>MMSI: ${esc(p.mmsi)}<br>السرعة: ${esc(p.speed_over_ground)} عقدة<br>الاتجاه: ${esc(p.course_over_ground)}°<br>آخر إشارة: ${esc(p.seen)}<br>المصدر: ${esc(p.source)}<br>المحطة: ${esc(p.station)}`
+        : `<b>طائرة ${esc(p.callsign||p.icao24)}</b><br>ICAO: ${esc(p.icao24)}<br>الارتفاع: ${esc(p.altitude_baro)}<br>السرعة: ${esc(p.ground_speed_kt)} عقدة<br>عمر الموقع: ${esc(p.position_age_seconds)} ثانية`;
       layer.bindPopup(lines);
      }
     }).addTo(map);
    }
-   const label=key==="usgs_earthquakes"?"زلازل USGS":"الطيران ADS-B";
-   mapState.textContent=data.status==="live"?`${label}: ${data.record_count} سجل؛ استلمت بيانات من المصدر.`:data.status==="stale"?`${label}: ${data.record_count} سجل، لكن المواقع ليست حديثة بما يكفي.`:`${label}: لم يُرجع المصدر سجلات حالية.`;
+   const label=key==="usgs_earthquakes"?"زلازل USGS":key==="civil_adsb"?"الطيران ADS-B":"حركة السفن AIS";
+   mapState.textContent=data.status==="live"?`${label}: ${data.record_count} سجل؛ مواقع حديثة: ${data.fresh_positions??data.record_count}؛ المصدر: ${data.provider}.`:data.status==="stale"?`${label}: ${data.record_count} سجل، لكن المواقع ليست حديثة بما يكفي.`:`${label}: لم يُرجع المصدر سجلات حالية.`;
   }catch(e){mapState.textContent=e.message}
   finally{if(button)button.disabled=false}
  }
