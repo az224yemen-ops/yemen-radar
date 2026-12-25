@@ -501,6 +501,28 @@
                 '<p>الأعداد تعكس ما أبلغ به كل مزود في آخر فحص، ولا تعني بالضرورة تغطية اليمن.</p><p class="mt-2">لا نعرض عدد العناصر الجغرافية إلا إذا أعاده المصدر بصورة مستقلة.</p><p class="mt-2">حدود الاستخدام التجارية لا تُعرض دون بيانات موثقة من المزود.</p></div></div></div></div>';
         }
 
+        function renderOperationalPage(kind) {
+            const data = window.liveTelemetry || {};
+            const cfg = {
+                air: {title:'تتبع الطيران', source:'ADSB.lol / OpenSky Network', rows:Array.isArray(data.aircraft?.states)?data.aircraft.states:[], count:Number(data.aircraft?.count || 0), state:data.aircraft?.status || 'لم تصل استجابة المصدر'},
+                ais: {title:'الملاحة البحرية AIS', source:'Open Waters AIS', rows:Array.isArray(data.ais?.vessels)?data.ais.vessels:[], count:Number(data.ais?.count || 0), state:data.ais?.status || 'لم تصل استجابة المصدر'},
+                earth: {title:'الأحداث الطبيعية', source:'NASA EONET', rows:Array.isArray(data.earth?.events)?data.earth.events:[], count:Array.isArray(data.earth?.events)?data.earth.events.length:0, state:data.earth?.stale?'بيانات مخزنة قديمة':(data.earth?.fetched_at?'تم الاستلام':'لم تصل استجابة المصدر')}
+            }[kind] || {title:'الرصد المباشر',source:'—',rows:[],count:0,state:'بانتظار المصدر'};
+            const e = escapeHtml;
+            let head='', body='';
+            if(kind==='air'){
+                head='<th>المعرف</th><th>النداء</th><th>الارتفاع</th><th>السرعة</th><th>الإحداثيات</th>';
+                body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v[0]||'—')+'</td><td>'+e(String(v[1]||'').trim()||'غير معروف')+'</td><td>'+((v[7]!=null&&Number.isFinite(Number(v[7])))?Math.round(Number(v[7]))+' م':'—')+'</td><td>'+((v[9]!=null&&Number.isFinite(Number(v[9])))?Math.round(Number(v[9])*3.6)+' كم/س':'—')+'</td><td>'+((v[5]!=null&&v[6]!=null)?Number(v[6]).toFixed(3)+', '+Number(v[5]).toFixed(3):'—')+'</td></tr>').join('');
+            } else if(kind==='ais'){
+                head='<th>السفينة</th><th>MMSI</th><th>الإحداثيات</th><th>السرعة</th><th>آخر استقبال</th>';
+                body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v.name||v.ship_name||'غير معروف')+'</td><td>'+e(v.mmsi||'—')+'</td><td>'+e(v.latitude??v.lat??'—')+', '+e(v.longitude??v.lon??'—')+'</td><td>'+e(v.speed??v.sog??'—')+'</td><td>'+e(v.received_at||v.timestamp||'—')+'</td></tr>').join('');
+            } else {
+                head='<th>الحدث</th><th>الفئة</th><th>التاريخ</th><th>الإحداثيات</th>';
+                body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v.title||'حدث طبيعي')+'</td><td>'+e(v.category||'—')+'</td><td>'+e(v.date||'—')+'</td><td>'+e(v.latitude??'—')+', '+e(v.longitude??'—')+'</td></tr>').join('');
+            }
+            return '<section class="fade-in space-y-4"><div><h2 class="text-lg font-bold text-white">'+cfg.title+'</h2><p class="text-xs text-gray-500 mt-1">مصدر البيانات: '+e(cfg.source)+'</p></div><div class="grid grid-cols-2 gap-3"><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">السجلات المستلمة</div><div class="text-2xl font-bold text-cyan mt-1">'+cfg.count.toLocaleString('en-US')+'</div></div><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">حالة المصدر</div><div class="text-sm text-orange mt-2">'+e(cfg.state)+'</div></div></div><div class="bg-card rounded-lg border border-gray-800 overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-gray-500 border-b border-gray-800">'+head+'</tr></thead><tbody>'+body+'</tbody></table>'+(cfg.rows.length?'':'<div class="p-7 text-center text-gray-500">لا توجد سجلات حقيقية مستلمة حالياً. لن تُعرض مواقع افتراضية.</div>')+'</div></section>';
+        }
+
         function renderGenericPage(title, subtitle = '') {
             return `
                 <div class="fade-in">
@@ -573,7 +595,7 @@
             if (status) status.textContent = results.some(x=>x.status==='fulfilled') ? 'متصل بالخادم — بيانات المصدر حسب الحالة' : 'تعذر الاتصال بالخادم';
             const update = document.getElementById('update-time');
             if (update) update.textContent = 'آخر تحديث: ' + liveRefreshAt.toLocaleTimeString('ar-SA');
-            if (currentPage === 'dashboard' || currentPage === 'sources') {
+            if (currentPage === 'dashboard' || currentPage === 'sources' || ['tools/aircraft','tools/ais','tools/earthquakes','maps/air','maps/naval','maps/earth'].includes(currentPage)) {
                 const content=document.getElementById('page-content');
                 if(content){ const fn=routes[currentPage]; content.innerHTML=fn(); if(currentPage==='dashboard') initLiveMap(); }
             }
@@ -637,14 +659,14 @@
             'admin': () => renderGenericPage('لوحة الإدارة', 'إدارة النظام والمستخدمين والمصادر'),
             'maps': () => renderGenericPage('منظومة الخرائط', '4 خرائط تفاعلية مع 48 طبقة تشغيل'),
             'maps/conflict': () => renderGenericPage('خريطة الصراع والأحداث', 'رصد النزاعات والأحداث الميدانية'),
-            'maps/air': () => renderGenericPage('خريطة المجال الجوي والفضاء', 'رصد الطيران والأقمار الصناعية'),
-            'maps/naval': () => renderGenericPage('خريطة السفن والملاحة', 'رصد الملاحة البحرية AIS'),
-            'maps/earth': () => renderGenericPage('خريطة الأرض والبيئة', 'رصد الزلازل والطقس والبيئة'),
-            'tools/aircraft': () => renderGenericPage('تتبع الطيران', 'ربط مباشر بـ OpenSky Network'),
+            'maps/air': () => renderOperationalPage('air'),
+            'maps/naval': () => renderOperationalPage('ais'),
+            'maps/earth': () => renderOperationalPage('earth'),
+            'tools/aircraft': () => renderOperationalPage('air'),
             'tools/military': () => renderGenericPage('الرصد العسكري', 'تحركات وتطورات عسكرية منشورة'),
-            'tools/ais': () => renderGenericPage('الملاحة البحرية AIS', 'ربط مباشر بـ MarineTraffic'),
+            'tools/ais': () => renderOperationalPage('ais'),
             'tools/satellites': () => renderGenericPage('الأقمار الصناعية', 'CelesTrak - ISS - TLE'),
-            'tools/earthquakes': () => renderGenericPage('الزلازل', 'USGS - رصد زلازل مباشر'),
+            'tools/earthquakes': () => renderOperationalPage('earth'),
             'tools/weather': () => renderGenericPage('الطقس', 'بيانات الطقس والمناخ'),
             'tools/cameras': () => renderGenericPage('الكاميرات', 'كاميرات مراقبة عامة'),
             'tools/cyber': () => renderGenericPage('الأمن السيبراني', 'رصد هجمات وتهديدات سيبرانية'),
