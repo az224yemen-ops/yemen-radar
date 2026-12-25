@@ -416,6 +416,12 @@
     window.addEventListener("beforeunload", function () { timers.forEach(clearInterval); });
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
+  // This file is loaded with defer. At that point the document is often
+  // "interactive" but the inline dashboard boot handler has not run yet.
+  // Wait for DOMContentLoaded so window.__yogi and its Leaflet map exist.
+  if (document.readyState === "loading" || document.readyState === "interactive") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
+  }
 })();
