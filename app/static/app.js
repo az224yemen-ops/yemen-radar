@@ -82,6 +82,24 @@
     state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
     state.baseLayers.terrain.addTo(state.map);
     state.map.on("click", function () { closeDrawer(); });
+
+    // Recalculate Leaflet dimensions after the dashboard flex columns settle.
+    function refreshMapSize() {
+      window.setTimeout(function () {
+        if (state.map) state.map.invalidateSize({ pan: false, debounceMoveend: true });
+      }, 200);
+    }
+    state.map.whenReady(refreshMapSize);
+    window.addEventListener("resize", refreshMapSize, { passive: true });
+
+    // Observe the actual map container so sidebar/layout changes also refresh Leaflet.
+    if (typeof ResizeObserver !== "undefined") {
+      var mapContainer = document.getElementById("map");
+      if (mapContainer && !state.mapSizeObserver) {
+        state.mapSizeObserver = new ResizeObserver(refreshMapSize);
+        state.mapSizeObserver.observe(mapContainer.parentElement || mapContainer);
+      }
+    }
   }
   function setBase(id) {
     if (!state.baseLayers[id]) return;
