@@ -413,7 +413,32 @@
     // Existing refresh button also refreshes the server-backed live tracks.
     var refreshButton = document.getElementById("btnRefresh");
     if (refreshButton) refreshButton.addEventListener("click", function () { setTimeout(refreshAll, 50); });
-    window.addEventListener("beforeunload", function () { timers.forEach(clearInterval); });
+
+    // Recalculate Leaflet dimensions after the three-column layout settles.
+    if (state && state.map && typeof state.map.invalidateSize === "function") {
+      setTimeout(function () {
+        state.map.invalidateSize({ pan: false, debounceMoveend: true });
+      }, 200);
+    }
+
+    // Keep the map correctly sized when the layout or viewport changes.
+    var mapWrap = document.querySelector(".map-wrap");
+    if (mapWrap && typeof ResizeObserver !== "undefined") {
+      var mapResizeObserver = new ResizeObserver(function () {
+        if (state && state.map && typeof state.map.invalidateSize === "function") {
+          state.map.invalidateSize({ pan: false, debounceMoveend: true });
+        }
+      });
+      mapResizeObserver.observe(mapWrap);
+      timers.push(mapResizeObserver);
+    }
+
+    window.addEventListener("beforeunload", function () {
+      timers.forEach(function (timer) {
+        if (timer && typeof timer.disconnect === "function") timer.disconnect();
+        else clearInterval(timer);
+      });
+    });
   }
 
   // This file is loaded with defer. At that point the document is often
