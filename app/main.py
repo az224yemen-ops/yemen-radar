@@ -4634,3 +4634,30 @@ def api_v1_reset_map_layers(
         "ok": True, "reset": True,
         "message": "أُعيدت تفضيلات الطبقات إلى الإعدادات الافتراضية؛ لم يتم تفعيل أي مصدر بيانات.",
     }
+
+
+@app.post("/api/v1/admin/news/{event_id}/transition")
+def api_v1_news_transition(
+    event_id: int, body: dict, s: Session = Depends(get_db), u=Depends(admin)
+):
+    # Delegate to the established editorial workflow so channel validation,
+    # coordinate checks, publication gates and audit logging stay identical.
+    return review_event(event_id=event_id, d=body, s=s, u=u)
+
+
+@app.post("/api/v1/ingest/run")
+async def api_v1_ingest_run(
+    source: str = "rss", s: Session = Depends(get_db), u=Depends(admin)
+):
+    source_key = str(source or "").strip().lower()
+    runners = {
+        "rss": ingest_rss,
+        "gdelt": ingest_gdelt,
+        "usgs": ingest_usgs,
+    }
+    runner = runners.get(source_key)
+    if runner is None:
+        raise HTTPException(400, "مصدر الاستيعاب غير مدعوم؛ الخيارات: rss أو gdelt أو usgs")
+    # Existing ingestion handlers own rate limits, source blocking, dedup,
+    # publication workflow, and error handling.
+    return await runner(s=s, u=u)
