@@ -294,7 +294,34 @@
         }
 
         function renderBreadcrumb(path) {
-            const parts = breadcrumbs[path] || [path];
+            const breadcrumbLabels = {
+                dashboard: ['الرئيسية', 'لوحة القيادة'],
+                maps: ['الخرائط'],
+                'maps/conflict': ['الخرائط', 'خريطة الصراع'],
+                'maps/air': ['الخرائط', 'المجال الجوي'],
+                'maps/naval': ['الخرائط', 'السفن والملاحة'],
+                'maps/earth': ['الخرائط', 'الأرض والبيئة'],
+                tools: ['الأدوات'],
+                'tools/aircraft': ['الأدوات', 'تتبع الطيران'],
+                'tools/military': ['الأدوات', 'الرصد العسكري'],
+                'tools/ais': ['الأدوات', 'الملاحة البحرية'],
+                'tools/satellites': ['الأدوات', 'الأقمار الصناعية'],
+                'tools/earthquakes': ['الأدوات', 'الزلازل'],
+                'tools/weather': ['الأدوات', 'الطقس'],
+                'tools/cameras': ['الأدوات', 'الكاميرات'],
+                'tools/cyber': ['الأدوات', 'الأمن السيبراني'],
+                'tools/energy': ['الأدوات', 'الطاقة'],
+                'tools/markets': ['الأدوات', 'الأسواق'],
+                'tools/conflicts': ['الأدوات', 'النزاعات'],
+                'tools/chokepoints': ['الأدوات', 'الممرات البحرية'],
+                crises: ['الأزمات والتطورات'],
+                chokepoints: ['الممرات البحرية'],
+                sources: ['مركز المصادر'],
+                news: ['غرفة الأخبار'],
+                intelligence: ['مركز الاستخبارات'],
+                admin: ['لوحة الإدارة']
+            };
+            const parts = breadcrumbLabels[path] || [path || 'لوحة القيادة'];
             return parts.map((p, i) => `
                 <span class="${i === parts.length - 1 ? 'text-cyan' : 'text-gray-500'}">${p}</span>
                 ${i < parts.length - 1 ? '<i class="fas fa-chevron-left text-xs text-gray-600"></i>' : ''}
