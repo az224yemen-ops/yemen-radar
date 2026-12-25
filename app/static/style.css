@@ -62,103 +62,21 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .btn.ghost{background:transparent}
 .btn.sm{padding:5px 9px;font-size:11px}
 
-/* ---------- Layout (تخطيط ثلاثي الأعمدة ثابت دون تداخل) ---------- */
-.layout {
-  direction: rtl;
-  display: grid;
-  /* العمود الأول (يمين) 290px | الوسط (الخريطة) باقي المساحة | العمود الثالث (يسار) 290px */
-  grid-template-columns: 290px minmax(0, 1fr) 290px;
-  grid-template-areas: "right-sidebar map-center left-sidebar";
-  align-items: stretch;
-  gap: 0;
-  width: 100%;
-  height: calc(100vh - 185px);
-  min-height: 520px;
-  overflow: hidden;
-  position: relative;
-}
-
-/* تنسيق عام للشريطين الجانبيين */
-.sidebar {
-  background: var(--panel);
-  padding: 12px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  height: 100%;
-  max-height: 100%;
-  position: relative;
-  top: 0;
-  z-index: 10;
-  overscroll-behavior: contain;
-}
-
-/* الشريط الأيمن (تغذية التتبع المباشر) */
-.sidebar.right-sidebar,
-.sidebar.feed-sidebar {
-  grid-area: right-sidebar;
-  border-inline-end: 1px solid var(--line);
-}
-
-/* الشريط الأيسر (طبقات الخريطة) */
-.sidebar.left-sidebar,
-.sidebar:not(.right-sidebar):not(.feed-sidebar) {
-  grid-area: left-sidebar;
-  border-inline-start: 1px solid var(--line);
-}
-
-/* حاوية الخريطة في المنتصف تماماً */
-.map-wrap {
-  grid-area: map-center;
-  direction: ltr;
-  position: relative;
-  min-width: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-#map {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  min-height: 0;
-  background: #0a1019;
-}
-
-/* إزاحة صندوق الإحصائيات داخل الخريطة حتى لا يلتصق بأزرار الزوم (+ / -) */
-.map-stats {
-  top: 12px;
-  left: 52px;
-  right: auto;
-  display: flex;
-  gap: 0;
-  overflow: hidden;
-}
-
-/* ---------- Responsive ---------- */
-@media(max-width:1000px){
-  .layout{grid-template-columns:1fr}
-  .sidebar{position:static;max-height:none;border-inline-end:none;border-bottom:1px solid var(--line)}
-  .layer-list{display:grid;grid-template-columns:repeat(2,1fr)}
-  #map{height:62vh;min-height:420px}
-  .newsroom{grid-template-columns:1fr}
-  .intel-grid{grid-template-columns:1fr 1fr}
-}
-@media(max-width:640px){
-  header.top{padding:10px 12px}
-  .brand h1{font-size:14px}
-  .brand p{display:none}
-  .layer-list{grid-template-columns:1fr}
-  .intel-grid{grid-template-columns:1fr}
-  .map-stats{display:none}
-  .map-legend{max-width:92%;bottom:8px;inset-inline-start:8px}
-  .map-clock{display:none}
-  .section{padding:20px 14px}
-  .ticker-label{padding:0 9px;font-size:10.5px}
-  .ticker-item{font-size:11.5px;padding:0 14px}
-}
+/* YOSIN Ar — stable three-column map layout */
+.layout{direction:rtl!important;display:grid!important;grid-template-columns:280px minmax(0,1fr) 280px!important;grid-template-areas:"right-col center-map left-col"!important;align-items:stretch!important;gap:0!important;width:100%!important;height:clamp(520px,calc(100vh - 245px),850px)!important;min-height:520px!important;overflow:hidden!important;position:relative!important;box-sizing:border-box!important}
+.layout>#liveFeedSidebar{grid-area:right-col!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;max-height:100%!important;position:relative!important;top:auto!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;background:var(--panel)!important;border-inline-end:1px solid var(--line)!important;z-index:10!important}
+.layout>.map-wrap{grid-area:center-map!important;direction:ltr!important;position:relative!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-height:100%!important;overflow:hidden!important;isolation:isolate;z-index:1!important}
+.layout>.map-wrap #map{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important}
+.layout>#layersSidebar{grid-area:left-col!important;min-width:0!important;min-height:0!important;width:100%!important;height:100%!important;max-height:100%!important;position:relative!important;top:auto!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;background:var(--panel)!important;border-inline-start:1px solid var(--line)!important;z-index:10!important}
+#liveFeedSidebar,#layersSidebar{box-sizing:border-box!important;scrollbar-gutter:stable}
+#liveFeedSidebar .yosin-live-status{position:static!important;inset:auto!important;display:block!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;box-sizing:border-box!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;z-index:auto!important}
+#liveFeedSidebar .yls-body{display:grid!important;grid-template-columns:minmax(0,1fr);gap:7px;width:100%;max-height:none;overflow:visible}
+#liveFeedSidebar .yls-row{min-width:0;box-sizing:border-box;overflow-wrap:anywhere;padding:7px 0;border-top:1px solid var(--line)}
+#liveFeedSidebar .yls-meta{min-width:0;overflow-wrap:anywhere}
+.map-stats{top:12px!important;left:54px!important;right:auto!important}
+@media(max-width:1150px) and (min-width:851px){.layout{grid-template-columns:220px minmax(300px,1fr) 220px!important}.sidebar{padding:10px}}
+@media(max-width:850px){.layout{display:flex!important;flex-direction:column!important;height:auto!important;min-height:0!important;overflow:visible!important}.layout>.map-wrap{order:1!important;flex:none!important;height:58vh!important;min-height:360px!important;max-height:none!important}.layout>#liveFeedSidebar{order:2!important;flex:none!important;height:auto!important;max-height:320px!important;overflow-y:auto!important;border-inline:0!important;border-bottom:1px solid var(--line)!important}.layout>#layersSidebar{order:3!important;flex:none!important;height:auto!important;max-height:320px!important;overflow-y:auto!important;border-inline:0!important;border-bottom:1px solid var(--line)!important}.layer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.layout>.map-wrap{height:58vh!important;min-height:350px!important}.layer-list{grid-template-columns:minmax(0,1fr)}#liveFeedSidebar .yls-row{gap:8px}.map-stats{display:none}}
 
 /* ==========================================
    YOSIN Ar — Official Brand Identity
