@@ -213,6 +213,8 @@
     });
     state.markers[layerId] = [];
     state.events = state.events.filter(function (item) { return item.layerId !== layerId; });
+    var countNode = document.querySelector('.layer-row[data-layer="' + layerId + '"] .cnt');
+    if (countNode) countNode.textContent = "0";
   }
 
   function addTrack(layerId, lat, lon, title, detail, source, observedAt, color, id) {
@@ -280,7 +282,7 @@
     var count = 0;
     removeLayerTracks("flights");
     if (payload.cached || payload.status === "stale" || payload.status === "offline" || payload.status === "error") {
-      updatePanel("aircraft", "الطيران المدني", payload.status || "stale", 0, payload.source, payload.updated_at, true, payload.notice);
+      updatePanel("aircraft", "الطيران المدني", payload.status || "stale", 0, payload.source, payload.updated_at, !!payload.cached || payload.status === "stale", payload.notice);
       return;
     }
     rows.forEach(function (item) {
@@ -314,7 +316,7 @@
     var rows = Array.isArray(payload.items) ? payload.items : [];
     var count = 0;
     if (payload.cached || payload.stale || payload.status === "stale" || payload.status === "offline" || payload.status === "error") {
-      updatePanel("ais-" + region.area, region.label, payload.status || "stale", 0, payload.source, payload.updated_at, true, payload.notice);
+      updatePanel("ais-" + region.area, region.label, payload.status || "stale", 0, payload.source, payload.updated_at, !!payload.cached || !!payload.stale || payload.status === "stale", payload.notice);
       return 0;
     }
     // Keep the shared "ships" map layer but distinguish each region in the popup/status panel.
