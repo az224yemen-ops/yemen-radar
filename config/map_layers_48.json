@@ -71,7 +71,7 @@
       "key": "civil_adsb",
       "provider": "adsb_civil",
       "default_enabled": false,
-      "requires_key": true,
+      "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
     },
@@ -125,7 +125,7 @@
       "key": "red_sea_ais",
       "provider": "ais_red_sea",
       "default_enabled": true,
-      "requires_key": true,
+      "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
     },
@@ -134,7 +134,7 @@
       "key": "bab_el_mandeb_ais",
       "provider": "ais_mandeb",
       "default_enabled": true,
-      "requires_key": true,
+      "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
     },
