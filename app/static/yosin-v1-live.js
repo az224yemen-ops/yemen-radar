@@ -95,6 +95,20 @@
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
     var layer = layers.find(function (item) { return item.id === layerId; });
     if (!layer || !window.L || !state.map) return false;
+    var trackId = layerId + ":" + String(id || (lat + ":" + lon));
+    var previous = state.events.find(function (item) { return item.id === trackId; });
+    if (previous) {
+      var previousTime = Date.parse(previous.time || "");
+      var nextTime = Date.parse(observedAt || "");
+      if (!Number.isFinite(nextTime) || (Number.isFinite(previousTime) && nextTime <= previousTime)) return false;
+      (state.markers[layerId] || []).forEach(function (oldMarker) {
+        if (oldMarker._yosinTrackId === trackId && state.map.hasLayer(oldMarker)) state.map.removeLayer(oldMarker);
+      });
+      state.markers[layerId] = (state.markers[layerId] || []).filter(function (oldMarker) {
+        return oldMarker._yosinTrackId !== trackId;
+      });
+      state.events = state.events.filter(function (item) { return item.id !== trackId; });
+    }
     var marker = L.circleMarker([lat, lon], {
       radius: layerId === "flights" ? 5 : 6,
       color: color, weight: 1.5, opacity: 0.95,
@@ -105,17 +119,20 @@
       '<div class="pop-detail">' + escapeHtml(detail || "لا تتوفر تفاصيل إضافية من المصدر.") + '</div>' +
       (observedAt ? '<div class="pop-meta">آخر إشارة AIS: ' + escapeHtml(observedAt) + '</div>' : '<div class="pop-meta">وقت إشارة فردية غير متاح من المصدر</div>') +
       '<div class="pop-coord">' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</div>';
+    marker._yosinTrackId = trackId;
     marker.bindPopup(popup, { maxWidth: 320 });
     if (state.active[layerId] !== false) marker.addTo(state.map);
     state.markers[layerId] = state.markers[layerId] || [];
     state.markers[layerId].push(marker);
     state.events.push({
-      id: layerId + ":" + String(id || (lat + ":" + lon)),
+      id: trackId,
       layerId: layerId, layer: layer, lat: lat, lon: lon,
       name: title || "", nameEn: title || "", detail: detail || "",
       detailEn: detail || "", sev: "low", time: observedAt || new Date().toISOString(),
       source: source, url: "", live: true
     });
+    var eventCount = document.getElementById("statEvents");
+    if (eventCount) eventCount.textContent = String(state.events.length);
     return true;
   }
 
