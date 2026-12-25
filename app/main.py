@@ -4546,3 +4546,91 @@ async def api_v1_toggle_map_layer(layer_key: str, request: Request,
         "activation": "not_connected",
         "message": "حُفظ التفضيل فقط؛ لا توجد إشارة اتصال أو بيانات مباشرة مؤكدة لهذه الطبقة."
     }
+
+
+# ===== YOSIN Ar API v1 live-data adapters =====
+# These adapters expose existing, provider-backed legacy services without
+# introducing a second fetcher, synthetic positions, or new persistence.
+
+@app.get("/api/v1/tracks/aviation")
+async def api_v1_aviation_tracks(lat: float = 15.5, lon: float = 47.5, radius: int = 150):
+    payload = await live_aircraft(lat=lat, lon=lon, radius=radius)
+    return {
+        "items": payload.get("states", []),
+        "count": int(payload.get("count") or 0),
+        "source": payload.get("source"),
+        "source_url": payload.get("source_url"),
+        "status": payload.get("status", "unknown"),
+        "updated_at": payload.get("updated_at"),
+        "cached": bool(payload.get("cached", False)),
+        "notice": payload.get("notice"),
+    }
+
+
+@app.get("/api/v1/tracks/maritime")
+async def api_v1_maritime_tracks(area: str = "all"):
+    payload = await live_ais_openwaters_regions(area=area)
+    return {
+        "items": payload.get("vessels", []),
+        "count": int(payload.get("count") or 0),
+        "source": payload.get("source", "Open Waters AIS"),
+        "status": payload.get("status", "unknown"),
+        "updated_at": payload.get("updated_at"),
+        "cached": bool(payload.get("cached", False)),
+        "regions": payload.get("regions", []),
+        "errors": payload.get("errors", []),
+    }
+
+
+@app.get("/api/v1/cameras")
+async def api_v1_cameras(
+    west: float = -180, south: float = -85, east: float = 180,
+    north: float = 85, zoom: int = 4,
+):
+    payload = await live_public_cameras(
+        west=west, south=south, east=east, north=north, zoom=zoom
+    )
+    return {
+        "items": payload.get("items", []),
+        "count": int(payload.get("total") or len(payload.get("items") or [])),
+        "source": payload.get("source"),
+        "source_url": payload.get("source_url"),
+        "status": "stale" if payload.get("stale") else ("online" if payload.get("available") else "unknown"),
+        "updated_at": payload.get("updated_at"),
+        "cached": bool(payload.get("cached", False)),
+    }
+
+
+@app.get("/api/v1/markets")
+def api_v1_markets(s: Session = Depends(get_db)):
+    payload = public_market_ticker(s=s)
+    items = [item for channel in ("energy", "prediction") for item in payload.get(channel, [])]
+    return {
+        "items": items,
+        "count": len(items),
+        "channels": payload,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "timezone": "UTC",
+    }
+
+
+@app.post("/api/v1/maps/layers/reset")
+def api_v1_reset_map_layers(
+    request: Request, response: Response, s: Session = Depends(get_db),
+    u=Depends(admin),
+):
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin and origin.rstrip("/") != expected_origin.rstrip("/"):
+        raise HTTPException(403, "مصدر الطلب غير مسموح")
+    response.delete_cookie(
+        "yr_layer_state", path="/", httponly=True,
+        secure=request.url.scheme == "https", samesite="lax",
+    )
+    log(s, "إعادة ضبط تفضيلات طبقات الخريطة", json.dumps(
+        {"actor": str(u)[:80], "activation": "not_connected"}, ensure_ascii=False
+    ))
+    return {
+        "ok": True, "reset": True,
+        "message": "أُعيدت تفضيلات الطبقات إلى الإعدادات الافتراضية؛ لم يتم تفعيل أي مصدر بيانات.",
+    }
