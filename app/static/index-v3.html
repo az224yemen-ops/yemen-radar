@@ -721,8 +721,10 @@ footer.foot b{color:#c9d8ea}
 window.YOGI = window.YOGI || {};
 
 YOGI.LAYERS = [
-  { id: "terrain", ar: "استكشاف الأرض", en: "Terrain Explorer", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
+  { id: "streets", ar: "شوارع وتسميات", en: "Street Map", icon: "🛣", color: "#8b9bb4", kind: "base", source: "OpenStreetMap / Esri / CARTO fallback", url: "https://www.openstreetmap.org" },
+  { id: "terrain", ar: "خريطة داكنة", en: "Dark Map", icon: "🌑", color: "#64748b", kind: "base", source: "CARTO Dark / OpenStreetMap fallback", url: "https://carto.com" },
   { id: "satellite", ar: "صور الأقمار الصناعية", en: "Satellite Imagery", icon: "🛰", color: "#5b8def", kind: "base", source: "Esri World Imagery", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" },
+  { id: "hybrid", ar: "هجين (قمر + تسميات)", en: "Hybrid (Satellite + Labels)", icon: "🌐", color: "#22d3ee", kind: "base", source: "Esri World Imagery + reference labels", url: "https://www.arcgis.com" },
   { id: "hotspots", ar: "بؤر استخباراتية", en: "Intelligence Hotspots", icon: "🎯", color: "#ff4d6d", kind: "hybrid", live: "gdeltHotspots", source: "GDELT DOC 2.0 (live) + OSINT reference", url: "https://api.gdeltproject.org" },
   { id: "conflict", ar: "مناطق نزاع", en: "Conflict Zones", icon: "⚔️", color: "#e63946", kind: "hybrid", live: "gdeltConflict", source: "GDELT DOC 2.0 (live) + ACLED/UCDP reference", url: "https://ucdp.uu.se" },
   { id: "bases", ar: "قواعد عسكرية", en: "Military Bases", icon: "🏛", color: "#c77dff", kind: "live", live: "osmMilitary", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
@@ -989,7 +991,7 @@ YOGI.SOURCES = {
     selected: null,
     map: null,
     baseLayers: {},
-    currentBase: "terrain",
+    currentBase: "streets",
     dayNight: false,
     lastRefresh: null,
     refreshing: false
@@ -1051,18 +1053,63 @@ YOGI.SOURCES = {
   function layerById(id) { return LAYERS.filter(function (l) { return l.id === id; })[0]; }
 
   /* ================= MAP ================= */
+  function failoverTiles(urls, options) {
+    var group = L.layerGroup();
+    var index = 0, errors = 0, current = null;
+    function activate() {
+      if (current && group.hasLayer(current)) group.removeLayer(current);
+      current = L.tileLayer(urls[index], options);
+      errors = 0;
+      current.on("tileerror", function () {
+        errors += 1;
+        if (errors >= 4 && index < urls.length - 1) {
+          index += 1;
+          activate();
+          if (state.map && state.map.hasLayer(group)) group.addLayer(current);
+          console.warn("[YOSIN MAP] tile provider fallback:", index + 1, "/", urls.length);
+        }
+      });
+      if (group._map) current.addTo(group);
+    }
+    activate();
+    return group;
+  }
   function initMap() {
-    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
-    state.baseLayers.terrain = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO" });
-    state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
-    state.baseLayers.terrain.addTo(state.map);
+    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true, preferCanvas: true });
+    var streetOpts = { maxZoom: 19, attribution: "© OpenStreetMap contributors; Esri; CARTO", crossOrigin: true };
+    var darkOpts = { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO", crossOrigin: true };
+    var esriOpts = { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics", crossOrigin: true };
+    state.baseLayers.streets = failoverTiles([
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+    ], streetOpts);
+    state.baseLayers.terrain = failoverTiles([
+      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    ], darkOpts);
+    state.baseLayers.satellite = failoverTiles([
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    ], esriOpts);
+    var hybrid = L.layerGroup();
+    hybrid.addLayer(failoverTiles([
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    ], esriOpts));
+    hybrid.addLayer(L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.95, attribution: "Labels © Esri", crossOrigin: true }));
+    state.baseLayers.hybrid = hybrid;
+    state.baseLayers.streets.addTo(state.map);
+    state.currentBase = "streets";
     state.map.on("click", function () { closeDrawer(); });
+    state.map.on("baselayerchange", function (e) { state.currentBase = e.name || state.currentBase; });
   }
   function setBase(id) {
-    if (!state.baseLayers[id]) return;
-    Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
+    if (!state.baseLayers[id] || !state.map) return;
+    Object.keys(state.baseLayers).forEach(function (k) {
+      if (state.map.hasLayer(state.baseLayers[k])) state.map.removeLayer(state.baseLayers[k]);
+    });
     state.baseLayers[id].addTo(state.map);
     state.currentBase = id;
+    window.setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 80);
   }
   function toggleDayNight(on) {
     state.dayNight = on;
@@ -1128,7 +1175,7 @@ YOGI.SOURCES = {
       loadLayerLive(layer);
     }
     if (layer.kind === "base") {
-      if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
+      if (layerId === "streets" || layerId === "terrain" || layerId === "satellite" || layerId === "hybrid") { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
       (state.markers[layerId] || []).forEach(function (m) {
