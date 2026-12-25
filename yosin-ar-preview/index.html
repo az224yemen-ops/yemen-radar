@@ -256,6 +256,9 @@
             { label: "الأخبار", value: "—", icon: "fa-newspaper", color: "cyan", delta: "جارٍ التحميل" },
             { label: "الأحداث الجغرافية", value: "—", icon: "fa-map-marker-alt", color: "green", delta: "جارٍ التحميل" }
         ];
+        // Keep the first dashboard render safe before live API data arrives.
+        let conflicts = [];
+        let newsFeed = [];
         let sourceStatuses = [];
         window.liveAlerts = [];
         // Live-only collections are initialized above and populated after API responses.
