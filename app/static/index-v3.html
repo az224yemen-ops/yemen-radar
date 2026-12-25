@@ -3102,7 +3102,7 @@ YOGI.SOURCES = {
   function renderGlobal() {
     var el = $("x-global");
     el.innerHTML = '<h2>🌍 ' + esc(tr("nav")) + '</h2><p class="x-sub">مواد عربية منشورة بعد المراجعة التحريرية — دليل المصادر العالمي متاح في تبويب المصادر.</p><div id="xGlobalBody"><div class="x-muted">جارٍ تحميل الأخبار العربية المعتمدة…</div></div>';
-    fetchJSON("/api/public/news?limit=60&lang=ar",18000).then(function(rows){
+    J("/api/public/news?limit=60&lang=ar",18000).then(function(rows){
       var list=(Array.isArray(rows)?rows:[]).filter(function(x){return x.title && /[\u0600-\u06ff]{4}/.test(x.title);});
       if(!list.length){$("xGlobalBody").innerHTML='<div class="x-card">لا توجد أخبار عربية معتمدة للنشر حالياً. راجع قائمة الأخبار في لوحة الإدارة.</div>';return;}
       $("xGlobalBody").innerHTML='<div class="x-grid x-g2">'+list.slice(0,40).map(function(n){
