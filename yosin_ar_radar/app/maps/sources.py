@@ -37,7 +37,7 @@ LAYER_BINDINGS: dict[str, dict[str, Any]] = {
     "airports_hubs":{"sources":["osm_tiles"],"mode":"reference_only","label":"معالم جغرافية تحتاج تحققاً"},
     "flight_delays_notam":{"sources":[],"mode":"not_integrated","label":"لا يوجد مزود NOTAM مهيأ"},
     "aviation_density_grid":{"sources":["adsb_lol"],"mode":"derived_pending","label":"يتطلب تجميع سجلات ADS-B الفعلية"},
-    "red_sea_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
+    "red_sea_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"لقطة AIS عامة؛ تحقق من عمر التقرير ومصدره قبل العرض"},
     "bab_el_mandeb_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
     "gulf_of_aden_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
     "arabian_sea_gulf_ais":{"sources":["openwaters"],"mode":"live_candidate","label":"يتطلب تكامل AIS صالحاً"},
