@@ -81,7 +81,34 @@
     row.innerHTML = '<div><b>' + escapeHtml(label) + '</b><small>' + escapeHtml(source || "مصدر غير محدد") + '</small></div>' +
       '<div class="yls-meta"><strong>' + escapeHtml(text) + '</strong><small>' + Number(count || 0) + ' سجل · ' + escapeHtml(time) + '</small></div>';
     if (note) row.title = String(note).slice(0, 240);
-    panelRows[key] = { status: status, count: count, cached: cached };
+    panelRows[key] = { status: status, count: Number(count || 0), cached: !!cached };
+    syncMapLayerStatus(key);
+  }
+
+  function syncMapLayerStatus(key) {
+    if (!state || !state.status) return;
+    var layerId = key === "aircraft" ? "flights" : (key.indexOf("ais-") === 0 ? "ships" : null);
+    if (!layerId) return;
+    var rows = layerId === "flights" ? [panelRows.aircraft].filter(Boolean) :
+      regions.map(function (region) { return panelRows["ais-" + region.area]; }).filter(Boolean);
+    var count = rows.reduce(function (sum, row) { return sum + Number(row.count || 0); }, 0);
+    var fresh = rows.some(function (row) {
+      return !row.cached && row.count > 0 && (row.status === "online" || row.status === "partial");
+    });
+    var partial = rows.some(function (row) {
+      return row.status !== "online" || row.cached;
+    });
+    var allFailed = rows.length > 0 && rows.every(function (row) {
+      return row.status === "error" || row.status === "offline";
+    });
+    var layerState = fresh ? (partial ? "partial" : "live") : (allFailed ? "error" : "idle");
+    state.status[layerId] = { state: layerState, count: count };
+    var badge = document.querySelector('.layer-row[data-layer="' + layerId + '"] .tag');
+    if (badge) {
+      badge.className = layerState === "error" ? "tag err" : (layerState === "idle" ? "tag ref" : "tag");
+      badge.textContent = layerState === "live" ? "حي ✓" :
+        (layerState === "partial" ? "جزئي" : (layerState === "error" ? "تعذّر الاتصال" : "لا توجد إشارة"));
+    }
   }
 
   function getRegistryPanel() {
@@ -230,6 +257,8 @@
     });
     var eventCount = document.getElementById("statEvents");
     if (eventCount) eventCount.textContent = String(state.events.length);
+    var layerRow = document.querySelector('.layer-row[data-layer="' + layerId + '"] .cnt');
+    if (layerRow) layerRow.textContent = String(state.markers[layerId].length);
     return true;
   }
 
@@ -277,7 +306,6 @@
     });
     var status = payload.status || "unknown";
     var cached = !!payload.cached || status === "stale";
-    state.status.flights = { state: status === "online" && !cached && count ? "live" : (status === "offline" ? "error" : "loading"), count: count, at: payload.updated_at, note: payload.notice || "" };
     updatePanel("aircraft", "الطيران المدني", status, count, payload.source, payload.updated_at, cached, payload.notice);
   }
 
@@ -347,7 +375,7 @@
       var live = document.getElementById("statLive");
       if (live) live.textContent = String(Object.keys(panelRows).filter(function (key) {
         var row = panelRows[key];
-        return row && row.status === "online" && !row.cached && row.count > 0;
+        return row && (row.status === "online" || row.status === "partial") && !row.cached && row.count > 0;
       }).length);
     }, 250);
   }
