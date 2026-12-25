@@ -148,3 +148,67 @@ async def fetch_gdelt_news(scope: str="yemen", limit: int=30) -> dict[str, Any]:
             "fetched_at":datetime.now(timezone.utc).isoformat(),
             "geo_status":"not_geocoded","articles":articles,
             "note":"نتائج أخبار مرجعية؛ ليست أحداثاً مؤكدة أو نقاطاً جغرافية، وتحتاج مراجعة مستقلة."}
+
+AIS_REGIONS = {
+    "red_sea_ais": (12.0, 34.0, 20.0, 44.0),
+    "bab_el_mandeb_ais": (11.0, 42.0, 14.0, 45.0),
+    "gulf_of_aden_ais": (10.0, 43.0, 16.0, 52.0),
+    "arabian_sea_gulf_ais": (10.0, 52.0, 18.0, 62.0),
+}
+
+def normalize_openwaters(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload,dict) or payload.get("type")!="FeatureCollection":
+        raise ValueError("Open Waters response is not a GeoJSON FeatureCollection")
+    features=[]
+    now=datetime.now(timezone.utc)
+    for item in payload.get("features",[]) or []:
+        if not isinstance(item,dict):
+            continue
+        geometry=item.get("geometry")
+        props=item.get("properties") or {}
+        if not isinstance(geometry,dict) or geometry.get("type")!="Point" or not isinstance(props,dict):
+            continue
+        coords=geometry.get("coordinates") or []
+        if len(coords)<2 or not _valid_point(coords[1],coords[0]):
+            continue
+        seen=props.get("seen")
+        try:
+            reported=datetime.fromisoformat(str(seen).replace("Z","+00:00"))
+            if reported.tzinfo is None:
+                reported=reported.replace(tzinfo=timezone.utc)
+            age=max(0.0,(now-reported.astimezone(timezone.utc)).total_seconds())
+        except (TypeError,ValueError):
+            age=None
+        features.append({"type":"Feature","id":str(item.get("id") or props.get("mmsi") or ""),
+            "geometry":{"type":"Point","coordinates":[coords[0],coords[1]]},
+            "properties":{"mmsi":props.get("mmsi"),"name":props.get("name"),
+                "vessel_type":props.get("type"),"course_over_ground":props.get("cog"),
+                "speed_over_ground":props.get("sog"),"heading":props.get("heading"),
+                "navigation_status":props.get("nav_status"),"seen":seen,
+                "position_age_seconds":age,"fresh":age is not None and age<=1800,
+                "source":props.get("source"),"station":props.get("station"),
+                "message_type":props.get("msg_type"),"provider":"Open Waters AIS"}})
+    fresh=sum(1 for f in features if f["properties"]["fresh"])
+    return {"type":"FeatureCollection","features":features,
+        "meta":{"fetched_at":now.isoformat(),"fresh_positions":fresh,
+                "attribution":payload.get("attribution") or {"provider":"Open Waters AIS","url":"https://openwaters.io/ais/"}}}
+
+async def fetch_openwaters_ais(layer_key: str) -> dict[str, Any]:
+    bbox=AIS_REGIONS.get(layer_key)
+    if bbox is None:
+        raise KeyError(layer_key)
+    params={"bbox":",".join(str(v) for v in bbox),"max_age":"30m","kind":"vessel"}
+    timeout=httpx.Timeout(12.0,connect=5.0)
+    async with httpx.AsyncClient(timeout=timeout,follow_redirects=True,headers=HEADERS) as client:
+        response=await client.get("https://ais.openwaters.io/v1/vessels",params=params)
+        response.raise_for_status()
+        if "json" not in response.headers.get("content-type","").lower():
+            raise ValueError("Open Waters returned a non-JSON response")
+        payload=response.json()
+    data=normalize_openwaters(payload)
+    fresh=data["meta"]["fresh_positions"]
+    return {"layer_key":layer_key,"provider":"Open Waters AIS","status":"live" if fresh else ("stale" if data["features"] else "empty"),
+        "live_data_confirmed":fresh>0,"record_count":len(data["features"]),
+        "fresh_positions":fresh,"fetched_at":data["meta"]["fetched_at"],
+        "attribution":data["meta"]["attribution"],"geojson":data,
+        "note":"يُعرض مصدر كل تقرير وعمر آخر إشارة؛ تغطية المنطقة تعتمد على مستقبلات AIS المتاحة."}
