@@ -146,7 +146,7 @@ async def fetch_gdelt_news(scope: str="yemen", limit: int=30) -> dict[str, Any]:
         payload=response.json()
     articles=normalize_gdelt(payload)
     return {"provider":"GDELT DOC 2.0","scope":scope,"status":"live" if articles else "empty",
-            "live_data_confirmed":bool(articles),"count":len(articles),
+            "source_response_confirmed":True,"live_data_confirmed":False,"count":len(articles),
             "fetched_at":datetime.now(timezone.utc).isoformat(),
             "geo_status":"not_geocoded","articles":articles,
             "note":"نتائج أخبار مرجعية؛ ليست أحداثاً مؤكدة أو نقاطاً جغرافية، وتحتاج مراجعة مستقلة."}
