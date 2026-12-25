@@ -93,15 +93,20 @@ def test_gdelt_news_route_restricts_scope_and_returns_feed():
         router_module.fetch_gdelt_news=original
 
 def test_openwaters_normalizer_preserves_provenance_and_freshness():
+    from datetime import datetime, timezone, timedelta
     from app.maps.live_data import normalize_openwaters
+    recent=(datetime.now(timezone.utc)-timedelta(minutes=5)).isoformat().replace("+00:00","Z")
+    future=(datetime.now(timezone.utc)+timedelta(hours=2)).isoformat().replace("+00:00","Z")
     payload={"type":"FeatureCollection","attribution":{"udp":"Open Waters AIS"},
         "features":[
             {"id":"123456789","geometry":{"type":"Point","coordinates":[45.1,13.2]},
              "properties":{"mmsi":123456789,"name":"TEST VESSEL","sog":8.5,"cog":91.0,
-               "heading":90,"seen":"2026-12-25T05:00:00Z","source":"digitraffic",
+               "heading":90,"seen":recent,"source":"digitraffic",
                "station":"digitraffic/1","msg_type":"PositionReport"}},
             {"id":"bad","geometry":{"type":"Point","coordinates":[400,13]},
-             "properties":{"mmsi":987654321,"seen":"2026-12-25T05:00:00Z"}}
+             "properties":{"mmsi":987654321,"seen":recent}},
+            {"id":"future","geometry":{"type":"Point","coordinates":[45.2,13.3]},
+             "properties":{"mmsi":987654322,"seen":future}}
         ]}
     result=normalize_openwaters(payload)
     assert len(result["features"])==1
@@ -110,6 +115,8 @@ def test_openwaters_normalizer_preserves_provenance_and_freshness():
     assert props["source"]=="digitraffic"
     assert props["station"]=="digitraffic/1"
     assert props["fresh"] is True
+    future_item=next(f for f in result["features"] if f["properties"]["mmsi"]==987654322)
+    assert future_item["properties"]["fresh"] is False
     assert result["meta"]["attribution"]["udp"]=="Open Waters AIS"
 
 def test_ais_region_boxes_stay_within_anonymous_area_cap():
