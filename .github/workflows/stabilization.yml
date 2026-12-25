@@ -1,0 +1,114 @@
+name: YOSIN Ar stabilization checks
+
+on:
+  push:
+    branches:
+      - stabilization
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Compile backend and explicit migration command
+        run: |
+          python -m py_compile app/main.py app/migrate.py
+
+      - name: Ensure official entry points exist and are not unexpectedly small
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          required = {
+              "app/static/index-v3.html": 100_000,
+              "app/static/admin-v5.html": 50_000,
+          }
+          for name, minimum in required.items():
+              path = Path(name)
+              if not path.is_file():
+                  raise SystemExit(f"Required official page is missing: {name}")
+              size = path.stat().st_size
+              if size < minimum:
+                  raise SystemExit(f"Suspiciously small official page: {name} ({size} bytes)")
+              print(f"OK {name}: {size} bytes")
+
+          source = Path("app/main.py").read_text(encoding="utf-8")
+          checks = {
+              "root route serves index-v3": r'page = Path\("app/static/index-v3.html"\)',
+              "admin route serves admin-v5": r'admin_v5_path = Path\("app/static/admin-v5.html"\)',
+              "schema migration is an explicit function": r'def run_schema_migrations\(\):',
+              "startup does not call demo seed": r'async def on_startup\(\):[\s\S]{0,700}?(?!seed_if_empty\(\))',
+          }
+          for label, pattern in checks.items():
+              if not re.search(pattern, source):
+                  raise SystemExit(f"Entry-point regression: {label}")
+              print(f"OK {label}")
+          if "Base.metadata.create_all(engine)" not in source:
+              raise SystemExit("Migration implementation unexpectedly missing")
+          PY
+
+      - name: Check every standalone JavaScript file
+        run: |
+          find app/static -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
+            node --check "$file"
+          done
+
+      - name: Check inline JavaScript in official pages
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.active = False
+                  self.parts = []
+                  self.items = []
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.active = "src" not in attrs
+                      self.parts = []
+              def handle_data(self, data):
+                  if self.active:
+                      self.parts.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.active:
+                      text = "".join(self.parts)
+                      if text.strip():
+                          self.items.append(text)
+                      self.active = False
+                      self.parts = []
+
+          count = 0
+          for name in ("app/static/index-v3.html", "app/static/admin-v5.html"):
+              parser = Scripts()
+              parser.feed(Path(name).read_text(encoding="utf-8"))
+              for i, script in enumerate(parser.items):
+                  Path(f"/tmp/{Path(name).stem}-{i}.js").write_text(script, encoding="utf-8")
+                  count += 1
+          print(f"Extracted {count} inline scripts.")
+          PY
+          for file in /tmp/index-v3-*.js /tmp/admin-v5-*.js; do
+            [ ! -f "$file" ] || node --check "$file"
+          done
+
+      - name: Validate PWA assets
+        run: |
+          python -m json.tool app/static/manifest.json > /dev/null
+          node --check app/static/sw.js
