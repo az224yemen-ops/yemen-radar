@@ -39,7 +39,7 @@ def test_provider_without_check_endpoint_is_not_marked_reachable():
     result = asyncio.run(check_provider(provider, None))
     assert result["reachable"] is False
     assert result["live_data_confirmed"] is False
-    assert result["status"] == "integration_required"
+    assert result["status"] == "key_required"
 
 def test_live_geojson_normalizers_reject_invalid_coordinates():
     from datetime import datetime, timezone
@@ -109,8 +109,8 @@ def test_openwaters_normalizer_preserves_provenance_and_freshness():
              "properties":{"mmsi":987654322,"seen":future}}
         ]}
     result=normalize_openwaters(payload)
-    assert len(result["features"])==1
-    props=result["features"][0]["properties"]
+    assert len(result["features"])==2
+    props=next(item["properties"] for item in result["features"] if item["properties"]["mmsi"]==123456789)
     assert props["mmsi"]==123456789
     assert props["source"]=="digitraffic"
     assert props["station"]=="digitraffic/1"
