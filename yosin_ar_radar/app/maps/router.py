@@ -1,6 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query, Response
+import httpx
 from app.maps.layer_guard import enforce_layers_on_startup
 from app.maps.sources import PROVIDERS, LAYER_BINDINGS, check_all_providers
+from app.maps.live_data import fetch_live_layer
 
 router = APIRouter(prefix="/api/v1/maps", tags=["maps"])
 
@@ -26,6 +28,28 @@ async def check_sources():
     return {"checked":len(results),"reachable":sum(1 for item in results if item["reachable"]),
             "live_data_confirmed":0,"results":results,
             "warning":"حالة reachable تثبت استجابة نقطة النهاية فقط، ولا تثبت توافر سجلات جغرافية صالحة أو حداثتها."}
+
+@router.get("/layers/{layer_key}/data")
+async def get_layer_data(
+    layer_key: str,
+    response: Response,
+    lat: float = Query(15.0, ge=-90, le=90),
+    lon: float = Query(48.0, ge=-180, le=180),
+    radius: int = Query(250, ge=10, le=250),
+):
+    manifest = enforce_layers_on_startup()
+    known = {key for category in manifest.categories for key in category.layers}
+    if layer_key not in known:
+        raise HTTPException(status_code=404, detail="Unknown layer key")
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await fetch_live_layer(layer_key, lat=lat, lon=lon, radius=radius)
+    except KeyError:
+        raise HTTPException(status_code=409, detail="No validated live data adapter is available for this layer.")
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Provider request failed: {type(exc).__name__}")
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=502, detail="Provider returned an invalid or unsupported payload.")
 
 @router.post("/layers/{layer_key}/toggle")
 def toggle_layer(layer_key: str):
