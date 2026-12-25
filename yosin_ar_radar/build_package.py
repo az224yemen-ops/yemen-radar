@@ -9,7 +9,7 @@ REQUIRED_FILES = [
     "config/map_layers_48.json", "app/__init__.py", "app/main.py", "app/models.py",
     "app/maps/__init__.py", "app/maps/layer_guard.py", "app/maps/router.py",
     "static/css/yosin-dashboard.css", "static/js/layers-manager.js",
-    "templates/dashboard.html", ".env.example", "requirements.txt", "tests/test_smoke.py",
+    "templates/dashboard.html", ".env.example", "requirements.txt", "tests/test_smoke.py", "README.md",
 ]
 def build():
     missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
