@@ -579,7 +579,7 @@ YOGI.LAYERS = [
   { id: "cables", ar: "الكابلات البحرية", en: "Submarine Cables", icon: "🔌", color: "#00b4d8", kind: "live", live: "cables", source: "TeleGeography Submarine Cable Map (live GeoJSON)", url: "https://www.submarinecablemap.com" },
   { id: "pipelines", ar: "خطوط أنابيب", en: "Pipelines", icon: "🛢", color: "#f77f00", kind: "live", live: "osmPipelines", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
   { id: "storage", ar: "منشآت التخزين", en: "Storage Facilities", icon: "🏗", color: "#fcbf49", kind: "live", live: "osmStorage", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
-  { id: "fuel", ar: "نقص الوقود", en: "Fuel Shortages", icon: "⚙️", color: "#e76f51", kind: "hybrid", live: "wbFuel", source: "World Bank energy indicators (live) + field reference", url: "https://data.worldbank.org" },
+  { id: "fuel", ar: "الوصول للكهرباء", en: "Electricity Access", icon: "⚙️", color: "#e76f51", kind: "hybrid", live: "wbFuel", source: "World Bank annual electricity-access indicator", url: "https://data.worldbank.org" },
   { id: "datacenters", ar: "مراكز البيانات", en: "Data Centers", icon: "🖥", color: "#7b2cbf", kind: "hybrid", live: "osmDatacenters", source: "OpenStreetMap Overpass API (live) + registry reference", url: "https://www.datacentermap.com" },
   { id: "milactivity", ar: "حركة الطيران", en: "Air Traffic", icon: "✈️", color: "#ff006e", kind: "live", live: "adsbMil", source: "ADSB.lol مع OpenSky كبديل عبر وسيط الخادم", url: "https://api.adsb.lol" },
   { id: "ships", ar: "تتبع حركة السفن", en: "Live Ship Tracking", icon: "🚢", color: "#00f5d4", kind: "reference", source: "AIS requires licensed feed (MarineTraffic/AISStream) — reference snapshot", url: "https://www.marinetraffic.com" },
@@ -591,7 +591,7 @@ YOGI.LAYERS = [
   { id: "airemergency", ar: "حالات الطوارئ الجوية", en: "Aviation Emergencies", icon: "⚠️", color: "#ff595e", kind: "live", live: "adsbEmergency", source: "OpenSky Network states/all emergency squawk (live)", url: "https://opensky-network.org" },
   { id: "protests", ar: "احتجاجات", en: "Protests", icon: "📢", color: "#f72585", kind: "hybrid", live: "gdeltProtests", source: "GDELT DOC 2.0 (live reports) + ACLED reference", url: "https://acleddata.com" },
   { id: "ucdp", ar: "أحداث UCDP", en: "UCDP Events", icon: "⚔️", color: "#d00000", kind: "reference", source: "UCDP GED API requires token — reference dataset", url: "https://ucdp.uu.se" },
-  { id: "displacement", ar: "تدفقات النزوح", en: "Displacement Flows", icon: "👥", color: "#ffafcc", kind: "live", live: "unhcr", source: "UNHCR Population Statistics API (live)", url: "https://api.unhcr.org" },
+  { id: "displacement", ar: "إحصاءات النزوح واللجوء السنوية", en: "Annual Displacement Statistics", icon: "👥", color: "#ffafcc", kind: "live", live: "unhcr", source: "UNHCR annual Population Statistics dataset", url: "https://api.unhcr.org" },
   { id: "climate", ar: "شذوذات مناخية", en: "Climate Anomalies", icon: "🌫", color: "#adb5bd", kind: "live", live: "climate", source: "Open-Meteo Archive API (live anomaly calc)", url: "https://open-meteo.com" },
   { id: "weather", ar: "تنبيهات الطقس", en: "Weather Alerts", icon: "⛈", color: "#4361ee", kind: "live", live: "weather", source: "Open-Meteo Forecast API (live)", url: "https://open-meteo.com" },
   { id: "roads", ar: "طرق اليمن", en: "Yemen Roads", icon: "🚧", color: "#9d4edd", kind: "live", live: "osmRoads", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
@@ -606,11 +606,11 @@ YOGI.LAYERS = [
   { id: "minerals", ar: "معادن حيوية", en: "Critical Minerals", icon: "💎", color: "#8ac926", kind: "live", live: "osmMinerals", source: "OpenStreetMap Overpass API (live quarries)", url: "https://overpass-api.de" },
   { id: "jamming", ar: "تداخل الملاحة", en: "Navigation Jamming", icon: "📡", color: "#ff6b6b", kind: "hybrid", live: "gdeltJamming", source: "GDELT DOC 2.0 (live reports) + GPSJam reference", url: "https://gpsjam.org" },
   { id: "orbital", ar: "مراقبة مدارية", en: "Orbital Tracking", icon: "🛰", color: "#4ea8de", kind: "live", live: "orbital", source: "Where the ISS at? + CelesTrak (live)", url: "https://wheretheiss.at" },
-  { id: "fragility", ar: "عدم الاستقرار القطري", en: "State Fragility", icon: "🌎", color: "#b56576", kind: "live", live: "wbFragility", source: "World Bank governance indicators (live)", url: "https://data.worldbank.org" },
-  { id: "resilience", ar: "مرونة الدول", en: "State Resilience", icon: "📈", color: "#52b788", kind: "live", live: "wbResilience", source: "World Bank indicators (live)", url: "https://data.worldbank.org" },
+  { id: "fragility", ar: "متوسط العمر المتوقع", en: "Life Expectancy", icon: "🌎", color: "#b56576", kind: "live", live: "wbFragility", source: "World Bank annual life-expectancy indicator", url: "https://data.worldbank.org" },
+  { id: "resilience", ar: "النفاذ إلى الإنترنت", en: "Internet Access", icon: "📈", color: "#52b788", kind: "live", live: "wbResilience", source: "World Bank annual internet-use indicator", url: "https://data.worldbank.org" },
   { id: "sanctions", ar: "العقوبات", en: "Sanctions", icon: "🚫", color: "#e5383b", kind: "live", live: "sanctions", source: "OFAC SDN + UN Consolidated List (live)", url: "https://sanctionssearch.ofac.treas.gov" },
   { id: "industry", ar: "النشاط الصناعي", en: "Industrial Activity", icon: "🏭", color: "#6c757d", kind: "live", live: "osmIndustry", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
-  { id: "water", ar: "مستويات المياه", en: "Water Levels", icon: "💧", color: "#0077b6", kind: "live", live: "water", source: "Open-Meteo Marine + World Bank water (live)", url: "https://open-meteo.com" },
+  { id: "water", ar: "سحب المياه العذبة والأمواج", en: "Freshwater Withdrawal & Waves", icon: "💧", color: "#0077b6", kind: "live", live: "water", source: "Open-Meteo Marine point data + World Bank annual national indicator", url: "https://open-meteo.com" },
   { id: "daynight", ar: "نهار/ليل", en: "Day / Night", icon: "🌓", color: "#343a40", kind: "base", source: "Solar terminator (computed live)", url: "" },
   { id: "cameras", ar: "كاميرات مباشرة", en: "Live Cameras", icon: "📷", color: "#8338ec", kind: "reference", source: "Public webcam directories (no open API) — reference", url: "" },
   { id: "disease", ar: "تفشي الأمراض", en: "Disease Outbreaks", icon: "🦠", color: "#9b2226", kind: "live", live: "disease", source: "disease.sh + WHO RSS (live)", url: "https://disease.sh" }
@@ -1472,8 +1472,19 @@ YOGI.SOURCES = {
   LIVE.spaceflight = function () {
     return fetchJSON(S.spaceflight.url).then(function (j) {
       state.live.spaceflight = (j.results || []).slice(0, 8);
-      return [];
-    }).catch(function () { return []; });
+      return state.live.spaceflight.map(function (a, i) {
+        return {
+          id: a.id || ("spaceflight-" + i),
+          name: a.title || "Spaceflight update",
+          nameEn: a.title || "Spaceflight update",
+          detail: a.summary || "",
+          detailEn: a.summary || "",
+          time: a.published_at || a.updated_at || "",
+          source: "Spaceflight News API",
+          url: a.url || "https://spaceflightnewsapi.net"
+        };
+      });
+    });
   };
 
   LIVE.wbFuel = function () {
@@ -1545,6 +1556,7 @@ YOGI.SOURCES = {
       fetchJSON("https://marine-api.open-meteo.com/v1/marine?latitude=13&longitude=45&current=wave_height").catch(function () { return null; }),
       wb("ER.H2O.FWTL.ZS").catch(function () { return null; })
     ]).then(function (res) {
+      if (!res[0] && !res[1]) throw new Error("Open-Meteo Marine and World Bank water sources unavailable");
       var out = [];
       if (res[0] && res[0].current) {
         out.push({
@@ -1563,10 +1575,10 @@ YOGI.SOURCES = {
           id: "wb-water",
           name: "سحب المياه العذبة: " + (v.value != null ? v.value.toFixed(1) + "% من الموارد" : "—"),
           nameEn: "Freshwater withdrawal: " + (v.value != null ? v.value.toFixed(1) + "% of resources" : "—"),
-          detail: "البنك الدولي ER.H2O.FWTL.ZS لسنة " + v.date + ".",
-          detailEn: "World Bank ER.H2O.FWTL.ZS for " + v.date + ".",
+          detail: "البنك الدولي ER.H2O.FWTL.ZS لسنة " + v.date + " — مؤشر وطني سنوي.",
+          detailEn: "World Bank ER.H2O.FWTL.ZS for " + v.date + " — annual national indicator.",
           sev: v.value != null && v.value > 100 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
-          source: "World Bank (live)", url: "https://data.worldbank.org/indicator/ER.H2O.FWTL.ZS?locations=YE"
+          source: "World Bank annual indicator", url: "https://data.worldbank.org/indicator/ER.H2O.FWTL.ZS?locations=YE"
         });
       }
       return out;
@@ -1598,9 +1610,7 @@ YOGI.SOURCES = {
   };
 
   LIVE.cisaKev = function () {
-    return jinaJSON("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", 60000).catch(function () {
-      return fetchJSON("https://api.first.org/data/v1/epss?cve=CVE-2024-3400", 20000).then(function () { return { vulnerabilities: [] }; });
-    }).then(function (j) {
+    return jinaJSON("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", 60000).then(function (j) {
       var v = (j.vulnerabilities || []).slice(-15).reverse();
       state.live.kev = v;
       return v.map(function (x) {
@@ -1610,8 +1620,8 @@ YOGI.SOURCES = {
           nameEn: "Actively exploited CVE: " + x.cveID + " — " + (x.vendorProject || ""),
           detail: (x.vulnerabilityName || "") + " | " + (x.product || "") + " | أُضيف " + (x.dateAdded || "") + " | مهلة " + (x.dueDate || "") + ".",
           detailEn: (x.vulnerabilityName || "") + " | " + (x.product || "") + " | added " + (x.dateAdded || "") + " | due " + (x.dueDate || "") + ".",
-          sev: "high", time: x.dateAdded || new Date().toISOString(),
-          source: "CISA KEV (live)", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
+          sev: "high", time: x.dateAdded || "",
+          source: "CISA KEV", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
         };
       });
     });
@@ -1660,6 +1670,7 @@ YOGI.SOURCES = {
       fetchJSON("https://disease.sh/v3/covid-19/countries/YEM").catch(function () { return null; }),
       fetchJSON("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://www.who.int/rss-feeds/news-english.xml"), 30000).catch(function () { return null; })
     ]).then(function (res) {
+      if (!res[0] && !res[1]) throw new Error("disease.sh and WHO RSS are unavailable");
       var out = [];
       if (res[0]) {
         var d = res[0];
@@ -1669,18 +1680,20 @@ YOGI.SOURCES = {
           nameEn: "COVID-19 in Yemen: " + d.cases + " cases",
           detail: "الوفيات " + d.deaths + "، المتعافون " + d.recovered + "، آخر تحديث " + new Date(d.updated).toISOString().slice(0, 10) + ".",
           detailEn: "Deaths " + d.deaths + ", recovered " + d.recovered + ", updated " + new Date(d.updated).toISOString().slice(0, 10) + ".",
-          sev: "medium", time: new Date(d.updated).toISOString(), source: "disease.sh (live)", url: "https://disease.sh"
+          sev: "medium", time: new Date(d.updated).toISOString(), source: "disease.sh national data", url: "https://disease.sh"
         });
       }
       if (res[1] && res[1].items) {
-        res[1].items.slice(0, 5).forEach(function (it, i) {
+        res[1].items.filter(function (it) {
+          return /yemen|اليمن/i.test((it.title || "") + " " + (it.description || ""));
+        }).slice(0, 5).forEach(function (it, i) {
           out.push({
             id: "who" + i,
             name: "WHO: " + it.title, nameEn: "WHO: " + it.title,
             detail: "نشرة منظمة الصحة العالمية — " + (it.pubDate || ""),
             detailEn: "WHO news release — " + (it.pubDate || ""),
-            sev: "medium", time: it.pubDate || new Date().toISOString(),
-            source: "WHO RSS (live)", url: it.link
+            sev: "medium", time: it.pubDate || "",
+            source: "WHO RSS (Yemen-matched)", url: it.link
           });
         });
       }
