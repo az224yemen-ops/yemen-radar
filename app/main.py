@@ -4689,3 +4689,143 @@ async def api_v1_ingest_run(
     # Existing ingestion handlers own rate limits, source blocking, dedup,
     # publication workflow, and error handling.
     return await runner(s=s, u=u)
+
+
+# ===== Legacy 48-layer dashboard compatibility =====
+# The deployed static dashboard calls /api/layers and /api/layers/{id}/data.
+# Keep its 48 IDs stable while exposing only the real ADS-B and Open Waters
+# adapters. All other catalog entries remain explicitly unconnected/reference.
+LEGACY_LAYER_ADAPTERS = {
+    "flights": "aviation",
+    "ships": "maritime",
+}
+
+
+def _legacy_layer_catalog():
+    catalog_path = Path(__file__).resolve().parent / "static" / "yosin-preview" / "data" / "layers.json"
+    try:
+        payload = json.loads(catalog_path.read_text(encoding="utf-8"))
+        layers = payload.get("layers")
+        if not isinstance(layers, list) or len(layers) != 48:
+            raise ValueError("legacy layer catalog must contain exactly 48 entries")
+        ids = [item.get("id") for item in layers]
+        if len(set(ids)) != 48 or any(not isinstance(item, str) or not item for item in ids):
+            raise ValueError("legacy layer IDs must be unique and non-empty")
+        return layers
+    except Exception as exc:
+        raise HTTPException(503, "سجل طبقات الخريطة غير متاح أو غير صالح") from exc
+
+
+@app.get("/api/layers")
+def api_legacy_layers():
+    layers = []
+    for original in _legacy_layer_catalog():
+        item = dict(original)
+        layer_id = item.get("id")
+        if item.get("kind") == "base":
+            item["enabled"] = True
+            item["connection_state"] = "base_layer"
+        elif layer_id in LEGACY_LAYER_ADAPTERS:
+            item["kind"] = "hybrid"
+            item["enabled"] = False
+            item["connection_state"] = "adapter_available_not_health_checked"
+            item["source"] = (
+                "ADSB.lol / OpenSky — حالة الاتصال تُفحص عند الطلب"
+                if layer_id == "flights"
+                else "Open Waters AIS — لقطات إقليمية عند الطلب"
+            )
+        else:
+            # Do not let catalog labels imply that an unimplemented provider is live.
+            if item.get("kind") in ("live", "hybrid"):
+                item["kind"] = "reference"
+            item["enabled"] = False
+            item["live"] = ""
+            item["connection_state"] = "not_connected"
+            item["source"] = "غير موصول — لا يوجد محول بيانات مباشر معتمد"
+        layers.append(item)
+    return {
+        "count": len(layers),
+        "layers": layers,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "notice": "التصنيف يوضح توفر المحول فقط؛ حالة الاتصال وحداثة البيانات تظهر في استجابة الطبقة عند طلبها.",
+    }
+
+
+@app.get("/api/layers/{layer_id}/data")
+async def api_legacy_layer_data(layer_id: str):
+    layer = next((item for item in _legacy_layer_catalog() if item.get("id") == layer_id), None)
+    if layer is None:
+        raise HTTPException(404, "معرّف الطبقة غير موجود في سجل الطبقات")
+    if layer_id == "flights":
+        payload = await live_aircraft(lat=15.5, lon=45.0, radius=250)
+        items = []
+        for state in payload.get("states") or []:
+            try:
+                if len(state) < 7 or state[5] is None or state[6] is None:
+                    continue
+                lon, lat = float(state[5]), float(state[6])
+                if not (-180 <= lon <= 180 and -90 <= lat <= 90):
+                    continue
+                callsign = str(state[1] or "").strip()
+                ident = str(state[0] or "").strip()
+                detail_parts = []
+                if state[7] is not None:
+                    detail_parts.append(f"ارتفاع {round(float(state[7]))} م")
+                if state[9] is not None:
+                    detail_parts.append(f"سرعة {round(float(state[9]) * 1.94384)} عقدة")
+                if state[10] is not None:
+                    detail_parts.append(f"اتجاه {round(float(state[10]))}°")
+                items.append({
+                    "lat": lat, "lon": lon,
+                    "title": callsign or ident or "طائرة مرصودة",
+                    "detail": " · ".join(detail_parts),
+                    "url": payload.get("source_url"),
+                })
+            except (TypeError, ValueError, IndexError):
+                continue
+        return {
+            "items": items, "count": len(items),
+            "source": payload.get("source"), "source_url": payload.get("source_url"),
+            "status": payload.get("status", "unknown"),
+            "updated_at": payload.get("updated_at"),
+            "cached": bool(payload.get("cached", False)),
+            "notice": payload.get("notice"),
+        }
+    if layer_id == "ships":
+        payload = await live_ais_openwaters_regions(area="all")
+        items = []
+        for vessel in payload.get("vessels") or []:
+            try:
+                lat = float(vessel.get("latitude"))
+                lon = float(vessel.get("longitude"))
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    continue
+                detail_parts = []
+                if vessel.get("speed_knots") is not None:
+                    detail_parts.append(f"سرعة {vessel['speed_knots']} عقدة")
+                if vessel.get("course_degrees") is not None:
+                    detail_parts.append(f"اتجاه {vessel['course_degrees']}°")
+                if vessel.get("observed_at"):
+                    detail_parts.append(f"آخر رصد {vessel['observed_at']}")
+                items.append({
+                    "lat": lat, "lon": lon,
+                    "title": vessel.get("name") or vessel.get("mmsi") or "سفينة مرصودة",
+                    "detail": " · ".join(detail_parts),
+                    "url": payload.get("source_url"),
+                })
+            except (TypeError, ValueError):
+                continue
+        return {
+            "items": items, "count": len(items),
+            "source": payload.get("source"), "source_url": payload.get("source_url"),
+            "status": payload.get("status", "unknown"),
+            "updated_at": payload.get("fetched_at") or payload.get("observed_at"),
+            "cached": bool(payload.get("cached", False)),
+            "notice": payload.get("notice"),
+            "errors": payload.get("errors", []),
+        }
+    return {
+        "items": [], "count": 0, "source": None,
+        "status": "not_connected", "updated_at": None, "cached": False,
+        "notice": "هذه الطبقة غير موصولة بمصدر بيانات مباشر؛ لم تُعرض بيانات تقديرية.",
+    }
