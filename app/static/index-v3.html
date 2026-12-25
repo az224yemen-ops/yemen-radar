@@ -1116,10 +1116,17 @@ YOGI.SOURCES = {
     (D[layer.id] || []).forEach(function (it) { addEvent(layer, it); });
     updateCounts();
   }
+  function isOverpassLayer(layer) {
+    return !!(layer && layer.live && layer.live.indexOf("osm") === 0);
+  }
   function setLayerActive(layerId, on) {
     state.active[layerId] = on;
     var layer = layerById(layerId);
     if (!layer) return;
+    if (on && isOverpassLayer(layer) &&
+        (!state.status[layerId] || state.status[layerId].state === "deferred")) {
+      loadLayerLive(layer);
+    }
     if (layer.kind === "base") {
       if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
@@ -1281,22 +1288,53 @@ YOGI.SOURCES = {
     for (var k in OP_KEY) { if (query.indexOf(k) >= 0) return snap[OP_KEY[k]] || null; }
     return null;
   }
+  // Overpass: one request at a time, one-hour browser cache, and no retry storm on HTTP 429.
+  var overpassChain = Promise.resolve();
+  var overpassInFlight = Object.create(null);
+  var OVERPASS_CACHE_TTL = 3600000;
+  function overpassCacheKey(query) {
+    var hash = 2166136261;
+    for (var i = 0; i < query.length; i++) { hash ^= query.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return "yogi_ovp_" + (hash >>> 0).toString(36);
+  }
   function overpass(query) {
+    var key = overpassCacheKey(query);
+    if (overpassInFlight[key]) return overpassInFlight[key];
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        if (parsed && parsed.time && Date.now() - parsed.time < OVERPASS_CACHE_TTL &&
+            parsed.data && Array.isArray(parsed.data.elements)) return Promise.resolve(parsed.data);
+      }
+    } catch (cacheError) {}
     var mirrors = ["https://overpass-api.de/api/interpreter?data=", "https://overpass.kumi.systems/api/interpreter?data="];
-    function tryMirror(index) {
+    function requestMirror(index) {
       if (index >= mirrors.length) return Promise.reject(new Error("Overpass mirrors unavailable"));
       return fetchJSON(mirrors[index] + encodeURIComponent(query), 15000).then(function (r) {
         if (r && Array.isArray(r.elements)) return r;
         throw new Error("Invalid Overpass response");
-      }).catch(function () { return tryMirror(index + 1); });
+      }).catch(function (error) {
+        if (/HTTP 429/.test(String(error && error.message || error)) || index + 1 >= mirrors.length) throw error;
+        return requestMirror(index + 1);
+      });
     }
-    var live = tryMirror(0);
-    var snap = function () {
+    var task = overpassChain.then(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 1600); });
+    }).then(requestMirror).then(function (data) {
+      try { localStorage.setItem(key, JSON.stringify({ time: Date.now(), data: data })); } catch (cacheError) {}
+      return data;
+    }).catch(function () {
       var sn = snapshotFor(query);
-      if (sn && sn.elements && sn.elements.length) { var c = JSON.parse(JSON.stringify(sn)); c._snapshot = true; return c; }
+      if (sn && sn.elements && sn.elements.length) {
+        var copy = JSON.parse(JSON.stringify(sn)); copy._snapshot = true; return copy;
+      }
       return { elements: [] };
-    };
-    return live.catch(function () { return snap(); });
+    });
+    overpassChain = task.then(function () {}, function () {});
+    overpassInFlight[key] = task;
+    task.then(function () { delete overpassInFlight[key]; }, function () { delete overpassInFlight[key]; });
+    return task;
   }
   function osmItems(res, layerId, sev, kindLabel) {
     var out = [];
@@ -2230,7 +2268,11 @@ YOGI.SOURCES = {
   function refreshAll() {
     if (state.refreshing) return;
     state.refreshing = true;
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    LAYERS.forEach(function (l) {
+      if (l.live && (!isOverpassLayer(l) || (state.active[l.id] !== false && state.status[l.id] && state.status[l.id].state !== "deferred"))) {
+        loadLayerLive(l);
+      }
+    });
     loadNews().then(function () { renderFeeds(); });
     loadPublicTickerChannels();
     loadPublicSections();
@@ -2244,8 +2286,11 @@ YOGI.SOURCES = {
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
-    LAYERS.forEach(function (l) { state.active[l.id] = true; });
+    // Keep ordinary layers enabled; defer Overpass infrastructure queries until the user enables them.
+    LAYERS.forEach(function (l) {
+      state.active[l.id] = !isOverpassLayer(l);
+      if (isOverpassLayer(l)) state.status[l.id] = { state: "deferred", count: 0, note: "يُحمّل عند التفعيل لتقليل ضغط Overpass" };
+    });
 
     // render reference datasets for every layer that has them
     LAYERS.forEach(function (l) {
@@ -2263,8 +2308,8 @@ YOGI.SOURCES = {
       }
     } catch (e) {}
 
-    // live fetchers for every layer that declares one
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    // Start non-Overpass live fetchers now; Overpass layers load on explicit activation.
+    LAYERS.forEach(function (l) { if (l.live && !isOverpassLayer(l)) loadLayerLive(l); });
 
     // Existing Yemen Radar database + admin-approved Arabic feeds
     loadRadarEvents();
