@@ -4367,8 +4367,14 @@ async def auto_ingest_loop():
 async def on_startup():
     # Schema changes are never performed during normal application startup.
     # Run them explicitly with: python -m app.migrate
-    if not inspect(engine).has_table("events"):
-        raise RuntimeError("قاعدة البيانات غير مهيأة؛ نفّذ python -m app.migrate كعملية صيانة مستقلة.")
+    inspector = inspect(engine)
+    missing_tables = [name for name in Base.metadata.tables if not inspector.has_table(name)]
+    if missing_tables:
+        raise RuntimeError(
+            "مخطط قاعدة البيانات غير مكتمل؛ الجداول الناقصة: "
+            + ", ".join(missing_tables)
+            + ". نفّذ python -m app.migrate كعملية صيانة مستقلة."
+        )
 
     # Seed operations are opt-in. In particular, demo events are never injected automatically.
     if os.getenv("ENABLE_SOURCE_CATALOG_SEED", "false").strip().lower() in ("1", "true", "yes"):
