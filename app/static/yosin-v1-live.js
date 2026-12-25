@@ -39,7 +39,8 @@
   }
 
   function getStatusPanel() {
-    var host = document.getElementById("liveFeedSidebar");
+    // Resolve only the dedicated right rail; never attach the live panel to the map.
+    var host = document.querySelector(".layout > aside#liveFeedSidebar.right-sidebar");
     if (!host) return null;
 
     var panel = document.getElementById("yosinLiveFeedStatus");
