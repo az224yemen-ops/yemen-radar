@@ -4373,9 +4373,23 @@ async def on_startup():
     _load_yosin_layer_manifest()
     seed_if_empty()
     seed_monitor_sources()
-    asyncio.create_task(auto_ingest_loop())
-    asyncio.create_task(openwaters_ais_loop())
-    asyncio.create_task(auto_market_ticker_loop())
+
+    # External polling is opt-in per deployment. Preview environments stay quiet
+    # until their database, credentials, and provider quotas have been configured.
+    if os.getenv("ENABLE_AUTO_INGEST", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(auto_ingest_loop())
+    else:
+        print("AUTO-INGEST: disabled by configuration")
+
+    if os.getenv("ENABLE_OPENWATERS_AIS", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(openwaters_ais_loop())
+    else:
+        print("OPENWATERS AIS: disabled by configuration")
+
+    if os.getenv("ENABLE_AUTO_MARKET_TICKER", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(auto_market_ticker_loop())
+    else:
+        print("AUTO MARKET TICKER: disabled by configuration")
 
 
 # ===== YOSIN Ar API v1 compatibility layer =====
