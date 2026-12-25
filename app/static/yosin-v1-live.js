@@ -106,7 +106,7 @@
     civil_adsb: "الطيران المدني ADS-B", military_aviation_feed: "الطيران العسكري",
     air_corridors: "الممرات الجوية", airports_hubs: "المطارات والمحاور",
     flight_delays_notam: "تأخيرات الرحلات وإشعارات NOTAM", aviation_density_grid: "كثافة الحركة الجوية",
-    red_sea_ais: "AIS البحر الأحمر", bab_mandeb_ais: "AIS باب المندب",
+    red_sea_ais: "AIS البحر الأحمر", bab_el_mandeb_ais: "AIS باب المندب",
     gulf_of_aden_ais: "AIS خليج عدن", arabian_sea_gulf_ais: "AIS بحر العرب",
     gulf_of_oman_ais: "AIS خليج عُمان", usgs_earthquakes: "الزلازل USGS",
     public_webcams_yemen_reg: "كاميرات اليمن", public_webcams_redsea: "كاميرات البحر الأحمر",
