@@ -40,3 +40,26 @@ def test_provider_without_check_endpoint_is_not_marked_reachable():
     assert result["reachable"] is False
     assert result["live_data_confirmed"] is False
     assert result["status"] == "integration_required"
+
+def test_live_geojson_normalizers_reject_invalid_coordinates():
+    from datetime import datetime, timezone
+    from app.maps.live_data import normalize_usgs, normalize_adsb
+    usgs = normalize_usgs({"features":[
+        {"id":"valid","geometry":{"coordinates":[48.1,15.2,10]},"properties":{"time":1700000000000,"mag":3.2,"place":"test"}},
+        {"id":"invalid","geometry":{"coordinates":[300,15,0]},"properties":{"time":1700000000000}}
+    ]})
+    assert len(usgs["features"]) == 1
+    assert usgs["features"][0]["geometry"]["coordinates"][:2] == [48.1,15.2]
+    adsb = normalize_adsb({"now":1700000000000,"ac":[
+        {"hex":"abc123","lat":15.1,"lon":48.2,"flight":"TEST1 ","seen_pos":15},
+        {"hex":"bad","lat":120,"lon":48,"seen_pos":2}
+    ]}, fetched_at=datetime(2026,1,1,tzinfo=timezone.utc))
+    assert len(adsb["features"]) == 1
+    assert adsb["meta"]["fresh_positions"] == 1
+
+def test_live_data_endpoint_refuses_unintegrated_layers():
+    with TestClient(app) as client:
+        unknown = client.get("/api/v1/maps/layers/not_a_layer/data")
+        pending = client.get("/api/v1/maps/layers/geopolitical_incidents/data")
+        assert unknown.status_code == 404
+        assert pending.status_code == 409
