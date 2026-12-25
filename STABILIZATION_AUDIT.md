@@ -72,7 +72,7 @@
 - سلامة صياغة ملفات JavaScript وكتل JavaScript المضمنة في الصفحتين الرسميتين.
 - صحة manifest وService Worker.
 
-أول تشغيل كشف تكرار تعريف `layerCataloguePromise` في `app/static/yosin-preview/assets/core.js`؛ أزيل التعريف المكرر. بعد ذلك نجحت فحوصات JavaScript وكتل HTML. أضيف اختبار فعلي لأمر الترحيل على قاعدة SQLite مؤقتة: يتأكد أن استيراد `app.main` لا ينشئ الجداول، ثم ينفذ `python -m app.migrate` مرتين ويتحقق من اكتمال الجداول. نجح Workflow رقم 7 على commit `bef952a4cfd9f527990c2e6facdc08a210b94a03`، ونجح Workflow رقم 15 على commit `dca5d7854507cb464ae680c4c3e4567501b329b0` بعد إضافة اختبار ربط الطبقات وسلامة الإحداثيات. أضيف بعد ذلك اختبار إضافي لضمان أن الطبقات المرجعية اختيارية.
+أول تشغيل كشف تكرار تعريف `layerCataloguePromise` في `app/static/yosin-preview/assets/core.js`؛ أزيل التعريف المكرر. بعد ذلك نجحت فحوصات JavaScript وكتل HTML. أضيف اختبار فعلي لأمر الترحيل على قاعدة SQLite مؤقتة: يتأكد أن استيراد `app.main` لا ينشئ الجداول، ثم ينفذ `python -m app.migrate` مرتين ويتحقق من اكتمال الجداول. نجح Workflow رقم 7 على commit `bef952a4cfd9f527990c2e6facdc08a210b94a03`، ونجح Workflow رقم 15 على commit `dca5d7854507cb464ae680c4c3e4567501b329b0` بعد إضافة اختبار ربط الطبقات وسلامة الإحداثيات. أضيف بعد ذلك اختبار إضافي لضمان أن الطبقات المرجعية اختيارية. وأضيف اختبار دخان فعلي عبر FastAPI TestClient للمسارات `/` و`/admin` و`/sw.js` مع تعطيل المجمعات الخلفية والتحقق من عدم تغير عدد الأحداث أثناء Startup؛ نجح Workflow رقم 20 على commit `1c7d438f06bff40358e8386cd79a4560b4f906c7`.
 
 ## 6. ما لم يُنفذ بعد
 
