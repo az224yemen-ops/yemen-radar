@@ -142,8 +142,10 @@ jobs:
               if re.search(r'\b(?:lat|lon)\s*:', body):
                   raise SystemExit("Non-geographic provider has map coordinates: " + name)
 
-          if 'if (l.kind === "reference") renderLayer(l);' not in html:
-              raise SystemExit("Hybrid layers must not draw unverified static markers at boot")
+          if "state.active[l.id] = l.kind !== \"reference\"" not in html:
+              raise SystemExit("Curated reference layers must be opt-in at startup")
+          if 'layer.kind === "reference" && !(state.markers[layerId] || []).length' not in html:
+              raise SystemExit("Reference layers must render only when explicitly activated")
           print("OK 47 layers, 38 fetchers, no missing mappings, and no centroid plotting for national/global feeds")
           PY
 
