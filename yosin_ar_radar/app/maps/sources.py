@@ -20,7 +20,7 @@ PROVIDERS: list[dict[str, Any]] = [
     {"key":"acled","name":"ACLED","kind":"conflict_data","url":"https://acleddata.com/","auth":"key_required","coverage":"بيانات أحداث النزاع وفق شروط المزود","note":"يتطلب اعتماداً صالحاً؛ لم يُفعّل الاتصال."},
     {"key":"firms","name":"NASA FIRMS","kind":"earth_observation","url":"https://firms.modaps.eosdis.nasa.gov/","auth":"map_key_required","coverage":"حرائق ونقاط حرارية","note":"يتطلب MAP_KEY؛ لم يُفعّل الاتصال."},
     {"key":"copernicus","name":"Copernicus Data Space","kind":"earth_observation","url":"https://dataspace.copernicus.eu/","auth":"account_required","coverage":"كتالوج Sentinel وبيانات SAR","note":"يتطلب إعداد حساب/مصادقة؛ لم يُفعّل الاتصال."},
-    {"key":"openwaters","name":"Open Waters AIS","kind":"maritime","url":"https://openwaters.io/api/ais/","check_url":"https://ais.openwaters.io/v1/vessels?bbox=12%2C42%2C20%2C52%26max_age=30m","auth":"anonymous_read","coverage":"لقطات سفن GeoJSON بنطاق جغرافي محدود","note":"قراءة مجهولة متاحة ضمن حدود المنطقة والطلبات؛ احتفظ بإسناد المصدر وتحقق من عمر كل تقرير."},
+    {"key":"openwaters","name":"Open Waters AIS","kind":"maritime","url":"https://openwaters.io/api/ais/","check_url":"https://ais.openwaters.io/v1/vessels?bbox=12%2C42%2C20%2C52&max_age=30m","auth":"anonymous_read","coverage":"لقطات سفن GeoJSON بنطاق جغرافي محدود","note":"قراءة مجهولة متاحة ضمن حدود المنطقة والطلبات؛ احتفظ بإسناد المصدر وتحقق من عمر كل تقرير."},
     {"key":"noaa_nws","name":"NOAA / NWS","kind":"weather_alerts","url":"https://www.weather.gov/documentation/services-web-api","auth":"none","coverage":"تنبيهات الطقس الأمريكية العامة","note":"لا تُستخدم كبديل عن تحذيرات تسونامي عالمية."},
 ]
 
