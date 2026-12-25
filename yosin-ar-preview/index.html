@@ -67,6 +67,26 @@
         .radar-grid { background-image: radial-gradient(circle at 1px 1px, rgba(0, 229, 255, 0.05) 1px, transparent 0); background-size: 40px 40px; }
         .map-container { position: relative; overflow: hidden; border-radius: 0.75rem; background: #0a1628; min-height: 400px; }
         .map-container iframe { width: 100%; height: 100%; border: none; }
+        /* Keep map controls above Leaflet tile panes (tile panes use z-index 200). */
+        .map-overlay-controls {
+            z-index: 1200 !important;
+            pointer-events: none;
+            isolation: isolate;
+        }
+        .map-overlay-controls > * {
+            pointer-events: auto !important;
+        }
+        .map-overlay-controls .map-layer-btn {
+            position: relative;
+            z-index: 1201;
+            min-height: 34px;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: rgba(0,229,255,.22);
+        }
+        .map-overlay-controls .map-layer-btn:focus-visible {
+            outline: 2px solid #00e5ff;
+            outline-offset: 2px;
+        }
         .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
         .status-dot.active { background: #2dff8a; box-shadow: 0 0 8px rgba(45, 255, 138, 0.6); }
         .status-dot.warning { background: #ffb020; box-shadow: 0 0 8px rgba(255, 176, 32, 0.6); }
@@ -369,12 +389,12 @@
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 fade-in">
                     <div class="lg:col-span-2 map-container glow-cyan" style="border: 1px solid rgba(0, 229, 255, 0.2);">
                         <div id="main-live-map" role="application" aria-label="خريطة الأحداث الحية" style="position:absolute;inset:0;min-height:500px;"></div>
-                        <div class="absolute top-3 left-3 flex gap-2 z-10">
+                        <div class="absolute top-3 left-3 flex gap-2 map-overlay-controls">
                             <span class="text-xs px-2 py-1 rounded bg-black/60 text-cyan backdrop-blur-sm border border-cyan/30">
                                 <i class="fas fa-crosshairs ml-1"></i>اليمن - البحر الأحمر
                             </span>
                         </div>
-                        <div class="absolute bottom-3 left-3 z-10">
+                        <div class="absolute bottom-3 left-3 map-overlay-controls">
                             <div class="flex gap-1">
                                 <button class="map-layer-btn text-xs px-2 py-1 rounded bg-deep/80 text-cyan border border-cyan/50 transition" data-layer="streets">شوارع</button>
                                 <span id="map-layer-status" class="text-[10px] px-2 py-1 rounded bg-black/60 text-gray-300" aria-live="polite">الشوارع</span>
@@ -850,7 +870,12 @@
 
             // Layer buttons
             const layerBtn = e.target.closest('.map-layer-btn');
-            if (layerBtn) setLiveMapLayer(layerBtn.dataset.layer || 'dark');
+            if (layerBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                setLiveMapLayer(layerBtn.dataset.layer || 'streets');
+                return;
+            }
 
             // Language toggle
             const langToggle = e.target.closest('#lang-toggle');
