@@ -60,7 +60,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .btn.sm{padding:5px 9px;font-size:11px}
 
 /* ---------- Layout ---------- */
-.layout{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:start;min-height:0}
+.layout{direction:ltr;display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:14px;align-items:start;min-height:0;max-width:1900px;margin:0 auto;padding:0 14px}\n.sidebar,.map-wrap{direction:rtl}
 .sidebar{background:var(--panel);border-inline-end:1px solid var(--line);padding:12px;overflow-y:auto;height:clamp(440px,calc(100vh - 210px),760px);max-height:calc(100vh - 150px);position:sticky;top:102px;overscroll-behavior:contain}
 .sidebar h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:4px 0 10px;display:flex;justify-content:space-between;align-items:center}
 .layer-search{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0a111c;color:var(--txt);font-size:12px;margin-bottom:10px}
@@ -82,7 +82,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .layer-group-title{font-size:10px;color:#5f7591;letter-spacing:.6px;margin:10px 4px 4px;text-transform:uppercase}
 
 .map-wrap{position:relative;min-width:0;height:clamp(440px,calc(100vh - 210px),760px);max-height:calc(100vh - 150px);overflow:hidden;isolation:isolate}
-#map{height:100%;min-height:0;width:100%;background:#0a1019;overflow:hidden}
+#map{height:100%;min-height:0;width:calc(100% - 62px);margin-left:62px;background:#0a1019;overflow:hidden}\n.map-region-dock{position:absolute;z-index:950;left:8px;top:50%;transform:translateY(-50%);width:48px;display:flex;flex-direction:column;gap:6px;padding:7px 5px;background:rgba(7,13,23,.96);border:1px solid #2a3d57;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.38)}\n.map-region-dock button{width:100%;min-height:42px;padding:5px 2px;border:1px solid #263a54;border-radius:8px;background:#101d2d;color:#d9e7f7;font-size:10px;font-weight:700;line-height:1.25;white-space:normal}\n.map-region-dock button:hover,.map-region-dock button.active{background:#17304b;border-color:#00d1b2;color:#fff}\n.map-region-dock button span{display:block;font-size:15px;margin-bottom:2px}
 .leaflet-container{background:#0a1019;font-family:var(--sans)}
 .leaflet-control-attribution{background:rgba(7,11,18,.8)!important;color:#7f93ad!important;font-size:10px}
 .leaflet-control-attribution a{color:#9fb6d1!important}
@@ -186,11 +186,11 @@ footer.foot b{color:#c9d8ea}
 
 /* ---------- Responsive ---------- */
 @media(max-width:1000px){
-  .layout{grid-template-columns:1fr}
+  .layout{direction:rtl;grid-template-columns:1fr;gap:10px;padding:0 10px}
   .sidebar{position:static;height:auto;max-height:none;overflow:visible;border-inline-end:none;border-bottom:1px solid var(--line)}
   .layer-list{display:grid;grid-template-columns:repeat(2,1fr)}
   .map-wrap{height:62vh;min-height:420px;max-height:none}
-  #map{height:100%;min-height:0}
+  #map{height:100%;min-height:0;width:calc(100% - 54px);margin-left:54px}\n  .map-region-dock{left:6px;width:42px;gap:5px;padding:5px 4px}\n  .map-region-dock button{min-height:38px;font-size:9px}
   .newsroom{grid-template-columns:1fr}
   .intel-grid{grid-template-columns:1fr 1fr}
 }
@@ -898,6 +898,26 @@ YOGI.SOURCES = {
   function layerById(id) { return LAYERS.filter(function (l) { return l.id === id; })[0]; }
 
   /* ================= MAP ================= */
+  var MAP_REGIONS = {
+    yemen: { center: [15.5, 47.5], zoom: 6 },
+    bab: { center: [12.75, 43.45], zoom: 8 },
+    aden: { center: [12.9, 45.0], zoom: 8 },
+    redsea: { center: [17.5, 39.5], zoom: 6 },
+    arabian: { center: [15.0, 57.0], zoom: 6 },
+    oman: { center: [23.5, 58.0], zoom: 7 }
+  };
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-map-region]");
+    if (!button) return;
+    var region = MAP_REGIONS[button.getAttribute("data-map-region")];
+    if (!region || !state.map) return;
+    document.querySelectorAll(".map-region-dock button").forEach(function (item) {
+      item.classList.toggle("active", item === button);
+    });
+    state.map.setView(region.center, region.zoom, { animate: true });
+    window.setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 120);
+  });
+
   function initMap() {
     state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
     state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
@@ -3453,6 +3473,6 @@ YOGI.SOURCES = {
 })();
 </script>
 
-<script src="/static/yosin-v1-live.js?v=10" defer></script>
+<script src="/static/yosin-v1-live.js?v=11" defer></script>
 </body>
 </html>
