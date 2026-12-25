@@ -63,3 +63,31 @@ def test_live_data_endpoint_refuses_unintegrated_layers():
         pending = client.get("/api/v1/maps/layers/geopolitical_incidents/data")
         assert unknown.status_code == 404
         assert pending.status_code == 409
+
+def test_gdelt_normalizer_keeps_news_ungeocoded_and_deduplicates():
+    from app.maps.live_data import normalize_gdelt
+    rows=normalize_gdelt({"articles":[
+        {"url":"https://example.org/a","title":"A verified-looking headline","seendate":"20261225T010203Z","domain":"example.org","language":"Arabic","sourcecountry":"Yemen"},
+        {"url":"https://example.org/a","title":"Duplicate","seendate":"bad"},
+        {"url":"javascript:alert(1)","title":"Unsafe URL"}
+    ]})
+    assert len(rows)==1
+    assert rows[0]["geo_status"]=="not_geocoded"
+    assert rows[0]["verification_status"]=="unverified_news_reference"
+    assert rows[0]["published_at"]=="2026-12-25T01:02:03+00:00"
+
+def test_gdelt_news_route_restricts_scope_and_returns_feed():
+    import app.maps.router as router_module
+    async def fake_news(scope="yemen",limit=30):
+        return {"provider":"GDELT DOC 2.0","scope":scope,"count":0,"articles":[],"geo_status":"not_geocoded"}
+    original=router_module.fetch_gdelt_news
+    router_module.fetch_gdelt_news=fake_news
+    try:
+        with TestClient(app) as client:
+            ok=client.get("/api/v1/maps/intel/news?scope=red_sea&limit=10")
+            bad=client.get("/api/v1/maps/intel/news?scope=unknown")
+            assert ok.status_code==200
+            assert ok.json()["scope"]=="red_sea"
+            assert bad.status_code==422
+    finally:
+        router_module.fetch_gdelt_news=original
