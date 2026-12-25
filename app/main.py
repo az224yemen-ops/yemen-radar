@@ -366,7 +366,10 @@ app = FastAPI(title="Yemen Radar API", version="2.0")
 # Public read-only API access for the standalone YOSIN Ar frontend.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://yemen-radar-yosin-ar-live.onrender.com"],
+    allow_origins=[
+        "https://yemen-radar-yosin-ar-live.onrender.com",
+        "https://yemen-radar-yosin-ar-preview.onrender.com",
+    ],
     allow_credentials=False,
     allow_methods=["GET"],
     allow_headers=["Accept", "Content-Type"],
