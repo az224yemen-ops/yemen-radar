@@ -1723,7 +1723,7 @@ YOGI.SOURCES = {
           time: a.seendate || new Date().toISOString(), source: "GDELT (live)", url: a.url
         };
       });
-    }).catch(function () { return []; });
+    });
   }
   LIVE.gdeltHotspots = function () { return gdelt("Yemen (Houthi OR Sanaa OR Aden)"); };
   LIVE.gdeltConflict = function () { return gdelt("Yemen (clashes OR fighting OR front)"); };
@@ -2087,9 +2087,10 @@ YOGI.SOURCES = {
     // ALL 47 layers active by default
     LAYERS.forEach(function (l) { state.active[l.id] = true; });
 
-    // render reference datasets for every layer that has them
+    // Only explicitly labelled reference layers may show curated static coordinates.
+    // Hybrid layers wait for their live provider; failed providers must not leave stale points on the map.
     LAYERS.forEach(function (l) {
-      if (l.kind === "reference" || l.kind === "hybrid") renderLayer(l);
+      if (l.kind === "reference") renderLayer(l);
     });
 
     // admin custom events
