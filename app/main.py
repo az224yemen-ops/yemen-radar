@@ -2,7 +2,7 @@ import os, io, csv, secrets, asyncio, json, math
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 from fastapi import FastAPI, Depends, HTTPException, Request, Form, Header, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse, Response, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, Column, Integer, String, Text, DateTime, Boolean, ForeignKey, CheckConstraint, Index, select, func, inspect, text, or_
 from sqlalchemy.orm import declarative_base, sessionmaker, Session
@@ -4269,3 +4269,73 @@ async def on_startup():
     asyncio.create_task(auto_ingest_loop())
     asyncio.create_task(openwaters_ais_loop())
     asyncio.create_task(auto_market_ticker_loop())
+
+
+# ===== Versioned public API adapters (backward-compatible) =====
+# These endpoints delegate to the existing, source-backed implementations.
+# They do not synthesize positions or change the legacy response contracts.
+
+@app.get("/api/v1/events")
+def api_v1_events(q: str = "", s: Session = Depends(get_db)):
+    return events(q=q, s=s)
+
+
+@app.get("/api/v1/news")
+def api_v1_news(limit: int = 30, category: str = "", region: str = "", lang: str = "ar",
+                s: Session = Depends(get_db)):
+    # Reuse the strict editorial publication gate:
+    # workflow_status=approved AND ticker_status=published.
+    return public_news(limit=limit, category=category, region=region, lang=lang, s=s)
+
+
+@app.get("/api/v1/tracks/aviation")
+async def api_v1_aviation(lat: float = 24, lon: float = 45, radius: int = 150):
+    try:
+        payload = dict(await live_aircraft(lat=lat, lon=lon, radius=radius))
+    except HTTPException as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"status": "error", "last_error": str(exc.detail)[:300], "states": [], "count": 0},
+        )
+    status = str(payload.get("status") or "").lower()
+    payload["last_error"] = (
+        payload.get("notice") or payload.get("message")
+        if status not in ("online", "connected", "ok") else None
+    )
+    return payload
+
+
+@app.get("/api/v1/tracks/maritime")
+async def api_v1_maritime(area: str = "gulf_aden"):
+    try:
+        payload = dict(await live_ais_myshiptracking(area=area))
+    except HTTPException as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"status": "error", "last_error": str(exc.detail)[:300], "vessels": [], "count": 0},
+        )
+    status = str(payload.get("status") or "").lower()
+    payload["last_error"] = (
+        payload.get("message") or payload.get("notice") or payload.get("provider_error")
+        if status not in ("online", "connected", "ok") else None
+    )
+    return payload
+
+
+@app.get("/api/v1/cameras")
+async def api_v1_cameras(west: float = -180, south: float = -85, east: float = 180,
+                         north: float = 85, zoom: int = 4):
+    try:
+        payload = dict(await live_public_cameras(
+            west=west, south=south, east=east, north=north, zoom=zoom
+        ))
+    except HTTPException as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"status": "error", "last_error": str(exc.detail)[:300], "available": False, "items": []},
+        )
+    payload["last_error"] = (
+        payload.get("last_error") or payload.get("message")
+        if payload.get("stale") or not payload.get("available", False) else None
+    )
+    return payload
