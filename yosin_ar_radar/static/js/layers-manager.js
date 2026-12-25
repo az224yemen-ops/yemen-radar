@@ -1,19 +1,8 @@
 (() => {
-  const host = document.getElementById("categories");
-  const state = document.getElementById("load-state");
-  const esc = (value) => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  async function load() {
-    try {
-      const response = await fetch("/api/v1/maps/layers", {headers:{Accept:"application/json"}});
-      if (!response.ok) throw new Error("تعذر تحميل الكتالوج");
-      const data = await response.json();
-      document.getElementById("layer-count").textContent = data.locked_count;
-      host.innerHTML = data.categories.map(category => `
-        <article class="category"><h3>${esc(category.name)}</h3>
-          ${category.layers.map(key => `<div class="layer"><code dir="ltr">${esc(key)}</code><span class="unconfigured">غير مهيأ · غير حي</span></div>`).join("")}
-        </article>`).join("");
-      state.textContent = "تم التحقق من 8 فئات / 48 طبقة";
-    } catch (error) { state.textContent = error.message; }
-  }
-  load();
+ const host=document.getElementById("categories"),state=document.getElementById("load-state"),sourceState=document.getElementById("source-state"),checkButton=document.getElementById("check-sources");
+ const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const modes={live_candidate:["قابل للفحص","candidate"],source_candidate:["مصدر مرشح · يحتاج تحققاً","candidate"],reference_only:["مرجعي فقط","reference"],credentials_required:["يتطلب اعتماداً","blocked"],integration_required:["يتطلب تكاملاً","blocked"],editorial_only:["تحرير ومراجعة","reference"],derived_pending:["اشتقاق غير مفعّل","reference"],not_integrated:["غير مدمج","blocked"]};
+ async function load(){try{const r=await fetch("/api/v1/maps/layers",{headers:{Accept:"application/json"}});if(!r.ok)throw Error("تعذر تحميل الكتالوج");const d=await r.json();document.getElementById("layer-count").textContent=d.locked_count;host.innerHTML=d.categories.map(c=>`<article class="category"><h3>${esc(c.name)} <small>${c.layers.length} طبقات</small></h3>${c.layers.map(l=>{const m=modes[l.mode]||["غير مهيأ","blocked"];return `<div class="layer"><div class="layer-info"><code dir="ltr">${esc(l.key)}</code><small>${esc(l.label)}</small></div><span class="status ${m[1]}">${m[0]}</span></div>`}).join("")}</article>`).join("");state.textContent="تم تحميل 8 فئات / 48 طبقة"}catch(e){state.textContent=e.message}}
+ async function check(){checkButton.disabled=true;sourceState.textContent="جارٍ فحص نقاط النهاية العامة بمهلة محدودة…";try{const r=await fetch("/api/v1/maps/sources/check",{headers:{Accept:"application/json"}});if(!r.ok)throw Error("فشل فحص المصادر");const d=await r.json();sourceState.innerHTML=`استجابت ${d.reachable} من ${d.checked} نقاط فحص. <b>البيانات الحية المعتمدة: 0</b>`;document.getElementById("source-results").innerHTML=d.results.map(x=>`<div class="source-result"><span>${esc(x.key)}</span><b class="${x.reachable?"ok":"bad"}">${x.reachable?"متاح تقنياً":"غير متاح / غير مهيأ"}</b><small>${esc(x.detail||"")}</small></div>`).join("")}catch(e){sourceState.textContent=e.message}finally{checkButton.disabled=false}}
+ checkButton.addEventListener("click",check);load();
 })();
