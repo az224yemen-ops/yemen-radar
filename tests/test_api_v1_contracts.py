@@ -116,6 +116,18 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertTrue(all(item["health"] == "unconfigured" for item in payload["items"]))
         keys = [item["key"] for item in payload["items"]]
         self.assertEqual(len(keys), len(set(keys)))
+        adapters = {
+            item["key"] for item in payload["items"]
+            if item.get("provider_binding", {}).get("map_adapter_available")
+        }
+        self.assertEqual(adapters, {
+            "civil_adsb", "red_sea_ais", "bab_mandeb_ais",
+            "gulf_of_aden_ais", "arabian_sea_gulf_ais",
+        })
+        self.assertTrue(all(
+            item["activation"] == "adapter_available_not_activated"
+            for item in payload["items"] if item["key"] in adapters
+        ))
 
     def test_layer_toggle_refuses_unverified_provider(self):
         token = api.signer.dumps({
