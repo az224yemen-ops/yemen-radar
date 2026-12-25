@@ -990,6 +990,8 @@ YOGI.SOURCES = {
       if (l.live && l.live.indexOf("adsb") === 0 && state.opensky) extra = state.opensky.fallback ? " · adsb.lol" : (state.opensky.auth ? " · OAuth2" : " · مجهول");
       return '<span class="tag" title="' + esc(l.source || "") + '">' + t("liveTag") + " ✓" + extra + "</span>";
     }
+    if (st.state === "partial") return '<span class="tag">جزئي</span>';
+    if (st.state === "idle") return '<span class="tag ref">لا توجد إشارة</span>';
     if (st.state === "error") return '<span class="tag err">' + t("liveErr") + "</span>";
     return '<span class="tag">' + t("liveTag") + "</span>";
   }
@@ -3450,6 +3452,6 @@ YOGI.SOURCES = {
 })();
 </script>
 
-<script src="/static/yosin-v1-live.js?v=6" defer></script>
+<script src="/static/yosin-v1-live.js?v=7" defer></script>
 </body>
 </html>
