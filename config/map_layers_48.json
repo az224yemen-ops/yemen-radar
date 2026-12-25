@@ -141,18 +141,18 @@
     {
       "category": "maritime",
       "key": "gulf_of_aden_ais",
-      "provider": null,
+      "provider": "ais_gulf_aden",
       "default_enabled": false,
-      "requires_key": true,
+      "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
     },
     {
       "category": "maritime",
       "key": "arabian_sea_gulf_ais",
-      "provider": null,
+      "provider": "ais_arabian_sea",
       "default_enabled": false,
-      "requires_key": true,
+      "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
     },
