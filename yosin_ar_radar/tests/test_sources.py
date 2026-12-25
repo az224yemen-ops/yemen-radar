@@ -91,3 +91,43 @@ def test_gdelt_news_route_restricts_scope_and_returns_feed():
             assert bad.status_code==422
     finally:
         router_module.fetch_gdelt_news=original
+
+def test_openwaters_normalizer_preserves_provenance_and_freshness():
+    from app.maps.live_data import normalize_openwaters
+    payload={"type":"FeatureCollection","attribution":{"udp":"Open Waters AIS"},
+        "features":[
+            {"id":"123456789","geometry":{"type":"Point","coordinates":[45.1,13.2]},
+             "properties":{"mmsi":123456789,"name":"TEST VESSEL","sog":8.5,"cog":91.0,
+               "heading":90,"seen":"2026-12-25T05:00:00Z","source":"digitraffic",
+               "station":"digitraffic/1","msg_type":"PositionReport"}},
+            {"id":"bad","geometry":{"type":"Point","coordinates":[400,13]},
+             "properties":{"mmsi":987654321,"seen":"2026-12-25T05:00:00Z"}}
+        ]}
+    result=normalize_openwaters(payload)
+    assert len(result["features"])==1
+    props=result["features"][0]["properties"]
+    assert props["mmsi"]==123456789
+    assert props["source"]=="digitraffic"
+    assert props["station"]=="digitraffic/1"
+    assert props["fresh"] is True
+    assert result["meta"]["attribution"]["udp"]=="Open Waters AIS"
+
+def test_ais_region_boxes_stay_within_anonymous_area_cap():
+    from app.maps.live_data import AIS_REGIONS
+    assert set(AIS_REGIONS)=={"red_sea_ais","bab_el_mandeb_ais","gulf_of_aden_ais","arabian_sea_gulf_ais"}
+    for min_lat,min_lon,max_lat,max_lon in AIS_REGIONS.values():
+        assert (max_lat-min_lat)*(max_lon-min_lon)<=100
+
+def test_ais_live_data_route_is_available_for_registered_regions():
+    import app.maps.router as router_module
+    async def fake_live(layer_key,lat=15.0,lon=48.0,radius=250):
+        return {"layer_key":layer_key,"provider":"Open Waters AIS","status":"empty","record_count":0,"live_data_confirmed":False}
+    original=router_module.fetch_live_layer
+    router_module.fetch_live_layer=fake_live
+    try:
+        with TestClient(app) as client:
+            response=client.get("/api/v1/maps/layers/gulf_of_aden_ais/data")
+            assert response.status_code==200
+            assert response.json()["provider"]=="Open Waters AIS"
+    finally:
+        router_module.fetch_live_layer=original
