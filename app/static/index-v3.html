@@ -1065,11 +1065,10 @@ YOGI.SOURCES = {
         if (errors >= 4 && index < urls.length - 1) {
           index += 1;
           activate();
-          if (state.map && state.map.hasLayer(group)) group.addLayer(current);
           console.warn("[YOSIN MAP] tile provider fallback:", index + 1, "/", urls.length);
         }
       });
-      if (group._map) current.addTo(group);
+      group.addLayer(current);
     }
     activate();
     return group;
