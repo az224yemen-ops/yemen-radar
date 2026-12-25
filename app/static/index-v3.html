@@ -1151,6 +1151,7 @@ YOGI.SOURCES = {
       if (l.live && l.live.indexOf("adsb") === 0 && state.opensky) extra = state.opensky.fallback ? " · adsb.lol" : (state.opensky.auth ? " · OAuth2" : " · مجهول");
       return '<span class="tag" title="' + esc(l.source || "") + '">' + t("liveTag") + " ✓" + extra + "</span>";
     }
+    if (st.state === "deferred") return '<span class="tag ref">عند التفعيل</span>';
     if (st.state === "partial") return '<span class="tag">جزئي</span>';
     if (st.state === "idle") return '<span class="tag ref">لا توجد إشارة</span>';
     if (st.state === "error") return '<span class="tag err">' + t("liveErr") + "</span>";
@@ -3449,12 +3450,7 @@ YOGI.SOURCES = {
     var el = $("x-pizza");
     el.innerHTML = '<h2>🍕 ' + esc(tr("pizza")) + '</h2><p class="x-sub">يرصد كثافة مطاعم البيتزا القريبة من البنتاغون (واشنطن) ومقر CIA في لانغلي — من OpenStreetMap الحقيقي.</p><div id="xPizzaBody"><div class="x-muted">جارٍ الاستعلام…</div></div>';
     var q = '[out:json][timeout:25];(nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.935,-77.185,38.98,-77.125);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.935,-77.185,38.98,-77.125););out center;';
-    var mirrors = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
-    var tryMirror = function (i) {
-      if (i >= mirrors.length) return Promise.reject(new Error("كل مرايا Overpass مشغولة"));
-      return fetch(mirrors[i], { method: "POST", body: "data=" + encodeURIComponent(q) }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(function () { return tryMirror(i + 1); });
-    };
-    tryMirror(0).then(function (j) {
+    overpass(q).then(function (j) {
       var els = (j.elements || []).map(function(e){ if(e.lat==null&&e.center){e.lat=e.center.lat;e.lon=e.center.lon;} return e; }).filter(function(e){return e.lat!=null;});
       var pent = els.filter(function (e) { return e.lat > 38.85 && e.lat < 38.90; });
       var lang = els.filter(function (e) { return e.lat > 38.93; });
