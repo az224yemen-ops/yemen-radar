@@ -3560,6 +3560,37 @@ YOGI.SOURCES = {
 })();
 </script>
 
+<script>
+(function () {
+  function refreshLeafletMap() {
+    setTimeout(function () {
+      var mapElement = document.getElementById("map");
+      if (!mapElement) return;
+
+      var mapInstance = window.__yogi?.map || window.state?.map;
+
+      if (mapInstance && typeof mapInstance.invalidateSize === "function") {
+        mapInstance.invalidateSize({
+          pan: false,
+          debounceMoveend: true
+        });
+      }
+    }, 250);
+  }
+
+  window.addEventListener("load", refreshLeafletMap);
+  window.addEventListener("resize", refreshLeafletMap);
+
+  if (typeof ResizeObserver !== "undefined") {
+    var mapElement = document.getElementById("map");
+    if (mapElement && mapElement.parentElement) {
+      var observer = new ResizeObserver(refreshLeafletMap);
+      observer.observe(mapElement.parentElement);
+    }
+  }
+})();
+</script>
+
 <script src="/static/yosin-v1-live.js?v=11" defer></script>
 </body>
 </html>
