@@ -4445,3 +4445,104 @@ def api_v1_news(
                         lang=language, s=s)
     return {"items": items, "count": len(items),
             "generated_at": datetime.now(timezone.utc).isoformat(), "language": language}
+
+
+# ===== YOSIN Ar locked map-layer read contract and session preferences =====
+# The manifest is configuration, not evidence of live provider connectivity.
+LAYER_MANIFEST_PATH = Path("config/map_layers_48.json")
+
+
+def _load_yosin_layer_manifest():
+    try:
+        from app.maps.layer_guard import load_layer_manifest
+        return load_layer_manifest(LAYER_MANIFEST_PATH)
+    except FileNotFoundError:
+        raise HTTPException(503, "تعذر تحميل سجل الطبقات المعتمد")
+    except Exception as exc:
+        raise HTTPException(503, f"سجل الطبقات غير سليم: {str(exc)[:180]}")
+
+
+def _read_layer_preferences(request: Request):
+    token = request.cookies.get("yr_layer_state", "")
+    if not token:
+        return {}
+    try:
+        payload = signer.loads(token)
+        if payload.get("exp", 0) < datetime.now(timezone.utc).timestamp():
+            return {}
+        values = payload.get("layers", {})
+        return values if isinstance(values, dict) else {}
+    except Exception:
+        return {}
+
+
+@app.get("/api/v1/maps/layers")
+def api_v1_map_layers(request: Request):
+    manifest = _load_yosin_layer_manifest()
+    preferences = _read_layer_preferences(request)
+    items = []
+    for layer in manifest["layers"]:
+        item = dict(layer)
+        requested = preferences.get(layer["key"])
+        item["requested_enabled"] = bool(requested) if isinstance(requested, bool) else bool(layer["default_enabled"])
+        # A catalog entry is never reported as live without an implemented,
+        # credentialed provider health check.
+        item["health"] = "unconfigured"
+        item["enabled"] = False
+        item["activation"] = "not_connected"
+        items.append(item)
+    return {
+        "schema_version": manifest["schema_version"],
+        "locked_count": manifest["locked_count"],
+        "count": len(items),
+        "categories": manifest["categories"],
+        "items": items,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.post("/api/v1/maps/layers/{layer_key}/toggle")
+async def api_v1_toggle_map_layer(layer_key: str, request: Request,
+                                 response: Response, s: Session = Depends(get_db),
+                                 u=Depends(admin)):
+    # Same-origin + SameSite cookie checks reduce cross-site preference changes.
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin and origin.rstrip("/") != expected_origin.rstrip("/"):
+        raise HTTPException(403, "مصدر الطلب غير مسموح")
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "صيغة الطلب غير صالحة")
+    if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
+        raise HTTPException(422, "الحقل enabled مطلوب ويجب أن يكون منطقياً")
+
+    manifest = _load_yosin_layer_manifest()
+    layer = next((x for x in manifest["layers"] if x["key"] == layer_key), None)
+    if layer is None:
+        raise HTTPException(404, "الطبقة غير موجودة في السجل المعتمد")
+    if body["enabled"]:
+        if layer.get("provider") is None:
+            raise HTTPException(409, "مزود هذه الطبقة لم يُعتمد بعد؛ لن يتم تفعيل مصدر غير موثق")
+        if layer.get("requires_key") and not (os.getenv("YOSIN_LAYER_KEY_" + layer_key.upper()) or "").strip():
+            raise HTTPException(409, "مفتاح مزود الطبقة غير مضبوط؛ لم يتم تفعيلها")
+
+    preferences = _read_layer_preferences(request)
+    preferences[layer_key] = body["enabled"]
+    expires = datetime.now(timezone.utc) + timedelta(hours=12)
+    token = signer.dumps({"exp": expires.timestamp(), "layers": preferences})
+    response.set_cookie(
+        "yr_layer_state", token, httponly=True, secure=request.url.scheme == "https",
+        samesite="lax", max_age=43200, path="/"
+    )
+    log(s, "تغيير تفضيل طبقة خريطة", json.dumps({
+        "layer_key": layer_key, "requested_enabled": body["enabled"],
+        "actor": str(u)[:80], "activation": "not_connected"
+    }, ensure_ascii=False))
+    return {
+        "ok": True, "layer_key": layer_key,
+        "requested_enabled": body["enabled"],
+        "enabled": False, "health": "unconfigured",
+        "activation": "not_connected",
+        "message": "حُفظ التفضيل فقط؛ لا توجد إشارة اتصال أو بيانات مباشرة مؤكدة لهذه الطبقة."
+    }
