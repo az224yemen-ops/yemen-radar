@@ -270,7 +270,8 @@
         function renderNav(items, parentId = null) {
             return items.map(item => {
                 const hasChildren = item.children && item.children.length > 0;
-                const activeClass = item.id === currentPage ? 'active bg-card-hover text-cyan' : 'text-gray-400 hover:text-gray-200';
+                const itemPage = String(item.href || '').replace(/^\\//, '');
+                const activeClass = itemPage === currentPage ? 'active bg-card-hover text-cyan' : 'text-gray-400 hover:text-gray-200';
                 return `
                     <div class="nav-item-wrapper">
                         <a href="${item.href}" 
@@ -379,7 +380,7 @@
                                 <span class="mr-auto text-xs text-gray-500">${(window.liveAlerts || []).length}</span>
                             </div>
                             <div class="space-y-1.5">
-                                ${(window.liveAlerts || []).slice(0,3).map(a => '<div class="flex items-center gap-2 text-xs"><span class="w-1.5 h-1.5 rounded-full ' + (/critical|high|حرج|عال/i.test(a.severity || '') ? 'bg-red' : 'bg-orange') + '"></span><span class="text-gray-300">' + (a.title || 'تنبيه مسجل') + '</span><span class="mr-auto text-gray-600">' + (a.created_at ? new Date(a.created_at).toLocaleTimeString('ar-YE',{hour12:false}) : '') + '</span></div>').join('') || '<p class="text-xs text-gray-500">لا توجد تنبيهات نشطة مسجلة حالياً</p>'}
+                                ${(window.liveAlerts || []).slice(0,3).map(a => '<div class="flex items-center gap-2 text-xs"><span class="w-1.5 h-1.5 rounded-full ' + (/critical|high|حرج|عال/i.test(a.severity || '') ? 'bg-red' : 'bg-orange') + '"></span><span class="text-gray-300">' + escapeHtml(a.title || 'تنبيه مسجل') + '</span><span class="mr-auto text-gray-600">' + (a.created_at ? new Date(a.created_at).toLocaleTimeString('ar-YE',{hour12:false}) : '') + '</span></div>').join('') || '<p class="text-xs text-gray-500">لا توجد تنبيهات نشطة مسجلة حالياً</p>'}
                             </div>
                         </div>
                     </div>
@@ -409,10 +410,10 @@
                                 <div class="flex items-center gap-3 p-2 rounded-lg hover:bg-deep/50 transition">
                                     <span class="w-2 h-2 rounded-full ${c.severity === 'critical' ? 'bg-red' : 'bg-orange'}"></span>
                                     <div class="flex-1">
-                                        <p class="text-sm font-medium text-gray-200">${c.title}</p>
-                                        <p class="text-xs text-gray-500">${c.region}</p>
+                                        <p class="text-sm font-medium text-gray-200">${escapeHtml(c.title)}</p>
+                                        <p class="text-xs text-gray-500">${escapeHtml(c.region)}</p>
                                     </div>
-                                    <span class="text-xs text-gray-500">${c.updated}</span>
+                                    <span class="text-xs text-gray-500">${escapeHtml(c.updated)}</span>
                                 </div>
                             `).join('')}
                         </div>
@@ -431,11 +432,11 @@
                                         <i class="fas ${n.verified ? 'fa-circle-check' : 'fa-circle-question'} text-xs"></i>
                                     </span>
                                     <div class="flex-1 min-w-0">
-                                        <p class="text-sm text-gray-200 truncate">${n.title}</p>
+                                        <p class="text-sm text-gray-200 truncate">${escapeHtml(n.title)}</p>
                                         <div class="flex items-center gap-2 mt-0.5">
-                                            <span class="text-xs text-gray-500">${n.source}</span>
+                                            <span class="text-xs text-gray-500">${escapeHtml(n.source)}</span>
                                             <span class="text-xs text-gray-600">•</span>
-                                            <span class="text-xs text-gray-500">${n.time}</span>
+                                            <span class="text-xs text-gray-500">${escapeHtml(n.time)}</span>
                                             ${n.verified ? '<span class="text-xs text-green">موثق</span>' : '<span class="text-xs text-orange">قيد التحقق</span>'}
                                         </div>
                                     </div>
@@ -524,6 +525,8 @@
         const API_BASE = 'https://yemen-radar.onrender.com';
         let liveGeoJSON = null;
         let liveMap = null;
+        let liveTileLayer = null;
+        let liveMapLayer = 'dark';
         let liveRefreshAt = null;
         const numberFormat = value => Number(value || 0).toLocaleString('en-US');
         async function apiGet(path) {
@@ -580,7 +583,8 @@
             if(!el || !window.L) return;
             if(liveMap){liveMap.remove();liveMap=null;}
             liveMap=L.map(el,{zoomControl:true}).setView([15.2,47.5],5);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(liveMap);
+            setLiveMapLayer(liveMapLayer);
+
             (liveGeoJSON?.features||[]).forEach(feature=>{
                 const c=feature.geometry?.coordinates||[], p=feature.properties||{};
                 if(c.length>=2 && Number.isFinite(+c[0]) && Number.isFinite(+c[1])) {
@@ -589,6 +593,29 @@
                 }
             });
             setTimeout(()=>liveMap?.invalidateSize(),150);
+        }
+        function setLiveMapLayer(layer) {
+            if (!liveMap || !window.L) { liveMapLayer = layer; return; }
+            const layers = {
+                streets: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}),
+                satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Tiles © Esri'}),
+                hybrid: L.layerGroup([
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Tiles © Esri'}),
+                    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {maxZoom:19, attribution:'© CARTO'})
+                ]),
+                dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:19, attribution:'© CARTO'})
+            };
+            if (liveTileLayer) liveMap.removeLayer(liveTileLayer);
+            liveMapLayer = layers[layer] ? layer : 'dark';
+            liveTileLayer = layers[liveMapLayer];
+            liveTileLayer.addTo(liveMap);
+            document.querySelectorAll('.map-layer-btn').forEach(button => {
+                const active = button.dataset.layer === liveMapLayer;
+                button.classList.toggle('text-cyan', active);
+                button.classList.toggle('border-cyan/50', active);
+                button.classList.toggle('text-gray-400', !active);
+                button.classList.toggle('border-gray-700', !active);
+            });
         }
         // ============================================================
 
@@ -648,7 +675,7 @@
             // Activate current nav
             document.querySelectorAll('[data-nav]').forEach(el => {
                 el.classList.remove('active', 'text-cyan', 'bg-card-hover');
-                if (el.dataset.nav === currentPage) {
+                if (String(el.getAttribute('href') || '').replace(/^\\//, '') === currentPage) {
                     el.classList.add('active', 'text-cyan', 'bg-card-hover');
                 }
             });
@@ -677,7 +704,7 @@
             const navLink = e.target.closest('[data-nav]');
             if (navLink) {
                 e.preventDefault();
-                const page = navLink.dataset.nav;
+                const page = String(navLink.getAttribute('href') || '').replace(/^\\//, '') || navLink.dataset.nav;
                 if (page && routes[page]) {
                     currentPage = page;
                     mount();
@@ -714,14 +741,7 @@
 
             // Layer buttons
             const layerBtn = e.target.closest('.map-layer-btn');
-            if (layerBtn) {
-                document.querySelectorAll('.map-layer-btn').forEach(b => {
-                    b.classList.remove('text-cyan', 'border-cyan/50');
-                    b.classList.add('text-gray-400', 'border-gray-700');
-                });
-                layerBtn.classList.remove('text-gray-400', 'border-gray-700');
-                layerBtn.classList.add('text-cyan', 'border-cyan/50');
-            }
+            if (layerBtn) setLiveMapLayer(layerBtn.dataset.layer || 'dark');
 
             // Language toggle
             const langToggle = e.target.closest('#lang-toggle');
