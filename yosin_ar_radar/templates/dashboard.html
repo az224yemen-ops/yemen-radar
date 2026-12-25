@@ -1,12 +1,22 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>رادار اليمن | YOSIN Ar</title><link rel="stylesheet" href="/static/css/yosin-dashboard.css"></head>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رادار اليمن | YOSIN Ar</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/css/yosin-dashboard.css">
+</head>
 <body>
 <header><div class="brand"><span class="mark">YR</span><div><strong>رادار اليمن | YOSIN Ar</strong><small>ارصد الحدث، تحقق من المصدر، افهم المشهد</small></div></div><span class="state">بيئة معاينة مستقلة</span></header>
 <main>
 <section class="intro"><div><p class="eyebrow">YOSIN AR INTELLIGENCE</p><h1>مركز الرصد والتحليل</h1><p>كتالوج الطبقات الـ48 — مصادر موثقة الحالة، دون بيانات ميدانية مصطنعة أو ادعاء اتصال حي.</p></div><div class="count"><b id="layer-count">48</b><span>طبقة معرفة</span></div></section>
-<section class="map-shell"><div class="map-head"><strong>الخريطة الأساسية</strong><span>OpenStreetMap · عند توفر الاتصال</span></div><iframe title="خريطة OpenStreetMap" src="https://www.openstreetmap.org/export/embed.html?bbox=40.0%2C11.0%2C55.0%2C20.0&layer=mapnik"></iframe></section>
+<section class="map-shell"><div class="map-head"><strong>الخريطة الحية · اليمن والبحر الأحمر</strong><span>OpenStreetMap · بيانات المصادر عند الطلب</span></div>
+<div class="map-toolbar"><button type="button" data-map-layer="usgs_earthquakes">زلازل USGS</button><button type="button" data-map-layer="civil_adsb">الطيران ADS-B</button><button type="button" id="clear-map">مسح الطبقات</button><span id="map-state">لم يتم طلب بيانات بعد.</span></div>
+<div id="live-map" role="application" aria-label="خريطة تفاعلية لعرض بيانات المصادر العامة"></div></section>
 <section class="catalog"><div class="section-head"><h2>كتالوج الطبقات</h2><span id="load-state">جارٍ تحميل التعريفات…</span></div><div id="categories" class="category-grid"></div></section>
 <section class="sources"><div class="section-head"><div><h2>مراقبة المصادر</h2><p>فحص اتصال تقني محدود؛ لا يفعّل الطبقات ولا يثبت صلاحية البيانات.</p></div><button id="check-sources" type="button">فحص نقاط الاتصال</button></div><div id="source-state" class="source-state">لم يُنفذ فحص بعد.</div><div id="source-results" class="source-grid"></div></section>
-</main><footer>Preview scaffold · لا تُعرض أي طبقة كحية قبل التحقق من سجلاتها ومصدرها وتوقيتها.</footer>
-<script src="/static/js/layers-manager.js" defer></script></body></html>
+</main>
+<footer>Preview scaffold · لا تُعرض أي طبقة كحية قبل التحقق من سجلاتها ومصدرها وتوقيتها.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/js/layers-manager.js" defer></script>
+</body></html>
