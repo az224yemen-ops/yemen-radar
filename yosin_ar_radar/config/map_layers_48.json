@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0.0",
+  "locked_count": 48,
+  "categories": [
+    {
+      "key": "events",
+      "name": "الأحداث",
+      "layers": [
+        "yemen_governorates",
+        "geopolitical_incidents",
+        "security_deployments",
+        "diplomatic_missions",
+        "areas_of_interest",
+        "verified_field_reports"
+      ]
+    },
+    {
+      "key": "aviation",
+      "name": "الطيران",
+      "layers": [
+        "civil_adsb",
+        "military_aviation_feed",
+        "air_corridors",
+        "airports_hubs",
+        "flight_delays_notam",
+        "aviation_density_grid"
+      ]
+    },
+    {
+      "key": "maritime",
+      "name": "الملاحة البحرية",
+      "layers": [
+        "red_sea_ais",
+        "bab_el_mandeb_ais",
+        "gulf_of_aden_ais",
+        "arabian_sea_gulf_ais",
+        "ports_terminals",
+        "suez_chokepoints"
+      ]
+    },
+    {
+      "key": "seismic",
+      "name": "الزلازل والبيئة",
+      "layers": [
+        "usgs_earthquakes",
+        "volcanic_activity",
+        "tsunami_advisories",
+        "wildfires_thermal",
+        "floods_storms",
+        "fault_lines_ref"
+      ]
+    },
+    {
+      "key": "cams",
+      "name": "الكاميرات",
+      "layers": [
+        "public_webcams_yemen_reg",
+        "port_cams_verified",
+        "traffic_cams_public",
+        "weather_cams",
+        "news_broadcast_nodes",
+        "stream_health_overlay"
+      ]
+    },
+    {
+      "key": "satellite",
+      "name": "الأقمار الصناعية",
+      "layers": [
+        "tle_recon_sat",
+        "weather_sat_tracks",
+        "optical_imagery_index",
+        "sar_radar_footprints",
+        "ground_stations",
+        "orbit_coverage_belts"
+      ]
+    },
+    {
+      "key": "threats",
+      "name": "المخاطر",
+      "layers": [
+        "maritime_risk_zones",
+        "geo_alerts_feed",
+        "sanctions_restrictions",
+        "infrastructure_exposure",
+        "cyber_comms_advisories",
+        "escalation_heatmap"
+      ]
+    },
+    {
+      "key": "markets",
+      "name": "الأسواق والطاقة",
+      "layers": [
+        "oil_terminals_ref",
+        "lng_pipelines_ref",
+        "refineries_hubs",
+        "bunker_fuel_ports",
+        "freight_route_indices",
+        "commodity_nodes"
+      ]
+    }
+  ]
+}
