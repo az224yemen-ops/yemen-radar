@@ -55,6 +55,7 @@
   function statusText(status, count, cached) {
     if (cached || status === "stale") return "بيانات مخزنة/متأخرة";
     if (status === "online" && count > 0) return "متصل — لقطة حديثة";
+    if (status === "online" && count === 0) return "متصل دون مواقع";
     if (status === "connected_no_positions" || status === "connected_no_data") return "متصل دون مواقع";
     if (status === "partial") return "اتصال جزئي";
     if (status === "rate_limited" || status === "limited") return "مهلة من المصدر";
@@ -159,6 +160,15 @@
     });
   }
 
+  function timestampMs(value) {
+    if (value == null || value === "") return NaN;
+    if (typeof value === "number" || /^\\d+(?:\\.\\d+)?$/.test(String(value).trim())) {
+      var numeric = Number(value);
+      return numeric > 100000000000 ? numeric : numeric * 1000;
+    }
+    return Date.parse(String(value));
+  }
+
   function removeLayerTracks(layerId) {
     var old = state.markers[layerId] || [];
     old.forEach(function (marker) {
@@ -175,8 +185,8 @@
     var trackId = layerId + ":" + String(id || (lat + ":" + lon));
     var previous = state.events.find(function (item) { return item.id === trackId; });
     if (previous) {
-      var previousTime = Date.parse(previous.time || "");
-      var nextTime = Date.parse(observedAt || "");
+      var previousTime = timestampMs(previous.time);
+      var nextTime = timestampMs(observedAt);
       if (!Number.isFinite(nextTime) || (Number.isFinite(previousTime) && nextTime <= previousTime)) return false;
       (state.markers[layerId] || []).forEach(function (oldMarker) {
         if (oldMarker._yosinTrackId === trackId && state.map.hasLayer(oldMarker)) state.map.removeLayer(oldMarker);
@@ -274,9 +284,10 @@
       if (item.latitude == null || item.longitude == null) return;
       var lat = Number(item.latitude), lon = Number(item.longitude);
       var observed = item.observed_at || item.seen || null;
-      var age = observed ? (Date.now() - Date.parse(observed)) / 1000 : Infinity;
+      var observedMs = timestampMs(observed);
+      var age = Number.isFinite(observedMs) ? (Date.now() - observedMs) / 1000 : Infinity;
       // Do not plot unknown-age or >30-minute positions as current live tracks.
-      if (!observed || !Number.isFinite(age) || age < -300 || age > 1800) return;
+      if (!Number.isFinite(observedMs) || !Number.isFinite(age) || age < -300 || age > 1800) return;
       var detail = [
         item.mmsi ? "MMSI " + item.mmsi : "",
         item.speed_knots != null ? "سرعة " + item.speed_knots + " عقدة" : "",
