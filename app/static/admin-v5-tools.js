@@ -14,7 +14,7 @@
     });
     var raw = await r.text(), data = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch (_) { data = { detail: raw }; }
-    if (r.status === 401) { location.href = "/admin"; throw new Error("انتهت جلسة المدير."); }
+    if (r.status === 401) { throw new Error("انتهت الجلسة أو لم يتم تسجيل الدخول. افتح صفحة الدخول وسجّل الدخول مجدداً."); }
     if (!r.ok) throw new Error(data.detail || data.message || ("HTTP " + r.status));
     return data;
   };
@@ -507,6 +507,6 @@
       if (id === "operations") loadOps();
     } else loadPanel(id);
   });
-  // Keep the restored controls additive; the existing V5 navigation handler owns panel visibility.
-  if (window.YOGI && window.YOGI.LAYERS) loadCustom();
+  // Do not call protected admin APIs while the login screen is visible.
+  // Custom events load on demand when the authenticated user opens that panel.
 })();

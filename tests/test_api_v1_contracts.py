@@ -116,6 +116,18 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertTrue(all(item["health"] == "unconfigured" for item in payload["items"]))
         keys = [item["key"] for item in payload["items"]]
         self.assertEqual(len(keys), len(set(keys)))
+        adapters = {
+            item["key"] for item in payload["items"]
+            if item.get("provider_binding", {}).get("map_adapter_available")
+        }
+        self.assertEqual(adapters, {
+            "civil_adsb", "red_sea_ais", "bab_el_mandeb_ais",
+            "gulf_of_aden_ais", "arabian_sea_gulf_ais",
+        })
+        self.assertTrue(all(
+            item["activation"] == "adapter_available_not_activated"
+            for item in payload["items"] if item["key"] in adapters
+        ))
 
     def test_layer_toggle_refuses_unverified_provider(self):
         token = api.signer.dumps({
@@ -131,13 +143,28 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertIn("لم يُعتمد", response.json()["detail"])
 
-    def test_layer_toggle_refuses_missing_provider_key(self):
+    def test_layer_toggle_allows_public_ais_preference_without_private_key(self):
         token = api.signer.dumps({
             "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
             "user": "test-admin",
         })
         response = self.client.post(
             "/api/v1/maps/layers/red_sea_ais/toggle",
+            json={"enabled": True},
+            cookies={"yr_session": token},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["enabled"])
+        self.assertEqual(response.json()["activation"], "not_connected")
+
+    def test_layer_toggle_still_refuses_missing_private_provider_key(self):
+        token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "user": "test-admin",
+        })
+        response = self.client.post(
+            "/api/v1/maps/layers/military_aviation_feed/toggle",
             json={"enabled": True},
             cookies={"yr_session": token},
             headers={"Origin": "http://testserver"},

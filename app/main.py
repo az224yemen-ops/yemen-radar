@@ -371,6 +371,11 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["Accept", "Content-Type"],
 )
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#07111d"/><circle cx="32" cy="32" r="23" fill="none" stroke="#00d8ee" stroke-width="2"/><circle cx="32" cy="32" r="14" fill="none" stroke="#00d8ee" stroke-width="1.5" opacity=".8"/><path d="M32 32 51 17M32 8v48M8 32h48" stroke="#00d8ee" stroke-width="1.5" opacity=".75"/><circle cx="32" cy="32" r="4" fill="#ffb703"/></svg>"""
+    return Response(content=svg, media_type="image/svg+xml")
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 # عنوان لوحة القيادة الرسمي هو الجذر. عنوان المعاينة القديم يعيد المستخدم إليه.
 @app.get("/preview", include_in_schema=False)
@@ -709,6 +714,64 @@ async def public_yahoo_chart(symbol: str):
     if cached:
         return cached["payload"]
     raise HTTPException(502, "Yahoo Finance temporarily unavailable") from last_error
+
+# ===== Public aviation weather and GDELT DOC proxies =====
+# Server-side requests avoid browser CORS restrictions. Short TTL caches reduce upstream load.
+_public_metar_cache = {}
+_public_gdelt_doc_cache = {}
+
+@app.get("/api/public/metar")
+async def public_metar():
+    key = "yemen-fixed-stations"
+    now = time.monotonic()
+    cached = _public_metar_cache.get(key)
+    if cached and now - cached["at"] < 180:
+        return cached["payload"]
+    params = {"ids": "OYSN,OYAA,OYRN,OYHD", "format": "json"}
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-Weather/1.0"}) as client:
+            response = await client.get("https://aviationweather.gov/api/data/metar", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, list):
+            raise ValueError("Unexpected METAR response")
+        _public_metar_cache[key] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return cached["payload"]
+        raise HTTPException(502, "Aviation weather temporarily unavailable") from exc
+
+@app.get("/api/public/gdelt-doc")
+async def public_gdelt_doc(q: str, maxrecords: int = 8, timespan: str = "7d"):
+    query = (q or "").strip()[:300]
+    if not query:
+        raise HTTPException(400, "GDELT query is required")
+    maxrecords = max(1, min(int(maxrecords), 20))
+    if timespan not in ("24h", "7d", "30d"):
+        raise HTTPException(400, "Invalid GDELT timespan")
+    key = (query, maxrecords, timespan)
+    now = time.monotonic()
+    cached = _public_gdelt_doc_cache.get(key)
+    if cached and now - cached["at"] < 180:
+        return cached["payload"]
+    params = {"query": query, "mode": "ArtList", "format": "json",
+              "maxrecords": maxrecords, "timespan": timespan}
+    try:
+        async with httpx.AsyncClient(timeout=16.0, follow_redirects=True,
+                                     headers={"User-Agent": "YOSIN-Ar-Intelligence/1.0"}) as client:
+            response = await client.get("https://api.gdeltproject.org/api/v2/doc/doc", params=params)
+            response.raise_for_status()
+            payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Unexpected GDELT response")
+        _public_gdelt_doc_cache[key] = {"at": now, "payload": payload}
+        return payload
+    except Exception as exc:
+        if cached:
+            return cached["payload"]
+        raise HTTPException(502, "GDELT document feed temporarily unavailable") from exc
 
 # ===== Public GDELT timeline proxy for intelligence indicators =====
 _gdelt_timeline_cache = {}
@@ -1910,7 +1973,10 @@ OPENWATERS_REGION_TILES = {
 
 # Cache regional snapshots to respect the community provider limits.
 OPENWATERS_REGIONS_CACHE = {}
-OPENWATERS_REGIONS_CACHE_TTL = 60
+OPENWATERS_REGIONS_CACHE_TTL = 300
+OPENWATERS_RATE_LIMIT_UNTIL = 0.0
+OPENWATERS_LAST_TILE_REQUEST = 0.0
+OPENWATERS_TILE_REQUEST_LOCK = asyncio.Lock()
 
 @app.get("/api/live/ais/openwaters/regions")
 async def live_ais_openwaters_regions(area: str = "all"):
@@ -1930,10 +1996,26 @@ async def live_ais_openwaters_regions(area: str = "all"):
     }
 
     async def fetch_tile(region_id, region, bbox, client):
+        global OPENWATERS_RATE_LIMIT_UNTIL, OPENWATERS_LAST_TILE_REQUEST
         params = {"bbox": ",".join(str(value) for value in bbox)}
         try:
-            response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
-            response.raise_for_status()
+            async with OPENWATERS_TILE_REQUEST_LOCK:
+                if time.time() < OPENWATERS_RATE_LIMIT_UNTIL:
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters rate limit cooldown is active (HTTP 429)"}
+                wait_for = 1.25 - (time.monotonic() - OPENWATERS_LAST_TILE_REQUEST)
+                if wait_for > 0:
+                    await asyncio.sleep(wait_for)
+                if time.time() < OPENWATERS_RATE_LIMIT_UNTIL:
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters rate limit cooldown is active (HTTP 429)"}
+                OPENWATERS_LAST_TILE_REQUEST = time.monotonic()
+                response = await client.get("https://ais.openwaters.io/v1/vessels", params=params, headers=headers)
+                if response.status_code == 429:
+                    OPENWATERS_RATE_LIMIT_UNTIL = time.time() + 900
+                    return {"ok": False, "region_id": region_id, "count": 0, "vessels": [],
+                            "error": "Open Waters returned HTTP 429; requests paused for 15 minutes"}
+                response.raise_for_status()
             payload = response.json()
             rows = []
             for feature in payload.get("features", []) if isinstance(payload, dict) else []:
@@ -1978,11 +2060,11 @@ async def live_ais_openwaters_regions(area: str = "all"):
 
     successful = [item for item in results if item["ok"]]
     if not successful:
+        errors = [{"region_id": item["region_id"], "error": item["error"]} for item in results]
         if cache_entry:
             stale_payload = dict(cache_entry["payload"])
             stale_payload.update({
-                "cached": True, "stale": True, "status": "stale",
-                "errors": [{"region_id": item["region_id"], "error": item["error"]} for item in results],
+                "cached": True, "stale": True, "status": "stale", "errors": errors,
                 "notice": "تعذر تحديث المصدر؛ عُرضت آخر لقطة محفوظة مع تمييزها بأنها قديمة."
             })
             record_source_health(
@@ -1991,7 +2073,24 @@ async def live_ais_openwaters_regions(area: str = "all"):
                 stale_payload.get("count"), "تعذر تحديث جميع مربعات الرصد؛ عُرضت آخر لقطة محفوظة"
             )
             return stale_payload
-        raise HTTPException(502, "تعذر جلب لقطات AIS من جميع مربعات الرصد")
+        rate_limited = any("429" in str(item.get("error") or "") for item in results)
+        failed_payload = {
+            "provider": "openwaters", "source": "Open Waters AIS",
+            "source_url": "https://openwaters.io/ais/", "mode": "regional_http_snapshots",
+            "status": "rate_limited" if rate_limited else "offline",
+            "count": 0, "vessels": [], "regions": [], "errors": errors,
+            "fetched_at": datetime.now(timezone.utc).isoformat(), "cached": False,
+            "notice": ("فرض مصدر Open Waters مهلة طلبات (HTTP 429). أوقفنا المحاولات مؤقتاً لحماية الحصة." if rate_limited
+                       else "مصدر الملاحة غير متاح مؤقتاً؛ ستتم إعادة المحاولة لاحقاً.")
+        }
+        OPENWATERS_REGIONS_CACHE[cache_key] = {"expires": time.time() + OPENWATERS_REGIONS_CACHE_TTL,
+                                               "payload": failed_payload}
+        record_source_health(
+            "Open Waters AIS", "https://openwaters.io/ais/",
+            "rate_limited" if rate_limited else "offline", "unavailable",
+            None, failed_payload["fetched_at"], 0, failed_payload["notice"]
+        )
+        return failed_payload
 
     by_mmsi = {}
     for result in successful:
@@ -4282,6 +4381,10 @@ SEED_EVENTS = [
 ]
 
 def seed_if_empty():
+    # Synthetic starter incidents are for explicit local demos only; never seed public deployments.
+    if os.getenv("ENABLE_DEMO_SEED", "false").strip().lower() not in ("1", "true", "yes", "on"):
+        print("SEED: skipped (ENABLE_DEMO_SEED is not explicitly enabled)")
+        return
     s = SessionLocal()
     try:
         if s.scalar(select(func.count(Event.id))): return
@@ -4369,9 +4472,23 @@ async def on_startup():
     _load_yosin_layer_manifest()
     seed_if_empty()
     seed_monitor_sources()
-    asyncio.create_task(auto_ingest_loop())
-    asyncio.create_task(openwaters_ais_loop())
-    asyncio.create_task(auto_market_ticker_loop())
+
+    # External polling is opt-in per deployment. Preview environments stay quiet
+    # until their database, credentials, and provider quotas have been configured.
+    if os.getenv("ENABLE_AUTO_INGEST", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(auto_ingest_loop())
+    else:
+        print("AUTO-INGEST: disabled by configuration")
+
+    if os.getenv("ENABLE_OPENWATERS_AIS", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(openwaters_ais_loop())
+    else:
+        print("OPENWATERS AIS: disabled by configuration")
+
+    if os.getenv("ENABLE_AUTO_MARKET_TICKER", "false").strip().lower() in ("1", "true", "yes", "on"):
+        asyncio.create_task(auto_market_ticker_loop())
+    else:
+        print("AUTO MARKET TICKER: disabled by configuration")
 
 
 # ===== YOSIN Ar API v1 compatibility layer =====
@@ -4488,11 +4605,18 @@ def api_v1_map_layers(request: Request):
         item = dict(layer)
         requested = preferences.get(layer["key"])
         item["requested_enabled"] = bool(requested) if isinstance(requested, bool) else bool(layer["default_enabled"])
-        # A catalog entry is never reported as live without an implemented,
-        # credentialed provider health check.
+        # Provider identity and adapter capability are explicit metadata only.
+        # They do not certify reachability, freshness, or live records.
+        from app.maps.provider_bindings import get_layer_provider_binding
+        binding = get_layer_provider_binding(layer)
+        item["provider_binding"] = binding
+        item["provider_state"] = binding["state"]
         item["health"] = "unconfigured"
         item["enabled"] = False
-        item["activation"] = "not_connected"
+        item["activation"] = (
+            "adapter_available_not_activated"
+            if binding["map_adapter_available"] else "not_connected"
+        )
         items.append(item)
     return {
         "schema_version": manifest["schema_version"],
