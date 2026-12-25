@@ -138,3 +138,15 @@ def test_ais_live_data_route_is_available_for_registered_regions():
             assert response.json()["provider"]=="Open Waters AIS"
     finally:
         router_module.fetch_live_layer=original
+
+def test_stale_or_future_positions_are_never_sent_to_map_renderer():
+    from app.maps.live_data import fresh_position_features
+    collection={"type":"FeatureCollection","features":[
+        {"type":"Feature","properties":{"fresh":True}},
+        {"type":"Feature","properties":{"fresh":False}},
+        {"type":"Feature","properties":{}}
+    ]}
+    plotted,fresh,stale=fresh_position_features(collection)
+    assert len(plotted["features"])==1
+    assert fresh==1
+    assert stale==2
