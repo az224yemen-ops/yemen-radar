@@ -138,8 +138,11 @@
     rows.forEach(function (item) {
       // Existing ADS-B adapter emits OpenSky-compatible state vectors:
       // [icao24, callsign, ..., longitude, latitude, altitude_m, ..., speed_mps, heading]
-      var lon = Array.isArray(item) ? Number(item[5]) : Number(item.longitude);
-      var lat = Array.isArray(item) ? Number(item[6]) : Number(item.latitude);
+      var rawLon = Array.isArray(item) ? item[5] : item.longitude;
+      var rawLat = Array.isArray(item) ? item[6] : item.latitude;
+      if (rawLon == null || rawLat == null) return;
+      var lon = Number(rawLon);
+      var lat = Number(rawLat);
       var hex = Array.isArray(item) ? item[0] : (item.icao24 || item.hex);
       var callsign = Array.isArray(item) ? item[1] : (item.callsign || item.flight);
       var altitude = Array.isArray(item) ? item[7] : item.altitude_m;
@@ -164,6 +167,7 @@
     var count = 0;
     // Keep the shared "ships" map layer but distinguish each region in the popup/status panel.
     rows.forEach(function (item) {
+      if (item.latitude == null || item.longitude == null) return;
       var lat = Number(item.latitude), lon = Number(item.longitude);
       var observed = item.observed_at || item.seen || null;
       var age = observed ? (Date.now() - Date.parse(observed)) / 1000 : Infinity;
@@ -204,8 +208,18 @@
 
   function refreshAll() {
     if (!state || !state.map) return;
+    removeLayerTracks("ships");
     refreshAircraft();
     regions.forEach(refreshRegion);
+    setTimeout(function () {
+      var events = document.getElementById("statEvents");
+      if (events) events.textContent = String(state.events.length);
+      var live = document.getElementById("statLive");
+      if (live) live.textContent = String(Object.keys(panelRows).filter(function (key) {
+        var row = panelRows[key];
+        return row && row.status === "online" && !row.cached && row.count > 0;
+      }).length);
+    }, 250);
   }
 
   function start() {
