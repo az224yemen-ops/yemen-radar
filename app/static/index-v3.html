@@ -1384,7 +1384,7 @@ YOGI.SOURCES = {
   LIVE.adsbEmergency = function () { return osOrAdsb(null, "emg"); };
 
   LIVE.metar = function () {
-    return fetchJSON("https://aviationweather.gov/api/data/metar?ids=OYSN,OYAA,OYRN,OYHD&format=json", 12000).catch(function () { return []; }).then(function (j) {
+    return fetchJSON("https://aviationweather.gov/api/data/metar?ids=OYSN,OYAA,OYRN,OYHD&format=json", 12000).then(function (j) {
       var coords = { OYSN: [15.35, 44.2], OYAA: [12.83, 45.03], OYRN: [14.66, 49.35], OYHD: [14.75, 42.95] };
       return (j || []).map(function (m) {
         var c = coords[m.icaoId] || [15, 45];
@@ -1479,23 +1479,15 @@ YOGI.SOURCES = {
   LIVE.wbFuel = function () {
     return wb("EG.ELC.ACCS.ZS").then(function (j) {
       var v = j[1] && j[1][0];
-      if (!v || v.value == null) {
-        return [{
-          id: "fuel-ref", lat: 15.37, lon: 44.19,
-          name: "نقص الوقود — صنعاء (مؤشر مرجعي)", nameEn: "Fuel shortage — Sanaa (reference indicator)",
-          detail: "لا تتوفر قراءة حديثة لمؤشر الكهرباء في البنك الدولي؛ يُعرض الموقع المرجعي فقط.",
-          detailEn: "No recent World Bank electricity reading available; reference location shown only.",
-          sev: "high", time: new Date().toISOString(), source: "World Bank (no recent value)", url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YE"
-        }];
-      }
+      if (!v || v.value == null) return [];
       return [{
-        id: "wb-elec", lat: 15.37, lon: 44.19,
-        name: "الوصول للكهرباء في اليمن: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
-        nameEn: "Yemen electricity access: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
-        detail: "مؤشر البنك الدولي EG.ELC.ACCS.ZS لسنة " + v.date + " — مؤشر على ضعف إمداد الطاقة.",
-        detailEn: "World Bank indicator EG.ELC.ACCS.ZS for " + v.date + " — proxy for energy supply stress.",
-        sev: v.value != null && v.value < 70 ? "high" : "medium", time: new Date().toISOString(),
-        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YE"
+        id: "wb-elec",
+        name: "الوصول للكهرباء في اليمن: " + v.value.toFixed(1) + "%",
+        nameEn: "Yemen electricity access: " + v.value.toFixed(1) + "%",
+        detail: "مؤشر البنك الدولي EG.ELC.ACCS.ZS لسنة " + v.date + ". مؤشر وطني سنوي، وليس رصداً جغرافياً لنقص الوقود.",
+        detailEn: "World Bank EG.ELC.ACCS.ZS for " + v.date + ". Annual national indicator, not a geolocated fuel-shortage report.",
+        sev: v.value < 70 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
+        source: "World Bank annual indicator", url: "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS?locations=YE"
       }];
     });
   };
@@ -1506,12 +1498,12 @@ YOGI.SOURCES = {
       var v = j[1] && j[1][0];
       if (!v) return [];
       return [{
-        id: "wb-gdp", lat: 15.37, lon: 44.19,
+        id: "wb-gdp",
         name: "الناتج المحلي لليمن: " + (v.value ? (v.value / 1e9).toFixed(1) + " مليار دولار" : "—"),
         nameEn: "Yemen GDP: " + (v.value ? (v.value / 1e9).toFixed(1) + " billion USD" : "—"),
         detail: "البنك الدولي NY.GDP.MKTP.CD لسنة " + v.date + ".",
         detailEn: "World Bank NY.GDP.MKTP.CD for " + v.date + ".",
-        sev: "medium", time: new Date().toISOString(), source: "World Bank (live)", url: "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=YE"
+        sev: "medium", time: v.date + "-12-31T00:00:00Z", source: "World Bank annual indicator", url: "https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations=YE"
       }];
     });
   };
@@ -1521,12 +1513,12 @@ YOGI.SOURCES = {
       var v = j[1] && j[1][0];
       if (!v) return [];
       return [{
-        id: "wb-life", lat: 15.37, lon: 44.19,
+        id: "wb-life",
         name: "متوسط العمر المتوقع: " + (v.value != null ? v.value.toFixed(1) + " سنة" : "—"),
         nameEn: "Life expectancy: " + (v.value != null ? v.value.toFixed(1) + " yrs" : "—"),
         detail: "مؤشر البنك الدولي SP.DYN.LE00.IN لسنة " + v.date + " — مؤشر هشاشة بشرية.",
         detailEn: "World Bank SP.DYN.LE00.IN for " + v.date + " — human fragility proxy.",
-        sev: v.value != null && v.value < 68 ? "high" : "medium", time: new Date().toISOString(),
+        sev: v.value != null && v.value < 68 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
         source: "World Bank (live)", url: "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=YE"
       }];
     });
@@ -1537,12 +1529,12 @@ YOGI.SOURCES = {
       var v = j[1] && j[1][0];
       if (!v) return [];
       return [{
-        id: "wb-net", lat: 15.37, lon: 44.19,
+        id: "wb-net",
         name: "مستخدمو الإنترنت: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
         nameEn: "Internet users: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
         detail: "مؤشر البنك الدولي IT.NET.USER.ZS لسنة " + v.date + " — مؤشر مرونة رقمية.",
         detailEn: "World Bank IT.NET.USER.ZS for " + v.date + " — digital resilience proxy.",
-        sev: v.value != null && v.value < 40 ? "high" : "medium", time: new Date().toISOString(),
+        sev: v.value != null && v.value < 40 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
         source: "World Bank (live)", url: "https://data.worldbank.org/indicator/IT.NET.USER.ZS?locations=YE"
       }];
     });
@@ -1568,12 +1560,12 @@ YOGI.SOURCES = {
       if (res[1] && res[1][1] && res[1][1][0]) {
         var v = res[1][1][0];
         out.push({
-          id: "wb-water", lat: 15.37, lon: 44.19,
+          id: "wb-water",
           name: "سحب المياه العذبة: " + (v.value != null ? v.value.toFixed(1) + "% من الموارد" : "—"),
           nameEn: "Freshwater withdrawal: " + (v.value != null ? v.value.toFixed(1) + "% of resources" : "—"),
           detail: "البنك الدولي ER.H2O.FWTL.ZS لسنة " + v.date + ".",
           detailEn: "World Bank ER.H2O.FWTL.ZS for " + v.date + ".",
-          sev: v.value != null && v.value > 100 ? "high" : "medium", time: new Date().toISOString(),
+          sev: v.value != null && v.value > 100 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
           source: "World Bank (live)", url: "https://data.worldbank.org/indicator/ER.H2O.FWTL.ZS?locations=YE"
         });
       }
@@ -1593,7 +1585,7 @@ YOGI.SOURCES = {
         var coords = { YE: [15.5, 47.5], SA: [24, 45], AE: [24, 54], EG: [26, 30], DJ: [11.5, 43], ER: [15, 39], SO: [5, 46], OM: [21, 57] }[cc];
         if (!coords) return null;
         return {
-          id: "ioda" + e.start + loc, lat: coords[0], lon: coords[1],
+          id: "ioda" + e.start + loc,
           name: "انقطاع إنترنت — " + (e.location_name || loc),
           nameEn: "Internet outage — " + (e.location_name || loc),
           detail: "المدة " + Math.round((e.duration || 0) / 60) + " دقيقة، المصدر " + (e.datasource || "—") + "، الحالة " + (e.status || "—") + ".",
@@ -1613,7 +1605,7 @@ YOGI.SOURCES = {
       state.live.kev = v;
       return v.map(function (x) {
         return {
-          id: x.cveID, lat: 15.37, lon: 44.19,
+          id: x.cveID,
           name: "CVE مستغل فعلياً: " + x.cveID + " — " + (x.vendorProject || ""),
           nameEn: "Actively exploited CVE: " + x.cveID + " — " + (x.vendorProject || ""),
           detail: (x.vulnerabilityName || "") + " | " + (x.product || "") + " | أُضيف " + (x.dateAdded || "") + " | مهلة " + (x.dueDate || "") + ".",
@@ -1633,7 +1625,7 @@ YOGI.SOURCES = {
         var c = x.cve || {};
         var desc = (c.descriptions || []).filter(function (d) { return d.lang === "en"; })[0];
         return {
-          id: c.id, lat: 15.37, lon: 44.19,
+          id: c.id,
           name: "ثغرة جديدة: " + c.id, nameEn: "New CVE: " + c.id,
           detail: (desc && desc.value || "").slice(0, 240),
           detailEn: (desc && desc.value || "").slice(0, 240),
@@ -1652,7 +1644,7 @@ YOGI.SOURCES = {
         var parts = l.split(",");
         var nm = (parts[1] || parts[0] || "").replace(/"/g, "").trim();
         return {
-          id: "ofac" + i, lat: 15.37, lon: 44.19,
+          id: "ofac" + i,
           name: "عقوبات OFAC — " + nm, nameEn: "OFAC sanctions — " + nm,
           detail: "قائمة OFAC (CONS_PRIM) — سطر يحتوي اليمن: " + l.slice(0, 180),
           detailEn: "OFAC list (CONS_PRIM) — Yemen-related entry: " + l.slice(0, 180),
@@ -1672,7 +1664,7 @@ YOGI.SOURCES = {
       if (res[0]) {
         var d = res[0];
         out.push({
-          id: "covid-ye", lat: 15.37, lon: 44.19,
+          id: "covid-ye",
           name: "كوفيد-19 في اليمن: " + d.cases + " حالة",
           nameEn: "COVID-19 in Yemen: " + d.cases + " cases",
           detail: "الوفيات " + d.deaths + "، المتعافون " + d.recovered + "، آخر تحديث " + new Date(d.updated).toISOString().slice(0, 10) + ".",
@@ -1683,7 +1675,7 @@ YOGI.SOURCES = {
       if (res[1] && res[1].items) {
         res[1].items.slice(0, 5).forEach(function (it, i) {
           out.push({
-            id: "who" + i, lat: 15.37, lon: 44.19,
+            id: "who" + i,
             name: "WHO: " + it.title, nameEn: "WHO: " + it.title,
             detail: "نشرة منظمة الصحة العالمية — " + (it.pubDate || ""),
             detailEn: "WHO news release — " + (it.pubDate || ""),
@@ -1701,12 +1693,12 @@ YOGI.SOURCES = {
       var it = (j.items || [])[0];
       if (!it) return [];
       return [{
-        id: "unhcr-ye", lat: 15.37, lon: 44.19,
+        id: "unhcr-ye",
         name: "نازحون داخلياً في اليمن: " + (it.idps || 0).toLocaleString(),
         nameEn: "IDPs in Yemen: " + (it.idps || 0).toLocaleString(),
         detail: "لاجئون " + (it.refugees || 0).toLocaleString() + "، طالبو لجوء " + (it.asylum_seekers || 0).toLocaleString() + "، سنة " + it.year + " (UNHCR).",
         detailEn: "Refugees " + (it.refugees || 0).toLocaleString() + ", asylum seekers " + (it.asylum_seekers || 0).toLocaleString() + ", year " + it.year + " (UNHCR).",
-        sev: "high", time: new Date().toISOString(), source: "UNHCR (live)", url: "https://www.unhcr.org/countries/yemen"
+        sev: "high", time: String(it.year || "2024") + "-12-31T00:00:00Z", source: "UNHCR annual population statistics", url: "https://www.unhcr.org/countries/yemen"
       }];
     });
   };
