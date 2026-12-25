@@ -4369,3 +4369,79 @@ async def on_startup():
     asyncio.create_task(auto_ingest_loop())
     asyncio.create_task(openwaters_ais_loop())
     asyncio.create_task(auto_market_ticker_loop())
+
+
+# ===== YOSIN Ar API v1 compatibility layer =====
+# Additive compatibility endpoints. Legacy routes and existing UI remain unchanged.
+# These adapters deliberately reuse the established publication and session rules.
+
+@app.get("/api/v1/dashboard/summary")
+def api_v1_dashboard_summary(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    total_events = s.scalar(select(func.count(Event.id))) or 0
+    published_news = s.scalar(select(func.count(Event.id)).where(
+        Event.workflow_status == "approved",
+        Event.ticker_status == "published"
+    )) or 0
+    active_alerts = s.scalar(select(func.count(Alert.id)).where(
+        Alert.acknowledged.is_(False)
+    )) or 0
+    registered_sources = s.scalar(select(func.count(Source.id))) or 0
+    return {
+        "generated_at": now.isoformat(),
+        "timezone": "UTC",
+        "events": {"total": int(total_events)},
+        "news": {"published": int(published_news)},
+        "alerts": {"active": int(active_alerts)},
+        "sources": {"registered": int(registered_sources)},
+        "status": "available"
+    }
+
+
+@app.get("/api/v1/events")
+def api_v1_events(
+    q: str = "",
+    category: str = "",
+    region: str = "",
+    limit: int = 100,
+    s: Session = Depends(get_db)
+):
+    # Preserve the established visibility rules for custom/admin-created events.
+    rows = events(q=q, s=s)
+    if category:
+        rows = [row for row in rows if str(row.get("category") or "") == category]
+    if region:
+        region_key = region.strip().casefold()
+        if region_key in ("yemen", "اليمن"):
+            rows = [row for row in rows if is_yemen_regionally_relevant(
+                str(row.get("title") or ""), str(row.get("summary") or "")
+            )]
+        elif region_key in ("redsea", "red_sea", "البحر الأحمر"):
+            terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة",
+                     "red sea", "bab el-mandeb", "bab al-mandab",
+                     "gulf of aden", "hodeidah")
+            rows = [row for row in rows if any(
+                term in " ".join(str(row.get(key) or "") for key in
+                                 ("title", "summary", "location")).casefold()
+                for term in terms
+            )]
+    safe_limit = max(1, min(int(limit), 200))
+    return {"items": rows[:safe_limit], "count": min(len(rows), safe_limit),
+            "generated_at": datetime.now(timezone.utc).isoformat(), "timezone": "UTC"}
+
+
+@app.get("/api/v1/news")
+def api_v1_news(
+    limit: int = 30,
+    category: str = "",
+    region: str = "",
+    lang: str = "ar",
+    s: Session = Depends(get_db)
+):
+    # The legacy publisher is the source of truth: only approved + published news.
+    safe_limit = max(1, min(int(limit), 100))
+    language = lang if lang in ("ar", "en", "all") else "ar"
+    items = public_news(limit=safe_limit, category=category, region=region,
+                        lang=language, s=s)
+    return {"items": items, "count": len(items),
+            "generated_at": datetime.now(timezone.utc).isoformat(), "language": language}
