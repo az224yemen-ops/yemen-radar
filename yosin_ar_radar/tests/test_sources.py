@@ -35,7 +35,7 @@ def test_source_check_does_not_claim_live_data_for_reachability():
         router_module.check_all_providers = original
 
 def test_provider_without_check_endpoint_is_not_marked_reachable():
-    provider = next(item for item in PROVIDERS if item["key"] == "openwaters")
+    provider = next(item for item in PROVIDERS if item["key"] == "acled")
     result = asyncio.run(check_provider(provider, None))
     assert result["reachable"] is False
     assert result["live_data_confirmed"] is False
