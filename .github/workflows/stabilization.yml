@@ -110,21 +110,21 @@ jobs:
           from pathlib import Path
 
           html = Path("app/static/index-v3.html").read_text(encoding="utf-8")
-          match = re.search(r"YOGI\\.LAYERS\\s*=\\s*\\[(.*?)\\n\\];", html, re.S)
+          match = re.search(r"YOGI\.LAYERS\s*=\s*\[(.*?)\n\];", html, re.S)
           if not match:
               raise SystemExit("YOGI.LAYERS registry not found")
           block = match.group(1)
-          layers = re.findall(r'\\{\\s*id:\\s*"([^"]+)"([\\s\\S]*?)\\}', block)
+          layers = re.findall(r'\{\s*id:\s*"([^"]+)"([\s\S]*?)\}', block)
           if len(layers) != 47:
               raise SystemExit(f"Expected 47 catalogued layers, found {len(layers)}")
           live_names = set()
           for _, item in layers:
-              live = re.search(r'\\blive:\\s*"([^"]+)"', item)
+              live = re.search(r'\blive:\s*"([^"]+)"', item)
               if live:
                   live_names.add(live.group(1))
           if len(live_names) != 38:
               raise SystemExit(f"Expected 38 unique live/hybrid providers, found {len(live_names)}")
-          functions = set(re.findall(r'\\bLIVE\\.([A-Za-z_$][\\w$]*)\\s*=\\s*function\\b', html))
+          functions = set(re.findall(r'\bLIVE\.([A-Za-z_$][\w$]*)\s*=\s*function\b', html))
           missing = sorted(live_names - functions)
           if missing:
               raise SystemExit("Missing layer fetchers: " + ", ".join(missing))
@@ -135,11 +135,11 @@ jobs:
               start = html.find("LIVE." + name + " = function")
               if start < 0:
                   raise SystemExit("Missing expected provider function: " + name)
-              end = html.find("\\n  LIVE.", start + 8)
+              end = html.find("\n  LIVE.", start + 8)
               if end < 0:
-                  end = html.find("\\n  /* ================= LIVE LOADER", start)
+                  end = html.find("\n  /* ================= LIVE LOADER", start)
               body = html[start:end if end >= 0 else len(html)]
-              if re.search(r'\\b(?:lat|lon)\\s*:', body):
+              if re.search(r'\b(?:lat|lon)\s*:', body):
                   raise SystemExit("Non-geographic provider has map coordinates: " + name)
 
           if 'if (l.kind === "reference") renderLayer(l);' not in html:
