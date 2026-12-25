@@ -24,6 +24,8 @@ PROVIDER_BINDINGS: dict[str, dict[str, Any]] = {
     "adsb_agg": {"source_key": "adsb_lol", "adapter": None, "state": "derived_pending", "requires_key": False},
     "ais_red_sea": {"source_key": "openwaters", "adapter": "maritime_tracks:red_sea", "state": "adapter_available", "requires_key": False},
     "ais_mandeb": {"source_key": "openwaters", "adapter": "maritime_tracks:bab_mandeb", "state": "adapter_available", "requires_key": False},
+    "ais_gulf_aden": {"source_key": "openwaters", "adapter": "maritime_tracks:gulf_aden", "state": "adapter_available", "requires_key": False},
+    "ais_arabian_sea": {"source_key": "openwaters", "adapter": "maritime_tracks:arabian_sea", "state": "adapter_available", "requires_key": False},
     "usgs": {"source_key": "usgs_quakes", "adapter": "editorial_ingest_only", "state": "ingest_only", "requires_key": False},
 }
 
