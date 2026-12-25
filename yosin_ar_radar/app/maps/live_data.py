@@ -1,0 +1,72 @@
+"""Read-only live GeoJSON adapters for providers with public endpoints."""
+from __future__ import annotations
+from datetime import datetime, timezone
+from typing import Any
+import httpx
+
+HEADERS={"User-Agent":"YOSIN-Ar-Preview/0.2 (read-only public data client)","Accept":"application/geo+json, application/json"}
+
+def _valid_point(lat: Any, lon: Any) -> bool:
+    return isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and -90 <= lat <= 90 and -180 <= lon <= 180
+
+def normalize_usgs(payload: dict[str, Any]) -> dict[str, Any]:
+    features=[]
+    for item in payload.get("features",[]):
+        coords=(item.get("geometry") or {}).get("coordinates") or []
+        props=item.get("properties") or {}
+        if len(coords)<2 or not _valid_point(coords[1],coords[0]):
+            continue
+        stamp=props.get("time")
+        if not isinstance(stamp,(int,float)):
+            continue
+        features.append({"type":"Feature","id":str(item.get("id") or ""),
+            "geometry":{"type":"Point","coordinates":[coords[0],coords[1],coords[2] if len(coords)>2 else 0]},
+            "properties":{"magnitude":props.get("mag"),"place":props.get("place"),
+                "time":datetime.fromtimestamp(stamp/1000,timezone.utc).isoformat(),
+                "url":props.get("url"),"source":"USGS","source_id":item.get("id")}})
+    return {"type":"FeatureCollection","features":features}
+
+def normalize_adsb(payload: dict[str, Any], fetched_at: datetime | None = None) -> dict[str, Any]:
+    fetched_at=fetched_at or datetime.now(timezone.utc)
+    aircraft=payload.get("ac") or []
+    now_ms=payload.get("now")
+    features=[]
+    for item in aircraft:
+        lat,lon=item.get("lat"),item.get("lon")
+        if not _valid_point(lat,lon):
+            continue
+        age=item.get("seen_pos")
+        age=float(age) if isinstance(age,(int,float)) else None
+        features.append({"type":"Feature","id":str(item.get("hex") or ""),
+            "geometry":{"type":"Point","coordinates":[lon,lat]},
+            "properties":{"icao24":item.get("hex"),"callsign":(item.get("flight") or "").strip(),
+                "registration":item.get("r"),"aircraft_type":item.get("t"),
+                "altitude_baro":item.get("alt_baro"),"ground_speed_kt":item.get("gs"),
+                "track_deg":item.get("track"),"position_age_seconds":age,
+                "fresh":age is not None and age <= 120,"source":"ADSB.lol"}})
+    fresh_count=sum(1 for feature in features if feature["properties"]["fresh"])
+    return {"type":"FeatureCollection","features":features,
+        "meta":{"provider_time_ms":now_ms,"fresh_positions":fresh_count,
+                "fetched_at":fetched_at.isoformat()}}
+
+async def fetch_live_layer(layer_key: str, lat: float=15.0, lon: float=48.0, radius: int=250) -> dict[str, Any]:
+    timeout=httpx.Timeout(10.0,connect=5.0)
+    async with httpx.AsyncClient(timeout=timeout,follow_redirects=True,headers=HEADERS) as client:
+        if layer_key=="usgs_earthquakes":
+            url="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"
+            response=await client.get(url)
+            response.raise_for_status()
+            data=normalize_usgs(response.json())
+            return {"layer_key":layer_key,"provider":"USGS","status":"live" if data["features"] else "empty",
+                "live_data_confirmed":bool(data["features"]),"record_count":len(data["features"]),
+                "fetched_at":datetime.now(timezone.utc).isoformat(),"geojson":data}
+        if layer_key=="civil_adsb":
+            url=f"https://api.adsb.lol/v2/lat/{lat}/long/{lon}/dist/{radius}"
+            response=await client.get(url)
+            response.raise_for_status()
+            data=normalize_adsb(response.json())
+            fresh=data["meta"]["fresh_positions"]
+            return {"layer_key":layer_key,"provider":"ADSB.lol","status":"live" if fresh else ("stale" if data["features"] else "empty"),
+                "live_data_confirmed":fresh>0,"record_count":len(data["features"]),
+                "fresh_positions":fresh,"fetched_at":data["meta"]["fetched_at"],"geojson":data}
+    raise KeyError(layer_key)
