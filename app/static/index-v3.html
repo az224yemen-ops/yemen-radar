@@ -970,6 +970,7 @@ YOGI.SOURCES = {
       if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
+      if (on && layer.kind === "reference" && !(state.markers[layerId] || []).length) renderLayer(layer);
       (state.markers[layerId] || []).forEach(function (m) {
         if (on) { if (!state.map.hasLayer(m)) m.addTo(state.map); }
         else if (state.map.hasLayer(m)) state.map.removeLayer(m);
@@ -2122,14 +2123,8 @@ YOGI.SOURCES = {
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
-    LAYERS.forEach(function (l) { state.active[l.id] = true; });
-
-    // Only explicitly labelled reference layers may show curated static coordinates.
-    // Hybrid layers wait for their live provider; failed providers must not leave stale points on the map.
-    LAYERS.forEach(function (l) {
-      if (l.kind === "reference") renderLayer(l);
-    });
+    // Live and hybrid layers start enabled. Curated reference layers are opt-in.
+    LAYERS.forEach(function (l) { state.active[l.id] = l.kind !== "reference"; });
 
     // admin custom events
     try {
