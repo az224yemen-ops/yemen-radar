@@ -396,6 +396,22 @@
 
   function start() {
     state = window.__yogi;
+
+    // Centralized Leaflet resize hook for the finalized three-column layout.
+    function invalidateMapSize() {
+      if (state && state.map && typeof state.map.invalidateSize === "function") {
+        state.map.invalidateSize(true);
+      }
+    }
+
+    // Recalculate after the page has fully loaded and whenever the viewport changes.
+    window.addEventListener("load", function () {
+      setTimeout(invalidateMapSize, 250);
+    }, { once: true });
+    window.addEventListener("resize", invalidateMapSize, { passive: true });
+    if (document.readyState === "complete") {
+      setTimeout(invalidateMapSize, 250);
+    }
     if (!state || !state.map) return;
     var style = document.createElement("style");
     style.textContent = ".yosin-live-status{position:static!important;display:block;width:100%;max-width:100%;box-sizing:border-box;padding:0;color:#dbe8f7;background:transparent;border:0;box-shadow:none;backdrop-filter:none}" +
