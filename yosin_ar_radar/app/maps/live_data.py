@@ -10,10 +10,17 @@ def _valid_point(lat: Any, lon: Any) -> bool:
     return isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and -90 <= lat <= 90 and -180 <= lon <= 180
 
 def normalize_usgs(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload,dict):
+        raise ValueError("USGS payload must be an object")
     features=[]
     for item in payload.get("features",[]):
-        coords=(item.get("geometry") or {}).get("coordinates") or []
+        if not isinstance(item,dict):
+            continue
+        geometry=item.get("geometry")
         props=item.get("properties") or {}
+        if not isinstance(geometry,dict) or not isinstance(props,dict):
+            continue
+        coords=geometry.get("coordinates") or []
         if len(coords)<2 or not _valid_point(coords[1],coords[0]):
             continue
         stamp=props.get("time")
