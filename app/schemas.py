@@ -4,9 +4,10 @@ These schemas are intentionally independent of SQLAlchemy models. They define
 request/response contracts without changing the existing database schema.
 """
 from datetime import datetime
+import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, validator
 
 
 EditorialState = Literal[
@@ -60,11 +61,17 @@ class MapLayerContract(StrictApiModel):
     ar: str = Field(min_length=1, max_length=160)
     en: str = Field(min_length=1, max_length=160)
     icon: str = Field(min_length=1, max_length=16)
-    color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    color: str = Field(min_length=7, max_length=7)
     kind: LayerKind
     live: Optional[str] = Field(default=None, max_length=80)
     source: str = Field(min_length=1, max_length=240)
     url: str = Field(min_length=1, max_length=500)
+
+    @validator("color")
+    def validate_color(cls, value: str) -> str:
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+            raise ValueError("color must be a six-digit hex color")
+        return value
 
 
 class GeoCoordinate(StrictApiModel):
