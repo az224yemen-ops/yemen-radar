@@ -69,6 +69,42 @@ QASessionLocal = (
 )
 Base = declarative_base()
 signer = URLSafeSerializer(SECRET, salt="yr-session")
+ui_session_signer = URLSafeSerializer(SECRET, salt="yr-ui-session")
+csrf_signer = URLSafeSerializer(SECRET, salt="yr-ui-csrf")
+
+
+def get_ui_session_id(request: Request) -> str:
+    """Resolve a server-signed browser session; never trust a client-supplied session header."""
+    token = request.cookies.get("yr_ui_session")
+    if not token:
+        raise HTTPException(401, "جلسة الواجهة غير موجودة؛ أعد تهيئتها")
+    try:
+        payload = ui_session_signer.loads(token)
+        if float(payload.get("exp", 0)) < datetime.now(timezone.utc).timestamp():
+            raise ValueError("expired")
+        session_id = str(payload.get("sid") or "")
+        if not session_id:
+            raise ValueError("missing session id")
+        return session_id
+    except Exception:
+        raise HTTPException(401, "جلسة الواجهة غير صالحة أو منتهية")
+
+
+def require_ui_csrf(request: Request) -> str:
+    """Double-submit a signed CSRF token bound to the signed UI session."""
+    session_id = get_ui_session_id(request)
+    cookie_token = request.cookies.get("yr_ui_csrf") or ""
+    header_token = request.headers.get("X-CSRF-Token") or ""
+    if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
+        raise HTTPException(403, "رمز حماية CSRF مفقود أو غير صالح")
+    try:
+        payload = csrf_signer.loads(cookie_token)
+        if payload.get("sid") != session_id or float(payload.get("exp", 0)) < datetime.now(timezone.utc).timestamp():
+            raise ValueError("csrf session mismatch")
+    except Exception:
+        raise HTTPException(403, "رمز حماية CSRF غير صالح لهذه الجلسة")
+    return session_id
+
 
 class Event(Base):
     __tablename__ = "events"
@@ -4339,3 +4375,35 @@ async def api_v1_cameras(west: float = -180, south: float = -85, east: float = 1
         if payload.get("stale") or not payload.get("available", False) else None
     )
     return payload
+
+
+@app.get("/api/v1/session")
+def api_v1_create_ui_session(request: Request, response: Response):
+    """Create or renew a signed, HttpOnly browser session and its CSRF companion token."""
+    now = datetime.now(timezone.utc).timestamp()
+    token = request.cookies.get("yr_ui_session")
+    session_id = ""
+    if token:
+        try:
+            payload = ui_session_signer.loads(token)
+            if float(payload.get("exp", 0)) >= now:
+                session_id = str(payload.get("sid") or "")
+        except Exception:
+            session_id = ""
+    if not session_id:
+        session_id = secrets.token_urlsafe(24)
+    expires = now + 43200
+    signed_session = ui_session_signer.dumps({"sid": session_id, "exp": expires})
+    csrf_token = csrf_signer.dumps({
+        "sid": session_id, "nonce": secrets.token_urlsafe(24), "exp": expires
+    })
+    secure = request.url.scheme == "https"
+    response.set_cookie(
+        "yr_ui_session", signed_session, httponly=True, secure=secure,
+        samesite="lax", max_age=43200, path="/"
+    )
+    response.set_cookie(
+        "yr_ui_csrf", csrf_token, httponly=False, secure=secure,
+        samesite="strict", max_age=43200, path="/"
+    )
+    return {"session_id": session_id, "csrf_token": csrf_token, "expires_in": 43200}
