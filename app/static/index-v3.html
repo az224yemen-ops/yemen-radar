@@ -349,75 +349,107 @@ footer.foot b{color:#c9d8ea}
 
 
 <style id="yosin-map-rail-layout-v2">
-/* Stable desktop composition: left layer rail + independent map viewport. */
-.layout{
-  direction:ltr !important;
-  display:grid !important;
-  grid-template-columns:320px minmax(0,1fr) !important;
-  grid-template-areas:"rail map" !important;
-  align-items:stretch !important;
-  gap:0 !important;
-  width:100%;
-  min-width:0;
-  min-height:0;
+/* تخطيط ثلاثي الأعمدة: شريط أيمن + خريطة في الوسط + شريط أيسر */
+.layout {
+  direction: rtl !important; /* لضمان الترتيب الطبيعي: الأول يميناً، الثاني وسطاً، الثالث يساراً */
+  display: grid !important;
+  /* العمود الأول: 300px | الوسط: المساحة المتبقية | العمود الثالث: 300px */
+  grid-template-columns: 300px minmax(0, 1fr) 300px !important;
+  grid-template-areas: "right-panel map-center left-panel" !important;
+  align-items: stretch !important;
+  gap: 0 !important;
+  width: 100% !important;
+  height: calc(100vh - 185px) !important; /* ارتفاع ثابت يملأ الشاشة أسفل الأشرطة والهيدر */
+  min-height: 520px !important;
+  overflow: hidden !important;
+  position: relative !important;
 }
-.layout > .sidebar{
-  grid-area:rail !important;
-  direction:rtl;
-  position:sticky !important;
-  top:12px !important;
-  align-self:start !important;
-  width:320px;
-  min-width:0;
-  height:clamp(440px,calc(100dvh - 150px),760px) !important;
-  max-height:calc(100dvh - 24px) !important;
-  overflow-x:hidden !important;
-  overflow-y:auto !important;
-  border-inline-end:0 !important;
-  border-right:1px solid var(--line) !important;
-  overscroll-behavior:contain;
-  z-index:5;
+
+/* الشريط الجانبي الأيمن (تغذية التتبع المباشر) */
+.layout > .right-sidebar,
+.layout > .feed-sidebar {
+  grid-area: right-panel !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  position: relative !important;
+  top: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background: var(--panel) !important;
+  border-inline-end: 1px solid var(--line) !important;
+  z-index: 10 !important;
 }
-.layout > .map-wrap{
-  grid-area:map !important;
-  direction:ltr;
-  position:relative !important;
-  width:100%;
-  min-width:0 !important;
-  height:clamp(440px,calc(100dvh - 150px),760px) !important;
-  max-height:calc(100dvh - 24px) !important;
-  overflow:hidden !important;
-  contain:layout paint;
+
+/* حاوية الخريطة في الوسط تماماً */
+.layout > .map-wrap {
+  grid-area: map-center !important;
+  direction: ltr !important; /* ضروري لعمل أزرار تحكم Leaflet بشكل سليم */
+  position: relative !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  z-index: 1 !important;
 }
-.layout > .map-wrap #map{
-  position:absolute !important;
-  inset:0 !important;
-  width:100% !important;
-  height:100% !important;
-  min-height:0 !important;
+
+.layout > .map-wrap #map {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
 }
-@media(max-width:760px){
-  .layout{
-    display:flex !important;
-    flex-direction:column !important;
-    direction:rtl !important;
+
+/* الشريط الجانبي الأيسر (طبقات الخريطة) */
+.layout > .sidebar:not(.right-sidebar):not(.feed-sidebar) {
+  grid-area: left-panel !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  position: relative !important;
+  top: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background: var(--panel) !important;
+  border-inline-start: 1px solid var(--line) !important;
+  z-index: 10 !important;
+}
+
+/* إصلاح موضع العدادات داخل الخريطة حتى لا تتداخل مع أزرار الزوم (+) و (-) */
+.map-stats {
+  top: 12px !important;
+  left: 54px !important; /* إزاحتها عن أزرار الزوم الموجودة في أقصى اليسار */
+  right: auto !important;
+}
+
+/* التجاوب مع الشاشات المتوسطة والصغيرة */
+@media (max-width: 1150px) {
+  .layout {
+    grid-template-columns: 260px minmax(0, 1fr) 260px !important;
   }
-  .layout > .sidebar{
-    position:relative !important;
-    top:auto !important;
-    width:100% !important;
-    height:auto !important;
-    max-height:42vh !important;
-    overflow-y:auto !important;
-    border-right:0 !important;
-    border-bottom:1px solid var(--line) !important;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
   }
-  .layout > .map-wrap{
-    position:relative !important;
-    width:100% !important;
-    height:62vh !important;
-    min-height:380px !important;
-    max-height:none !important;
+  .layout > .map-wrap {
+    order: 1 !important; /* الخريطة أولاً في الجوال */
+    height: 60vh !important;
+    min-height: 400px !important;
+  }
+  .layout > .right-sidebar,
+  .layout > .feed-sidebar {
+    order: 2 !important;
+    max-height: 350px !important;
+  }
+  .layout > .sidebar:not(.right-sidebar):not(.feed-sidebar) {
+    order: 3 !important;
+    max-height: 350px !important;
   }
 }
 </style>
