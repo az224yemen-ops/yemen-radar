@@ -371,6 +371,11 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["Accept", "Content-Type"],
 )
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#07111d"/><circle cx="32" cy="32" r="23" fill="none" stroke="#00d8ee" stroke-width="2"/><circle cx="32" cy="32" r="14" fill="none" stroke="#00d8ee" stroke-width="1.5" opacity=".8"/><path d="M32 32 51 17M32 8v48M8 32h48" stroke="#00d8ee" stroke-width="1.5" opacity=".75"/><circle cx="32" cy="32" r="4" fill="#ffb703"/></svg>"""
+    return Response(content=svg, media_type="image/svg+xml")
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 # عنوان لوحة القيادة الرسمي هو الجذر. عنوان المعاينة القديم يعيد المستخدم إليه.
 @app.get("/preview", include_in_schema=False)
