@@ -119,3 +119,5 @@ def test_csrf_rejects_missing_or_mismatched_header():
     with pytest.raises(HTTPException) as exc:
         require_ui_csrf(request)
     assert exc.value.status_code == 403
+
+# Root pytest.ini keeps this application contract suite separate from nested preview tests.
