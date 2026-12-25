@@ -241,69 +241,70 @@ class TickerAutomationSetting(Base):
     last_items_count = Column(Integer, default=0)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
-Base.metadata.create_all(engine)
-# Additive migration preserves all existing events.
-with engine.begin() as conn:
-    cols = {col['name'] for col in inspect(engine).get_columns('events')}
-    additive_columns = {
-        "event_at": "VARCHAR(80) DEFAULT ''",
-        "source_updated_at": "VARCHAR(80) DEFAULT ''",
-        "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
-        "publisher_article_url": "TEXT DEFAULT ''",
-        "publisher_verified_published_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_verified_updated_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_date_checked_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_date_status": "VARCHAR(40) DEFAULT 'not_checked'",
-        "ingested_at": "VARCHAR(80) DEFAULT ''",
-        "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
-        "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
-        "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
-        "publisher_url": "TEXT DEFAULT ''",
-        "ingestion_source": "VARCHAR(250) DEFAULT ''",
-        "ticker_published_at": "VARCHAR(80) DEFAULT ''",
-        "review_notes": "TEXT DEFAULT ''",
-        "reviewed_by": "VARCHAR(120) DEFAULT ''",
-        "reviewed_at": "VARCHAR(80) DEFAULT ''",
-        "risk_level": "VARCHAR(20) DEFAULT 'low'",
-    }
-    for name, definition in additive_columns.items():
-        if name not in cols:
-            conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
-    conn.execute(text("""
-        CREATE TABLE IF NOT EXISTS event_sources (
-            id INTEGER PRIMARY KEY,
-            event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-            source_name VARCHAR(250) DEFAULT '',
-            source_url TEXT DEFAULT '',
-            publisher_url TEXT DEFAULT '',
-            ingestion_source VARCHAR(250) DEFAULT '',
-            published_at VARCHAR(80) DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """))
-    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
-    verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
-    verification_additions = {
-        "slug": "VARCHAR(180) DEFAULT ''",
-        "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
-        "confirmed_facts": "TEXT DEFAULT ''",
-        "unverified_claims": "TEXT DEFAULT ''",
-        "missing_evidence": "TEXT DEFAULT ''",
-        "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
-        "sources_json": "TEXT DEFAULT '[]'",
-        "report": "TEXT DEFAULT ''",
-        "reviewed_by": "VARCHAR(120) DEFAULT ''",
-        "published_at": "VARCHAR(80) DEFAULT ''",
-        "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
-        "research_log_json": "TEXT DEFAULT '[]'",
-        "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
-    }
-    for name, definition in verification_additions.items():
-        if name not in verification_cols:
-            conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
-    # Give legacy verification rows stable public-safe identifiers before indexing.
-    conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
-    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
+def run_schema_migrations():
+    Base.metadata.create_all(engine)
+    # Additive migration preserves all existing events.
+    with engine.begin() as conn:
+        cols = {col['name'] for col in inspect(engine).get_columns('events')}
+        additive_columns = {
+            "event_at": "VARCHAR(80) DEFAULT ''",
+            "source_updated_at": "VARCHAR(80) DEFAULT ''",
+            "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
+            "publisher_article_url": "TEXT DEFAULT ''",
+            "publisher_verified_published_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_verified_updated_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_date_checked_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_date_status": "VARCHAR(40) DEFAULT 'not_checked'",
+            "ingested_at": "VARCHAR(80) DEFAULT ''",
+            "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
+            "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+            "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
+            "publisher_url": "TEXT DEFAULT ''",
+            "ingestion_source": "VARCHAR(250) DEFAULT ''",
+            "ticker_published_at": "VARCHAR(80) DEFAULT ''",
+            "review_notes": "TEXT DEFAULT ''",
+            "reviewed_by": "VARCHAR(120) DEFAULT ''",
+            "reviewed_at": "VARCHAR(80) DEFAULT ''",
+            "risk_level": "VARCHAR(20) DEFAULT 'low'",
+        }
+        for name, definition in additive_columns.items():
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+        conn.execute(text("""
+            CREATE TABLE IF NOT EXISTS event_sources (
+                id INTEGER PRIMARY KEY,
+                event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                source_name VARCHAR(250) DEFAULT '',
+                source_url TEXT DEFAULT '',
+                publisher_url TEXT DEFAULT '',
+                ingestion_source VARCHAR(250) DEFAULT '',
+                published_at VARCHAR(80) DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
+        verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
+        verification_additions = {
+            "slug": "VARCHAR(180) DEFAULT ''",
+            "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
+            "confirmed_facts": "TEXT DEFAULT ''",
+            "unverified_claims": "TEXT DEFAULT ''",
+            "missing_evidence": "TEXT DEFAULT ''",
+            "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
+            "sources_json": "TEXT DEFAULT '[]'",
+            "report": "TEXT DEFAULT ''",
+            "reviewed_by": "VARCHAR(120) DEFAULT ''",
+            "published_at": "VARCHAR(80) DEFAULT ''",
+            "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
+            "research_log_json": "TEXT DEFAULT '[]'",
+            "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
+        }
+        for name, definition in verification_additions.items():
+            if name not in verification_cols:
+                conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
+        # Give legacy verification rows stable public-safe identifiers before indexing.
+        conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
 
 
 def get_db():
@@ -4364,8 +4365,17 @@ async def auto_ingest_loop():
 
 @app.on_event("startup")
 async def on_startup():
-    seed_if_empty()
-    seed_monitor_sources()
-    asyncio.create_task(auto_ingest_loop())
-    asyncio.create_task(openwaters_ais_loop())
-    asyncio.create_task(auto_market_ticker_loop())
+    # Schema changes are never performed during normal application startup.
+    # Run them explicitly with: python -m app.migrate
+    if not inspect(engine).has_table("events"):
+        raise RuntimeError("قاعدة البيانات غير مهيأة؛ نفّذ python -m app.migrate كعملية صيانة مستقلة.")
+
+    # Seed operations are opt-in. In particular, demo events are never injected automatically.
+    if os.getenv("ENABLE_SOURCE_CATALOG_SEED", "false").strip().lower() in ("1", "true", "yes"):
+        seed_monitor_sources()
+
+    # Background collectors can be disabled in preview/test environments.
+    if os.getenv("ENABLE_BACKGROUND_JOBS", "true").strip().lower() in ("1", "true", "yes"):
+        asyncio.create_task(auto_ingest_loop())
+        asyncio.create_task(openwaters_ais_loop())
+        asyncio.create_task(auto_market_ticker_loop())
