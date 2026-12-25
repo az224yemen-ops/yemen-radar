@@ -48,8 +48,9 @@ def validate_layer_manifest(data: dict[str, Any]) -> None:
         if category not in EXPECTED_CATEGORIES:
             raise LayerManifestError(f"invalid category for {key}: {category}")
         categories.add(category)
-        if not isinstance(item.get("provider"), str) or not item["provider"]:
-            raise LayerManifestError(f"provider is required for {key}")
+        provider = item.get("provider")
+        if provider is not None and (not isinstance(provider, str) or not provider.strip()):
+            raise LayerManifestError(f"provider must be a verified name or null for {key}")
         if not isinstance(item.get("default_enabled"), bool):
             raise LayerManifestError(f"default_enabled must be boolean for {key}")
         if not isinstance(item.get("requires_key"), bool):
