@@ -140,7 +140,44 @@
                 backdrop-filter: blur(2px);
             }
             #menu-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; min-height: 38px; }
-            .map-container { min-height: 320px; }
+            /* Mobile dashboard: constrain the map to its own card so it cannot cover cards below. */
+            #page-content { position: relative; isolation: isolate; }
+            #page-content > .grid { min-width: 0; width: 100%; }
+            #page-content .map-container {
+                position: relative !important;
+                display: block;
+                width: 100%;
+                height: 300px !important;
+                min-height: 300px !important;
+                max-height: 300px;
+                flex: 0 0 300px;
+                overflow: hidden !important;
+                isolation: isolate;
+                z-index: 0;
+            }
+            #main-live-map {
+                position: absolute !important;
+                inset: 0 !important;
+                width: 100% !important;
+                height: 100% !important;
+                min-height: 0 !important;
+                max-height: 100% !important;
+                z-index: 0 !important;
+            }
+            #page-content .map-overlay-controls {
+                z-index: 1200 !important;
+                max-width: calc(100% - 16px);
+            }
+            #page-content .map-overlay-controls .flex {
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 5px;
+            }
+            #page-content .map-layer-btn {
+                min-height: 36px;
+                padding-inline: 9px;
+                font-size: 11px;
+            }
             #page-content .overflow-x-auto { max-width: 100%; }
             #page-content table { min-width: 560px; }
         }
@@ -148,7 +185,8 @@
             #page-content { padding: 9px; }
             #main-header .text-xs { font-size: 10px; }
             #ticker-bar { padding-inline: 9px; }
-            .map-container { min-height: 280px; }
+            #page-content .map-container { height: 270px !important; min-height: 270px !important; max-height: 270px; flex-basis: 270px; }
+            #page-content .map-layer-btn { min-height: 38px; }
         }
     </style>
 </head>
