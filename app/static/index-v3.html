@@ -1549,10 +1549,10 @@ YOGI.SOURCES = {
         id: "wb-life",
         name: "متوسط العمر المتوقع: " + (v.value != null ? v.value.toFixed(1) + " سنة" : "—"),
         nameEn: "Life expectancy: " + (v.value != null ? v.value.toFixed(1) + " yrs" : "—"),
-        detail: "مؤشر البنك الدولي SP.DYN.LE00.IN لسنة " + v.date + " — مؤشر هشاشة بشرية.",
-        detailEn: "World Bank SP.DYN.LE00.IN for " + v.date + " — human fragility proxy.",
+        detail: "مؤشر البنك الدولي SP.DYN.LE00.IN لمتوسط العمر المتوقع في سنة " + v.date + ".",
+        detailEn: "World Bank SP.DYN.LE00.IN life-expectancy indicator for " + v.date + ".",
         sev: v.value != null && v.value < 68 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
-        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=YE"
+        source: "World Bank annual indicator", url: "https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations=YE"
       }];
     });
   };
@@ -1565,10 +1565,10 @@ YOGI.SOURCES = {
         id: "wb-net",
         name: "مستخدمو الإنترنت: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
         nameEn: "Internet users: " + (v.value != null ? v.value.toFixed(1) + "%" : "—"),
-        detail: "مؤشر البنك الدولي IT.NET.USER.ZS لسنة " + v.date + " — مؤشر مرونة رقمية.",
-        detailEn: "World Bank IT.NET.USER.ZS for " + v.date + " — digital resilience proxy.",
+        detail: "نسبة مستخدمي الإنترنت في اليمن وفق مؤشر البنك الدولي IT.NET.USER.ZS لسنة " + v.date + ".",
+        detailEn: "Share of internet users in Yemen per World Bank IT.NET.USER.ZS for " + v.date + ".",
         sev: v.value != null && v.value < 40 ? "high" : "medium", time: v.date + "-12-31T00:00:00Z",
-        source: "World Bank (live)", url: "https://data.worldbank.org/indicator/IT.NET.USER.ZS?locations=YE"
+        source: "World Bank annual indicator", url: "https://data.worldbank.org/indicator/IT.NET.USER.ZS?locations=YE"
       }];
     });
   };
