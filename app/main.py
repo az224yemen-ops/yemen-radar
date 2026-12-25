@@ -4575,7 +4575,7 @@ async def api_v1_maritime_tracks(area: str = "all"):
         "count": int(payload.get("count") or 0),
         "source": payload.get("source", "Open Waters AIS"),
         "status": payload.get("status", "unknown"),
-        "updated_at": payload.get("updated_at"),
+        "updated_at": payload.get("fetched_at") or payload.get("observed_at"),
         "cached": bool(payload.get("cached", False)),
         "regions": payload.get("regions", []),
         "errors": payload.get("errors", []),
