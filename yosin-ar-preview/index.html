@@ -552,16 +552,18 @@
 
         function renderOperationalPage(kind) {
             const data = window.liveTelemetry || {};
+            const errorIndexes = {air:5, ais:6, earth:7};
+            const failed = (data.errors || []).includes(errorIndexes[kind]);
             const cfg = {
-                air: {title:'تتبع الطيران', source:'ADSB.lol / OpenSky Network', rows:Array.isArray(data.aircraft?.states)?data.aircraft.states:[], count:Number(data.aircraft?.count || 0), state:data.aircraft?.status || 'لم تصل استجابة المصدر'},
-                ais: {title:'الملاحة البحرية AIS', source:'Open Waters AIS', rows:Array.isArray(data.ais?.vessels)?data.ais.vessels:[], count:Number(data.ais?.count || 0), state:data.ais?.status || 'لم تصل استجابة المصدر'},
-                earth: {title:'الأحداث الطبيعية', source:'NASA EONET', rows:Array.isArray(data.earth?.events)?data.earth.events:[], count:Array.isArray(data.earth?.events)?data.earth.events.length:0, state:data.earth?.stale?'بيانات مخزنة قديمة':(data.earth?.fetched_at?'تم الاستلام':'لم تصل استجابة المصدر')}
+                air: {title:'تتبع الطيران', source:'ADSB.lol / OpenSky Network', rows:Array.isArray(data.aircraft?.states)?data.aircraft.states:[], count:Number(data.aircraft?.count ?? data.aircraft?.states?.length ?? 0), state:failed?'تعذر الاتصال بنقطة بيانات الطيران':(data.aircraft?.status || 'استجابة المصدر دون وصف حالة')},
+                ais: {title:'الملاحة البحرية AIS', source:'Open Waters AIS', rows:Array.isArray(data.ais?.vessels)?data.ais.vessels:[], count:Number(data.ais?.count ?? data.ais?.vessels?.length ?? 0), state:failed?'تعذر الاتصال بمصدر AIS':(data.ais?.status || 'استجابة المصدر دون وصف حالة')},
+                earth: {title:'الأحداث الطبيعية', source:'NASA EONET', rows:Array.isArray(data.earth?.events)?data.earth.events:[], count:Array.isArray(data.earth?.events)?data.earth.events.length:0, state:failed?'تعذر الاتصال بمصدر NASA EONET':(data.earth?.stale?'بيانات مخزنة قديمة':(data.earth?.fetched_at?'تم استلام استجابة المصدر':'استجابة المصدر دون وقت تحديث'))}
             }[kind] || {title:'الرصد المباشر',source:'—',rows:[],count:0,state:'بانتظار المصدر'};
             const e = escapeHtml;
             let head='', body='';
             if(kind==='air'){
                 head='<th>المعرف</th><th>النداء</th><th>الارتفاع</th><th>السرعة</th><th>الإحداثيات</th>';
-                body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v[0]||'—')+'</td><td>'+e(String(v[1]||'').trim()||'غير معروف')+'</td><td>'+((v[7]!=null&&Number.isFinite(Number(v[7])))?Math.round(Number(v[7]))+' م':'—')+'</td><td>'+((v[9]!=null&&Number.isFinite(Number(v[9])))?Math.round(Number(v[9])*3.6)+' كم/س':'—')+'</td><td>'+((v[5]!=null&&v[6]!=null)?Number(v[6]).toFixed(3)+', '+Number(v[5]).toFixed(3):'—')+'</td></tr>').join('');
+                body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v[0]||'—')+'</td><td>'+e(String(v[1]||'').trim()||'غير معروف')+'</td><td>'+((v[7]!=null&&Number.isFinite(Number(v[7])))?Math.round(Number(v[7]))+' م':'—')+'</td><td>'+((v[9]!=null&&Number.isFinite(Number(v[9])))?Math.round(Number(v[9])*3.6)+' كم/س':'—')+'</td><td>'+((v[5]!=null&&v[6]!=null&&Number.isFinite(Number(v[5]))&&Number.isFinite(Number(v[6])))?Number(v[6]).toFixed(3)+', '+Number(v[5]).toFixed(3):'—')+'</td></tr>').join('');
             } else if(kind==='ais'){
                 head='<th>السفينة</th><th>MMSI</th><th>الإحداثيات</th><th>السرعة</th><th>آخر استقبال</th>';
                 body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v.name||v.ship_name||'غير معروف')+'</td><td>'+e(v.mmsi||'—')+'</td><td>'+e(v.latitude??v.lat??'—')+', '+e(v.longitude??v.lon??'—')+'</td><td>'+e(v.speed??v.sog??'—')+'</td><td>'+e(v.received_at||v.timestamp||'—')+'</td></tr>').join('');
@@ -569,7 +571,10 @@
                 head='<th>الحدث</th><th>الفئة</th><th>التاريخ</th><th>الإحداثيات</th>';
                 body=cfg.rows.slice(0,150).map(v=>'<tr><td>'+e(v.title||'حدث طبيعي')+'</td><td>'+e(v.category||'—')+'</td><td>'+e(v.date||'—')+'</td><td>'+e(v.latitude??'—')+', '+e(v.longitude??'—')+'</td></tr>').join('');
             }
-            return '<section class="fade-in space-y-4"><div><h2 class="text-lg font-bold text-white">'+cfg.title+'</h2><p class="text-xs text-gray-500 mt-1">مصدر البيانات: '+e(cfg.source)+'</p></div><div class="grid grid-cols-2 gap-3"><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">السجلات المستلمة</div><div class="text-2xl font-bold text-cyan mt-1">'+cfg.count.toLocaleString('en-US')+'</div></div><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">حالة المصدر</div><div class="text-sm text-orange mt-2">'+e(cfg.state)+'</div></div></div><div class="bg-card rounded-lg border border-gray-800 overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-gray-500 border-b border-gray-800">'+head+'</tr></thead><tbody>'+body+'</tbody></table>'+(cfg.rows.length?'':'<div class="p-7 text-center text-gray-500">لا توجد سجلات حقيقية مستلمة حالياً. لن تُعرض مواقع افتراضية.</div>')+'</div></section>';
+            const updated = data.updatedAt ? new Date(data.updatedAt).toLocaleString('ar-YE') : 'لم يكتمل فحص بعد';
+            const stateClass = failed ? 'text-red' : (cfg.rows.length ? 'text-green' : 'text-orange');
+            const emptyMessage = failed ? 'تعذر جلب البيانات من المصدر في آخر محاولة. استخدم زر التحديث لإعادة الفحص.' : 'لم تصل سجلات حقيقية في آخر استجابة. لن تُعرض مواقع أو سجلات افتراضية.';
+            return '<section class="fade-in space-y-4"><div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-bold text-white">'+cfg.title+'</h2><p class="text-xs text-gray-500 mt-1">مصدر البيانات: '+e(cfg.source)+'</p><p class="text-xs text-gray-600 mt-1">آخر فحص للواجهة: '+e(updated)+'</p></div><button data-action="refresh-live" class="text-xs px-3 py-2 rounded bg-cyan/10 text-cyan border border-cyan/30 hover:bg-cyan/20 transition">تحديث البيانات</button></div><div class="grid grid-cols-2 gap-3"><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">السجلات المستلمة</div><div class="text-2xl font-bold text-cyan mt-1">'+cfg.count.toLocaleString('en-US')+'</div></div><div class="bg-card rounded-lg p-4 border border-gray-800"><div class="text-xs text-gray-500">حالة المصدر</div><div class="text-sm '+stateClass+' mt-2">'+e(cfg.state)+'</div></div></div><div class="bg-card rounded-lg border border-gray-800 overflow-x-auto"><table class="w-full text-right text-xs"><thead><tr class="text-gray-500 border-b border-gray-800">'+head+'</tr></thead><tbody>'+body+'</tbody></table>'+(cfg.rows.length?'':'<div class="p-7 text-center text-gray-500">'+e(emptyMessage)+'</div>')+'</div></section>';
         }
 
         function renderGenericPage(title, subtitle = '') {
@@ -819,6 +824,16 @@
         // ============================================================
 
         document.addEventListener('click', function(e) {
+            const refreshLive = e.target.closest('[data-action="refresh-live"]');
+            if (refreshLive) {
+                refreshLive.disabled = true;
+                refreshLive.textContent = 'جارٍ تحديث المصادر…';
+                refreshLiveData().finally(() => {
+                    const button = document.querySelector('[data-action="refresh-live"]');
+                    if (button) { button.disabled = false; button.textContent = 'تحديث البيانات'; }
+                });
+                return;
+            }
             const refreshSources = e.target.closest('[data-action="refresh-sources"]');
             if (refreshSources) {
                 refreshSources.disabled = true;
