@@ -1,0 +1,25 @@
+name: YOSIN Ar preview package
+on:
+  push:
+    branches: [preview/yosin-ar-radar-package]
+    paths:
+      - "yosin_ar_radar/**"
+      - ".github/workflows/yosin-preview-package.yml"
+  pull_request:
+    paths:
+      - "yosin_ar_radar/**"
+      - ".github/workflows/yosin-preview-package.yml"
+jobs:
+  preview-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yosin_ar_radar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python build_package.py
