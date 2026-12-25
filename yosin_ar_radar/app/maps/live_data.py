@@ -63,6 +63,8 @@ def normalize_adsb(payload: dict[str, Any], fetched_at: datetime | None = None) 
                 "fetched_at":fetched_at.isoformat()}}
 
 async def fetch_live_layer(layer_key: str, lat: float=15.0, lon: float=48.0, radius: int=250) -> dict[str, Any]:
+    if layer_key in AIS_REGIONS:
+        return await fetch_openwaters_ais(layer_key)
     timeout=httpx.Timeout(10.0,connect=5.0)
     async with httpx.AsyncClient(timeout=timeout,follow_redirects=True,headers=HEADERS) as client:
         if layer_key=="usgs_earthquakes":
