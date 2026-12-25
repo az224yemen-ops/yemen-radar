@@ -236,5 +236,44 @@ class ApiV1ContractTests(unittest.TestCase):
         self.assertIn("yr_layer_state", response.headers.get("set-cookie", ""))
 
 
+    def test_editorial_transition_adapter_uses_existing_publish_gate(self):
+        token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "user": "test-editor",
+        })
+        with self.Session() as db:
+            event_id = db.query(api.Event.id).filter(
+                api.Event.title == "خبر يمني أولي"
+            ).scalar()
+        response = self.client.post(
+            f"/api/v1/admin/news/{event_id}/transition",
+            json={"decision": "approve", "channels": ["breaking"], "notes": "مراجعة اختبارية"},
+            cookies={"yr_session": token},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["workflow_status"], "approved")
+        self.assertEqual(response.json()["ticker_status"], "published")
+        news = self.client.get("/api/v1/news").json()
+        self.assertIn("خبر يمني أولي", [item["title"] for item in news["items"]])
+
+    def test_ingest_run_rejects_unknown_source_before_upstream_access(self):
+        token = api.signer.dumps({
+            "exp": api.datetime.now(api.timezone.utc).timestamp() + 300,
+            "user": "test-admin",
+        })
+        response = self.client.post(
+            "/api/v1/ingest/run?source=unknown",
+            cookies={"yr_session": token},
+            headers={"Origin": "http://testserver"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("غير مدعوم", response.json()["detail"])
+
+    def test_ingest_run_requires_admin_session(self):
+        response = self.client.post("/api/v1/ingest/run?source=rss")
+        self.assertEqual(response.status_code, 401)
+
+
 if __name__ == "__main__":
     unittest.main()
