@@ -3541,7 +3541,7 @@ YOGI.SOURCES = {
       alert("تم تجهيز التطبيق للتثبيت. استخدم قائمة المتصفح ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على سطح المكتب يمكن تغليفه بـ Tauri (راجع ملف tauri.conf.json المرفق).");
     }
   }
-  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__deferredPrompt = e; });
+  window.addEventListener("beforeinstallprompt", function (e) { window.__deferredPrompt = e; });
 
   /* ---------- 17. LANGUAGE SWITCHER ---------- */
   function addLangSelect() {
