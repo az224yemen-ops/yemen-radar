@@ -1,0 +1,236 @@
+/* YOSIN Ar — API v1 live aircraft and AIS map bridge.
+ * Uses the existing server-side provider adapters only. No generated positions.
+ * A source is labelled live only when the response is current and has records.
+ */
+(function () {
+  "use strict";
+
+  var layers = window.YOGI && window.YOGI.LAYERS;
+  if (!Array.isArray(layers)) return;
+
+  var flights = layers.find(function (x) { return x.id === "flights"; });
+  var ships = layers.find(function (x) { return x.id === "ships"; });
+  if (flights) {
+    // Replace the legacy direct-browser ADS-B fetcher with the server adapter.
+    flights.live = null;
+    flights.source = "ADSB.lol عبر واجهة YOSIN Ar API v1";
+  }
+  if (ships) {
+    // The old static reference snapshot is not a live AIS track feed.
+    ships.kind = "live";
+    ships.source = "Open Waters AIS عبر واجهة YOSIN Ar API v1";
+  }
+
+  var state = null;
+  var timers = [];
+  var regions = [
+    { id: "red_sea_ais", area: "red_sea", label: "البحر الأحمر" },
+    { id: "bab_mandeb_ais", area: "bab_mandeb", label: "باب المندب" },
+    { id: "gulf_aden_ais", area: "gulf_aden", label: "خليج عدن" },
+    { id: "arabian_sea_gulf_ais", area: "arabian_sea", label: "بحر العرب" }
+  ];
+  var layerIds = ["flights", "ships"];
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+
+  function getStatusPanel() {
+    var panel = document.getElementById("yosinLiveFeedStatus");
+    if (panel) return panel;
+    var host = document.querySelector(".map-wrap");
+    if (!host) return null;
+    panel = document.createElement("section");
+    panel.id = "yosinLiveFeedStatus";
+    panel.className = "map-overlay yosin-live-status";
+    panel.setAttribute("aria-live", "polite");
+    panel.innerHTML = '<div class="yls-head"><b>تغذية التتبع المباشر</b><span>API v1</span></div><div class="yls-body"></div>';
+    host.appendChild(panel);
+    return panel;
+  }
+
+  function statusText(status, count, cached) {
+    if (cached || status === "stale") return "بيانات مخزنة/متأخرة";
+    if (status === "online" && count > 0) return "متصل — لقطة حديثة";
+    if (status === "connected_no_positions" || status === "connected_no_data") return "متصل دون مواقع";
+    if (status === "partial") return "اتصال جزئي";
+    if (status === "rate_limited" || status === "limited") return "مهلة من المصدر";
+    if (status === "offline" || status === "error") return "تعذر الاتصال";
+    return "لا توجد إشارة مؤكدة";
+  }
+
+  var panelRows = {};
+  function updatePanel(key, label, status, count, source, updatedAt, cached, note) {
+    var panel = getStatusPanel();
+    if (!panel) return;
+    var body = panel.querySelector(".yls-body");
+    var text = statusText(status, count, cached);
+    var stamp = updatedAt ? new Date(updatedAt) : null;
+    var time = stamp && !isNaN(stamp.getTime()) ? stamp.toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "UTC" }) + " UTC" : "وقت التحديث غير متاح";
+    var row = document.getElementById("yls-" + key);
+    if (!row) {
+      row = document.createElement("div");
+      row.id = "yls-" + key;
+      row.className = "yls-row";
+      body.appendChild(row);
+    }
+    row.innerHTML = '<div><b>' + escapeHtml(label) + '</b><small>' + escapeHtml(source || "مصدر غير محدد") + '</small></div>' +
+      '<div class="yls-meta"><strong>' + escapeHtml(text) + '</strong><small>' + Number(count || 0) + ' سجل · ' + escapeHtml(time) + '</small></div>';
+    if (note) row.title = String(note).slice(0, 240);
+    panelRows[key] = { status: status, count: count, cached: cached };
+  }
+
+  function removeLayerTracks(layerId) {
+    var old = state.markers[layerId] || [];
+    old.forEach(function (marker) {
+      if (state.map && state.map.hasLayer(marker)) state.map.removeLayer(marker);
+    });
+    state.markers[layerId] = [];
+    state.events = state.events.filter(function (item) { return item.layerId !== layerId; });
+  }
+
+  function addTrack(layerId, lat, lon, title, detail, source, observedAt, color, id) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+    var layer = layers.find(function (item) { return item.id === layerId; });
+    if (!layer || !window.L || !state.map) return false;
+    var marker = L.circleMarker([lat, lon], {
+      radius: layerId === "flights" ? 5 : 6,
+      color: color, weight: 1.5, opacity: 0.95,
+      fillColor: color, fillOpacity: 0.72
+    });
+    var popup = '<div class="pop-title">' + escapeHtml(title || (layerId === "flights" ? "طائرة" : "سفينة")) + '</div>' +
+      '<div class="pop-meta">' + escapeHtml(source) + '</div>' +
+      '<div class="pop-detail">' + escapeHtml(detail || "لا تتوفر تفاصيل إضافية من المصدر.") + '</div>' +
+      (observedAt ? '<div class="pop-meta">آخر إشارة AIS: ' + escapeHtml(observedAt) + '</div>' : '<div class="pop-meta">وقت إشارة فردية غير متاح من المصدر</div>') +
+      '<div class="pop-coord">' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</div>';
+    marker.bindPopup(popup, { maxWidth: 320 });
+    if (state.active[layerId] !== false) marker.addTo(state.map);
+    state.markers[layerId] = state.markers[layerId] || [];
+    state.markers[layerId].push(marker);
+    state.events.push({
+      id: layerId + ":" + String(id || (lat + ":" + lon)),
+      layerId: layerId, layer: layer, lat: lat, lon: lon,
+      name: title || "", nameEn: title || "", detail: detail || "",
+      detailEn: detail || "", sev: "low", time: observedAt || new Date().toISOString(),
+      source: source, url: "", live: true
+    });
+    return true;
+  }
+
+  async function getJson(url) {
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 18000);
+    try {
+      var response = await fetch(url, { cache: "no-store", credentials: "same-origin", signal: controller.signal });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return await response.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function aircraftRows(payload) {
+    var rows = Array.isArray(payload.items) ? payload.items : [];
+    var count = 0;
+    removeLayerTracks("flights");
+    rows.forEach(function (item) {
+      // Existing ADS-B adapter emits OpenSky-compatible state vectors:
+      // [icao24, callsign, ..., longitude, latitude, altitude_m, ..., speed_mps, heading]
+      var lon = Array.isArray(item) ? Number(item[5]) : Number(item.longitude);
+      var lat = Array.isArray(item) ? Number(item[6]) : Number(item.latitude);
+      var hex = Array.isArray(item) ? item[0] : (item.icao24 || item.hex);
+      var callsign = Array.isArray(item) ? item[1] : (item.callsign || item.flight);
+      var altitude = Array.isArray(item) ? item[7] : item.altitude_m;
+      var speed = Array.isArray(item) ? item[9] : item.velocity;
+      var heading = Array.isArray(item) ? item[10] : item.heading;
+      var detail = [
+        hex ? "ICAO " + hex : "",
+        altitude != null ? "ارتفاع " + Math.round(Number(altitude)) + " م" : "",
+        speed != null ? "سرعة " + Math.round(Number(speed) * (Array.isArray(item) ? 1 : 1)) + " م/ث" : "",
+        heading != null ? "اتجاه " + Math.round(Number(heading)) + "°" : ""
+      ].filter(Boolean).join(" · ");
+      if (addTrack("flights", lat, lon, String(callsign || hex || "طائرة دون نداء"), detail, payload.source || "ADS-B", payload.updated_at, "#67d8ff", hex)) count++;
+    });
+    var status = payload.status || "unknown";
+    var cached = !!payload.cached || status === "stale";
+    state.status.flights = { state: status === "online" && !cached && count ? "live" : (status === "offline" ? "error" : "loading"), count: count, at: payload.updated_at, note: payload.notice || "" };
+    updatePanel("aircraft", "الطيران المدني", status, count, payload.source, payload.updated_at, cached, payload.notice);
+  }
+
+  function vesselRows(payload, region) {
+    var rows = Array.isArray(payload.items) ? payload.items : [];
+    var count = 0;
+    // Keep the shared "ships" map layer but distinguish each region in the popup/status panel.
+    rows.forEach(function (item) {
+      var lat = Number(item.latitude), lon = Number(item.longitude);
+      var observed = item.observed_at || item.seen || null;
+      var age = observed ? (Date.now() - Date.parse(observed)) / 1000 : Infinity;
+      // Do not plot unknown-age or >30-minute positions as current live tracks.
+      if (!observed || !Number.isFinite(age) || age < -300 || age > 1800) return;
+      var detail = [
+        item.mmsi ? "MMSI " + item.mmsi : "",
+        item.speed_knots != null ? "سرعة " + item.speed_knots + " عقدة" : "",
+        item.course_degrees != null ? "مسار " + item.course_degrees + "°" : "",
+        item.station ? "محطة " + item.station : "",
+        region.label
+      ].filter(Boolean).join(" · ");
+      if (addTrack("ships", lat, lon, String(item.name || item.mmsi || "سفينة دون اسم"), detail, item.source || payload.source || "Open Waters AIS", observed, "#45e6c4", item.mmsi)) count++;
+    });
+    updatePanel("ais-" + region.area, region.label, payload.status, count, payload.source, payload.updated_at, !!payload.cached || !!payload.stale, payload.notice);
+    return count;
+  }
+
+  async function refreshAircraft() {
+    try {
+      var payload = await getJson("/api/v1/tracks/aviation?lat=15.5&lon=47.5&radius=150");
+      aircraftRows(payload);
+    } catch (error) {
+      removeLayerTracks("flights");
+      state.status.flights = { state: "error", count: 0, note: String(error) };
+      updatePanel("aircraft", "الطيران المدني", "error", 0, "ADSB.lol", null, false, error.message);
+    }
+  }
+
+  async function refreshRegion(region) {
+    try {
+      var payload = await getJson("/api/v1/tracks/maritime?area=" + encodeURIComponent(region.area));
+      vesselRows(payload, region);
+    } catch (error) {
+      updatePanel("ais-" + region.area, region.label, "error", 0, "Open Waters AIS", null, false, error.message);
+    }
+  }
+
+  function refreshAll() {
+    if (!state || !state.map) return;
+    refreshAircraft();
+    regions.forEach(refreshRegion);
+  }
+
+  function start() {
+    state = window.__yogi;
+    if (!state || !state.map) return;
+    var style = document.createElement("style");
+    style.textContent = ".yosin-live-status{top:12px;inset-inline-end:12px;z-index:850;width:min(360px,calc(100% - 24px));padding:9px 11px;color:#dbe8f7;background:rgba(5,12,21,.94)}" +
+      ".yls-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#d9e8f8;margin-bottom:6px}" +
+      ".yls-head span{font:10px ui-monospace,monospace;color:#65d9ff}" +
+      ".yls-body{display:grid;gap:5px;max-height:190px;overflow:auto}" +
+      ".yls-row{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #1d3044;padding-top:5px;font-size:10px}" +
+      ".yls-row b,.yls-row strong{display:block;font-size:10px}" +
+      ".yls-row small{display:block;color:#8fa3bd;font-size:9px;margin-top:2px}" +
+      ".yls-meta{text-align:left;flex:0 0 auto}" +
+      "@media(max-width:640px){.yosin-live-status{top:8px;inset-inline-end:8px;width:min(285px,calc(100% - 16px));padding:7px 8px}.yls-body{max-height:125px}}";
+    document.head.appendChild(style);
+    getStatusPanel();
+    refreshAll();
+    timers.push(setInterval(refreshAll, 90000));
+    // Existing refresh button also refreshes the server-backed live tracks.
+    var refreshButton = document.getElementById("btnRefresh");
+    if (refreshButton) refreshButton.addEventListener("click", function () { setTimeout(refreshAll, 50); });
+    window.addEventListener("beforeunload", function () { timers.forEach(clearInterval); });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
