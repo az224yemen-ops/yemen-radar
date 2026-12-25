@@ -1,0 +1,448 @@
+{
+  "schema_version": "1.0.0",
+  "locked_count": 48,
+  "categories": [
+    "events",
+    "aviation",
+    "maritime",
+    "seismic",
+    "cams",
+    "satellite",
+    "threats",
+    "markets"
+  ],
+  "layers": [
+    {
+      "category": "events",
+      "key": "yemen_governorates",
+      "provider": "geo_admin_yemen",
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "events",
+      "key": "geopolitical_incidents",
+      "provider": "gdelt_events",
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "events",
+      "key": "security_deployments",
+      "provider": "rss_security",
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "events",
+      "key": "diplomatic_missions",
+      "provider": "gdelt_diplomacy",
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "events",
+      "key": "areas_of_interest",
+      "provider": "aoi_registry",
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "events",
+      "key": "verified_field_reports",
+      "provider": "editorial_feed",
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "civil_adsb",
+      "provider": "adsb_civil",
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "military_aviation_feed",
+      "provider": "adsb_mil",
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "air_corridors",
+      "provider": "airspace_ref",
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "airports_hubs",
+      "provider": "airports_open",
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "flight_delays_notam",
+      "provider": "notam_public",
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "aviation",
+      "key": "aviation_density_grid",
+      "provider": "adsb_agg",
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "red_sea_ais",
+      "provider": "ais_red_sea",
+      "default_enabled": true,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "bab_el_mandeb_ais",
+      "provider": "ais_mandeb",
+      "default_enabled": true,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "gulf_of_aden_ais",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "arabian_sea_gulf_ais",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "ports_terminals",
+      "provider": null,
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "maritime",
+      "key": "suez_chokepoints",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "usgs_earthquakes",
+      "provider": "usgs",
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "volcanic_activity",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "tsunami_advisories",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "wildfires_thermal",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "floods_storms",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "seismic",
+      "key": "fault_lines_ref",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "public_webcams_yemen_reg",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "port_cams_verified",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "traffic_cams_public",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "weather_cams",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "news_broadcast_nodes",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "cams",
+      "key": "stream_health_overlay",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "tle_recon_sat",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "weather_sat_tracks",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "optical_imagery_index",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "sar_radar_footprints",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "ground_stations",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "satellite",
+      "key": "orbit_coverage_belts",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "maritime_risk_zones",
+      "provider": null,
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "geo_alerts_feed",
+      "provider": null,
+      "default_enabled": true,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "sanctions_restrictions",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "infrastructure_exposure",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "cyber_comms_advisories",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "threats",
+      "key": "escalation_heatmap",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "oil_terminals_ref",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "lng_pipelines_ref",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "refineries_hubs",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "bunker_fuel_ports",
+      "provider": null,
+      "default_enabled": false,
+      "requires_key": false,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "freight_route_indices",
+      "provider": null,
+      "default_enabled": true,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    },
+    {
+      "category": "markets",
+      "key": "commodity_nodes",
+      "provider": null,
+      "default_enabled": true,
+      "requires_key": true,
+      "enabled": false,
+      "health": "unconfigured"
+    }
+  ]
+}

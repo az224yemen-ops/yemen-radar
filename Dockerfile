@@ -3,6 +3,7 @@ WORKDIR /srv/yemen-radar
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY config ./config
 RUN mkdir -p /srv/yemen-radar/data
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000

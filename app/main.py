@@ -4364,8 +4364,303 @@ async def auto_ingest_loop():
 
 @app.on_event("startup")
 async def on_startup():
+    # Fail closed if the locked 48-layer baseline is missing or malformed.
+    # This validates configuration only; it does not connect or activate providers.
+    _load_yosin_layer_manifest()
     seed_if_empty()
     seed_monitor_sources()
     asyncio.create_task(auto_ingest_loop())
     asyncio.create_task(openwaters_ais_loop())
     asyncio.create_task(auto_market_ticker_loop())
+
+
+# ===== YOSIN Ar API v1 compatibility layer =====
+# Additive compatibility endpoints. Legacy routes and existing UI remain unchanged.
+# These adapters deliberately reuse the established publication and session rules.
+
+@app.get("/api/v1/dashboard/summary")
+def api_v1_dashboard_summary(s: Session = Depends(get_db)):
+    now = datetime.now(timezone.utc)
+    total_events = s.scalar(select(func.count(Event.id))) or 0
+    published_news = s.scalar(select(func.count(Event.id)).where(
+        Event.workflow_status == "approved",
+        Event.ticker_status == "published"
+    )) or 0
+    active_alerts = s.scalar(select(func.count(Alert.id)).where(
+        Alert.acknowledged.is_(False)
+    )) or 0
+    registered_sources = s.scalar(select(func.count(Source.id))) or 0
+    return {
+        "generated_at": now.isoformat(),
+        "timezone": "UTC",
+        "events": {"total": int(total_events)},
+        "news": {"published": int(published_news)},
+        "alerts": {"active": int(active_alerts)},
+        "sources": {"registered": int(registered_sources)},
+        "status": "available"
+    }
+
+
+@app.get("/api/v1/events")
+def api_v1_events(
+    q: str = "",
+    category: str = "",
+    region: str = "",
+    limit: int = 100,
+    s: Session = Depends(get_db)
+):
+    # Preserve the established visibility rules for custom/admin-created events.
+    rows = events(q=q, s=s)
+    if category:
+        rows = [row for row in rows if str(row.get("category") or "") == category]
+    if region:
+        region_key = region.strip().casefold()
+        if region_key in ("yemen", "اليمن"):
+            rows = [row for row in rows if is_yemen_regionally_relevant(
+                str(row.get("title") or ""), str(row.get("summary") or "")
+            )]
+        elif region_key in ("redsea", "red_sea", "البحر الأحمر"):
+            terms = ("البحر الأحمر", "باب المندب", "خليج عدن", "الحديدة",
+                     "red sea", "bab el-mandeb", "bab al-mandab",
+                     "gulf of aden", "hodeidah")
+            rows = [row for row in rows if any(
+                term in " ".join(str(row.get(key) or "") for key in
+                                 ("title", "summary", "location")).casefold()
+                for term in terms
+            )]
+    safe_limit = max(1, min(int(limit), 200))
+    return {"items": rows[:safe_limit], "count": min(len(rows), safe_limit),
+            "generated_at": datetime.now(timezone.utc).isoformat(), "timezone": "UTC"}
+
+
+@app.get("/api/v1/news")
+def api_v1_news(
+    limit: int = 30,
+    category: str = "",
+    region: str = "",
+    lang: str = "ar",
+    s: Session = Depends(get_db)
+):
+    # The legacy publisher is the source of truth: only approved + published news.
+    safe_limit = max(1, min(int(limit), 100))
+    language = lang if lang in ("ar", "en", "all") else "ar"
+    items = public_news(limit=safe_limit, category=category, region=region,
+                        lang=language, s=s)
+    return {"items": items, "count": len(items),
+            "generated_at": datetime.now(timezone.utc).isoformat(), "language": language}
+
+
+# ===== YOSIN Ar locked map-layer read contract and session preferences =====
+# The manifest is configuration, not evidence of live provider connectivity.
+LAYER_MANIFEST_PATH = Path("config/map_layers_48.json")
+
+
+def _load_yosin_layer_manifest():
+    try:
+        from app.maps.layer_guard import load_layer_manifest
+        return load_layer_manifest(LAYER_MANIFEST_PATH)
+    except FileNotFoundError:
+        raise HTTPException(503, "تعذر تحميل سجل الطبقات المعتمد")
+    except Exception as exc:
+        raise HTTPException(503, f"سجل الطبقات غير سليم: {str(exc)[:180]}")
+
+
+def _read_layer_preferences(request: Request):
+    token = request.cookies.get("yr_layer_state", "")
+    if not token:
+        return {}
+    try:
+        payload = signer.loads(token)
+        if payload.get("exp", 0) < datetime.now(timezone.utc).timestamp():
+            return {}
+        values = payload.get("layers", {})
+        return values if isinstance(values, dict) else {}
+    except Exception:
+        return {}
+
+
+@app.get("/api/v1/maps/layers")
+def api_v1_map_layers(request: Request):
+    manifest = _load_yosin_layer_manifest()
+    preferences = _read_layer_preferences(request)
+    items = []
+    for layer in manifest["layers"]:
+        item = dict(layer)
+        requested = preferences.get(layer["key"])
+        item["requested_enabled"] = bool(requested) if isinstance(requested, bool) else bool(layer["default_enabled"])
+        # A catalog entry is never reported as live without an implemented,
+        # credentialed provider health check.
+        item["health"] = "unconfigured"
+        item["enabled"] = False
+        item["activation"] = "not_connected"
+        items.append(item)
+    return {
+        "schema_version": manifest["schema_version"],
+        "locked_count": manifest["locked_count"],
+        "count": len(items),
+        "categories": manifest["categories"],
+        "items": items,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.post("/api/v1/maps/layers/{layer_key}/toggle")
+async def api_v1_toggle_map_layer(layer_key: str, request: Request,
+                                 response: Response, s: Session = Depends(get_db),
+                                 u=Depends(admin)):
+    # Same-origin + SameSite cookie checks reduce cross-site preference changes.
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin and origin.rstrip("/") != expected_origin.rstrip("/"):
+        raise HTTPException(403, "مصدر الطلب غير مسموح")
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "صيغة الطلب غير صالحة")
+    if not isinstance(body, dict) or not isinstance(body.get("enabled"), bool):
+        raise HTTPException(422, "الحقل enabled مطلوب ويجب أن يكون منطقياً")
+
+    manifest = _load_yosin_layer_manifest()
+    layer = next((x for x in manifest["layers"] if x["key"] == layer_key), None)
+    if layer is None:
+        raise HTTPException(404, "الطبقة غير موجودة في السجل المعتمد")
+    if body["enabled"]:
+        if layer.get("provider") is None:
+            raise HTTPException(409, "مزود هذه الطبقة لم يُعتمد بعد؛ لن يتم تفعيل مصدر غير موثق")
+        if layer.get("requires_key") and not (os.getenv("YOSIN_LAYER_KEY_" + layer_key.upper()) or "").strip():
+            raise HTTPException(409, "مفتاح مزود الطبقة غير مضبوط؛ لم يتم تفعيلها")
+
+    preferences = _read_layer_preferences(request)
+    preferences[layer_key] = body["enabled"]
+    expires = datetime.now(timezone.utc) + timedelta(hours=12)
+    token = signer.dumps({"exp": expires.timestamp(), "layers": preferences})
+    response.set_cookie(
+        "yr_layer_state", token, httponly=True, secure=request.url.scheme == "https",
+        samesite="lax", max_age=43200, path="/"
+    )
+    log(s, "تغيير تفضيل طبقة خريطة", json.dumps({
+        "layer_key": layer_key, "requested_enabled": body["enabled"],
+        "actor": str(u)[:80], "activation": "not_connected"
+    }, ensure_ascii=False))
+    return {
+        "ok": True, "layer_key": layer_key,
+        "requested_enabled": body["enabled"],
+        "enabled": False, "health": "unconfigured",
+        "activation": "not_connected",
+        "message": "حُفظ التفضيل فقط؛ لا توجد إشارة اتصال أو بيانات مباشرة مؤكدة لهذه الطبقة."
+    }
+
+
+# ===== YOSIN Ar API v1 live-data adapters =====
+# These adapters expose existing, provider-backed legacy services without
+# introducing a second fetcher, synthetic positions, or new persistence.
+
+@app.get("/api/v1/tracks/aviation")
+async def api_v1_aviation_tracks(lat: float = 15.5, lon: float = 47.5, radius: int = 150):
+    payload = await live_aircraft(lat=lat, lon=lon, radius=radius)
+    return {
+        "items": payload.get("states", []),
+        "count": int(payload.get("count") or 0),
+        "source": payload.get("source"),
+        "source_url": payload.get("source_url"),
+        "status": payload.get("status", "unknown"),
+        "updated_at": payload.get("updated_at"),
+        "cached": bool(payload.get("cached", False)),
+        "notice": payload.get("notice"),
+    }
+
+
+@app.get("/api/v1/tracks/maritime")
+async def api_v1_maritime_tracks(area: str = "all"):
+    payload = await live_ais_openwaters_regions(area=area)
+    return {
+        "items": payload.get("vessels", []),
+        "count": int(payload.get("count") or 0),
+        "source": payload.get("source", "Open Waters AIS"),
+        "status": payload.get("status", "unknown"),
+        "updated_at": payload.get("fetched_at") or payload.get("observed_at"),
+        "cached": bool(payload.get("cached", False)),
+        "regions": payload.get("regions", []),
+        "errors": payload.get("errors", []),
+    }
+
+
+@app.get("/api/v1/cameras")
+async def api_v1_cameras(
+    west: float = -180, south: float = -85, east: float = 180,
+    north: float = 85, zoom: int = 4,
+):
+    payload = await live_public_cameras(
+        west=west, south=south, east=east, north=north, zoom=zoom
+    )
+    return {
+        "items": payload.get("items", []),
+        "count": int(payload.get("total") or len(payload.get("items") or [])),
+        "source": payload.get("source"),
+        "source_url": payload.get("source_url"),
+        "status": "stale" if payload.get("stale") else ("online" if payload.get("available") else "unknown"),
+        "updated_at": payload.get("updated_at"),
+        "cached": bool(payload.get("cached", False)),
+    }
+
+
+@app.get("/api/v1/markets")
+def api_v1_markets(s: Session = Depends(get_db)):
+    payload = public_market_ticker(s=s)
+    items = [item for channel in ("energy", "prediction") for item in payload.get(channel, [])]
+    return {
+        "items": items,
+        "count": len(items),
+        "channels": payload,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "timezone": "UTC",
+    }
+
+
+@app.post("/api/v1/maps/layers/reset")
+def api_v1_reset_map_layers(
+    request: Request, response: Response, s: Session = Depends(get_db),
+    u=Depends(admin),
+):
+    origin = request.headers.get("origin")
+    expected_origin = f"{request.url.scheme}://{request.url.netloc}"
+    if origin and origin.rstrip("/") != expected_origin.rstrip("/"):
+        raise HTTPException(403, "مصدر الطلب غير مسموح")
+    response.delete_cookie(
+        "yr_layer_state", path="/", httponly=True,
+        secure=request.url.scheme == "https", samesite="lax",
+    )
+    log(s, "إعادة ضبط تفضيلات طبقات الخريطة", json.dumps(
+        {"actor": str(u)[:80], "activation": "not_connected"}, ensure_ascii=False
+    ))
+    return {
+        "ok": True, "reset": True,
+        "message": "أُعيدت تفضيلات الطبقات إلى الإعدادات الافتراضية؛ لم يتم تفعيل أي مصدر بيانات.",
+    }
+
+
+@app.post("/api/v1/admin/news/{event_id}/transition")
+def api_v1_news_transition(
+    event_id: int, body: dict, s: Session = Depends(get_db), u=Depends(admin)
+):
+    # Delegate to the established editorial workflow so channel validation,
+    # coordinate checks, publication gates and audit logging stay identical.
+    return review_event(event_id=event_id, d=body, s=s, u=u)
+
+
+@app.post("/api/v1/ingest/run")
+async def api_v1_ingest_run(
+    source: str = "rss", s: Session = Depends(get_db), u=Depends(admin)
+):
+    source_key = str(source or "").strip().lower()
+    runners = {
+        "rss": ingest_rss,
+        "gdelt": ingest_gdelt,
+        "usgs": ingest_usgs,
+    }
+    runner = runners.get(source_key)
+    if runner is None:
+        raise HTTPException(400, "مصدر الاستيعاب غير مدعوم؛ الخيارات: rss أو gdelt أو usgs")
+    # Existing ingestion handlers own rate limits, source blocking, dedup,
+    # publication workflow, and error handling.
+    return await runner(s=s, u=u)
