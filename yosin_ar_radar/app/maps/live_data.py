@@ -83,3 +83,68 @@ async def fetch_live_layer(layer_key: str, lat: float=15.0, lon: float=48.0, rad
                 "live_data_confirmed":fresh>0,"record_count":len(data["features"]),
                 "fresh_positions":fresh,"fetched_at":data["meta"]["fetched_at"],"geojson":data}
     raise KeyError(layer_key)
+
+import hashlib
+from urllib.parse import urlparse
+
+GDELT_SCOPES = {
+    "yemen": '(Yemen OR "Aden" OR "Sanaa" OR "Houthi")',
+    "red_sea": '("Red Sea" OR "Bab el-Mandeb" OR "Gulf of Aden")',
+    "middle_east": '(Yemen OR "Red Sea" OR "Gulf of Aden" OR "Middle East")',
+}
+
+def normalize_gdelt(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    if not isinstance(payload,dict):
+        raise ValueError("GDELT payload must be an object")
+    articles=[]
+    seen=set()
+    for item in payload.get("articles",[]) or []:
+        if not isinstance(item,dict):
+            continue
+        url=item.get("url")
+        title=item.get("title")
+        if not isinstance(url,str) or not isinstance(title,str) or not title.strip():
+            continue
+        parsed=urlparse(url)
+        if parsed.scheme not in ("http","https") or not parsed.netloc:
+            continue
+        canonical=url.strip()
+        if canonical in seen:
+            continue
+        seen.add(canonical)
+        raw_date=item.get("seendate")
+        published_at=None
+        if isinstance(raw_date,str):
+            try:
+                published_at=datetime.strptime(raw_date,"%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat()
+            except ValueError:
+                published_at=None
+        articles.append({
+            "id":hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:20],
+            "title":title.strip()[:500],"url":canonical,"domain":str(item.get("domain") or parsed.netloc)[:200],
+            "language":item.get("language"),"source_country":item.get("sourcecountry"),
+            "published_at":published_at,"social_image":item.get("socialimage"),
+            "source":"GDELT DOC 2.0","geo_status":"not_geocoded",
+            "verification_status":"unverified_news_reference"
+        })
+    return articles
+
+async def fetch_gdelt_news(scope: str="yemen", limit: int=30) -> dict[str, Any]:
+    if scope not in GDELT_SCOPES:
+        raise KeyError(scope)
+    limit=max(1,min(int(limit),75))
+    params={"query":GDELT_SCOPES[scope],"mode":"ArtList","format":"json",
+            "maxrecords":str(limit),"timespan":"24h","sort":"DateDesc"}
+    timeout=httpx.Timeout(12.0,connect=5.0)
+    async with httpx.AsyncClient(timeout=timeout,follow_redirects=True,headers=HEADERS) as client:
+        response=await client.get("https://api.gdeltproject.org/api/v2/doc/doc",params=params)
+        response.raise_for_status()
+        if "json" not in response.headers.get("content-type","").lower():
+            raise ValueError("GDELT returned a non-JSON response")
+        payload=response.json()
+    articles=normalize_gdelt(payload)
+    return {"provider":"GDELT DOC 2.0","scope":scope,"status":"live" if articles else "empty",
+            "live_data_confirmed":bool(articles),"count":len(articles),
+            "fetched_at":datetime.now(timezone.utc).isoformat(),
+            "geo_status":"not_geocoded","articles":articles,
+            "note":"نتائج أخبار مرجعية؛ ليست أحداثاً مؤكدة أو نقاطاً جغرافية، وتحتاج مراجعة مستقلة."}
