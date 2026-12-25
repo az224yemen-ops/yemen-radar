@@ -21,6 +21,8 @@ pytest -q
 - `GET /api/v1/maps/layers/usgs_earthquakes/data` returns normalized USGS GeoJSON.
 - `GET /api/v1/maps/layers/civil_adsb/data?lat=15&lon=48&radius=250` returns normalized ADS-B positions for a validated geographic query; radius is limited to 10–250 NM.
 - The Leaflet map can request these two data layers on demand. Unsupported layers return HTTP 409 instead of placeholder features.
+- `GET /api/v1/maps/intel/news?scope=yemen&limit=30` queries GDELT DOC 2.0 for the last 24 hours. Supported scopes are `yemen`, `red_sea`, and `middle_east`; results are deduplicated by URL and explicitly marked unverified and not geocoded. They are never plotted as event points.
+- The map can display NASA GIBS VIIRS SNPP true-colour imagery as a date-selected raster overlay. The selected date is shown to the user; imagery availability and latency vary, and tile errors are surfaced rather than replaced with simulated imagery.
 - A reachable endpoint is **not** equivalent to verified live layer data. The check response always sets `live_data_confirmed: false`; actual ingestion, parsing, geolocation, timestamps, provenance, and quality validation are separate work.
 - Open providers listed for reachability checks include OSM, Esri World Imagery, GDELT DOC 2.0, USGS GeoJSON, NASA GIBS, CelesTrak GP/TLE, and ADSB.lol.
 - ACLED, NASA FIRMS, Copernicus Data Space, and OpenWaters remain credential- or integration-gated. No secrets are included.
