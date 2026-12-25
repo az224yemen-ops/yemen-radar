@@ -56,7 +56,7 @@ The latest check determines the displayed health. Green means a recent successfu
 
 ### Frozen map-layer catalogue
 
-The authoritative 48 layer definitions belong in a version-controlled manifest (for example `app/maps/layers.v1.json`), not duplicated as mutable rows. Each entry requires: `key`, `title_ar`, `title_en`, `category`, `source_code`, `default_enabled`, `refresh_sec`, and `data_kind`. The manifest must contain exactly 48 unique keys and pass validation at application startup. A change to count, key, source binding, or data kind requires a documented version change and review. Runtime user visibility preferences are separate from this immutable catalogue.
+The target catalogue is 48 layer definitions, but the current `app/static/index-v3.html` on this branch contains **47 unique `YOGI.LAYERS` entries** (counted by `id`). This discrepancy is a release blocker: do not invent a 48th layer or claim the target is met. First reconcile the approved layer inventory with the mobile/admin clients and the prior accepted baseline, then freeze the exact 48 in a version-controlled manifest (for example `app/maps/layers.v1.json`). Each entry requires: `key`, `title_ar`, `title_en`, `category`, `source_code`, `default_enabled`, `refresh_sec`, and `data_kind`. The manifest must contain exactly 48 unique keys and pass validation at application startup. A change to count, key, source binding, or data kind requires a documented version change and review. Runtime user visibility preferences are separate from this immutable catalogue.
 
 ## 3. SQLAlchemy portability requirements
 
