@@ -4488,11 +4488,18 @@ def api_v1_map_layers(request: Request):
         item = dict(layer)
         requested = preferences.get(layer["key"])
         item["requested_enabled"] = bool(requested) if isinstance(requested, bool) else bool(layer["default_enabled"])
-        # A catalog entry is never reported as live without an implemented,
-        # credentialed provider health check.
+        # Provider identity and adapter capability are explicit metadata only.
+        # They do not certify reachability, freshness, or live records.
+        from app.maps.provider_bindings import get_layer_provider_binding
+        binding = get_layer_provider_binding(layer)
+        item["provider_binding"] = binding
+        item["provider_state"] = binding["state"]
         item["health"] = "unconfigured"
         item["enabled"] = False
-        item["activation"] = "not_connected"
+        item["activation"] = (
+            "adapter_available_not_activated"
+            if binding["map_adapter_available"] else "not_connected"
+        )
         items.append(item)
     return {
         "schema_version": manifest["schema_version"],
