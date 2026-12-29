@@ -141,6 +141,8 @@
     $("rEdCount").textContent = "المعروض في الصفحة: " + workflowRows.length + " من إجمالي " + workflowTotal;
     $("rEdRows").innerHTML = workflowRows.map(function (x) {
       var status = x.workflow_status || "review", ticker = x.ticker_status || "hidden";
+      var isPublic = status === "approved" && ticker === "published";
+      var isLocked = status === "approved" || ticker === "published";
       var channels = Array.isArray(x.ticker_channels) ? x.ticker_channels.join("، ") : "";
       var coords = (x.latitude !== null && x.latitude !== undefined && x.latitude !== "" && x.longitude !== null && x.longitude !== undefined && x.longitude !== "") ? esc(x.latitude) + "، " + esc(x.longitude) : "بلا إحداثيات";
       return '<article class="workflow-card"><div class="workflow-head"><b class="workflow-title">' + esc(x.title) +
@@ -148,7 +150,7 @@
         '</p><div class="workflow-meta"><span>المصدر: ' + esc(x.source_name || "غير معروف") + '</span><span>النشر: ' + esc(dt(x.published_at)) +
         '</span><span>الموقع: ' + esc(x.location || x.country || "غير محدد") + '</span><span>الإحداثيات: ' + coords +
         '</span><span>الأشرطة: ' + esc(channels || "—") + '</span></div><div class="workflow-actions">' +
-        '<button class="btn sm" data-redit="' + x.id + '">تعديل</button><button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button>' +
+        (isPublic ? '<button class="btn sm" data-rrevision="' + x.id + '">إنشاء مسودة تعديل</button>' : isLocked ? '<button class="btn sm" disabled>حالة النشر تتطلب مراجعة</button>' : '<button class="btn sm" data-redit="' + x.id + '">تعديل</button>') + '<button class="btn sm" data-rdecision="approve" data-id="' + x.id + '">نشر نهائي</button>' +
         '<button class="btn sm" data-rdecision="preliminary" data-id="' + x.id + '">رصد أولي</button><button class="btn sm" data-rdecision="hold" data-id="' + x.id + '">تعليق</button>' +
         '<button class="btn sm danger" data-rdecision="reject" data-id="' + x.id + '">استبعاد</button><button class="btn sm" data-rdate="' + x.id + '">فحص تاريخ الناشر</button>' +
         '<button class="btn sm" data-rblock="' + x.id + '">حظر المصدر</button><button class="btn sm danger" data-rdelete="' + x.id + '">حذف الخبر</button></div></article>';
@@ -202,8 +204,6 @@
     try {
       if (id) await put("/api/events/" + id, d);
       else {
-        d.workflow_status = "review"; d.ticker_status = "hidden"; d.ticker_channels = "[]";
-        d.ingested_at = new Date().toISOString();
         await post("/api/events", d);
       }
       resetNewsForm(); await loadWorkflow(); note("تم حفظ الخبر بنجاح.");
@@ -212,6 +212,12 @@
   $("rEdRows").addEventListener("click", async function (e) {
     var b = e.target.closest("button"); if (!b) return;
     var id = b.getAttribute("data-id") || b.getAttribute("data-redit") || b.getAttribute("data-rdate") || b.getAttribute("data-rblock") || b.getAttribute("data-rdelete");
+    if (b.hasAttribute("data-rrevision")) {
+      id = b.getAttribute("data-rrevision");
+      try { var draft = await post("/api/admin/events/" + id + "/revision", {}); workflowPage = 1; await loadWorkflow(); note("تم إنشاء مسودة مستقلة تحت المراجعة؛ بقيت النسخة المنشورة كما هي."); }
+      catch (err) { note("تعذر إنشاء مسودة التعديل: " + err.message); }
+      return;
+    }
     if (b.hasAttribute("data-redit")) { editNews(id); return; }
     if (b.hasAttribute("data-rdecision")) {
       var decision = b.getAttribute("data-rdecision"), channels = selectedChannels();

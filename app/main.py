@@ -49,8 +49,6 @@ SECRET = os.getenv("SECRET_KEY") or secrets.token_urlsafe(48)
 DB = os.getenv("DATABASE_URL", "sqlite:///./data/yemen_radar.db")
 if DB.startswith("postgres://"):
     DB = DB.replace("postgres://", "postgresql://", 1)
-if DB.startswith("sqlite"):
-    Path("data").mkdir(exist_ok=True)
 engine = create_engine(DB, connect_args={"check_same_thread": False} if DB.startswith("sqlite") else {})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
@@ -241,35 +239,47 @@ class TickerAutomationSetting(Base):
     last_items_count = Column(Integer, default=0)
     updated_at = Column(DateTime, default=datetime.utcnow)
 
-Base.metadata.create_all(engine)
-# Additive migration preserves all existing events.
-with engine.begin() as conn:
-    cols = {col['name'] for col in inspect(engine).get_columns('events')}
-    additive_columns = {
-        "event_at": "VARCHAR(80) DEFAULT ''",
-        "source_updated_at": "VARCHAR(80) DEFAULT ''",
-        "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
-        "publisher_article_url": "TEXT DEFAULT ''",
-        "publisher_verified_published_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_verified_updated_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_date_checked_at": "VARCHAR(80) DEFAULT ''",
-        "publisher_date_status": "VARCHAR(40) DEFAULT 'not_checked'",
-        "ingested_at": "VARCHAR(80) DEFAULT ''",
-        "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
-        "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
-        "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
-        "publisher_url": "TEXT DEFAULT ''",
-        "ingestion_source": "VARCHAR(250) DEFAULT ''",
-        "ticker_published_at": "VARCHAR(80) DEFAULT ''",
-        "review_notes": "TEXT DEFAULT ''",
-        "reviewed_by": "VARCHAR(120) DEFAULT ''",
-        "reviewed_at": "VARCHAR(80) DEFAULT ''",
-        "risk_level": "VARCHAR(20) DEFAULT 'low'",
-    }
-    for name, definition in additive_columns.items():
-        if name not in cols:
-            conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
-    conn.execute(text("""
+def initialize_schema(target_engine):
+    """Explicitly create tables and apply the legacy additive schema updates.
+
+    This function is intentionally not called during module import or app startup.
+    Callers must pass the exact isolated/test engine explicitly; never invoke it
+    from an application request, lifespan hook, or production startup path.
+    """
+    if target_engine.url.drivername.startswith("sqlite"):
+        database_path = target_engine.url.database
+        if database_path and database_path != ":memory:":
+            Path(database_path).parent.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(target_engine)
+    # Additive updates preserve existing events, but are explicit because they
+    # can change schema and legacy verification rows.
+    with target_engine.begin() as conn:
+        cols = {col['name'] for col in inspect(target_engine).get_columns('events')}
+        additive_columns = {
+            "event_at": "VARCHAR(80) DEFAULT ''",
+            "source_updated_at": "VARCHAR(80) DEFAULT ''",
+            "published_date_basis": "VARCHAR(30) DEFAULT 'published'",
+            "publisher_article_url": "TEXT DEFAULT ''",
+            "publisher_verified_published_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_verified_updated_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_date_checked_at": "VARCHAR(80) DEFAULT ''",
+            "publisher_date_status": "VARCHAR(40) DEFAULT 'not_checked'",
+            "ingested_at": "VARCHAR(80) DEFAULT ''",
+            "workflow_status": "VARCHAR(40) NOT NULL DEFAULT 'review'",
+            "ticker_status": "VARCHAR(40) NOT NULL DEFAULT 'hidden'",
+            "ticker_channels": "TEXT DEFAULT '[\"breaking\"]'",
+            "publisher_url": "TEXT DEFAULT ''",
+            "ingestion_source": "VARCHAR(250) DEFAULT ''",
+            "ticker_published_at": "VARCHAR(80) DEFAULT ''",
+            "review_notes": "TEXT DEFAULT ''",
+            "reviewed_by": "VARCHAR(120) DEFAULT ''",
+            "reviewed_at": "VARCHAR(80) DEFAULT ''",
+            "risk_level": "VARCHAR(20) DEFAULT 'low'",
+        }
+        for name, definition in additive_columns.items():
+            if name not in cols:
+                conn.execute(text(f"ALTER TABLE events ADD COLUMN {name} {definition}"))
+        conn.execute(text("""
         CREATE TABLE IF NOT EXISTS event_sources (
             id INTEGER PRIMARY KEY,
             event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -280,30 +290,30 @@ with engine.begin() as conn:
             published_at VARCHAR(80) DEFAULT '',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
-    """))
-    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
-    verification_cols = {col['name'] for col in inspect(engine).get_columns('verifications')}
-    verification_additions = {
-        "slug": "VARCHAR(180) DEFAULT ''",
-        "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
-        "confirmed_facts": "TEXT DEFAULT ''",
-        "unverified_claims": "TEXT DEFAULT ''",
-        "missing_evidence": "TEXT DEFAULT ''",
-        "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
-        "sources_json": "TEXT DEFAULT '[]'",
-        "report": "TEXT DEFAULT ''",
-        "reviewed_by": "VARCHAR(120) DEFAULT ''",
-        "published_at": "VARCHAR(80) DEFAULT ''",
-        "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
-        "research_log_json": "TEXT DEFAULT '[]'",
-        "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
-    }
-    for name, definition in verification_additions.items():
-        if name not in verification_cols:
-            conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
-    # Give legacy verification rows stable public-safe identifiers before indexing.
-    conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
-    conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
+        """))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_event_sources_event_id ON event_sources (event_id)"))
+        verification_cols = {col['name'] for col in inspect(target_engine).get_columns('verifications')}
+        verification_additions = {
+            "slug": "VARCHAR(180) DEFAULT ''",
+            "publication_status": "VARCHAR(30) NOT NULL DEFAULT 'draft'",
+            "confirmed_facts": "TEXT DEFAULT ''",
+            "unverified_claims": "TEXT DEFAULT ''",
+            "missing_evidence": "TEXT DEFAULT ''",
+            "methodology": "VARCHAR(80) DEFAULT 'YR-FV v1.0'",
+            "sources_json": "TEXT DEFAULT '[]'",
+            "report": "TEXT DEFAULT ''",
+            "reviewed_by": "VARCHAR(120) DEFAULT ''",
+            "published_at": "VARCHAR(80) DEFAULT ''",
+            "research_status": "VARCHAR(30) NOT NULL DEFAULT 'not_started'",
+            "research_log_json": "TEXT DEFAULT '[]'",
+            "automated_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
+        }
+        for name, definition in verification_additions.items():
+            if name not in verification_cols:
+                conn.execute(text(f"ALTER TABLE verifications ADD COLUMN {name} {definition}"))
+        # Give legacy verification rows stable public-safe identifiers before indexing.
+        conn.execute(text("UPDATE verifications SET slug = 'yr-legacy-' || id WHERE slug IS NULL OR slug = ''"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_verifications_slug ON verifications (slug)"))
 
 
 def get_db():
@@ -361,6 +371,41 @@ def log(s, action, details=""):
 def obj(x, keys): return {k: getattr(x, k) for k in keys}
 
 EVENT_KEYS = ["id","title","summary","category","country","location","latitude","longitude","source_url","source_name","publisher_url","ingestion_source","published_at","source_updated_at","published_date_basis","event_at","ingested_at","confidence","status","workflow_status","ticker_status","ticker_channels","ticker_published_at","review_notes","reviewed_by","reviewed_at","risk_level"]
+PUBLIC_EVENT_KEYS = tuple(
+    key for key in EVENT_KEYS
+    if key not in {"ingestion_source", "review_notes", "reviewed_by", "reviewed_at"}
+)
+EVENT_EDITABLE_FIELDS = (
+    "title", "summary", "category", "country", "location", "latitude", "longitude",
+    "source_url", "source_name", "publisher_url", "published_at", "source_updated_at",
+    "published_date_basis", "event_at", "confidence", "status", "risk_level",
+)
+EVENT_PROTECTED_FIELDS = frozenset(EVENT_KEYS) - {"id", *EVENT_EDITABLE_FIELDS}
+
+
+def _validated_event_editorial_payload(data):
+    if not isinstance(data, dict):
+        raise HTTPException(422, "يجب إرسال كائن خبر صالح")
+    unexpected = sorted(set(data) - set(EVENT_EDITABLE_FIELDS))
+    if unexpected:
+        raise HTTPException(
+            422,
+            "حقول غير قابلة للتعديل عبر هذا المسار: " + ", ".join(unexpected),
+        )
+    return {key: data[key] for key in EVENT_EDITABLE_FIELDS if key in data}
+
+
+def _public_event_conditions():
+    return (
+        Event.workflow_status == "approved",
+        Event.ticker_status == "published",
+    )
+
+
+def _ordinary_put_is_blocked(event):
+    # Fail closed for approved rows and every row marked published, including
+    # contradictory legacy combinations that are not currently public.
+    return event.workflow_status == "approved" or event.ticker_status == "published"
 
 app = FastAPI(title="Yemen Radar API", version="2.0")
 # Public read-only API access for the standalone YOSIN Ar frontend.
@@ -602,14 +647,15 @@ def dashboard(s: Session = Depends(get_db)):
     monitor_sources = s.scalar(select(func.count(MonitorSource.id)).where(MonitorSource.active.is_(True))) or 0
     event_source_names = s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_name), ""))))) or 0
     event_source_urls = s.scalar(select(func.count(func.distinct(func.nullif(func.trim(EventSource.source_url), ""))))) or 0
-    return {"events": s.scalar(select(func.count(Event.id))) or 0,
+    public_events = select(Event).where(*_public_event_conditions())
+    return {"events": s.scalar(select(func.count(Event.id)).where(*_public_event_conditions())) or 0,
             "sources": monitor_sources,
             "monitor_sources": monitor_sources,
             "event_source_names": event_source_names,
             "event_source_urls": event_source_urls,
             "verifications": s.scalar(select(func.count(Verification.id))) or 0,
             "alerts": s.scalar(select(func.count(Alert.id)).where(Alert.acknowledged == False)) or 0,
-            "latest": [obj(x, EVENT_KEYS) for x in s.scalars(select(Event).order_by(Event.id.desc()).limit(10)).all()]}
+            "latest": [obj(x, PUBLIC_EVENT_KEYS) for x in s.scalars(public_events.order_by(Event.id.desc()).limit(10)).all()]}
 
 # ===== Public orbital telemetry proxy (ISS) =====
 _iss_cache = {"at": 0.0, "data": None}
@@ -804,24 +850,19 @@ async def public_gdelt_timeline(q: str, mode: str = "timelinevol", timespan: str
 
 @app.get("/api/events")
 def events(q: str = "", s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
-    # Custom events are public only after editorial approval or explicit preliminary publication.
-    rows = [x for x in rows if not (
-        str(x.ingestion_source or "").startswith("admin_custom:")
-        and not (
-            x.workflow_status == "approved" and x.ticker_status == "published"
-            or x.workflow_status == "review" and x.ticker_status == "preliminary"
-        )
-    )]
+    rows = s.scalars(
+        select(Event).where(*_public_event_conditions())
+        .order_by(Event.id.desc()).limit(1000)
+    ).all()
     if q: rows = [x for x in rows if q.lower() in (x.title + " " + x.summary + " " + x.country + " " + x.location).lower()]
-    return [obj(x, EVENT_KEYS) for x in rows]
+    return [obj(x, PUBLIC_EVENT_KEYS) for x in rows]
 
 @app.get("/api/public/news")
 def public_news(limit: int = 30, category: str = "", region: str = "", lang: str = "ar",
                 s: Session = Depends(get_db)):
     # Public newsroom: editor-approved and ticker-published records only.
     limit = max(1, min(int(limit), 100))
-    stmt = select(Event).where(Event.workflow_status == "approved", Event.ticker_status == "published")
+    stmt = select(Event).where(*_public_event_conditions())
     if category:
         stmt = stmt.where(Event.category == category)
     rows = s.scalars(stmt.order_by(Event.id.desc()).limit(2000)).all()
@@ -838,7 +879,7 @@ def public_news(limit: int = 30, category: str = "", region: str = "", lang: str
         parse_news_datetime(x.published_at or x.event_at) or datetime.min.replace(tzinfo=timezone.utc),
         x.id
     ), reverse=True)
-    return [obj(x, EVENT_KEYS) for x in rows[:limit]]
+    return [obj(x, PUBLIC_EVENT_KEYS) for x in rows[:limit]]
 
 
 @app.get("/api/public/alerts")
@@ -1414,28 +1455,70 @@ def review_event(event_id: int, d: dict, s: Session = Depends(get_db), u=Depends
         raise HTTPException(400, "يجب اختيار شريط واحد على الأقل قبل النشر.")
     if decision in ("approve", "preliminary") and "field" in channels and not valid_event_coordinates(x):
         raise HTTPException(400, "شريط الرصد الميداني يتطلب إحداثيات جغرافية صحيحة؛ احذف هذا الشريط أو أضف الإحداثيات.")
-    x.review_notes = str(d.get("notes", "")).strip()[:5000]
-    x.reviewed_by = str(u)[:120]
-    x.reviewed_at = utc_stamp()
-    if decision == "approve":
-        x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
-    elif decision == "reject":
-        x.workflow_status = "rejected"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
-    elif decision == "preliminary":
-        x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
-    else:
-        x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
-    s.commit()
-    log(s, "مراجعة تحريرية ونشر على الأشرطة", f"#{event_id} · {x.title[:220]} · القرار: {decision} · القنوات: {json.dumps(channels, ensure_ascii=False)} · الحالة: {x.workflow_status}/{x.ticker_status} · المدير: {u}")
+    superseded_event = None
+    if decision == "approve" and str(x.ingestion_source or "").startswith("admin_revision_of:"):
+        try:
+            parent_id = int(str(x.ingestion_source).partition(":")[2])
+        except (TypeError, ValueError):
+            raise HTTPException(409, "مرجع مسودة التعديل غير صالح؛ لم يُنشر أي تغيير")
+        # Serialize approvals for revisions of the same published event. On
+        # PostgreSQL the parent row lock is held until this transaction commits.
+        # Refresh both identities after acquiring it: another reviewer may have
+        # published a competing revision while this request waited for the lock.
+        superseded_event = s.scalars(
+            select(Event)
+            .where(Event.id == parent_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+        x = s.scalars(
+            select(Event)
+            .where(Event.id == event_id)
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+        if not x:
+            raise HTTPException(409, "مسودة التعديل لم تعد متاحة للاعتماد")
+        if str(x.ingestion_source or "") != f"admin_revision_of:{parent_id}" or x.workflow_status != "review" or x.ticker_status != "hidden":
+            raise HTTPException(409, "مسودة التعديل لم تعد قيد المراجعة؛ لم يُنشر أي تغيير")
+        if "field" in channels and not valid_event_coordinates(x):
+            raise HTTPException(400, "شريط الرصد الميداني يتطلب إحداثيات جغرافية صحيحة؛ احذف هذا الشريط أو أضف الإحداثيات.")
+        if (not superseded_event or superseded_event.id == x.id
+                or superseded_event.workflow_status != "approved"
+                or superseded_event.ticker_status != "published"):
+            raise HTTPException(409, "النسخة العامة الأصلية لم تعد منشورة؛ أعد فحص الخبر قبل الاعتماد")
+    try:
+        x.review_notes = str(d.get("notes", "")).strip()[:5000]
+        x.reviewed_by = str(u)[:120]
+        x.reviewed_at = utc_stamp()
+        if decision == "approve":
+            x.workflow_status = "approved"; x.ticker_status = "published"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
+        elif decision == "reject":
+            x.workflow_status = "rejected"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
+        elif decision == "preliminary":
+            x.workflow_status = "review"; x.ticker_status = "preliminary"; x.ticker_channels = json.dumps(channels, ensure_ascii=False); x.ticker_published_at = utc_stamp()
+        else:
+            x.workflow_status = "hold"; x.ticker_status = "hidden"; x.ticker_channels = "[]"
+        if superseded_event is not None:
+            superseded_event.workflow_status = "superseded"
+            superseded_event.ticker_status = "hidden"
+            superseded_event.ticker_channels = "[]"
+            s.add(Audit(action="اعتماد إصدار خبر", details=f"#{x.id} حل محل النسخة المنشورة #{superseded_event.id} · المدير: {u}"))
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    if superseded_event is None:
+        log(s, "مراجعة تحريرية ونشر على الأشرطة", f"#{event_id} · {x.title[:220]} · القرار: {decision} · القنوات: {json.dumps(channels, ensure_ascii=False)} · الحالة: {x.workflow_status}/{x.ticker_status} · المدير: {u}")
     return {"ok": True, "id": x.id, "workflow_status": x.workflow_status, "ticker_status": x.ticker_status, "ticker_channels": json.loads(x.ticker_channels or "[]")}
 
 @app.get("/api/ticker/channel/{channel}")
 def public_ticker_channel(channel: str, lang: str = "", s: Session = Depends(get_db)):
     if channel not in ("breaking", "field", "political_economic"):
         raise HTTPException(404, "الشريط غير موجود")
-    # Breaking ticker is strictly editorially approved; preliminary/review items never appear here.
-    ticker_states = ("published",) if channel == "breaking" else ("preliminary", "published")
-    rows = s.scalars(select(Event).where(Event.ticker_status.in_(ticker_states)).order_by(Event.id.desc()).limit(500)).all()
+    rows = s.scalars(
+        select(Event).where(*_public_event_conditions())
+        .order_by(Event.id.desc()).limit(500)
+    ).all()
     eligible = []
     for x in rows:
         try:
@@ -1459,8 +1542,8 @@ def public_ticker_channel(channel: str, lang: str = "", s: Session = Depends(get
         seen.append(key)
         result.append({"id": x.id, "title": x.title, "summary": x.summary, "category": x.category,
             "country": x.country, "location": x.location, "latitude": x.latitude, "longitude": x.longitude,
-            "source_name": x.source_name, "source_url": x.source_url, "publisher_url": x.publisher_url, "ingestion_source": x.ingestion_source, "published_at": x.published_at,
-            "event_at": x.event_at, "ingested_at": x.ingested_at, "last_updated_at": x.ingested_at or x.ticker_published_at,
+            "source_name": x.source_name, "source_url": x.source_url, "publisher_url": x.publisher_url, "published_at": x.published_at,
+            "event_at": x.event_at, "last_updated_at": x.ingested_at or x.ticker_published_at,
             "confidence": x.confidence, "status": x.status, "ticker_status": x.ticker_status,
             "workflow_status": x.workflow_status, "has_coordinates": valid_event_coordinates(x)})
         if len(result) >= 30:
@@ -1479,7 +1562,7 @@ def admin_operations(s: Session = Depends(get_db), u=Depends(admin)):
     }
 
 @app.get("/api/ingest/status")
-def ingest_status(s: Session = Depends(get_db)):
+def ingest_status(s: Session = Depends(get_db), u=Depends(admin)):
     # Audit timestamps represent recorded attempts, not proof that an upstream
     # provider is currently online. Keep the legacy last_success key for clients.
     names = {"RSS": "استيراد RSS", "GDELT": "استيراد GDELT", "USGS": "استيراد زلازل USGS"}
@@ -1520,7 +1603,10 @@ def ingest_status(s: Session = Depends(get_db)):
 
 @app.get("/api/geojson")
 def geojson(s: Session = Depends(get_db)):
-    rows = s.scalars(select(Event).order_by(Event.id.desc()).limit(1000)).all()
+    rows = s.scalars(
+        select(Event).where(*_public_event_conditions())
+        .order_by(Event.id.desc()).limit(1000)
+    ).all()
     feats = []
     for x in rows:
         try:
@@ -2841,7 +2927,7 @@ def alerts(s: Session = Depends(get_db), u=Depends(admin)):
     return [obj(x, ["id","title","details","severity","acknowledged","created_at"]) for x in s.scalars(select(Alert).order_by(Alert.id.desc())).all()]
 
 @app.get("/api/assessments")
-def assessments(s: Session = Depends(get_db)):
+def assessments(s: Session = Depends(get_db), u=Depends(admin)):
     now = datetime.now(timezone.utc)
     rows = s.scalars(select(Assessment).order_by(Assessment.assessed_at.desc(), Assessment.id.desc()).limit(200)).all()
     result = []
@@ -2906,16 +2992,72 @@ def delete_custom_event(event_id: int, s: Session = Depends(get_db), u=Depends(a
 
 @app.post("/api/events")
 def add_event(d: dict, s: Session = Depends(get_db), u=Depends(admin)):
-    if len(str(d.get("title","")).strip()) < 3: raise HTTPException(400, "العنوان مطلوب")
-    x = Event(**{k: d.get(k,"") for k in EVENT_KEYS if k != "id"}); s.add(x); s.commit(); s.refresh(x)
+    values = _validated_event_editorial_payload(d)
+    if len(str(values.get("title", "")).strip()) < 3: raise HTTPException(400, "العنوان مطلوب")
+    x = Event(**values, workflow_status="review", ticker_status="hidden", ticker_channels="[]")
+    s.add(x); s.commit(); s.refresh(x)
     log(s, "إضافة حدث", x.title); return obj(x, EVENT_KEYS)
+
+
+@app.post("/api/admin/events/{event_id}/revision")
+def create_event_revision(event_id: int, s: Session = Depends(get_db), u=Depends(admin)):
+    original = s.get(Event, event_id)
+    if not original:
+        raise HTTPException(404, "الخبر غير موجود")
+    if original.workflow_status != "approved" or original.ticker_status != "published":
+        raise HTTPException(409, "إنشاء مسودة تعديل متاح للنسخة المنشورة الحالية فقط")
+    values = {key: getattr(original, key) for key in EVENT_EDITABLE_FIELDS}
+    values.pop("status", None)
+    values.pop("risk_level", None)
+    revision = Event(
+        **values,
+        status="قيد المراجعة",
+        workflow_status="review",
+        ticker_status="hidden",
+        ticker_channels="[]",
+        ticker_published_at="",
+        ingestion_source=f"admin_revision_of:{original.id}",
+        ingested_at=utc_stamp(),
+        review_notes="",
+        reviewed_by="",
+        reviewed_at="",
+        publisher_article_url=original.publisher_article_url,
+        publisher_verified_published_at=original.publisher_verified_published_at,
+        publisher_verified_updated_at=original.publisher_verified_updated_at,
+        publisher_date_checked_at=original.publisher_date_checked_at,
+        publisher_date_status=original.publisher_date_status,
+        risk_level=original.risk_level,
+    )
+    try:
+        s.add(revision)
+        s.flush()
+        source_rows = s.scalars(select(EventSource).where(EventSource.event_id == original.id)).all()
+        for row in source_rows:
+            s.add(EventSource(
+                event_id=revision.id,
+                source_name=row.source_name,
+                source_url=row.source_url,
+                publisher_url=row.publisher_url,
+                ingestion_source=row.ingestion_source,
+                published_at=row.published_at,
+            ))
+        s.add(Audit(action="إنشاء مسودة تعديل خبر", details=f"#{revision.id} من النسخة المنشورة #{original.id} · المدير: {u}"))
+        s.commit()
+    except Exception:
+        s.rollback()
+        raise
+    s.refresh(revision)
+    return obj(revision, EVENT_KEYS)
 
 @app.put("/api/events/{i}")
 def edit_event(i: int, d: dict, s: Session = Depends(get_db), u=Depends(admin)):
     x = s.get(Event, i)
     if not x: raise HTTPException(404, "غير موجود")
-    for k in EVENT_KEYS:
-        if k != "id" and k in d: setattr(x, k, d[k])
+    values = _validated_event_editorial_payload(d)
+    if values and _ordinary_put_is_blocked(x):
+        raise HTTPException(409, "لا يمكن تعديل خبر منشور عبر PUT؛ استخدم مسار مراجعة تحريرية معتمد")
+    for k, value in values.items():
+        setattr(x, k, value)
     s.commit(); log(s, "تعديل خبر", f"#{i} · {x.title[:240]} · تصنيف: {x.category} · مراجعة: {x.workflow_status} · شريط: {x.ticker_status}"); return obj(x, EVENT_KEYS)
 
 @app.delete("/api/events/{i}")
@@ -4470,8 +4612,11 @@ async def on_startup():
     # Fail closed if the locked 48-layer baseline is missing or malformed.
     # This validates configuration only; it does not connect or activate providers.
     _load_yosin_layer_manifest()
-    seed_if_empty()
-    seed_monitor_sources()
+    if os.getenv("ENABLE_DEMO_SEED", "false").strip().lower() in ("1", "true", "yes", "on"):
+        seed_if_empty()
+        seed_monitor_sources()
+    else:
+        print("DEMO SEED: disabled by configuration")
 
     # External polling is opt-in per deployment. Preview environments stay quiet
     # until their database, credentials, and provider quotas have been configured.
@@ -4498,7 +4643,9 @@ async def on_startup():
 @app.get("/api/v1/dashboard/summary")
 def api_v1_dashboard_summary(s: Session = Depends(get_db)):
     now = datetime.now(timezone.utc)
-    total_events = s.scalar(select(func.count(Event.id))) or 0
+    total_events = s.scalar(
+        select(func.count(Event.id)).where(*_public_event_conditions())
+    ) or 0
     published_news = s.scalar(select(func.count(Event.id)).where(
         Event.workflow_status == "approved",
         Event.ticker_status == "published"

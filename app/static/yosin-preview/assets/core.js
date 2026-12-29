@@ -68,7 +68,6 @@
   }
 
   let layerCataloguePromise = null;
-  let layerCataloguePromise = null;
   async function layerCatalogue() {
     if (!layerCataloguePromise) layerCataloguePromise = fetch((window.YR_BASE || "/preview/") + "data/layers.json", {cache:"no-store"}).then(r => {
       if (!r.ok) throw new Error("تعذر تحميل دليل الطبقات"); return r.json();
