@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b12">
 <link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
 <title>رادار اليمن | YOSIN Ar — مرصد الاستخبارات الجيوسياسية</title>
 <meta name="description" content="لوحة استخبارات جيوسياسية في الوقت الفعلي: تتبع عسكري، بحري، جوي، سيبراني، وطبقات خريطة مرتبطة بمصادر بيانات حقيقية، ومركز تحقق من المعلومات.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -60,8 +61,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .btn.sm{padding:5px 9px;font-size:11px}
 
 /* ---------- Layout ---------- */
-.layout{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 150px)}
-.sidebar{background:var(--panel);border-inline-end:1px solid var(--line);padding:12px;overflow-y:auto;max-height:calc(100vh - 150px);position:sticky;top:102px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:start;min-height:0}
+.sidebar{background:var(--panel);border-inline-end:1px solid var(--line);padding:12px;overflow-y:auto;height:clamp(440px,calc(100vh - 210px),760px);max-height:calc(100vh - 150px);position:sticky;top:102px;overscroll-behavior:contain}
 .sidebar h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:4px 0 10px;display:flex;justify-content:space-between;align-items:center}
 .layer-search{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0a111c;color:var(--txt);font-size:12px;margin-bottom:10px}
 .layer-list{display:flex;flex-direction:column;gap:3px}
@@ -81,8 +82,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:16p
 .feed-list .meta{color:var(--muted);font-size:10px}
 .layer-group-title{font-size:10px;color:#5f7591;letter-spacing:.6px;margin:10px 4px 4px;text-transform:uppercase}
 
-.map-wrap{position:relative;min-width:0}
-#map{height:calc(100vh - 150px);min-height:520px;width:100%;background:#0a1019}
+.map-wrap{position:relative;min-width:0;height:clamp(440px,calc(100vh - 210px),760px);max-height:calc(100vh - 150px);overflow:hidden;isolation:isolate}
+#map{height:100%;min-height:0;width:100%;background:#0a1019;overflow:hidden}
 .leaflet-container{background:#0a1019;font-family:var(--sans)}
 .leaflet-control-attribution{background:rgba(7,11,18,.8)!important;color:#7f93ad!important;font-size:10px}
 .leaflet-control-attribution a{color:#9fb6d1!important}
@@ -187,9 +188,10 @@ footer.foot b{color:#c9d8ea}
 /* ---------- Responsive ---------- */
 @media(max-width:1000px){
   .layout{grid-template-columns:1fr}
-  .sidebar{position:static;max-height:none;border-inline-end:none;border-bottom:1px solid var(--line)}
+  .sidebar{position:static;height:auto;max-height:none;overflow:visible;border-inline-end:none;border-bottom:1px solid var(--line)}
   .layer-list{display:grid;grid-template-columns:repeat(2,1fr)}
-  #map{height:62vh;min-height:420px}
+  .map-wrap{height:62vh;min-height:420px;max-height:none}
+  #map{height:100%;min-height:0}
   .newsroom{grid-template-columns:1fr}
   .intel-grid{grid-template-columns:1fr 1fr}
 }
@@ -346,6 +348,158 @@ footer.foot b{color:#c9d8ea}
 }
 </style>
 
+
+<style id="yosin-locked-layout">
+:root{--top-offset:235px}
+
+/* Desktop: lock the tracking rail, map, and layer rail to the visible viewport */
+.layout{
+  direction:rtl!important;
+  display:grid!important;
+  grid-template-columns:290px minmax(0,1fr) 290px!important;
+  grid-template-areas:"right-col center-map left-col"!important;
+  align-items:stretch!important;
+  gap:0!important;
+  width:100%!important;
+  height:calc(100dvh - var(--top-offset))!important;
+  min-height:min(480px,calc(100dvh - var(--top-offset)))!important;
+  max-height:calc(100dvh - var(--top-offset))!important;
+  overflow:hidden!important;
+  position:relative!important;
+  box-sizing:border-box!important;
+}
+.layout>.right-sidebar,
+.layout>.left-sidebar{
+  position:relative!important;
+  inset:auto!important;
+  top:0!important;
+  bottom:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain!important;
+  background:var(--panel)!important;
+  z-index:10!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+}
+.layout>#liveFeedSidebar,
+.layout>aside:first-of-type{
+  grid-area:right-col!important;
+  border-inline-end:1px solid var(--line)!important;
+}
+.layout>#layersSidebar,
+.layout>aside:last-of-type{
+  grid-area:left-col!important;
+  border-inline-start:1px solid var(--line)!important;
+}
+#liveFeedSidebar>.yosin-live-status,
+#liveFeedSidebar .yosin-live-status{
+  position:static!important;
+  inset:auto!important;
+  display:block!important;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  z-index:auto!important;
+}
+#liveFeedSidebar .yls-head{min-width:0;overflow-wrap:anywhere}
+#liveFeedSidebar .yls-body{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:7px!important;width:100%!important;max-height:none!important;overflow:visible!important}
+#liveFeedSidebar .yls-row{display:flex;justify-content:space-between;gap:8px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere;padding:7px 0;border-top:1px solid var(--line)}
+#liveFeedSidebar .yls-row>div{min-width:0;overflow-wrap:anywhere}
+#liveFeedSidebar .yls-meta{min-width:0;flex:0 1 auto;text-align:left;overflow-wrap:anywhere}
+
+.layout>.map-wrap{
+  grid-area:center-map!important;
+  direction:ltr!important;
+  position:relative!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+  isolation:isolate;
+  z-index:1!important;
+}
+/* Keep the existing 42px map header clearance for the map statistics strip. */
+.layout>.map-wrap #map{
+  position:absolute!important;
+  top:42px!important;
+  right:0!important;
+  bottom:0!important;
+  left:0!important;
+  width:100%!important;
+  height:calc(100% - 42px)!important;
+  min-height:0!important;
+}
+.map-stats{top:12px!important;left:52px!important;right:auto!important}
+
+@media(max-width:1100px) and (min-width:851px){
+  .layout{grid-template-columns:240px minmax(0,1fr) 240px!important}
+}
+@media(max-width:850px){
+  .layout{
+    display:flex!important;
+    flex-direction:column!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  .layout>.map-wrap{
+    order:1!important;
+    flex:none!important;
+    width:100%!important;
+    height:60vh!important;
+    min-height:360px!important;
+    max-height:none!important;
+  }
+  .layout>#liveFeedSidebar,
+  .layout>.right-sidebar{
+    order:2!important;
+    flex:none!important;
+    width:100%!important;
+    height:auto!important;
+    max-height:320px!important;
+    overflow-y:auto!important;
+    border-inline:0!important;
+    border-bottom:1px solid var(--line)!important;
+  }
+  .layout>#layersSidebar,
+  .layout>.left-sidebar{
+    order:3!important;
+    flex:none!important;
+    width:100%!important;
+    height:auto!important;
+    max-height:320px!important;
+    overflow-y:auto!important;
+    border-inline:0!important;
+    border-bottom:1px solid var(--line)!important;
+  }
+  .layer-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .layout>.map-wrap{height:60vh!important;min-height:350px!important}
+  .layer-list{grid-template-columns:minmax(0,1fr)}
+  #liveFeedSidebar .yls-row{gap:8px}
+  .map-stats{display:none}
+}
+</style>
+
+
+
 </head>
 <body>
 
@@ -395,18 +549,9 @@ footer.foot b{color:#c9d8ea}
   </div>
 </header>
 
-<!-- ============ LAYOUT ============ -->
+<!-- ============ THREE-COLUMN MAP LAYOUT ============ -->
 <div class="layout">
-  <aside class="sidebar">
-    <h2><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></h2>
-    <div class="side-actions">
-      <button class="btn sm" id="btnAllOn" data-i18n="allOn">تفعيل الكل</button>
-      <button class="btn sm" id="btnAllOff" data-i18n="allOff">إخفاء الكل</button>
-    </div>
-    <input class="layer-search" id="layerSearch" type="search" placeholder="ابحث في الطبقات…" data-i18n-ph="searchLayers">
-    <div class="layer-list" id="layerList"></div>
-  </aside>
-
+  <aside class="sidebar right-sidebar" id="liveFeedSidebar" aria-label="تغذية التتبع المباشر"></aside>
   <main class="map-wrap">
     <div id="map"></div>
     <div class="map-overlay map-stats">
@@ -418,6 +563,15 @@ footer.foot b{color:#c9d8ea}
     <div class="map-overlay map-legend" id="mapLegend"></div>
     <div class="map-overlay map-clock"><span data-i18n="utc">UTC</span> <b id="clockUtc">--:--:--</b> · <span data-i18n="local">محلي</span> <b id="clockLocal">--:--:--</b></div>
   </main>
+  <aside class="sidebar left-sidebar" id="layersSidebar">
+    <h2><span data-i18n="layers">طبقات الخريطة</span> <span id="layerCount" style="font-family:var(--mono);color:var(--accent)">0</span></h2>
+    <div class="side-actions">
+      <button class="btn sm" id="btnAllOn" data-i18n="allOn">تفعيل الكل</button>
+      <button class="btn sm" id="btnAllOff" data-i18n="allOff">إخفاء الكل</button>
+    </div>
+    <input class="layer-search" id="layerSearch" type="search" placeholder="ابحث في الطبقات…" data-i18n-ph="searchLayers">
+    <div class="layer-list" id="layerList"></div>
+  </aside>
 </div>
 
 <!-- ============ EVENT DRAWER ============ -->
@@ -567,8 +721,10 @@ footer.foot b{color:#c9d8ea}
 window.YOGI = window.YOGI || {};
 
 YOGI.LAYERS = [
-  { id: "terrain", ar: "استكشاف الأرض", en: "Terrain Explorer", icon: "🗺", color: "#8b9bb4", kind: "base", source: "OpenStreetMap tiles", url: "https://www.openstreetmap.org" },
+  { id: "streets", ar: "شوارع وتسميات", en: "Street Map", icon: "🛣", color: "#8b9bb4", kind: "base", source: "OpenStreetMap / Esri / CARTO fallback", url: "https://www.openstreetmap.org" },
+  { id: "terrain", ar: "خريطة داكنة", en: "Dark Map", icon: "🌑", color: "#64748b", kind: "base", source: "CARTO Dark / OpenStreetMap fallback", url: "https://carto.com" },
   { id: "satellite", ar: "صور الأقمار الصناعية", en: "Satellite Imagery", icon: "🛰", color: "#5b8def", kind: "base", source: "Esri World Imagery", url: "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" },
+  { id: "hybrid", ar: "هجين (قمر + تسميات)", en: "Hybrid (Satellite + Labels)", icon: "🌐", color: "#22d3ee", kind: "base", source: "Esri World Imagery + reference labels", url: "https://www.arcgis.com" },
   { id: "hotspots", ar: "بؤر استخباراتية", en: "Intelligence Hotspots", icon: "🎯", color: "#ff4d6d", kind: "hybrid", live: "gdeltHotspots", source: "GDELT DOC 2.0 (live) + OSINT reference", url: "https://api.gdeltproject.org" },
   { id: "conflict", ar: "مناطق نزاع", en: "Conflict Zones", icon: "⚔️", color: "#e63946", kind: "hybrid", live: "gdeltConflict", source: "GDELT DOC 2.0 (live) + ACLED/UCDP reference", url: "https://ucdp.uu.se" },
   { id: "bases", ar: "قواعد عسكرية", en: "Military Bases", icon: "🏛", color: "#c77dff", kind: "live", live: "osmMilitary", source: "OpenStreetMap Overpass API (live)", url: "https://overpass-api.de" },
@@ -835,7 +991,7 @@ YOGI.SOURCES = {
     selected: null,
     map: null,
     baseLayers: {},
-    currentBase: "terrain",
+    currentBase: "streets",
     dayNight: false,
     lastRefresh: null,
     refreshing: false
@@ -897,18 +1053,62 @@ YOGI.SOURCES = {
   function layerById(id) { return LAYERS.filter(function (l) { return l.id === id; })[0]; }
 
   /* ================= MAP ================= */
+  function failoverTiles(urls, options) {
+    var group = L.layerGroup();
+    var index = 0, errors = 0, current = null;
+    function activate() {
+      if (current && group.hasLayer(current)) group.removeLayer(current);
+      current = L.tileLayer(urls[index], options);
+      errors = 0;
+      current.on("tileerror", function () {
+        errors += 1;
+        if (errors >= 4 && index < urls.length - 1) {
+          index += 1;
+          activate();
+          console.warn("[YOSIN MAP] tile provider fallback:", index + 1, "/", urls.length);
+        }
+      });
+      group.addLayer(current);
+    }
+    activate();
+    return group;
+  }
   function initMap() {
-    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true });
-    state.baseLayers.terrain = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
-    state.baseLayers.satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics" });
-    state.baseLayers.terrain.addTo(state.map);
+    state.map = L.map("map", { center: [15.5, 47.5], zoom: 6, minZoom: 3, maxZoom: 18, zoomControl: true, attributionControl: true, preferCanvas: true });
+    var streetOpts = { maxZoom: 19, attribution: "© OpenStreetMap contributors; Esri; CARTO", crossOrigin: true };
+    var darkOpts = { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO", crossOrigin: true };
+    var esriOpts = { maxZoom: 19, attribution: "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics", crossOrigin: true };
+    state.baseLayers.streets = failoverTiles([
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+    ], streetOpts);
+    state.baseLayers.terrain = failoverTiles([
+      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    ], darkOpts);
+    state.baseLayers.satellite = failoverTiles([
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    ], esriOpts);
+    var hybrid = L.layerGroup();
+    hybrid.addLayer(failoverTiles([
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    ], esriOpts));
+    hybrid.addLayer(L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.95, attribution: "Labels © Esri", crossOrigin: true }));
+    state.baseLayers.hybrid = hybrid;
+    state.baseLayers.streets.addTo(state.map);
+    state.currentBase = "streets";
     state.map.on("click", function () { closeDrawer(); });
+    state.map.on("baselayerchange", function (e) { state.currentBase = e.name || state.currentBase; });
   }
   function setBase(id) {
-    if (!state.baseLayers[id]) return;
-    Object.keys(state.baseLayers).forEach(function (k) { state.map.removeLayer(state.baseLayers[k]); });
+    if (!state.baseLayers[id] || !state.map) return;
+    Object.keys(state.baseLayers).forEach(function (k) {
+      if (state.map.hasLayer(state.baseLayers[k])) state.map.removeLayer(state.baseLayers[k]);
+    });
     state.baseLayers[id].addTo(state.map);
     state.currentBase = id;
+    window.setTimeout(function () { if (state.map) state.map.invalidateSize({ pan: false }); }, 80);
   }
   function toggleDayNight(on) {
     state.dayNight = on;
@@ -962,12 +1162,19 @@ YOGI.SOURCES = {
     (D[layer.id] || []).forEach(function (it) { addEvent(layer, it); });
     updateCounts();
   }
+  function isOverpassLayer(layer) {
+    return !!(layer && layer.live && layer.live.indexOf("osm") === 0);
+  }
   function setLayerActive(layerId, on) {
     state.active[layerId] = on;
     var layer = layerById(layerId);
     if (!layer) return;
+    if (on && isOverpassLayer(layer) &&
+        (!state.status[layerId] || state.status[layerId].state === "deferred")) {
+      loadLayerLive(layer);
+    }
     if (layer.kind === "base") {
-      if (layerId === "terrain" || layerId === "satellite") { if (on) setBase(layerId); }
+      if (layerId === "streets" || layerId === "terrain" || layerId === "satellite" || layerId === "hybrid") { if (on) setBase(layerId); }
       if (layerId === "daynight") toggleDayNight(on);
     } else {
       (state.markers[layerId] || []).forEach(function (m) {
@@ -990,6 +1197,9 @@ YOGI.SOURCES = {
       if (l.live && l.live.indexOf("adsb") === 0 && state.opensky) extra = state.opensky.fallback ? " · adsb.lol" : (state.opensky.auth ? " · OAuth2" : " · مجهول");
       return '<span class="tag" title="' + esc(l.source || "") + '">' + t("liveTag") + " ✓" + extra + "</span>";
     }
+    if (st.state === "deferred") return '<span class="tag ref">عند التفعيل</span>';
+    if (st.state === "partial") return '<span class="tag">جزئي</span>';
+    if (st.state === "idle") return '<span class="tag ref">لا توجد إشارة</span>';
     if (st.state === "error") return '<span class="tag err">' + t("liveErr") + "</span>";
     return '<span class="tag">' + t("liveTag") + "</span>";
   }
@@ -1125,18 +1335,53 @@ YOGI.SOURCES = {
     for (var k in OP_KEY) { if (query.indexOf(k) >= 0) return snap[OP_KEY[k]] || null; }
     return null;
   }
+  // Overpass: one request at a time, one-hour browser cache, and no retry storm on HTTP 429.
+  var overpassChain = Promise.resolve();
+  var overpassInFlight = Object.create(null);
+  var OVERPASS_CACHE_TTL = 3600000;
+  function overpassCacheKey(query) {
+    var hash = 2166136261;
+    for (var i = 0; i < query.length; i++) { hash ^= query.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    return "yogi_ovp_" + (hash >>> 0).toString(36);
+  }
   function overpass(query) {
-    var u = "https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=" + encodeURIComponent(query);
-    var live = fetchJSON(u, 12000).then(function (r) {
-      if (r && r.elements && r.elements.length) return r;
-      throw new Error("empty");
-    });
-    var snap = function () {
+    var key = overpassCacheKey(query);
+    if (overpassInFlight[key]) return overpassInFlight[key];
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        if (parsed && parsed.time && Date.now() - parsed.time < OVERPASS_CACHE_TTL &&
+            parsed.data && Array.isArray(parsed.data.elements)) return Promise.resolve(parsed.data);
+      }
+    } catch (cacheError) {}
+    var mirrors = ["https://overpass-api.de/api/interpreter?data=", "https://overpass.kumi.systems/api/interpreter?data="];
+    function requestMirror(index) {
+      if (index >= mirrors.length) return Promise.reject(new Error("Overpass mirrors unavailable"));
+      return fetchJSON(mirrors[index] + encodeURIComponent(query), 15000).then(function (r) {
+        if (r && Array.isArray(r.elements)) return r;
+        throw new Error("Invalid Overpass response");
+      }).catch(function (error) {
+        if (/HTTP 429/.test(String(error && error.message || error)) || index + 1 >= mirrors.length) throw error;
+        return requestMirror(index + 1);
+      });
+    }
+    var task = overpassChain.then(function () {
+      return new Promise(function (resolve) { setTimeout(resolve, 1600); });
+    }).then(requestMirror).then(function (data) {
+      try { localStorage.setItem(key, JSON.stringify({ time: Date.now(), data: data })); } catch (cacheError) {}
+      return data;
+    }).catch(function () {
       var sn = snapshotFor(query);
-      if (sn && sn.elements && sn.elements.length) { var c = JSON.parse(JSON.stringify(sn)); c._snapshot = true; return c; }
+      if (sn && sn.elements && sn.elements.length) {
+        var copy = JSON.parse(JSON.stringify(sn)); copy._snapshot = true; return copy;
+      }
       return { elements: [] };
-    };
-    return live.catch(function () { return snap(); });
+    });
+    overpassChain = task.then(function () {}, function () {});
+    overpassInFlight[key] = task;
+    task.then(function () { delete overpassInFlight[key]; }, function () { delete overpassInFlight[key]; });
+    return task;
   }
   function osmItems(res, layerId, sev, kindLabel) {
     var out = [];
@@ -1384,7 +1629,7 @@ YOGI.SOURCES = {
   LIVE.adsbEmergency = function () { return osOrAdsb(null, "emg"); };
 
   LIVE.metar = function () {
-    return fetchJSON("https://aviationweather.gov/api/data/metar?ids=OYSN,OYAA,OYRN,OYHD&format=json", 12000).catch(function () { return []; }).then(function (j) {
+    return fetchJSON("/api/public/metar", 15000).catch(function () { return []; }).then(function (j) {
       var coords = { OYSN: [15.35, 44.2], OYAA: [12.83, 45.03], OYRN: [14.66, 49.35], OYHD: [14.75, 42.95] };
       return (j || []).map(function (m) {
         var c = coords[m.icaoId] || [15, 45];
@@ -1713,7 +1958,7 @@ YOGI.SOURCES = {
 
   /* GDELT headline feeds — no coordinates, shown in layer section */
   function gdelt(query) {
-    var u = "https://api.gdeltproject.org/api/v2/doc/doc?query=" + encodeURIComponent(query) + "&mode=artlist&maxrecords=8&format=json&timespan=7d";
+    var u = "/api/public/gdelt-doc?q=" + encodeURIComponent(query) + "&maxrecords=8&timespan=7d";
     return fetchJSON(u, 12000).then(function (j) {
       return (j.articles || []).map(function (a, i) {
         return {
@@ -2070,7 +2315,11 @@ YOGI.SOURCES = {
   function refreshAll() {
     if (state.refreshing) return;
     state.refreshing = true;
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    LAYERS.forEach(function (l) {
+      if (l.live && (!isOverpassLayer(l) || (state.active[l.id] !== false && state.status[l.id] && state.status[l.id].state !== "deferred"))) {
+        loadLayerLive(l);
+      }
+    });
     loadNews().then(function () { renderFeeds(); });
     loadPublicTickerChannels();
     loadPublicSections();
@@ -2084,8 +2333,11 @@ YOGI.SOURCES = {
     window.__yogi = state;
     initMap();
 
-    // ALL 47 layers active by default
-    LAYERS.forEach(function (l) { state.active[l.id] = true; });
+    // Keep ordinary layers enabled; defer Overpass infrastructure queries until the user enables them.
+    LAYERS.forEach(function (l) {
+      state.active[l.id] = !isOverpassLayer(l);
+      if (isOverpassLayer(l)) state.status[l.id] = { state: "deferred", count: 0, note: "يُحمّل عند التفعيل لتقليل ضغط Overpass" };
+    });
 
     // render reference datasets for every layer that has them
     LAYERS.forEach(function (l) {
@@ -2103,8 +2355,8 @@ YOGI.SOURCES = {
       }
     } catch (e) {}
 
-    // live fetchers for every layer that declares one
-    LAYERS.forEach(function (l) { if (l.live) loadLayerLive(l); });
+    // Start non-Overpass live fetchers now; Overpass layers load on explicit activation.
+    LAYERS.forEach(function (l) { if (l.live && !isOverpassLayer(l)) loadLayerLive(l); });
 
     // Existing Yemen Radar database + admin-approved Arabic feeds
     loadRadarEvents();
@@ -2177,7 +2429,7 @@ YOGI.SOURCES = {
     if(url){notes.push("تم تسجيل رابط المصدر للتدقيق: "+url);}else{notes.push("لم يُرفق رابط مصدر — يُنصح بإرفاق المصدر الأولي.");}
     var jobs=[];
     if(topic==="military"||topic==="general"){
-      jobs.push(fetch("https://api.gdeltproject.org/api/v2/doc/doc?query="+encodeURIComponent(claim.slice(0,80))+"&mode=artlist&maxrecords=3&format=json&timespan=7d").then(function(r){return r.json();}).then(function(j){(j.articles||[]).slice(0,3).forEach(function(a){evidence.push({title:a.title,url:a.url});});}).catch(function(){}));
+      jobs.push(fetch("/api/public/gdelt-doc?q="+encodeURIComponent(claim.slice(0,80))+"&maxrecords=3&timespan=7d").then(function(r){return r.json();}).then(function(j){(j.articles||[]).slice(0,3).forEach(function(a){evidence.push({title:a.title,url:a.url});});}).catch(function(){}));
     }
     if(topic==="weather"||topic==="general"){
       jobs.push(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(function(r){return r.json();}).then(function(j){var n=(j.features||[]).length;notes.push("USGS: "+n+" زلزال بقوة 2.5+ خلال 24 ساعة (تحقق متقاطع).");}).catch(function(){}));
@@ -2358,7 +2610,7 @@ YOGI.SOURCES = {
       ["UNHCR", "https://api.unhcr.org/population/v1/population/?limit=5&yearFrom=2023"], ["IODA", "https://ioda.inetintel.cc.gatech.edu/api/v1/outages"],
       ["OFAC SDN", "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV"], ["Safecast", "https://api.safecast.org/measurements.json?limit=20"],
       ["Open-Meteo", "https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m"],
-      ["GDELT", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json"],
+      ["GDELT", "/api/public/gdelt-doc?q=Yemen&maxrecords=10&timespan=7d"],
       ["Overpass", "https://overpass-api.de/api/interpreter"], ["TeleGeography", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"],
       ["OpenSky", "https://opensky-network.org/api/states/all"], ["ACLED API", "https://acleddata.com/api/acled/read"]
     ]}
@@ -2867,10 +3119,10 @@ YOGI.SOURCES = {
       ["Open-Meteo Hodeidah", "https://api.open-meteo.com/v1/forecast?latitude=14.80&longitude=42.95&current=temperature_2m,wind_speed_10m"],
       ["Open-Meteo Marine", "https://marine-api.open-meteo.com/v1/marine?latitude=12.6&longitude=43.4&current=wave_height"],
       ["Open-Meteo Air", "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=15.37&longitude=44.19&current=pm2_5"],
-      ["GDELT Yemen", "https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=10&format=json"],
-      ["GDELT Conflict", "https://api.gdeltproject.org/api/v2/doc/doc?query=conflict&mode=artlist&maxrecords=10&format=json"],
+      ["GDELT Yemen", "/api/public/gdelt-doc?q=Yemen&maxrecords=10&timespan=7d"],
+      ["GDELT Conflict", "/api/public/gdelt-doc?q=conflict&maxrecords=10&timespan=7d"],
       ["Overpass API", "https://overpass-api.de/api/interpreter"],
-      ["Overpass Mirror", "https://maps.mail.ru/osm/tools/overpass/api/interpreter"],
+      ["Overpass API", "https://overpass-api.de/api/interpreter"],
       ["TeleGeography Cables", "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json"],
       ["TeleGeography Landing", "https://www.submarinecablemap.com/api/v3/landing-point/landing-point-geo.json"],
       ["OpenSky States", "https://opensky-network.org/api/states/all"],
@@ -2983,7 +3235,7 @@ YOGI.SOURCES = {
   function renderGlobal() {
     var el = $("x-global");
     el.innerHTML = '<h2>🌍 ' + esc(tr("nav")) + '</h2><p class="x-sub">مواد عربية منشورة بعد المراجعة التحريرية — دليل المصادر العالمي متاح في تبويب المصادر.</p><div id="xGlobalBody"><div class="x-muted">جارٍ تحميل الأخبار العربية المعتمدة…</div></div>';
-    fetchJSON("/api/public/news?limit=60&lang=ar",18000).then(function(rows){
+    J("/api/public/news?limit=60&lang=ar",18000).then(function(rows){
       var list=(Array.isArray(rows)?rows:[]).filter(function(x){return x.title && /[\u0600-\u06ff]{4}/.test(x.title);});
       if(!list.length){$("xGlobalBody").innerHTML='<div class="x-card">لا توجد أخبار عربية معتمدة للنشر حالياً. راجع قائمة الأخبار في لوحة الإدارة.</div>';return;}
       $("xGlobalBody").innerHTML='<div class="x-grid x-g2">'+list.slice(0,40).map(function(n){
@@ -3107,7 +3359,7 @@ YOGI.SOURCES = {
     Promise.all([
       J("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", 15000).catch(function () { return { features: [] }; }),
       J("/api/live/aircraft?lat=15.5&lon=47.5&radius=250", 20000).catch(function () { return { states: [] }; }),
-      J("https://api.gdeltproject.org/api/v2/doc/doc?query=Yemen&mode=artlist&maxrecords=20&format=json&timespan=24h", 15000).catch(function () { return { articles: [] }; }),
+      J("/api/public/gdelt-doc?q=Yemen&maxrecords=20&timespan=24h", 18000).catch(function () { return { articles: [] }; }),
       J("https://api.open-meteo.com/v1/forecast?latitude=15.37&longitude=44.19&current=temperature_2m,wind_speed_10m", 15000).catch(function () { return null; })
     ]).then(function (r) {
       var q = r[0].features || [], ac = r[1].states || [], art = r[2].articles || [], w = r[3] && r[3].current;
@@ -3244,12 +3496,7 @@ YOGI.SOURCES = {
     var el = $("x-pizza");
     el.innerHTML = '<h2>🍕 ' + esc(tr("pizza")) + '</h2><p class="x-sub">يرصد كثافة مطاعم البيتزا القريبة من البنتاغون (واشنطن) ومقر CIA في لانغلي — من OpenStreetMap الحقيقي.</p><div id="xPizzaBody"><div class="x-muted">جارٍ الاستعلام…</div></div>';
     var q = '[out:json][timeout:25];(nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.855,-77.08,38.90,-77.025);nwr["amenity"~"restaurant|fast_food"]["cuisine"~"pizza",i](38.935,-77.185,38.98,-77.125);nwr["amenity"~"restaurant|fast_food"]["name"~"pizza|Pizza|PIZZA"](38.935,-77.185,38.98,-77.125););out center;';
-    var mirrors = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
-    var tryMirror = function (i) {
-      if (i >= mirrors.length) return Promise.reject(new Error("كل مرايا Overpass مشغولة"));
-      return fetch(mirrors[i], { method: "POST", body: "data=" + encodeURIComponent(q) }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).catch(function () { return tryMirror(i + 1); });
-    };
-    tryMirror(0).then(function (j) {
+    overpass(q).then(function (j) {
       var els = (j.elements || []).map(function(e){ if(e.lat==null&&e.center){e.lat=e.center.lat;e.lon=e.center.lon;} return e; }).filter(function(e){return e.lat!=null;});
       var pent = els.filter(function (e) { return e.lat > 38.85 && e.lat < 38.90; });
       var lang = els.filter(function (e) { return e.lat > 38.93; });
@@ -3417,7 +3664,7 @@ YOGI.SOURCES = {
       alert("تم تجهيز التطبيق للتثبيت. استخدم قائمة المتصفح ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية». على سطح المكتب يمكن تغليفه بـ Tauri (راجع ملف tauri.conf.json المرفق).");
     }
   }
-  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__deferredPrompt = e; });
+  window.addEventListener("beforeinstallprompt", function (e) { window.__deferredPrompt = e; });
 
   /* ---------- 17. LANGUAGE SWITCHER ---------- */
   function addLangSelect() {
@@ -3450,5 +3697,87 @@ YOGI.SOURCES = {
 })();
 </script>
 
+<script id="yosin-lock-layout-map">
+(function lockLayoutAndMap() {
+  "use strict";
+
+  function syncLayoutAndMap() {
+    var layout = document.querySelector(".layout");
+    var mapWrap = document.querySelector(".map-wrap");
+    if (!layout || !mapWrap) return;
+
+    var rectTop = Math.max(0, Math.round(layout.getBoundingClientRect().top));
+    if (window.innerWidth > 850 && rectTop < 450) {
+      document.documentElement.style.setProperty("--top-offset", rectTop + "px");
+    }
+
+    var mapInstance = window.__yogi && window.__yogi.map
+      ? window.__yogi.map
+      : (window.state && window.state.map ? window.state.map : null);
+
+    if (mapInstance && typeof mapInstance.invalidateSize === "function") {
+      mapInstance.invalidateSize({ pan: false, debounceMoveend: true });
+    }
+  }
+
+  var framePending = false;
+  function scheduleSync() {
+    if (framePending) return;
+    framePending = true;
+    window.requestAnimationFrame(function () {
+      framePending = false;
+      syncLayoutAndMap();
+    });
+  }
+
+  function startObservers() {
+    var layout = document.querySelector(".layout");
+    var mapWrap = document.querySelector(".map-wrap");
+    if (!layout || !mapWrap) return;
+
+    scheduleSync();
+    window.addEventListener("load", function () {
+      window.setTimeout(scheduleSync, 200);
+    }, { once: true });
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    window.addEventListener("orientationchange", scheduleSync, { passive: true });
+
+    if ("ResizeObserver" in window) {
+      var observer = new ResizeObserver(scheduleSync);
+      observer.observe(layout);
+      observer.observe(mapWrap);
+      ["#tickers", "header.top"].forEach(function (selector) {
+        var element = document.querySelector(selector);
+        if (element) observer.observe(element);
+      });
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(scheduleSync);
+    }
+
+    // Leaflet may be initialized after this script; retry briefly after DOM readiness.
+    var attempts = 0;
+    var retry = window.setInterval(function () {
+      attempts += 1;
+      scheduleSync();
+      var mapInstance = window.__yogi && window.__yogi.map
+        ? window.__yogi.map
+        : (window.state && window.state.map ? window.state.map : null);
+      if ((mapInstance && typeof mapInstance.invalidateSize === "function") || attempts >= 12) {
+        window.clearInterval(retry);
+      }
+    }, 250);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startObservers, { once: true });
+  } else {
+    startObservers();
+  }
+})();
+</script>
+
+<script src="/static/yosin-v1-live.js?v=14" defer></script>
 </body>
 </html>
