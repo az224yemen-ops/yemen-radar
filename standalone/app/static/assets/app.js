@@ -34,10 +34,34 @@ function basemapDefinitions() {
     street: { make: () => L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { maxZoom: 20, attribution: "© OpenStreetMap © CARTO" }), credit: "© OpenStreetMap · © CARTO" },
     dark: { make: () => L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { maxZoom: 20, attribution: "© OpenStreetMap © CARTO" }), credit: "© OpenStreetMap · © CARTO" },
     satellite: { make: satellite, credit: "Tiles © Esri and imagery contributors" },
-    hybrid: { make: () => { const base = satellite(); const labels = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png", { maxZoom: 20, opacity: 0.9, attribution: "© OpenStreetMap © CARTO" }); return L.layerGroup([base, labels]); }, credit: "Esri imagery · © OpenStreetMap · © CARTO labels" },
+    hybrid: { make: () => { const base = satellite(); const labels = L.tileLayer("https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, opacity: 0.95, attribution: "Labels © Esri" }); return L.layerGroup([base, labels]); }, credit: "Esri World Imagery · Esri boundaries and place labels" },
     terrain: { make: () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "Map data © OpenStreetMap contributors · SRTM | Map style © OpenTopoMap" }), credit: "OpenTopoMap · OpenStreetMap" },
     imagery: { make: () => L.tileLayer(`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`, { maxZoom: 9, attribution: "NASA GIBS / VIIRS SNPP" }), credit: `NASA GIBS VIIRS · ${date}` }
   };
+}
+
+function watchBasemapTiles(layer, mapId, key) {
+  const watch = (tileLayer) => {
+    let failures = 0;
+    let handled = false;
+    tileLayer.on("tileerror", () => {
+      if (handled || state.basemaps[mapId]?.layer !== layer) return;
+      failures += 1;
+      if (failures < 4) return;
+      handled = true;
+      const status = document.getElementById("map-library-state");
+      status.classList.add("error-state");
+      if (key !== "hybrid") {
+        status.textContent = `تعذر تحميل خلفية ${key}؛ تم التحويل تلقائيًا إلى Hybrid · Esri + labels.`;
+        setBasemap(mapId, "hybrid", { automatic: true });
+      } else {
+        status.textContent = "تعذر تحميل إحدى طبقات Hybrid؛ تم التحويل إلى Satellite · Esri.";
+        setBasemap(mapId, "satellite", { automatic: true });
+      }
+    });
+  };
+  if (typeof layer.eachLayer === "function") layer.eachLayer(watch);
+  else watch(layer);
 }
 
 function initializeMaps() {
@@ -52,27 +76,21 @@ function initializeMaps() {
   const views = ["unified", "events", "airspace", "maritime", "earth"];
   for (const id of views) {
     const map = L.map(`map-${id}`, { zoomControl: true, preferCanvas: true }).setView([15.5, 47.5], id === "unified" ? 4 : 5);
-    const initial = definitions.osm.make();
+    const initial = definitions.hybrid.make();
     initial.addTo(map);
-    let tileFailed = false;
-    initial.on("tileerror", () => {
-      if (tileFailed) return;
-      tileFailed = true;
-      status.textContent = "الخريطة جاهزة؛ تعذر تحميل بعض البلاطات من المزود";
-      status.classList.add("error-state");
-    });
     state.maps[id] = map;
-    state.basemaps[id] = { key: "osm", layer: initial, definitions };
+    state.basemaps[id] = { key: "hybrid", layer: initial, definitions };
+    watchBasemapTiles(initial, id, "hybrid");
     state.overlays[id] = L.layerGroup().addTo(map);
   }
-  status.textContent = "خريطة العالم جاهزة · OpenStreetMap";
+  status.textContent = "خريطة العالم جاهزة · Hybrid Esri + labels";
   document.getElementById("basemap-select").addEventListener("change", (event) => setBasemap(state.activeMap, event.target.value));
   document.getElementById("clear-provider-data").addEventListener("click", clearProviderOverlays);
   document.querySelectorAll(".map-tab").forEach((button) => button.addEventListener("click", () => activateMap(button.dataset.map)));
   activateMap("unified");
 }
 
-function setBasemap(mapId, key) {
+function setBasemap(mapId, key, options = {}) {
   const map = state.maps[mapId];
   const current = state.basemaps[mapId];
   if (!map || !current || !current.definitions[key]) return;
@@ -81,11 +99,13 @@ function setBasemap(mapId, key) {
   layer.addTo(map);
   state.basemaps[mapId] = { ...current, key, layer };
   document.getElementById("map-credit").textContent = current.definitions[key].credit;
-  layer.on("tileerror", () => {
-    const status = document.getElementById("map-library-state");
-    status.textContent = `تعذّر تحميل بلاطات ${key}؛ جرّب خلفية أخرى`;
-    status.classList.add("error-state");
-  });
+  watchBasemapTiles(layer, mapId, key);
+  const status = document.getElementById("map-library-state");
+  if (!options.automatic) {
+    status.textContent = `الخلفية النشطة: ${key === "hybrid" ? "Hybrid · Esri + labels" : key}`;
+    status.classList.remove("error-state");
+  }
+  requestAnimationFrame(() => map.invalidateSize({ pan: false }));
 }
 
 function activateMap(mapId) {
