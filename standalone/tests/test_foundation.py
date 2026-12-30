@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.models import Base  # noqa: E402
-from app.api.v1 import layers as api_layers  # noqa: E402
-from app.main import _database_ready  # noqa: E402
+from app.api.v1 import health as api_health, layers as api_layers  # noqa: E402
+from app.database import probe_database  # noqa: E402
 from app.providers.catalog import provider_snapshot  # noqa: E402
 from app.security import hash_password, verify_password  # noqa: E402
 
@@ -53,10 +53,47 @@ def test_metadata_can_initialize_an_isolated_in_memory_database():
     engine.dispose()
 
 
-def test_readiness_executes_read_only_select_on_supplied_engine():
+def test_database_probe_reports_missing_schema_without_creating_it():
     engine = create_engine("sqlite://")
-    assert _database_ready(engine) is True
-    engine.dispose()
+    try:
+        result = probe_database(engine)
+        assert result["database"] == "connected"
+        assert result["schema"] == "incomplete"
+        assert set(result["missing_tables"]) == {"users", "events", "news_items", "audit_entries"}
+        assert inspect(engine).get_table_names() == []
+    finally:
+        engine.dispose()
+
+
+def test_database_probe_confirms_initialized_schema_and_constraints():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    try:
+        Base.metadata.create_all(engine)
+        result = probe_database(engine)
+        assert result["database"] == "connected"
+        assert result["schema"] == "ready"
+        assert result["missing_tables"] == []
+        assert result["missing_columns"] == {}
+        assert result["missing_foreign_keys"] == []
+        assert result["missing_unique_constraints"] == []
+        assert result["missing_indexes"] == []
+    finally:
+        engine.dispose()
+
+
+def test_api_health_reports_connected_database_and_complete_schema(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    try:
+        Base.metadata.create_all(engine)
+        from app.api import v1
+
+        monkeypatch.setattr(v1, "database_engine", engine)
+        result = api_health()
+        assert result["database"] == "connected"
+        assert result["schema"] == "ready"
+        assert result["ok"] is True
+    finally:
+        engine.dispose()
 
 
 def test_import_does_not_create_database_or_run_ddl(tmp_path):

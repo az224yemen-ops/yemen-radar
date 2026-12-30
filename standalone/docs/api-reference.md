@@ -5,8 +5,8 @@ The interactive OpenAPI document is available at `/docs` when the app is running
 | Method | Path | Access | Behavior |
 |---|---|---|---|
 | GET | `/healthz` | public | Process liveness only; does not connect to DB |
-| GET | `/readyz` | public | Read-only DB readiness check (`SELECT 1`) |
-| GET | `/api/v1/healthz` | public | Shallow service report |
+| GET | `/readyz` | public | Read-only DB connectivity and ORM schema check; returns `503` when tables, columns, foreign keys, unique constraints, or indexes are missing. Does not create or migrate schema. |
+| GET | `/api/v1/healthz` | public | Same read-only DB connectivity and ORM schema check as `/readyz`; response reports `database` and `schema` states without exposing connection details. |
 | GET | `/api/v1/layers` | public | 48-layer metadata and connector availability |
 | GET | `/api/v1/sources` | public | Source configuration catalog; no upstream request |
 | GET | `/api/v1/providers/{provider_id}/snapshot` | public, allowlist | Explicit, bounded on-demand public provider request |

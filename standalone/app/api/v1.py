@@ -12,7 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_session
+from app.database import get_session, probe_database
+from app.database import engine as database_engine
 from app.models import AuditEntry, Event, NewsItem, User
 from app.providers.adapters import ADAPTERS
 from app.providers.catalog import provider_snapshot, record_provider_result
@@ -86,8 +87,12 @@ def content_reviewer(user: Annotated[User, Depends(current_user)]) -> User:
 
 @router.get("/healthz")
 def health() -> dict[str, object]:
-    # Shallow liveness endpoint: deliberately does not connect to the database.
-    return {"ok": True, "service": "YOSIN Ar", "database": "not_checked"}
+    """Report a read-only connectivity and ORM-schema check without exposing secrets."""
+    result = probe_database(database_engine)
+    if result["database"] != "connected" or result["schema"] != "ready":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail={"message": "Database or application schema is not ready", **result})
+    return {"ok": True, "service": "YOSIN Ar", **result}
 
 
 @router.get("/layers")

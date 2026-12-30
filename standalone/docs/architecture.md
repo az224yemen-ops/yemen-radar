@@ -9,7 +9,7 @@
 - `app/static/`: Arabic RTL responsive dashboard and separately gated admin shell. The browser talks to same-origin `/api/v1` routes.
 - `app/api/v1.py`: health, layer/source catalogs, public published-only news/events, session login, admin review/publish and audit routes, and explicit provider snapshot routes.
 - `app/providers/adapters.py`: bounded, schema-checked synchronous adapters for USGS, NASA EONET, ADSB.lol, Open-Meteo, CISA KEV, GDELT, and ISS. They are called only when a user explicitly requests a provider or an admin manually imports GDELT. No startup/cron collection exists. Tests inject local `httpx.MockTransport` responses.
-- `app/models.py` and `app/database.py`: SQLAlchemy models and request-scoped sessions. Import creates an engine object but performs no connection or DDL. Public APIs only select `published` records.
+- `app/models.py` and `app/database.py`: SQLAlchemy models, request-scoped sessions, and a read-only database probe. Import creates an engine object but performs no connection or DDL. `/readyz` and `/api/v1/healthz` check connectivity plus tables, columns, foreign keys, unique constraints, and indexes against ORM metadata. Public APIs only select `published` records.
 - `app/security.py`: salted PBKDF2-HMAC-SHA256 password hashes. Admin access checks an active signed session and `role=admin`; there is no default account. `scripts/create_admin.py` prompts locally without echoing the password.
 - `scripts/init_local_schema.py`: explicit new-file SQLite initializer restricted to `standalone/instance`; it refuses production mode, non-SQLite URLs and existing/out-of-tree database files.
 

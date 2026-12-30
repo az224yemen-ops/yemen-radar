@@ -6,13 +6,11 @@ from fastapi import FastAPI
 from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.api.v1 import router as api_v1
 from app.config import settings
-from app.database import engine
+from app.database import engine, probe_database
 
 
 ROOT = Path(__file__).resolve().parent
@@ -50,20 +48,12 @@ def healthz():
     return {"ok": True, "service": "YOSIN Ar"}
 
 
-def _database_ready(target_engine) -> bool:
-    try:
-        with target_engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-        return True
-    except SQLAlchemyError:
-        return False
-
-
 @app.get("/readyz", include_in_schema=False)
 def readyz():
-    if not _database_ready(engine):
-        raise HTTPException(status_code=503, detail="Database is not ready")
-    return {"ready": True, "service": "YOSIN Ar"}
+    database = probe_database(engine)
+    if database["database"] != "connected" or database["schema"] != "ready":
+        raise HTTPException(status_code=503, detail={"message": "Database or application schema is not ready", **database})
+    return {"ready": True, "service": "YOSIN Ar", **database}
 
 
 @app.get("/", include_in_schema=False)

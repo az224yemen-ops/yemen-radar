@@ -10,7 +10,7 @@
 6. Run `python scripts/create_admin.py`. Username is typed; the password is read without echo and must be at least 12 characters.
 7. Run `python -m uvicorn app.main:app --host 127.0.0.1 --port 10000`.
 8. Open `/` and `/admin`. A browser connected to the internet can fetch attributed map tiles and Leaflet. Click a provider request or an enabled layer to request a source; no source is polled at startup.
-9. Open `/docs` for the locally generated OpenAPI UI. `/healthz` is shallow liveness; `/readyz` checks the database with read-only `SELECT 1`.
+9. Open `/docs` for the locally generated OpenAPI UI. `/healthz` is process liveness. `/readyz` and `/api/v1/healthz` make a read-only `SELECT 1` and compare the existing database tables, columns, foreign keys, unique constraints, and indexes with the SQLAlchemy metadata. They never create or migrate schema; an incomplete schema returns `503`.
 
 ## Mobile use
 

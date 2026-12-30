@@ -172,9 +172,20 @@ async function loadCatalogs() {
   else document.getElementById("source-grid").innerHTML = '<div class="empty-state">تعذّر تحميل حالة المصادر.</div>';
   if (healthResult.status === "fulfilled") {
     const node = document.getElementById("system-state");
-    node.textContent = "الخدمة تعمل · قاعدة البيانات لم تُفحص";
-    node.previousElementSibling.style.background = "var(--green)";
-  } else document.getElementById("system-state").textContent = "تعذّر الوصول إلى API";
+    const database = healthResult.value.database;
+    const schema = healthResult.value.schema;
+    const ready = healthResult.value.ok === true && database === "connected" && schema === "ready";
+    node.textContent = ready
+      ? "الخدمة تعمل · قاعدة البيانات متصلة · المخطط جاهز"
+      : `الخدمة متاحة جزئيًا · قاعدة البيانات ${database === "connected" ? "متصلة" : "غير متاحة"} · المخطط ${schema === "ready" ? "جاهز" : "غير مكتمل"}`;
+    node.previousElementSibling.style.background = ready ? "var(--green)" : "var(--amber)";
+  } else {
+    const node = document.getElementById("system-state");
+    node.textContent = healthResult.reason?.message === "HTTP 503"
+      ? "قاعدة البيانات أو مخططها غير جاهز؛ راجع حالة الخدمة."
+      : "تعذّر الوصول إلى فحص صحة قاعدة البيانات.";
+    node.previousElementSibling.style.background = "var(--red)";
+  }
   if (eventResult.status === "fulfilled") renderEvents(eventResult.value.events || []);
   if (newsResult.status === "fulfilled") renderNews(newsResult.value.news || []);
   if (timelineResult.status === "fulfilled") renderTimeline(timelineResult.value.timeline || []);
