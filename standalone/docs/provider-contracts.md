@@ -12,6 +12,7 @@ Fixed JSON adapters use allowlisted URLs, bounded result counts, JSON shape chec
 | GDELT | Article list API | headline, URL, domain, language/date | Context only; not fact-checking and never geocoded from prose |
 | RSS | Operator-configured HTTPS RSS/Atom feeds | headline, URL, source domain, date, summary | Not configured until an explicit URL list is provided; manual import only |
 | ISS | Public position endpoint | current ISS coordinates and observation timestamp | One spacecraft; not satellite imagery or broad orbital catalog |
+| CelesTrak TLE | Public `stations` two-line element set | NORAD catalog ID, source name, validated TLE lines | Orbital elements only; no geographic position is inferred without a separately validated propagator |
 
 USGS feed generation/event timestamps more than five minutes in the future are rejected as `invalid_response`. GDELT future-dated articles are omitted, and a response containing only future articles is rejected. This is a freshness sanity check, not independent verification of source accuracy.
 

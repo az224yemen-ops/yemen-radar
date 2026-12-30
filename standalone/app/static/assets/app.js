@@ -5,7 +5,7 @@ const LABELS = {
   events: "أحداث", aviation: "طيران", maritime: "ملاحة", seismic: "زلازل",
   cams: "كاميرات", satellite: "أقمار", threats: "تهديدات", markets: "أسواق"
 };
-const LAYER_PROVIDERS = { usgs_earthquakes: "usgs", civil_adsb: "adsb_lol" };
+const LAYER_PROVIDERS = { usgs_earthquakes: "usgs", civil_adsb: "adsb_lol", wildfires_thermal: "nasa_eonet_wildfires" };
 
 function safeText(value) { return String(value == null ? "" : value); }
 function escapeHtml(value) {
@@ -203,7 +203,8 @@ function renderSources(sources) {
   sources.forEach((source) => { state.providers[source.id] = source; });
   const host = document.getElementById("source-grid");
   host.innerHTML = sources.map((source) => {
-    const lastChecked = source.last_checked_at ? ` · آخر فحص ${new Date(source.last_checked_at).toLocaleString("ar")}` : "";
+    const age = Number.isFinite(source.age_seconds) ? ` · عمر الحالة ${formatAge(source.age_seconds)}` : "";
+    const lastChecked = source.last_checked_at ? ` · آخر فحص ${new Date(source.last_checked_at).toLocaleString("ar")}${age}` : "";
     const lastSuccess = source.last_success_at ? ` · آخر نجاح ${new Date(source.last_success_at).toLocaleString("ar")}` : "";
     const lastFailure = source.last_failure_at ? ` · آخر فشل ${new Date(source.last_failure_at).toLocaleString("ar")}` : "";
     const count = source.record_count == null ? "" : ` · سجلات آخر طلب ${escapeHtml(source.record_count)}`;
@@ -211,10 +212,16 @@ function renderSources(sources) {
   }).join("");
   host.querySelectorAll(".provider-refresh").forEach((button) => button.addEventListener("click", () => loadProvider(button.dataset.provider, button)));
 }
+function formatAge(seconds) {
+  if (seconds < 60) return `منذ ${seconds} ث`;
+  if (seconds < 3600) return `منذ ${Math.floor(seconds / 60)} د`;
+  if (seconds < 86400) return `منذ ${Math.floor(seconds / 3600)} س`;
+  return `منذ ${Math.floor(seconds / 86400)} يوم`;
+}
 
 function providerMapIds(provider) {
   if (provider === "adsb_lol" || provider === "iss") return ["unified", "airspace"];
-  if (provider === "usgs" || provider === "nasa_eonet") return ["unified", "events", "earth"];
+  if (provider === "usgs" || provider === "nasa_eonet" || provider === "nasa_eonet_wildfires") return ["unified", "events", "earth"];
   return ["unified"];
 }
 function clearProviderOverlays() {

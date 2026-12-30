@@ -115,9 +115,13 @@ def check_usgs(transport: httpx.BaseTransport | None = None, use_cache: bool = T
     return _finish(provider, url, records, transport, use_cache)
 
 
-def check_eonet(transport: httpx.BaseTransport | None = None, use_cache: bool = True) -> dict[str, Any]:
-    provider, url = "nasa_eonet", "https://eonet.gsfc.nasa.gov/api/v3/events"
+def check_eonet(transport: httpx.BaseTransport | None = None, use_cache: bool = True,
+                wildfires_only: bool = False) -> dict[str, Any]:
+    provider = "nasa_eonet_wildfires" if wildfires_only else "nasa_eonet"
+    url = "https://eonet.gsfc.nasa.gov/api/v3/events"
     params = {"status": "open", "limit": 100}
+    if wildfires_only:
+        params["category"] = "wildfires"
     data, failure = _get_json(provider, url, params, transport, use_cache)
     if failure:
         return failure
@@ -140,6 +144,12 @@ def check_eonet(transport: httpx.BaseTransport | None = None, use_cache: bool = 
                         "updated": last_geometry.get("date"),
                         "source_url": item.get("link"), "point": point})
     return _finish(provider, url, records, transport, use_cache, params=params)
+
+
+def check_eonet_wildfires(transport: httpx.BaseTransport | None = None,
+                          use_cache: bool = True) -> dict[str, Any]:
+    """Fetch open NASA EONET wildfire events for the corresponding map layer."""
+    return check_eonet(transport=transport, use_cache=use_cache, wildfires_only=True)
 
 
 def check_adsb(lat: float = 15.5, lon: float = 47.5, distance_nm: int = 150,
@@ -245,6 +255,58 @@ def check_iss(transport: httpx.BaseTransport | None = None, use_cache: bool = Tr
     record = {"norad_id": 25544, "name": data.get("name"), "latitude": float(lat), "longitude": float(lon),
               "altitude_km": data.get("altitude"), "velocity_kmh": data.get("velocity"), "observed_at": data.get("timestamp")}
     return _finish(provider, url, [record], transport, use_cache)
+
+
+def check_celestrak_tle(transport: httpx.BaseTransport | None = None,
+                        use_cache: bool = True) -> dict[str, Any]:
+    """Fetch public TLE elements without inferring positions from orbital elements."""
+    provider, url = "celestrak_tle", "https://celestrak.org/NORAD/elements/gp.php"
+    params = {"GROUP": "stations", "FORMAT": "tle"}
+    key = _cache_key(provider, params)
+    if use_cache and transport is None:
+        with _CACHE_LOCK:
+            item = _CACHE.get(key)
+            if item and item[0] > time.monotonic():
+                cached = dict(item[1])
+                cached["cached"] = True
+                return cached
+    try:
+        with httpx.Client(timeout=_TIMEOUT, follow_redirects=False, trust_env=False,
+                          headers={**_HEADERS, "Accept": "text/plain"}, transport=transport) as client:
+            response = client.get(url, params=params)
+        if response.status_code == 429:
+            return _result(provider, "limited", detail="The provider rate limit was reached.", source_url=url)
+        if not response.is_success:
+            return _result(provider, "error", detail=f"Provider returned HTTP {response.status_code}.", source_url=url)
+        if len(response.content) > 250_000:
+            return _result(provider, "invalid_response", detail="TLE response exceeded the size limit.", source_url=url)
+        lines = [line.strip() for line in response.text.splitlines() if line.strip()]
+        if not lines or len(lines) % 3:
+            return _result(provider, "invalid_response", detail="TLE response did not contain complete records.", source_url=url)
+        records: list[dict[str, Any]] = []
+        for offset in range(0, len(lines), 3):
+            name, line1, line2 = lines[offset:offset + 3]
+            if not line1.startswith("1 ") or not line2.startswith("2 ") or len(line1) < 69 or len(line2) < 69:
+                return _result(provider, "invalid_response", detail="TLE response contained a malformed record.", source_url=url)
+            norad1, norad2 = line1[2:7].strip(), line2[2:7].strip()
+            if not norad1.isdigit() or norad1 != norad2:
+                return _result(provider, "invalid_response", detail="TLE catalog identifiers did not match.", source_url=url)
+            for line in (line1, line2):
+                if line[68].isdigit():
+                    checksum = sum(int(char) for char in line[:68] if char.isdigit()) + line[:68].count("-")
+                    if checksum % 10 != int(line[68]):
+                        return _result(provider, "invalid_response", detail="TLE checksum validation failed.", source_url=url)
+            records.append({"norad_id": int(norad1), "name": name[:120], "tle_line1": line1,
+                            "tle_line2": line2, "coordinates": None})
+            if len(records) >= 150:
+                break
+        return _finish(provider, url, records, transport, use_cache,
+                       "Public TLE elements only; no satellite position is inferred without propagation.",
+                       params=params)
+    except httpx.TimeoutException:
+        return _result(provider, "timeout", detail="Provider request timed out.", source_url=url)
+    except httpx.HTTPError:
+        return _result(provider, "unavailable", detail="Provider connection failed.", source_url=url)
 
 
 def _rss_feed_urls() -> tuple[list[str] | None, str | None]:
@@ -404,10 +466,12 @@ def check_rss(transport: httpx.BaseTransport | None = None, use_cache: bool = Tr
 ADAPTERS = {
     "usgs": check_usgs,
     "nasa_eonet": check_eonet,
+    "nasa_eonet_wildfires": check_eonet_wildfires,
     "adsb_lol": check_adsb,
     "open_meteo": check_open_meteo,
     "cisa_kev": check_cisa,
     "gdelt": check_gdelt,
     "iss": check_iss,
+    "celestrak_tle": check_celestrak_tle,
     "rss": check_rss,
 }

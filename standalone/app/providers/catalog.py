@@ -11,6 +11,7 @@ from app.providers.adapters import ADAPTERS
 PROVIDERS: list[dict[str, Any]] = [
     {"id": "usgs", "name": "USGS Earthquake Hazards", "domain": "seismic", "access": "public", "state": "not_connected"},
     {"id": "nasa_eonet", "name": "NASA EONET", "domain": "environment", "access": "public", "state": "not_connected"},
+    {"id": "nasa_eonet_wildfires", "name": "NASA EONET · wildfires", "domain": "wildfires", "access": "public", "state": "not_connected"},
     {"id": "nasa_gibs", "name": "NASA GIBS", "domain": "satellite_imagery", "access": "public", "state": "not_connected"},
     {"id": "adsb_lol", "name": "ADSB.lol", "domain": "aviation", "access": "public", "state": "not_connected"},
     {"id": "opensky", "name": "OpenSky Network", "domain": "aviation", "access": "account_or_limited", "state": "not_configured"},
@@ -19,6 +20,7 @@ PROVIDERS: list[dict[str, Any]] = [
     {"id": "open_meteo", "name": "Open-Meteo", "domain": "weather", "access": "public", "state": "not_connected"},
     {"id": "gdelt", "name": "GDELT", "domain": "news_context", "access": "public", "state": "not_connected"},
     {"id": "rss", "name": "RSS feeds", "domain": "news", "access": "source_dependent", "state": "not_connected"},
+    {"id": "celestrak_tle", "name": "CelesTrak public TLE", "domain": "satellite_orbits", "access": "public", "state": "not_connected"},
     {"id": "copernicus", "name": "Copernicus Data Space", "domain": "satellite_imagery", "access": "account_or_quota", "state": "not_configured"},
 ]
 
@@ -26,6 +28,7 @@ PROVIDERS: list[dict[str, Any]] = [
 LAYER_PROVIDER_BINDINGS: dict[str, str] = {
     "usgs_earthquakes": "usgs",
     "civil_adsb": "adsb_lol",
+    "wildfires_thermal": "nasa_eonet_wildfires",
 }
 
 _STATUS_LOCK = threading.Lock()

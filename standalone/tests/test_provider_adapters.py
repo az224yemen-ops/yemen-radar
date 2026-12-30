@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import httpx
 import pytest
 from fastapi import HTTPException
@@ -9,13 +12,16 @@ from sqlalchemy.pool import StaticPool
 
 from app.providers.adapters import (
     check_adsb,
+    check_celestrak_tle,
     check_eonet,
+    check_eonet_wildfires,
     check_gdelt,
     check_open_meteo,
     check_rss,
     check_usgs,
 )
 from app.api.v1 import provider_snapshot_live
+import app.api.v1 as api_v1
 from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result
 from app.models import Base
 
@@ -84,6 +90,19 @@ def test_eonet_and_adsb_only_use_coordinates_returned_by_provider():
     assert adsb["records"][0]["classification"] == "unknown"
 
 
+def test_eonet_wildfire_adapter_requests_category_and_returns_provider_point():
+    seen = []
+    def respond(request):
+        seen.append(request)
+        return response({"events": [{"id": "fire-1", "title": "Reported wildfire", "geometry": [
+            {"date": "2026-12-30T00:00:00Z", "coordinates": [45.2, 14.1]}
+        ]}]})
+    result = check_eonet_wildfires(transport=httpx.MockTransport(respond), use_cache=False)
+    assert seen[0].url.params.get("category") == "wildfires"
+    assert result["provider"] == "nasa_eonet_wildfires"
+    assert result["records"][0]["point"] == {"longitude": 45.2, "latitude": 14.1}
+
+
 def test_gdelt_articles_are_not_given_geographic_coordinates():
     result = check_gdelt(transport=httpx.MockTransport(lambda request: response({"articles": [
         {"title": "Reported story", "url": "https://example.invalid/story"}
@@ -140,6 +159,80 @@ def test_rss_rejects_private_urls_and_malformed_xml():
         use_cache=False,
     )
     assert malformed["state"] == "invalid_response"
+
+
+def _tle_line(prefix):
+    body = prefix.ljust(68)[:68]
+    checksum = (sum(int(char) for char in body if char.isdigit()) + body.count("-")) % 10
+    return body + str(checksum)
+
+
+def test_celestrak_tle_validates_records_and_does_not_infer_positions():
+    line1 = _tle_line("1 25544U 98067A   26100.50000000  .00000000  00000-0  00000-0 0  999")
+    line2 = _tle_line("2 25544  51.6400 120.0000 0001000  10.0000  20.0000 15.50000000123456")
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text=f"ISS (ZARYA)\n{line1}\n{line2}\n"))
+    result = check_celestrak_tle(transport=transport, use_cache=False)
+    assert result["state"] == "online"
+    assert result["records"][0]["norad_id"] == 25544
+    assert result["records"][0]["tle_line1"] == line1
+    assert result["records"][0]["coordinates"] is None
+
+
+def test_celestrak_tle_rejects_mismatched_catalog_ids():
+    line1 = _tle_line("1 25544U 98067A   26100.50000000  .00000000  00000-0  00000-0 0  999")
+    line2 = _tle_line("2 25545  51.6400 120.0000 0001000  10.0000  20.0000 15.50000000123456")
+    result = check_celestrak_tle(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, text=f"ISS\n{line1}\n{line2}\n")),
+        use_cache=False,
+    )
+    assert result["state"] == "invalid_response"
+    assert result["records"] == []
+
+
+def test_celestrak_tle_rejects_empty_catalog_response():
+    result = check_celestrak_tle(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, text="\n")),
+        use_cache=False,
+    )
+    assert result["state"] == "invalid_response"
+    assert result["is_live"] is False
+    assert result["records"] == []
+
+
+def test_concurrent_snapshot_for_same_provider_is_rejected(monkeypatch):
+    from datetime import datetime, timezone
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+    original = api_v1.ADAPTERS["usgs"]
+
+    def slow_adapter():
+        calls.append(1)
+        started.set()
+        assert release.wait(2)
+        return {"provider": "usgs", "state": "connected_empty", "is_live": True, "count": 0,
+                "detail": None, "records": [], "source_url": "https://example.org/",
+                "fetched_at": datetime.now(timezone.utc).isoformat()}
+
+    monkeypatch.setitem(api_v1.ADAPTERS, "usgs", slow_adapter)
+    try:
+        with Session(engine) as first_db, Session(engine) as second_db:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                first = executor.submit(provider_snapshot_live, "usgs", first_db)
+                assert started.wait(1)
+                with pytest.raises(HTTPException) as conflict:
+                    provider_snapshot_live("usgs", second_db)
+                assert conflict.value.status_code == 409
+                release.set()
+                assert first.result(timeout=2)["state"] == "connected_empty"
+                assert len(calls) == 1
+    finally:
+        release.set()
+        monkeypatch.setitem(api_v1.ADAPTERS, "usgs", original)
+        engine.dispose()
 
 
 def test_provider_route_refuses_unconfigured_sources_without_network():

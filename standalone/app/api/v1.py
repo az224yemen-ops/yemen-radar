@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -22,6 +23,7 @@ from app.security import hash_password, verify_password
 
 router = APIRouter(prefix="/api/v1")
 SessionDep = Annotated[Session, Depends(get_session)]
+_PROVIDER_REQUEST_LOCKS = {provider_id: threading.Lock() for provider_id in ADAPTERS}
 
 
 class LoginBody(BaseModel):
@@ -151,12 +153,17 @@ def sources(db: SessionDep) -> dict[str, object]:
             "controllable": item["id"] in ADAPTERS,
         }
         if status_row is not None:
+            checked_at = status_row.last_checked_at
+            if checked_at.tzinfo is None:
+                checked_at = checked_at.replace(tzinfo=timezone.utc)
+            age_seconds = max(0, int((utc_now() - checked_at).total_seconds()))
             row.update({
                 "state": status_row.state if enabled else "disabled_by_admin",
                 "is_live": bool(enabled and status_row.is_live),
                 "record_count": status_row.record_count,
                 "message": status_row.message if enabled else "عُطّل الطلب المباشر إداريًا؛ أوقات النجاح السابقة تاريخية.",
                 "last_checked_at": status_row.last_checked_at.isoformat(),
+                "age_seconds": age_seconds,
                 "last_success_at": status_row.last_success_at.isoformat() if status_row.last_success_at else None,
                 "last_failure_at": status_row.last_failure_at.isoformat() if status_row.last_failure_at else None,
             })
@@ -177,36 +184,43 @@ def provider_snapshot_live(provider_id: str, db: SessionDep) -> dict[str, object
     source_setting = db.get(SourceSetting, provider_id)
     if source_setting is not None and not source_setting.is_enabled:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Provider is disabled by an administrator")
-    result = adapter()
-    status_row = db.get(ProviderStatus, provider_id)
-    if status_row is None:
-        status_row = ProviderStatus(provider_id=provider_id, state=str(result.get("state") or "error"))
-        db.add(status_row)
-    checked_at = utc_now()
-    status_row.state = str(result.get("state") or "error")
-    status_row.is_live = bool(result.get("is_live", result.get("state") in {"online", "connected_empty"}))
-    status_row.record_count = int(result.get("count") or 0)
-    status_row.message = str(result.get("detail") or (
-        "Provider response received." if status_row.is_live else "Provider request did not return usable data."
-    ))[:1000]
-    status_row.last_checked_at = checked_at
-    result["last_checked_at"] = checked_at.isoformat()
-    if status_row.is_live:
-        raw_fetched = result.get("fetched_at")
-        try:
-            status_row.last_success_at = datetime.fromisoformat(str(raw_fetched).replace("Z", "+00:00")) if raw_fetched else checked_at
-        except ValueError:
-            status_row.last_success_at = checked_at
-    else:
-        status_row.last_failure_at = checked_at
+    request_lock = _PROVIDER_REQUEST_LOCKS[provider_id]
+    if not request_lock.acquire(blocking=False):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="A request for this provider is already running")
     try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                            detail="Provider status could not be stored in the preview database")
-    record_provider_result(result)
-    return result
+        result = adapter()
+        status_row = db.get(ProviderStatus, provider_id)
+        if status_row is None:
+            status_row = ProviderStatus(provider_id=provider_id, state=str(result.get("state") or "error"))
+            db.add(status_row)
+        checked_at = utc_now()
+        status_row.state = str(result.get("state") or "error")
+        status_row.is_live = bool(result.get("is_live", result.get("state") in {"online", "connected_empty"}))
+        status_row.record_count = int(result.get("count") or 0)
+        status_row.message = str(result.get("detail") or (
+            "Provider response received." if status_row.is_live else "Provider request did not return usable data."
+        ))[:1000]
+        status_row.last_checked_at = checked_at
+        result["last_checked_at"] = checked_at.isoformat()
+        if status_row.is_live:
+            raw_fetched = result.get("fetched_at")
+            try:
+                status_row.last_success_at = datetime.fromisoformat(str(raw_fetched).replace("Z", "+00:00")) if raw_fetched else checked_at
+            except ValueError:
+                status_row.last_success_at = checked_at
+        else:
+            status_row.last_failure_at = checked_at
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Provider status could not be stored in the preview database")
+        record_provider_result(result)
+        return result
+    finally:
+        request_lock.release()
 
 
 @router.get("/events")

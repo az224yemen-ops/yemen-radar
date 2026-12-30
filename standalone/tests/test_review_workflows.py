@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
@@ -271,12 +273,14 @@ def test_admin_source_and_layer_controls_persist_and_gate_requests(admin_session
     assert result == {"provider_id": "usgs", "enabled": False}
     usgs = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
     assert usgs["enabled"] is False
+    checked_at = utc_now() - timedelta(minutes=5)
     db.add(ProviderStatus(provider_id="usgs", state="online", is_live=True, record_count=1,
-                          message="previous check", last_checked_at=utc_now(), last_success_at=utc_now()))
+                          message="previous check", last_checked_at=checked_at, last_success_at=checked_at))
     db.commit()
     usgs = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
     assert usgs["state"] == "disabled_by_admin" and usgs["is_live"] is False
     assert usgs["last_success_at"] is not None
+    assert 290 <= usgs["age_seconds"] <= 310
     with pytest.raises(HTTPException) as blocked:
         api_v1.provider_snapshot_live("usgs", db)
     assert blocked.value.status_code == 403

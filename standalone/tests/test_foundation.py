@@ -32,7 +32,7 @@ def test_manifest_is_the_complete_48_layer_contract():
     engine.dispose()
     assert api_result["count"] == 48
     enabled = {layer["key"] for layer in api_result["layers"] if layer["adapter_available"]}
-    assert enabled == {"usgs_earthquakes", "civil_adsb"}
+    assert enabled == {"usgs_earthquakes", "civil_adsb", "wildfires_thermal"}
 
 
 def test_provider_catalog_does_not_claim_live_data():
