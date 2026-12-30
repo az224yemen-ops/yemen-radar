@@ -51,12 +51,14 @@ function watchBasemapTiles(layer, mapId, key) {
       handled = true;
       const status = document.getElementById("map-library-state");
       status.classList.add("error-state");
-      if (key !== "hybrid") {
+      if (key === "hybrid") {
+        status.textContent = "تعذر تحميل طبقة التسميات في Hybrid؛ تم التحويل إلى Satellite · Esri.";
+        setBasemap(mapId, "satellite", { automatic: true });
+      } else if (key === "satellite") {
+        status.textContent = "تعذر تحميل بلاطات Esri أيضًا. اختر مزودًا آخر؛ لم يتم تكرار التحويل تلقائيًا.";
+      } else {
         status.textContent = `تعذر تحميل خلفية ${key}؛ تم التحويل تلقائيًا إلى Hybrid · Esri + labels.`;
         setBasemap(mapId, "hybrid", { automatic: true });
-      } else {
-        status.textContent = "تعذر تحميل إحدى طبقات Hybrid؛ تم التحويل إلى Satellite · Esri.";
-        setBasemap(mapId, "satellite", { automatic: true });
       }
     });
   };
