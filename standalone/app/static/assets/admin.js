@@ -1,0 +1,122 @@
+"use strict";
+
+const loginPanel = document.getElementById("login-panel");
+const adminConsole = document.getElementById("admin-console");
+const loginMessage = document.getElementById("login-message");
+const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+async function adminApi(path, options = {}) {
+  const response = await fetch(path, { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", "Accept": "application/json", ...(options.headers || {}) } });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+  return body;
+}
+function showAdmin(user, counts) {
+  loginPanel.hidden = true;
+  adminConsole.hidden = false;
+  document.getElementById("admin-identity").textContent = `دخول موثق: ${user.username} · الدور: ${user.role}`;
+  const host = document.getElementById("admin-summary");
+  const cards = [["الأحداث", counts.events], ["الأخبار", counts.news], ["قيد المراجعة", counts.news_in_review]];
+  host.innerHTML = cards.map(([label, value]) => `<article class="stat-card"><span>${label}</span><strong>${value}</strong><small>من قاعدة البيانات المستقلة</small></article>`).join("");
+}
+async function refreshSession() {
+  try {
+    const result = await adminApi("/api/v1/auth/me");
+    if (!result.authenticated) return;
+    const overview = await adminApi("/api/v1/admin/overview");
+    showAdmin(overview.user, overview.counts);
+    await loadAdminData();
+  } catch (error) {
+    if (!String(error.message).includes("401")) loginMessage.textContent = "تعذّر تحميل جلسة الإدارة.";
+  }
+}
+
+async function loadAdminData() {
+  const [news, events, audit, users, layers, sources] = await Promise.all([
+    adminApi("/api/v1/admin/news?status_filter=review"),
+    adminApi("/api/v1/admin/events?status_filter=draft"),
+    adminApi("/api/v1/admin/audit"),
+    adminApi("/api/v1/admin/users"),
+    adminApi("/api/v1/layers"),
+    adminApi("/api/v1/sources")
+  ]);
+  const newsHost = document.getElementById("review-news-list");
+  newsHost.innerHTML = news.news.length ? news.news.map((row) => `<article class="review-card"><b>${esc(row.title)}</b><small>${esc(row.source_name)} · ${esc(row.received_at)}</small><a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">فتح المصدر ↗</a><label>عنوان التحرير<input data-field="title" value="${esc(row.title)}"></label><label>ملخص تحقق/تحرير<textarea data-field="summary">${esc(row.summary)}</textarea></label><label>التصنيف<input data-field="category" value="${esc(row.category)}"></label><div class="review-actions"><button class="secondary-button save-news" data-id="${row.id}">حفظ المسودة</button><button class="primary-button publish-news" data-id="${row.id}">اعتماد ونشر</button></div></article>`).join("") : '<p class="empty-state">لا توجد مواد قيد المراجعة في قاعدة المنصة.</p>';
+  newsHost.querySelectorAll(".save-news").forEach((button) => button.addEventListener("click", async () => {
+    const card = button.closest(".review-card");
+    const value = (field) => card.querySelector(`[data-field="${field}"]`).value;
+    try { await adminApi(`/api/v1/admin/news/${button.dataset.id}`, { method: "PATCH", body: JSON.stringify({ title: value("title"), summary: value("summary"), category: value("category") }) }); await loadAdminData(); }
+    catch (error) { alert(`تعذر حفظ المسودة: ${error.message}`); }
+  }));
+  newsHost.querySelectorAll(".publish-news").forEach((button) => button.addEventListener("click", async () => {
+    try { await adminApi(`/api/v1/admin/news/${button.dataset.id}`, { method: "PATCH", body: JSON.stringify({ title: button.closest(".review-card").querySelector('[data-field="title"]').value, summary: button.closest(".review-card").querySelector('[data-field="summary"]').value, category: button.closest(".review-card").querySelector('[data-field="category"]').value }) }); await adminApi(`/api/v1/admin/news/${button.dataset.id}/publish`, { method: "POST", body: "{}" }); await loadAdminData(); }
+    catch (error) { alert(`تعذر الاعتماد: ${error.message}`); }
+  }));
+  const eventHost = document.getElementById("draft-events-list");
+  eventHost.innerHTML = events.events.length ? events.events.map((row) => `<article class="review-card"><b>${esc(row.title)}</b><small>${esc(row.summary)} · ${row.latitude == null ? "دون إحداثيات" : `${esc(row.latitude)}, ${esc(row.longitude)}`}</small><a href="${esc(row.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a><button class="primary-button publish-event" data-id="${row.id}">اعتماد ونشر</button></article>`).join("") : '<p class="empty-state">لا توجد مسودات أحداث.</p>';
+  eventHost.querySelectorAll(".publish-event").forEach((button) => button.addEventListener("click", async () => { try { await adminApi(`/api/v1/admin/events/${button.dataset.id}/publish`, { method: "POST", body: "{}" }); await loadAdminData(); } catch (error) { alert(`تعذر نشر الحدث: ${error.message}`); } }));
+  document.getElementById("audit-list").innerHTML = audit.entries.length ? audit.entries.map((row) => `<div class="audit-row"><b>${esc(row.action)}</b><small>${esc(row.target_type)} #${esc(row.target_id)} · ${esc(row.created_at)}</small></div>`).join("") : '<p class="empty-state">لا توجد سجلات تدقيق بعد.</p>';
+  document.getElementById("admin-layer-summary").textContent = `${layers.count} تعريف طبقة؛ جميعها غير موصولة حتى تفعيل موصل موثق.`;
+  document.getElementById("admin-source-summary").innerHTML = sources.sources.map((row) => `<div class="audit-row"><b>${esc(row.name)}</b><small>${row.adapter_available ? "موصل متاح للاستدعاء اليدوي" : "غير مهيأ"} · لم تُحدّث الحالة تلقائيًا</small></div>`).join("");
+  const userHost = document.getElementById("user-list");
+  userHost.innerHTML = users.users.map((row) => `<article class="review-card user-card"><b>${esc(row.username)} · ${esc(row.role)}</b><small>${row.is_active ? "نشط" : "معطل"}</small><label>الدور<select data-user-role="${row.id}"><option value="reviewer" ${row.role === "reviewer" ? "selected" : ""}>مراجع</option><option value="analyst" ${row.role === "analyst" ? "selected" : ""}>محلل</option><option value="viewer" ${row.role === "viewer" ? "selected" : ""}>قارئ</option><option value="admin" ${row.role === "admin" ? "selected" : ""}>مسؤول</option></select></label><label><input type="checkbox" data-user-active="${row.id}" ${row.is_active ? "checked" : ""}> حساب نشط</label><button class="secondary-button save-user" data-id="${row.id}">حفظ الصلاحية</button></article>`).join("");
+  userHost.querySelectorAll(".save-user").forEach((button) => button.addEventListener("click", async () => {
+    const id = button.dataset.id;
+    try { await adminApi(`/api/v1/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ role: userHost.querySelector(`[data-user-role="${id}"]`).value, is_active: userHost.querySelector(`[data-user-active="${id}"]`).checked }) }); await loadAdminData(); }
+    catch (error) { alert(`تعذر تحديث الحساب: ${error.message}`); }
+  }));
+}
+
+document.getElementById("gdelt-import-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = document.getElementById("gdelt-message");
+  message.textContent = "يُطلب المصدر الآن؛ ستضاف النتائج إلى المراجعة فقط…";
+  try {
+    const query = new FormData(event.currentTarget).get("query");
+    const result = await adminApi("/api/v1/admin/news/import/gdelt", { method: "POST", body: JSON.stringify({ query }) });
+    message.textContent = `تمت المراجعة الأولية للمصدر: ${result.added_to_review} عنصرًا إلى طابور المراجعة، و${result.skipped} مستبعدًا.`;
+    await loadAdminData();
+  } catch (error) { message.textContent = `فشل الاستيراد اليدوي: ${error.message}`; }
+});
+
+document.getElementById("event-draft-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const latitude = data.get("latitude"); const longitude = data.get("longitude");
+  const message = document.getElementById("event-message");
+  try {
+    await adminApi("/api/v1/admin/events", { method: "POST", body: JSON.stringify({ title: data.get("title"), summary: data.get("summary"), source_url: data.get("source_url"), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null }) });
+    event.currentTarget.reset(); message.textContent = "حُفظ الحدث كمسودة ولم يظهر للعامة."; await loadAdminData();
+  } catch (error) { message.textContent = `تعذر حفظ المسودة: ${error.message}`; }
+});
+
+document.getElementById("user-create-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const message = document.getElementById("user-message");
+  try {
+    const result = await adminApi("/api/v1/admin/users", { method: "POST", body: JSON.stringify({ username: data.get("username"), password: data.get("password"), role: data.get("role") }) });
+    message.textContent = `أُنشئ الحساب ${result.user.username}. لن تُعرض كلمة المرور مجددًا.`;
+    event.currentTarget.reset();
+    await loadAdminData();
+  } catch (error) { message.textContent = `تعذر إنشاء الحساب: ${error.message}`; }
+});
+document.getElementById("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  loginMessage.textContent = "جارٍ التحقق…";
+  const form = new FormData(event.currentTarget);
+  try {
+    const result = await adminApi("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ username: form.get("username"), password: form.get("password") }) });
+    const overview = await adminApi("/api/v1/admin/overview");
+    showAdmin(result.user, overview.counts);
+    event.currentTarget.reset();
+    await loadAdminData();
+  } catch (error) { loginMessage.textContent = error.message || "تعذّر تسجيل الدخول."; }
+});
+document.getElementById("logout-button").addEventListener("click", async () => {
+  await adminApi("/api/v1/auth/logout", { method: "POST", body: "{}" }).catch(() => {});
+  adminConsole.hidden = true;
+  loginPanel.hidden = false;
+  loginMessage.textContent = "تم تسجيل الخروج.";
+});
+refreshSession();

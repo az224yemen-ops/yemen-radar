@@ -988,6 +988,8 @@ YOGI.SOURCES = {
     feeds: {},
     status: {},
     news: [],
+    spaceflightFeedStatus: "loading",
+    spaceflightFeedError: "",
     selected: null,
     map: null,
     baseLayers: {},
@@ -2104,12 +2106,20 @@ YOGI.SOURCES = {
     (state.live.spaceflight || []).slice(0, 5).forEach(function (a) {
       items.push({ title: a.title, url: a.url, source: a.news_site || "Spaceflight", date: a.published_at });
     });
-    if (!items.length) { host.innerHTML = '<div class="news-empty">' + t("noData") + "</div>"; return; }
+    var spaceflightNotice = state.spaceflightFeedStatus === "error"
+      ? '<div class="news-empty" role="status">خلاصة الفضاء: ' + esc(state.spaceflightFeedError) + "</div>"
+      : "";
+    if (!items.length) {
+      var emptyMessage = state.spaceflightFeedStatus === "loading" ? "جارٍ تحميل الخلاصات…" : t("noData");
+      host.innerHTML = '<div class="news-empty">' + emptyMessage + "</div>" + spaceflightNotice;
+      document.getElementById("feedCount").textContent = "0";
+      return;
+    }
     host.innerHTML = items.map(function (n) {
       return '<a class="news-item" href="' + esc(n.url) + '" target="_blank" rel="noopener">' +
         '<div class="t">' + esc(n.title) + "</div>" +
         '<div class="m"><span class="src">' + esc(n.source) + "</span><span>" + esc(n.date ? fmtDate(n.date) + " " + fmtTime(n.date) : "") + "</span></div></a>";
-    }).join("");
+    }).join("") + spaceflightNotice;
     document.getElementById("feedCount").textContent = items.length;
   }
 
@@ -2390,10 +2400,38 @@ YOGI.SOURCES = {
   }
 
   function loadSpaceflightFeed() {
-    fetchJSON(S.spaceflight.url).then(function (j) {
-      state.live.spaceflight = (j.results || []).slice(0, 8);
+    state.spaceflightFeedStatus = "loading";
+    state.spaceflightFeedError = "";
+    return fetchJSON(S.spaceflight.url).then(function (j) {
+      if (!j || typeof j !== "object" || Array.isArray(j) || !Array.isArray(j.results)) {
+        state.live.spaceflight = [];
+        state.spaceflightFeedStatus = "error";
+        state.spaceflightFeedError = "استجابة خلاصة الفضاء غير متوقعة.";
+        console.warn("Spaceflight feed returned an unexpected response structure.");
+        renderFeeds();
+        return;
+      }
+      state.live.spaceflight = j.results.slice(0, 8);
+      state.spaceflightFeedStatus = state.live.spaceflight.length ? "loaded" : "empty";
+      state.spaceflightFeedError = "";
       renderFeeds(); renderTickers();
-    }).catch(function () {});
+    }, function (e) {
+      state.live.spaceflight = [];
+      state.spaceflightFeedStatus = "error";
+      if (e && e.name === "AbortError") {
+        state.spaceflightFeedError = "انتهت مهلة تحميل خلاصة الفضاء.";
+      } else if (e && /^HTTP \d{3}$/.test(String(e.message || ""))) {
+        state.spaceflightFeedError = "أعاد خادم خلاصة الفضاء استجابة HTTP غير ناجحة.";
+      } else if (e && e.name === "SyntaxError") {
+        state.spaceflightFeedError = "استجابة خلاصة الفضاء ليست JSON صالحاً.";
+      } else if (e && e.name === "TypeError") {
+        state.spaceflightFeedError = "تعذر الاتصال بخلاصة الفضاء بسبب فشل الشبكة.";
+      } else {
+        state.spaceflightFeedError = "حدث خطأ غير متوقع أثناء تحميل خلاصة الفضاء.";
+      }
+      console.warn("Spaceflight feed unavailable:", e && e.message || e);
+      renderFeeds();
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
