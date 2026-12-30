@@ -22,6 +22,16 @@ function harness(fetchImpl = async () => { throw new Error("network unavailable"
     valid: { textContent: "" },
     geographic: { textContent: "" },
     plotted: { textContent: "" },
+    "region-grid": { innerHTML: "", querySelectorAll() { return []; } },
+    "region-feedback": { textContent: "", classList: { add() {}, remove() {} } },
+    "event-list": { innerHTML: "", textContent: "", querySelectorAll() { return []; } },
+    "event-list-count": { textContent: "" },
+    "map-room": { scrollIntoView() {} },
+    "analytics-grid": { innerHTML: "" },
+    "analytics-updated": { textContent: "" },
+    "analytics-note": { textContent: "" },
+    "urgent-ticker-primary": { innerHTML: "" },
+    "urgent-ticker-secondary": { innerHTML: "" },
     "map-library-state": { textContent: "", classList: { add() {}, remove() {} } },
     "layer-list": { innerHTML: "", querySelectorAll() { return []; } },
   };
@@ -40,6 +50,7 @@ function harness(fetchImpl = async () => { throw new Error("network unavailable"
     document: {
       addEventListener() {},
       getElementById(id) {
+        if (nodes[id]) return nodes[id];
         if (id === "provider-results") return nodes["provider-results"];
         if (id === "map-library-state") return nodes["map-library-state"];
         if (id.startsWith("source-")) return card;
@@ -48,6 +59,7 @@ function harness(fetchImpl = async () => { throw new Error("network unavailable"
         if (id === "layer-list") return nodes["layer-list"];
         return null;
       },
+      querySelectorAll() { return []; },
       querySelector() { return null; },
     },
     L: {
@@ -67,7 +79,7 @@ function harness(fetchImpl = async () => { throw new Error("network unavailable"
     },
     window: { location: { origin: "https://preview.invalid" }, L: null },
   };
-  vm.runInNewContext(`${source}\nglobalThis.__app = { state, plotProviderResult, renderProviderLayers, renderPublishedEventMarkers, renderLayers, watchBasemapTiles, loadProvider, stateLabel, coordinateForRecord };`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__app = { state, plotProviderResult, renderProviderLayers, renderPublishedEventMarkers, renderLayers, watchBasemapTiles, loadProvider, stateLabel, coordinateForRecord, renderRegions, focusRegion, renderAnalytics, renderUrgentTickers };`, context);
   context.__app.state.overlays = groups;
   context.window.L = context.L;
   return { app: context.__app, groups, nodes };
@@ -222,4 +234,48 @@ test("map status does not claim tiles are ready until a tileload event arrives",
   assert.match(nodes["map-library-state"].textContent, /ننتظر استجابة/);
   listeners.tileload();
   assert.match(nodes["map-library-state"].textContent, /وصلت بلاطة حقيقية/);
+});
+
+test("regional view uses API viewport bounds and filters real loaded events", () => {
+  const { app, groups, nodes } = harness();
+  const bounds = [];
+  app.state.maps.unified = { fitBounds(value, options) { bounds.push({ value, options }); } };
+  app.state.regions = [{ id: "yemen", name: "اليمن", west: 42, south: 11, east: 56, north: 20, published_event_count: 1 }];
+  app.state.events = [
+    { id: 1, title: "داخل النطاق", latitude: 15, longitude: 47, created_at: "2026-12-30T00:00:00Z" },
+    { id: 2, title: "خارجه", latitude: 30, longitude: 47, created_at: "2026-12-30T00:00:00Z" },
+  ];
+  app.state.eventOverlays = { unified: groups.unified, events: groups.events };
+  assert.equal(app.focusRegion("yemen"), true);
+  assert.equal(app.state.regionFilter, "yemen");
+  assert.equal(JSON.stringify(bounds[0].value), JSON.stringify([[11, 42], [20, 56]]));
+  assert.equal(nodes["event-list-count"].textContent, "1 / 2");
+  assert.match(nodes["event-list"].innerHTML, /داخل النطاق/);
+  assert.doesNotMatch(nodes["event-list"].innerHTML, /خارجه/);
+});
+
+test("analytics view renders only API-provided counts and timestamp", () => {
+  const { app, nodes } = harness();
+  app.renderAnalytics({ published_events: 3, geolocated_published_events: 2, published_news: 1,
+    providers: { checked_in_process: 2, fresh_with_records: 1 }, generated_at: "2026-12-30T00:00:00Z",
+    note: "counts from API" });
+  assert.match(nodes["analytics-grid"].innerHTML, /3/);
+  assert.match(nodes["analytics-grid"].innerHTML, /2/);
+  assert.match(nodes["analytics-grid"].innerHTML, /1/);
+  assert.match(nodes["analytics-note"].textContent, /counts from API/);
+  assert.notEqual(nodes["analytics-updated"].textContent, "بانتظار API");
+});
+
+test("editorial urgent tickers show only published API rows with the assigned category", () => {
+  const { app, nodes } = harness();
+  app.renderUrgentTickers([
+    { title: "Published primary", category: "urgent_primary", source_name: "Source A", source_url: "https://source.example/a", published_at: "2026-12-30T12:00:00Z" },
+    { title: "Secondary follow-up", category: "urgent_secondary", source_name: "Source B", source_url: "https://source.example/b" },
+    { title: "Ordinary published news", category: "unclassified", source_name: "Source C" },
+  ]);
+  assert.match(nodes["urgent-ticker-primary"].innerHTML, /Published primary/);
+  assert.doesNotMatch(nodes["urgent-ticker-primary"].innerHTML, /Ordinary published news|Secondary follow-up/);
+  assert.match(nodes["urgent-ticker-secondary"].innerHTML, /Secondary follow-up/);
+  app.renderUrgentTickers([]);
+  assert.match(nodes["urgent-ticker-primary"].innerHTML, /لا توجد مادة منشورة/);
 });

@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { maps: {}, basemaps: {}, overlays: {}, eventOverlays: {}, activeMap: "unified", layers: [], category: "all", providers: {}, providerData: {}, providerMetrics: {}, layerEnabled: {}, events: [], eventFilters: { query: "", location: "all", period: "all", sort: "newest" }, eventPreview: null, snapshot: null };
+const state = { maps: {}, basemaps: {}, overlays: {}, eventOverlays: {}, activeMap: "unified", layers: [], category: "all", providers: {}, providerData: {}, providerMetrics: {}, layerEnabled: {}, events: [], regions: [], regionFilter: null, analytics: null, eventFilters: { query: "", location: "all", period: "all", sort: "newest" }, eventPreview: null, snapshot: null };
 const LABELS = {
   events: "أحداث", aviation: "طيران", maritime: "ملاحة", seismic: "زلازل",
   cams: "كاميرات", satellite: "أقمار", threats: "تهديدات", markets: "أسواق"
@@ -152,7 +152,8 @@ function renderLayers() {
     const checked = state.layerEnabled[layer.key] ?? Boolean(layer.enabled);
     const adminDisabled = layer.connection_state === "disabled_by_admin";
     const selectable = available && !adminDisabled;
-    const stateText = adminDisabled ? "معطلة إداريًا" : available ? (checked ? "مفعلة" : "متاحة عند الطلب") : "غير موصولة";
+    const lastResult = state.providerData[layer.provider_id];
+    const stateText = adminDisabled ? "معطلة إداريًا" : !available ? "غير موصولة" : checked && lastResult?.state === "online" && lastResult?.is_live ? "بيانات حديثة" : checked && lastResult ? "آخر نتيجة غير حية" : checked ? "محدد؛ لم تُعد بيانات" : "متاحة عند الطلب";
     const providerLabel = layer.provider || layer.provider_id || "مصدر مرجعي غير محدد";
     return `<label class="layer-row" title="${selectable ? "البيانات تُطلب من المصدر عند التفعيل" : stateText}"><input type="checkbox" data-layer="${escapeHtml(layer.key)}" ${selectable ? "" : "disabled"} ${checked ? "checked" : ""} aria-label="${escapeHtml(layer.key)} ${selectable ? "تفعيل الطبقة" : stateText}"><span><b>${escapeHtml(layer.key.replaceAll("_", " "))}</b><small>${escapeHtml(providerLabel)} · ${escapeHtml(LABELS[layer.category] || layer.category)}</small></span><span class="layer-state">${stateText}</span></label>`;
   }).join("");
@@ -171,21 +172,18 @@ function renderCategories() {
 }
 
 async function loadCatalogs() {
-  const [layerResult, sourceResult, healthResult, eventResult, newsResult, timelineResult] = await Promise.allSettled([
-    api("/api/v1/layers"), api("/api/v1/sources"), api("/api/v1/healthz"), api("/api/v1/events"), api("/api/v1/news"), api("/api/v1/timeline")
+  const [layerResult, sourceResult, healthResult, eventResult, newsResult, timelineResult, regionResult, analyticsResult] = await Promise.allSettled([
+    api("/api/v1/layers"), api("/api/v1/sources"), api("/api/v1/healthz"), api("/api/v1/events"), api("/api/v1/news"), api("/api/v1/timeline"), api("/api/v1/regions"), api("/api/v1/analytics")
   ]);
   if (sourceResult.status === "fulfilled") renderSources(sourceResult.value.sources || []);
   else document.getElementById("source-grid").innerHTML = '<div class="empty-state">تعذّر تحميل حالة المصادر.</div>';
   if (layerResult.status === "fulfilled") {
     state.layers = layerResult.value.layers || [];
-    state.layerEnabled = Object.fromEntries(state.layers.map((layer) => [layer.key, Boolean(layer.enabled && layer.adapter_available)]));
+    // Catalog defaults are not permission to contact providers on page load.
+    // The user selects each layer to start its explicit request.
+    state.layerEnabled = Object.fromEntries(state.layers.map((layer) => [layer.key, false]));
     renderCategories(); renderLayers();
     document.getElementById("layer-count").textContent = String(layerResult.value.count || 0);
-    const enabledProviders = [...new Set(state.layers.filter((layer) => layer.enabled && layer.adapter_available && layer.provider_id).map((layer) => layer.provider_id))];
-    for (const provider of enabledProviders) {
-      const button = document.querySelector(`.provider-refresh[data-provider="${provider}"]`);
-      await loadProvider(provider, button);
-    }
   } else { document.getElementById("layer-list").innerHTML = '<div class="empty-state">تعذّر تحميل كتالوج الطبقات من API.</div>'; }
   if (healthResult.status === "fulfilled") {
     const node = document.getElementById("system-state");
@@ -204,8 +202,79 @@ async function loadCatalogs() {
     node.previousElementSibling.style.background = "var(--red)";
   }
   if (eventResult.status === "fulfilled") renderEvents(eventResult.value.events || []);
-  if (newsResult.status === "fulfilled") renderNews(newsResult.value.news || []);
+  if (newsResult.status === "fulfilled") {
+    renderNews(newsResult.value.news || []);
+    renderUrgentTickers(newsResult.value.news || []);
+  } else {
+    renderUrgentTickers([]);
+    document.getElementById("urgent-ticker-primary").textContent = "تعذر تحميل الأخبار المنشورة من API.";
+    document.getElementById("urgent-ticker-secondary").textContent = "تعذر تحميل الأخبار المنشورة من API.";
+  }
   if (timelineResult.status === "fulfilled") renderTimeline(timelineResult.value.timeline || []);
+  if (regionResult.status === "fulfilled") {
+    state.regions = regionResult.value.regions || [];
+    renderRegions(state.regions);
+  } else document.getElementById("region-grid").innerHTML = '<div class="empty-state">تعذر تحميل نطاقات الرصد من API.</div>';
+  if (analyticsResult.status === "fulfilled") {
+    state.analytics = analyticsResult.value;
+    renderAnalytics(state.analytics);
+  } else document.getElementById("analytics-grid").innerHTML = '<div class="empty-state">تعذر تحميل المؤشرات من API.</div>';
+}
+
+function renderRegions(regions) {
+  const host = document.getElementById("region-grid");
+  if (!Array.isArray(regions) || !regions.length) {
+    host.innerHTML = '<div class="empty-state">لا توجد نطاقات مشاهدة معرفة.</div>';
+    return;
+  }
+  host.innerHTML = regions.map((region) => {
+    const latest = region.latest_event_at ? new Date(region.latest_event_at).toLocaleString("ar") : "لا يوجد حدث منشور في النطاق";
+    const active = state.regionFilter === region.id;
+    return `<article class="region-card${active ? " active" : ""}" data-region-card="${escapeHtml(region.id)}"><div><b>${escapeHtml(region.name)}</b><small>نافذة مشاهدة تقريبية · ليست حدودًا</small></div><strong>${Number(region.published_event_count) || 0}</strong><small>حدث منشور بإحداثيات داخل النطاق</small><small>أحدث تسجيل: ${escapeHtml(latest)}</small><button class="secondary-button" type="button" data-region-focus="${escapeHtml(region.id)}">اعرض النطاق والخريطة</button></article>`;
+  }).join("");
+  host.querySelectorAll("[data-region-focus]").forEach((button) => button.addEventListener("click", () => focusRegion(button.dataset.regionFocus)));
+}
+
+function focusRegion(regionId) {
+  const region = state.regions.find((item) => item.id === regionId);
+  const map = state.maps.unified;
+  if (!region || !map) {
+    const feedback = document.getElementById("region-feedback");
+    feedback.textContent = !region ? "النطاق غير موجود في استجابة API." : "الخريطة غير جاهزة؛ تعذر تحريك العرض.";
+    feedback.classList.add("error-state");
+    return false;
+  }
+  state.regionFilter = regionId;
+  renderRegions(state.regions);
+  activateMap("unified");
+  const bounds = [[region.south, region.west], [region.north, region.east]];
+  if (typeof map.fitBounds === "function") map.fitBounds(bounds, { padding: [24, 24], maxZoom: regionId === "bab-al-mandab" ? 8 : 6 });
+  else map.setView([(region.south + region.north) / 2, (region.west + region.east) / 2], 5);
+  renderEventRows();
+  const shown = state.events.filter((item) => {
+    const point = eventCoordinates(item);
+    return point && point.latitude >= region.south && point.latitude <= region.north && point.longitude >= region.west && point.longitude <= region.east;
+  }).length;
+  const feedback = document.getElementById("region-feedback");
+  feedback.classList.remove("error-state");
+  feedback.textContent = `${region.name}: ${region.published_event_count} حدثًا منشورًا ضمن قاعدة المنصة؛ ${shown} من الأحداث المحملة حاليًا تطابق النطاق. النطاق نافذة مشاهدة وليس حدًا سياسيًا.`;
+  document.getElementById("map-room").scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}
+
+function renderAnalytics(data) {
+  const host = document.getElementById("analytics-grid");
+  const providers = data.providers || {};
+  const cards = [
+    ["أحداث منشورة", data.published_events],
+    ["أحداث جغرافية صالحة", data.geolocated_published_events],
+    ["أخبار منشورة", data.published_news],
+    ["مصادر فُحصت بهذه العملية", providers.checked_in_process],
+    ["مصادر حديثة أعادت سجلات", providers.fresh_with_records],
+  ];
+  host.innerHTML = cards.map(([label, value]) => `<article class="analytics-card"><span>${escapeHtml(label)}</span><b>${Number.isFinite(Number(value)) ? escapeHtml(value) : "غير متاح"}</b><small>من بيانات قاعدة المنصة أو نتيجة فحص مسجلة</small></article>`).join("");
+  document.getElementById("analytics-updated").textContent = data.generated_at ? `وقت الحساب ${new Date(data.generated_at).toLocaleString("ar")}` : "وقت الحساب غير متوفر";
+  document.getElementById("analytics-note").textContent = data.note || "المؤشرات وصفية ولا تتنبأ بالمخاطر.";
 }
 
 function renderSources(sources) {
@@ -439,8 +508,11 @@ function renderEventRows() {
   const period = state.eventFilters.period;
   const periodMs = { "24h": 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000 }[period];
   const cutoff = periodMs ? Date.now() - periodMs : null;
+  const region = state.regions.find((item) => item.id === state.regionFilter);
   const events = state.events.filter((item) => {
     const coordinates = eventCoordinates(item);
+    if (region && (!coordinates || coordinates.latitude < region.south || coordinates.latitude > region.north
+        || coordinates.longitude < region.west || coordinates.longitude > region.east)) return false;
     if (locationFilter === "geo" && !coordinates) return false;
     if (locationFilter === "no-geo" && coordinates) return false;
     const moment = Date.parse(item.occurred_at || item.created_at || "");
@@ -759,6 +831,14 @@ function setupEventActions() {
       renderEventRows();
     });
   }
+  document.getElementById("clear-region-filter").addEventListener("click", () => {
+    state.regionFilter = null;
+    renderRegions(state.regions);
+    renderEventRows();
+    const feedback = document.getElementById("region-feedback");
+    feedback.classList.remove("error-state");
+    feedback.textContent = "أُزيل مرشح النطاق؛ يعرض سجل الأحداث كل ما أعاده API.";
+  });
   host.addEventListener("click", async (event) => {
     const previewButton = event.target.closest(".event-map-preview");
     const captureButton = event.target.closest(".event-map-capture");
@@ -802,15 +882,39 @@ function renderNews(items) {
   if (!items.length) { host.textContent = "لم تُضف بعد مصادر إلى خط التحرير. ستظهر المواد هنا بعد الاستلام والمراجعة والنشر."; return; }
   host.innerHTML = items.map((item) => `<article class="news-row"><div><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.source_name)} · ${escapeHtml(item.category)}</small></div><a href="${escapeHtml(item.source_url)}" rel="noopener noreferrer" target="_blank">فتح المصدر ↗</a></article>`).join("");
 }
+function renderUrgentTickers(items) {
+  const groups = [["urgent_primary", "urgent-ticker-primary"], ["urgent_secondary", "urgent-ticker-secondary"]];
+  for (const [category, elementId] of groups) {
+    const host = document.getElementById(elementId);
+    const matching = items.filter((item) => String(item.category || "").trim().toLowerCase() === category).slice(0, 8);
+    host.innerHTML = matching.length ? matching.map((item) => {
+      const link = safeEventUrl(item.source_url);
+      return `<article class="ticker-entry"><b>${escapeHtml(item.title)}</b><small>${escapeHtml(item.source_name)} · ${escapeHtml(item.published_at || item.received_at || "الوقت غير متوفر")}</small>${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>` : "<span>رابط المصدر غير متوفر</span>"}</article>`;
+    }).join("") : "<span>لا توجد مادة منشورة بهذا التصنيف.</span>";
+  }
+}
 function renderTimeline(items) {
   const host = document.getElementById("timeline-list");
   if (!items.length) { host.textContent = "لا توجد سجلات منشورة في الخط الزمني."; return; }
   host.innerHTML = items.map((item) => `<article class="news-row"><div><b>${escapeHtml(item.title)}</b><small>${item.kind === "event" ? "حدث منشور" : "خبر منشور"} · ${escapeHtml(item.occurred_at)}${item.latitude == null ? " · دون إحداثيات" : ` · ${escapeHtml(item.latitude)}, ${escapeHtml(item.longitude)}`}</small></div>${item.source_url ? `<a href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">المصدر ↗</a>` : ""}</article>`).join("");
 }
 function updateClock() { document.getElementById("utc-clock").textContent = `${new Date().toISOString().slice(11, 19)} UTC`; }
+function setupRailNavigation() {
+  const rail = document.querySelector(".rail");
+  if (!rail) return;
+  const links = [...rail.querySelectorAll('a[href^="#"]')];
+  const activate = (hash) => links.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === (hash || "#overview")));
+  rail.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link) activate(link.getAttribute("href"));
+  });
+  window.addEventListener("hashchange", () => activate(window.location.hash));
+  activate(window.location.hash);
+}
 document.addEventListener("DOMContentLoaded", () => {
   initializeMaps();
   setupEventActions();
+  setupRailNavigation();
   document.getElementById("layer-search").addEventListener("input", renderLayers);
   updateClock(); setInterval(updateClock, 1000);
   loadCatalogs().catch(() => { document.getElementById("system-state").textContent = "تعذّر تحميل بيانات API"; });

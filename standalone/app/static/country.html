@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05090f">
+  <meta name="description" content="ملف رصد اليمن في YOSIN Ar، مبني على الأحداث المنشورة ذات الإحداثيات ومصادرها">
+  <title>ملف رصد اليمن | رادار اليمن · YOSIN Ar</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/country.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script defer src="/assets/country.js"></script>
+</head>
+<body class="country-page-body" data-country-code="ye">
+  <header class="topbar"><a class="brand" href="/" aria-label="العودة إلى رادار اليمن"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="2"/><path d="M24 24 38 13M24 6v4M42 24h-4M24 42v-4M6 24h4"/></svg></span><span><b>رادار اليمن</b><small>YOSIN Ar · COUNTRY OBSERVATORY</small></span></a><div class="top-meta"><span class="status-dot"></span><span id="country-state">جارٍ تحميل سجل المنصة</span><time id="country-updated">—</time></div><a class="admin-link" href="/map?region=yemen">الخريطة ↗</a></header>
+  <main class="country-page">
+    <section class="country-heading"><div><p class="eyebrow">COUNTRY OBSERVATORY · YEMEN</p><h1>ملف رصد اليمن</h1><p>يعرض هذا الملف السجلات المنشورة ذات الإحداثيات داخل نافذة المشاهدة التي يعرّفها API. النافذة أداة تصفية وليست مضلع حدود رسمياً، ولا تُنسب الأخبار إلى اليمن بلا إسناد جغرافي صريح.</p></div><div class="country-scope"><span>نوع التغطية</span><b>نافذة مشاهدة API</b><span id="country-scope-coordinates">بانتظار تعريف النطاق</span></div></section>
+    <section class="country-metrics" aria-label="مؤشرات مرصودة"><article><span>أحداث منشورة داخل النطاق</span><b id="country-event-total">—</b><small>عدد API من قاعدة المنصة</small></article><article><span>سجلات محملة للتفاصيل</span><b id="country-event-loaded">—</b><small>استجابة الأحداث محدودة من API</small></article><article><span>مصادر مسماة في السجلات المحملة</span><b id="country-source-total">—</b><small>من بيانات السجلات المنشورة</small></article></section>
+    <section class="country-layout"><section class="panel country-map-panel"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED GEOGRAPHIC RECORDS</p><h2>خريطة أحداث النطاق</h2></div><a class="secondary-button" href="/map?region=yemen">فتح الخريطة التفاعلية ↗</a></div><div id="country-map" class="country-map" role="application" aria-label="خريطة أحداث اليمن المنشورة"></div><p id="country-map-status" class="form-message">بانتظار بلاطات الخريطة.</p></section><aside class="country-side"><section class="panel country-events"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED EVENTS</p><h2>أحدث السجلات</h2></div><span id="country-event-count" class="badge muted">—</span></div><div id="country-events-list" class="country-events-list"><p class="empty-state">جارٍ التحميل…</p></div></section><section class="panel country-sources"><p class="eyebrow">PROVENANCE</p><h2>مصادر هذه السجلات</h2><div id="country-sources-list" class="country-sources-list"><p class="empty-state">جارٍ التحميل…</p></div></section><section class="panel country-news-note"><p class="eyebrow">NEWS GEOGRAPHY</p><h2>الأخبار</h2><p>لا يوفّر عقد الأخبار الحالي وسم دولة أو إحداثيات موثوقة لكل مادة. لذلك لا تُعرض الأخبار هنا كأنها مرتبطة باليمن؛ راجع الأخبار المنشورة العامة من الصفحة الرئيسية.</p><a class="secondary-button" href="/#news-room">الأخبار المنشورة ↗</a></section></aside></section>
+  </main>
+</body>
+</html>

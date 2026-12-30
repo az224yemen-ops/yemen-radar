@@ -33,6 +33,15 @@ router = APIRouter(prefix="/api/v1")
 SessionDep = Annotated[Session, Depends(get_session)]
 _PROVIDER_REQUEST_LOCKS = {provider_id: threading.Lock() for provider_id in ADAPTERS}
 
+# Geographic viewports for navigation only. They are overlapping map windows,
+# not sovereignty or administrative boundary geometries.
+REGION_VIEWPORTS: tuple[dict[str, object], ...] = (
+    {"id": "yemen", "name": "اليمن", "west": 42.0, "south": 11.5, "east": 55.5, "north": 19.5},
+    {"id": "red-sea", "name": "البحر الأحمر", "west": 32.0, "south": 11.0, "east": 44.5, "north": 30.5},
+    {"id": "bab-al-mandab", "name": "باب المندب", "west": 42.0, "south": 11.0, "east": 44.5, "north": 14.0},
+    {"id": "gulf-of-aden", "name": "خليج عدن", "west": 43.0, "south": 10.0, "east": 55.5, "north": 16.0},
+)
+
 
 def _same_provider_check(left: object, right: object) -> bool:
     first = checked_at_datetime(left)
@@ -285,14 +294,68 @@ def provider_snapshot_live(provider_id: str, db: SessionDep) -> dict[str, object
         request_lock.release()
 
 
+def _event_source_name(row: Event) -> str | None:
+    parsed = urlparse(row.source_url or "")
+    return parsed.hostname if parsed.scheme in {"http", "https"} else None
+
+
 @router.get("/events")
 def public_events(db: SessionDep) -> dict[str, object]:
     rows = db.scalars(select(Event).where(Event.status == "published").order_by(Event.created_at.desc()).limit(200)).all()
     return {"count": len(rows), "events": [
-        {"id": row.id, "title": row.title, "summary": row.summary, "latitude": row.latitude,
+        {"id": row.id, "title": row.title, "summary": row.summary, "source_name": _event_source_name(row), "latitude": row.latitude,
          "longitude": row.longitude, "source_url": row.source_url, "created_at": row.created_at.isoformat()}
         for row in rows
     ]}
+
+
+@router.get("/regions")
+def public_regions(db: SessionDep) -> dict[str, object]:
+    """Summarize published geolocated events inside named map viewports."""
+    rows = []
+    for region in REGION_VIEWPORTS:
+        west, south, east, north = (float(region[key]) for key in ("west", "south", "east", "north"))
+        scope = (
+            Event.status == "published",
+            Event.latitude.is_not(None), Event.longitude.is_not(None),
+            Event.latitude.between(south, north), Event.longitude.between(west, east),
+        )
+        count = db.scalar(select(func.count(Event.id)).where(*scope)) or 0
+        latest = db.scalar(select(func.max(Event.created_at)).where(*scope))
+        rows.append({
+            **region,
+            "published_event_count": int(count),
+            "latest_event_at": latest.isoformat() if latest else None,
+            "scope_type": "map_viewport",
+        })
+    return {
+        "count": len(rows),
+        "regions": rows,
+        "note": "النطاقات نوافذ مشاهدة متداخلة وليست حدودًا سياسية أو إدارية. الأعداد من الأحداث المنشورة ذات الإحداثيات في قاعدة هذه المنصة فقط.",
+    }
+
+
+@router.get("/analytics")
+def public_analytics(db: SessionDep) -> dict[str, object]:
+    """Return counts from public records and current-process provider checks."""
+    published_events = db.scalar(select(func.count(Event.id)).where(Event.status == "published")) or 0
+    geolocated_events = db.scalar(select(func.count(Event.id)).where(
+        Event.status == "published", Event.latitude.is_not(None), Event.longitude.is_not(None),
+        Event.latitude.between(-90, 90), Event.longitude.between(-180, 180),
+    )) or 0
+    published_news = db.scalar(select(func.count(NewsItem.id)).where(NewsItem.status == "published")) or 0
+    provider_rows = provider_snapshot()
+    requested = sum(1 for row in provider_rows if row.get("last_checked_at"))
+    live_with_records = sum(1 for row in provider_rows if row.get("is_live") and (row.get("valid_count") or row.get("record_count") or 0) > 0)
+    return {
+        "generated_at": utc_now().isoformat(),
+        "published_events": int(published_events),
+        "geolocated_published_events": int(geolocated_events),
+        "published_news": int(published_news),
+        "providers": {"known": len(provider_rows), "adapters_available": sum(bool(row.get("adapter_available")) for row in provider_rows),
+                      "checked_in_process": requested, "fresh_with_records": live_with_records},
+        "note": "المؤشرات تعد سجلات منشورة وحالات فحص مسجلة في العملية الحالية؛ لا تستنتج كثافة أو مخاطر من غياب البيانات.",
+    }
 
 
 @router.get("/news")
@@ -778,7 +841,7 @@ def public_timeline(db: SessionDep) -> dict[str, object]:
     entries: list[dict[str, object]] = []
     for row in event_rows:
         entries.append({"kind": "event", "id": row.id, "title": row.title, "summary": row.summary,
-                        "source_url": row.source_url, "_moment": row.created_at,
+                        "source_name": _event_source_name(row), "source_url": row.source_url, "_moment": row.created_at,
                         "latitude": row.latitude, "longitude": row.longitude})
     for row in news_rows:
         moment = row.published_at or row.received_at

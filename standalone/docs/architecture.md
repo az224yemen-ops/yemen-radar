@@ -6,8 +6,9 @@
 
 ## Runtime layout
 
-- `app/static/`: Arabic RTL responsive dashboard and separately gated admin shell. The browser talks to same-origin `/api/v1` routes.
-- `app/api/v1.py`: health, layer/source catalogs, public published-only news/events, session login, admin review/publish and audit routes, and explicit provider snapshot routes.
+- `app/static/`: Arabic RTL responsive dashboard, independent `/map` and `/sources` pages, and separately gated admin shell. The map and source pages use same-origin APIs; map provider requests only start after an explicit layer toggle or refresh.
+- `/countries/ye` is a first country observatory built from published geolocated events in the API's Yemen viewport. Its scope is explicitly a viewport rather than a boundary; untagged news is not assigned to the country.
+- `app/api/v1.py`: health, layer/source catalogs, published-only news/events, read-only regional viewport summaries and descriptive analytics, session login, admin review/publish and audit routes, and explicit provider snapshot routes.
 - `app/providers/adapters.py`: bounded, schema-checked synchronous adapters for USGS, NASA EONET, ADSB.lol, Open-Meteo, CISA KEV, GDELT, and ISS. They are called only when a user explicitly requests a provider or an admin manually imports GDELT. No startup/cron collection exists. Tests inject local `httpx.MockTransport` responses.
 - `app/models.py` and `app/database.py`: SQLAlchemy models, request-scoped sessions, and a read-only database probe. Import creates an engine object but performs no connection or DDL. `/readyz` and `/api/v1/healthz` check connectivity plus tables, columns, foreign keys, unique constraints, and indexes against ORM metadata. Public APIs only select `published` records.
 - `app/security.py`: salted PBKDF2-HMAC-SHA256 password hashes. Admin access checks an active signed session and `role=admin`; there is no default account. `scripts/create_admin.py` prompts locally without echoing the password.

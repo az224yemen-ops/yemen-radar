@@ -61,6 +61,25 @@ def dashboard():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/map", include_in_schema=False)
+@app.get("/map/", include_in_schema=False)
+def map_page():
+    return FileResponse(STATIC / "map.html")
+
+
+@app.get("/sources", include_in_schema=False)
+@app.get("/sources/", include_in_schema=False)
+def sources_page():
+    return FileResponse(STATIC / "sources.html")
+
+
+@app.get("/countries/{country_code}", include_in_schema=False)
+def country_page(country_code: str):
+    if country_code.lower() not in {"ye", "yemen"}:
+        raise HTTPException(status_code=404, detail="Country observatory is not available")
+    return FileResponse(STATIC / "country.html")
+
+
 @app.get("/admin", include_in_schema=False)
 @app.get("/admin/", include_in_schema=False)
 def admin_page():

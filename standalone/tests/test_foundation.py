@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import timedelta
@@ -14,11 +15,13 @@ from sqlalchemy.pool import StaticPool
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.models import Base, LayerSetting, ProviderStatus, SourceSetting, utc_now  # noqa: E402
-from app.api.v1 import health as api_health, layers as api_layers, sources as api_sources  # noqa: E402
+from app.models import Base, Event, LayerSetting, NewsItem, ProviderStatus, SourceSetting, utc_now  # noqa: E402
+from app.api.v1 import (health as api_health, layers as api_layers, public_analytics as api_analytics,
+                        public_events as api_events, public_regions as api_regions, sources as api_sources)  # noqa: E402
 from app.database import probe_database  # noqa: E402
 from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result  # noqa: E402
 from app.security import hash_password, verify_password  # noqa: E402
+from app.main import app as fastapi_app, country_page, map_page, sources_page  # noqa: E402
 
 
 def test_manifest_is_the_complete_48_layer_contract():
@@ -177,6 +180,82 @@ def test_provider_catalog_does_not_claim_live_data():
     assert sources
     assert all(source["is_live"] is False for source in sources)
     assert all(source["last_success_at"] is None for source in sources)
+
+
+def test_region_and_analytics_api_use_only_published_database_records():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as db:
+            db.add_all([
+                Event(title="Published Yemen event", summary="", latitude=15.0, longitude=47.0,
+                      status="published", source_url="https://source.example/yemen"),
+                Event(title="Review event is not public", summary="", latitude=15.0, longitude=47.0,
+                      status="review", source_url="https://source.example/review"),
+                Event(title="Invalid location is not geolocated", summary="", latitude=95.0, longitude=47.0,
+                      status="published", source_url="https://source.example/invalid"),
+                NewsItem(title="Published report", source_name="Source", source_url="https://source.example/news",
+                         status="published"),
+                NewsItem(title="Review item is private", source_name="Source", source_url="https://source.example/private",
+                         status="review"),
+            ])
+            db.commit()
+            public_events = api_events(db)
+            regions = api_regions(db)
+            analytics = api_analytics(db)
+        by_id = {row["id"]: row for row in regions["regions"]}
+        assert regions["count"] == 4
+        assert by_id["yemen"]["published_event_count"] == 1
+        assert by_id["gulf-of-aden"]["published_event_count"] == 1
+        assert by_id["red-sea"]["scope_type"] == "map_viewport"
+        assert public_events["events"][0]["source_name"] == "source.example"
+        assert analytics["published_events"] == 2
+        assert analytics["geolocated_published_events"] == 1
+        assert analytics["published_news"] == 1
+        assert "لا تستنتج كثافة" in analytics["note"]
+    finally:
+        engine.dispose()
+
+
+def test_primary_navigation_links_resolve_to_existing_sections():
+    html = (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+    nav = html.split('<aside class="rail"', 1)[1].split("</aside>", 1)[0]
+    targets = re.findall(r'href="#([^"]+)"', nav)
+    section_ids = set(re.findall(r'<(?:section|div)\b[^>]*\bid="([^"]+)"', html))
+    assert {"overview", "map-room", "news-room", "timeline-room", "sources-room", "regions-room", "analytics-room"}.issubset(set(targets))
+    assert set(targets).issubset(section_ids)
+
+
+def test_interactive_map_route_uses_its_own_static_page():
+    paths = {route.path for route in fastapi_app.routes}
+    assert {"/map", "/map/"}.issubset(paths)
+    response = map_page()
+    assert Path(response.path) == ROOT / "app" / "static" / "map.html"
+    html = (ROOT / "app" / "static" / "map.html").read_text(encoding="utf-8")
+    assert 'src="/assets/map.js"' in html
+    assert 'href="/assets/map.css"' in html
+    assert 'href="/map"' in (ROOT / "app" / "static" / "index.html").read_text(encoding="utf-8")
+
+
+def test_sources_methodology_route_uses_its_own_static_page():
+    paths = {route.path for route in fastapi_app.routes}
+    assert {"/sources", "/sources/"}.issubset(paths)
+    response = sources_page()
+    assert Path(response.path) == ROOT / "app" / "static" / "sources.html"
+    html = (ROOT / "app" / "static" / "sources.html").read_text(encoding="utf-8")
+    assert 'src="/assets/sources.js"' in html
+    assert 'href="/assets/sources.css"' in html
+
+
+def test_yemen_country_observatory_has_real_api_backed_template():
+    paths = {route.path for route in fastapi_app.routes}
+    assert "/countries/{country_code}" in paths
+    response = country_page("ye")
+    assert Path(response.path) == ROOT / "app" / "static" / "country.html"
+    html = (ROOT / "app" / "static" / "country.html").read_text(encoding="utf-8")
+    assert 'src="/assets/country.js"' in html
+    assert "نافذة المشاهدة" in html
+    assert "لا تُنسب الأخبار إلى اليمن" in html
 
 
 def test_password_hash_is_salted_and_verifies():

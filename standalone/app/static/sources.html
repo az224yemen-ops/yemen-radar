@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05090f">
+  <meta name="description" content="دليل مصادر بيانات رادار اليمن YOSIN Ar وحالة موصلاتها الفعلية">
+  <title>المصادر والمنهجية | رادار اليمن · YOSIN Ar</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/sources.css">
+  <script defer src="/assets/sources.js"></script>
+</head>
+<body class="sources-page-body">
+  <header class="topbar"><a class="brand" href="/" aria-label="رادار اليمن الصفحة الرئيسية"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="2"/><path d="M24 24 38 13M24 6v4M42 24h-4M24 42v-4M6 24h4"/></svg></span><span><b>رادار اليمن</b><small>YOSIN Ar · SOURCES & METHOD</small></span></a><div class="top-meta"><span class="status-dot"></span><span id="sources-page-state">جارٍ جلب كتالوج المصادر</span><time id="sources-page-updated">—</time></div><a class="admin-link" href="/">الرئيسية</a></header>
+  <main class="sources-page">
+    <section class="sources-intro"><p class="eyebrow">PROVENANCE · SOURCE HEALTH · LIMITATIONS</p><h1>المصادر والمنهجية</h1><p>هذا الدليل يعرض ما يعرفه التطبيق وما نفّذه فعلياً. ذكر المزود لا يعني أن موصله متاح، وإتاحة الموصل لا تعني نجاح طلب، ونجاح الاتصال لا يثبت وحده ظهور سجلات على الخريطة.</p><div class="source-state-key"><span><i class="source-key-known"></i> مصدر معروف</span><span><i class="source-key-adapter"></i> موصل متاح</span><span><i class="source-key-live"></i> بيانات حديثة صالحة</span></div></section>
+    <section class="panel sources-catalog-panel">
+      <div class="section-heading compact"><div><p class="eyebrow">LIVE API CATALOG</p><h2>كتالوج الموصلات</h2></div><button class="secondary-button" id="sources-reload" type="button">إعادة تحميل الحالة</button></div>
+      <div class="sources-controls"><label>بحث<input id="sources-search" type="search" placeholder="اسم المزود أو نوع البيانات" autocomplete="off"></label><label>الحالة<select id="sources-filter"><option value="all">كل الحالات</option><option value="live">بيانات حديثة صالحة</option><option value="adapter">موصل متاح</option><option value="unavailable">غير متاح أو غير مهيأ</option></select></label><span id="sources-result-count" class="badge muted">—</span></div>
+      <p class="method-note">حالة الاتصال وأوقات الفحص تأتي من API المنصة. الترخيص وشروط إعادة الاستخدام لا تُصنّف هنا كمعتمدة ما لم تُراجع وتوثّق لكل مزود.</p>
+      <div id="sources-catalog" class="sources-catalog"><p class="empty-state">جارٍ تحميل الحالة…</p></div>
+    </section>
+    <section class="panel methodology-panel"><p class="eyebrow">PUBLISHING RULES</p><h2>قواعد العرض</h2><ul><li>الحدث العام لا يظهر إلا بعد نشره في قاعدة المنصة.</li><li>حالة المصدر تفصل بين تعريف المزود وتوفر الموصل ونتيجة آخر محاولة وحداثتها.</li><li>لا تُحوّل هندسة جغرافية غير نقطية إلى إحداثية مفترضة.</li><li>لا يوجد تحديث مجدول حالياً؛ تحديث الموصل يتم بطلب صريح عند توفره وتمكينه.</li><li>البيانات المرجعية أو القديمة لا توصف بأنها حية.</li></ul></section>
+    <p id="sources-feedback" class="form-message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

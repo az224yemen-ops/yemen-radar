@@ -26,13 +26,21 @@
       <a class="rail-item active" href="#overview"><span>◈</span><b>الرئيسية</b></a>
       <a class="rail-item" href="#map-room"><span>◎</span><b>الخرائط</b></a>
       <a class="rail-item" href="#news-room"><span>▤</span><b>الأخبار</b></a>
+      <a class="rail-item" href="#timeline-room"><span>◷</span><b>التسلسل</b></a>
       <a class="rail-item" href="#sources-room"><span>⌁</span><b>المصادر</b></a>
+      <a class="rail-item" href="#regions-room"><span>⌖</span><b>المناطق</b></a>
+      <a class="rail-item" href="#analytics-room"><span>▥</span><b>التحليل</b></a>
       <div class="rail-note">التحقق قبل العرض<br>المصدر قبل الاستنتاج</div>
     </aside>
 
     <main class="main-content">
+      <section class="ticker-stack" aria-label="الأشرطة التحريرية المنشورة">
+        <div class="ticker-band"><b>عاجل · رئيسي</b><div id="urgent-ticker-primary" class="ticker-items"><span>لا توجد مادة منشورة بهذا التصنيف.</span></div></div>
+        <div class="ticker-band secondary"><b>عاجل · متابعة</b><div id="urgent-ticker-secondary" class="ticker-items"><span>لا توجد مادة منشورة بهذا التصنيف.</span></div></div>
+        <p class="ticker-note">تظهر هنا المواد المنشورة فقط عند تصنيفها من لوحة الإدارة: <code>urgent_primary</code> أو <code>urgent_secondary</code>. عدم وجود مادة لا يعني عدم وجود أحداث.</p>
+      </section>
       <section class="welcome-row" id="overview">
-        <div><p class="eyebrow">مركز الرصد والتحقق الجيوسياسي</p><h1>ارصد الحدث، تحقق من المصدر، افهم المشهد.</h1><p class="lede">لوحة مستقلة تعرض حالة البيانات بوضوح. لن تظهر حركة أو أخبار حية قبل ربط المصدر والتحقق من الاستجابة.</p></div>
+        <div><p class="eyebrow">مركز الرصد والتحقق الجيوسياسي</p><h1>خريطة عالمية للأحداث المرصودة والمخاطر</h1><p class="lede">ارصد الحدث، تحقق من المصدر، افهم المشهد. تميّز المنصة بين السجلات المنشورة ونتائج المصادر وحالة الموصلات، ولا تدّعي التغطية الحية دون طلب موثق.</p></div>
         <div class="scope-chip"><span class="pulse-ring"></span><span>نطاق الرصد</span><b>اليمن · البحر الأحمر · العالم</b></div>
       </section>
 
@@ -44,7 +52,7 @@
       </section>
 
       <section class="workspace" id="map-room">
-        <div class="section-heading"><div><p class="eyebrow">GEOSPATIAL OPERATIONS</p><h2>غرفة الخرائط</h2></div><span class="quiet-state" id="map-library-state">تهيئة مكتبة الخريطة…</span></div>
+        <div class="section-heading"><div><p class="eyebrow">GEOSPATIAL OPERATIONS</p><h2>غرفة الخرائط</h2></div><div class="map-heading-actions"><span class="quiet-state" id="map-library-state">تهيئة مكتبة الخريطة…</span><a class="secondary-button" href="/map">فتح الخريطة الكاملة ↗</a></div></div>
         <div class="map-tabs" role="tablist" aria-label="مساحات الخرائط">
           <button class="map-tab active" role="tab" aria-selected="true" data-map="unified">الخريطة الموحدة</button>
           <button class="map-tab" role="tab" aria-selected="false" data-map="events">الأحداث والصراع</button>
@@ -80,6 +88,20 @@
         </div>
       </section>
 
+      <section class="panel regions-panel" id="regions-room">
+        <div class="section-heading compact"><div><p class="eyebrow">REGIONAL VIEWS · PUBLISHED RECORDS</p><h2>نطاقات الرصد الإقليمي</h2></div><button class="secondary-button" id="clear-region-filter" type="button">عرض كل الأحداث</button></div>
+        <p class="section-note">هذه نوافذ مشاهدة جغرافية متداخلة لتسهيل التنقل، وليست حدودًا سياسية أو إدارية. الأعداد من الأحداث المنشورة فقط؛ لا تُنشأ أحداث عند اختيار النطاق.</p>
+        <div class="region-grid" id="region-grid"><div class="empty-state">جارٍ تحميل ملخص النطاقات…</div></div>
+        <p class="section-note"><a class="secondary-button" href="/countries/ye">فتح ملف رصد اليمن ↗</a> · يعتمد الملف على أحداث منشورة ذات إحداثيات، ولا ينسب مواداً إخبارية بلا وسم جغرافي.</p>
+        <p id="region-feedback" class="form-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel analytics-panel" id="analytics-room">
+        <div class="section-heading compact"><div><p class="eyebrow">OBSERVED COUNTS · NO INFERRED RISK SCORE</p><h2>مؤشرات قابلة للتفسير</h2></div><span class="badge muted" id="analytics-updated">بانتظار API</span></div>
+        <div class="analytics-grid" id="analytics-grid"><div class="empty-state">جارٍ تحميل المؤشرات من API…</div></div>
+        <p class="section-note" id="analytics-note">لا تُستنتج كثافة أو مخاطر من غياب البيانات.</p>
+      </section>
+
       <div class="lower-grid">
         <section class="panel news-panel" id="news-room"><div class="section-heading compact"><div><p class="eyebrow">EDITORIALLY VERIFIED</p><h2>غرفة الأخبار</h2></div><span class="badge muted">لا توجد أخبار منشورة</span></div><div id="news-list" class="empty-state">لم تُضف بعد مصادر إلى خط التحرير. ستظهر المواد هنا بعد الاستلام والمراجعة والنشر.</div></section>
         <section class="panel event-panel"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED EVENTS</p><h2>الأحداث الجغرافية</h2></div><span id="event-list-count" class="badge muted" aria-live="polite">0 / 0</span></div><div class="event-controls" role="search" aria-label="تصفية الأحداث المنشورة"><label class="event-search-label"><span>بحث في السجل</span><input id="event-search" type="search" autocomplete="off" placeholder="العنوان أو المصدر أو الموقع" aria-label="بحث في عنوان الحدث أو مصدره أو موقعه"></label><label><span>الموقع</span><select id="event-location-filter" aria-label="تصفية الأحداث حسب توفر الإحداثيات"><option value="all">كل المواقع</option><option value="geo">بإحداثيات صالحة</option><option value="no-geo">دون إحداثيات</option></select></label><label><span>الفترة</span><select id="event-period-filter" aria-label="تصفية الأحداث حسب وقت التسجيل"><option value="all">كل الفترات</option><option value="24h">آخر 24 ساعة</option><option value="7d">آخر 7 أيام</option><option value="30d">آخر 30 يومًا</option></select></label><label><span>الترتيب</span><select id="event-sort" aria-label="ترتيب سجل الأحداث"><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option></select></label></div><div id="event-list" class="empty-state">لا توجد أحداث منشورة في قاعدة المنصة المستقلة.</div><p id="event-action-feedback" class="form-message event-action-feedback" role="status" aria-live="polite"></p></section>
@@ -87,7 +109,7 @@
 
       <section class="panel timeline-panel" id="timeline-room"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED RECORDS</p><h2>الخط الزمني</h2></div><span class="badge muted">سجلات منشورة فقط</span></div><div id="timeline-list" class="empty-state">لا توجد سجلات منشورة في الخط الزمني.</div></section>
 
-      <section class="panel sources-panel" id="sources-room"><div class="section-heading compact"><div><p class="eyebrow">PROVENANCE & HEALTH</p><h2>حالة المصادر</h2></div><span class="source-legend"><i class="legend-muted"></i> حالة ونتيجة آخر طلب · تحديث عند الطلب أو تفعيل طبقة مفعّلة · لا جدولة دورية</span></div><div id="source-grid" class="source-grid"><div class="empty-state">جارٍ تحميل كتالوج المصادر…</div></div><div id="provider-results" class="provider-results" aria-live="polite"></div></section>
+      <section class="panel sources-panel" id="sources-room"><div class="section-heading compact"><div><p class="eyebrow">PROVENANCE & HEALTH</p><h2>حالة المصادر</h2></div><div class="map-heading-actions"><span class="source-legend"><i class="legend-muted"></i> حالة ونتيجة آخر طلب · لا جدولة دورية</span><a class="secondary-button" href="/sources">دليل المصادر والمنهجية ↗</a></div></div><div id="source-grid" class="source-grid"><div class="empty-state">جارٍ تحميل كتالوج المصادر…</div></div><div id="provider-results" class="provider-results" aria-live="polite"></div></section>
       <footer class="footer"><span>رادار اليمن | YOSIN Ar</span><span>لا نعرض حالة اتصال حية بلا تحقق من المصدر.</span><a href="/admin">لوحة الإدارة</a></footer>
     </main>
   </div>
