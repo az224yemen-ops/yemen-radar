@@ -57,7 +57,13 @@ async function loadAdminData() {
   eventHost.querySelectorAll(".publish-event").forEach((button) => button.addEventListener("click", async () => { try { await adminApi(`/api/v1/admin/events/${button.dataset.id}/publish`, { method: "POST", body: "{}" }); await loadAdminData(); } catch (error) { alert(`تعذر نشر الحدث: ${error.message}`); } }));
   document.getElementById("audit-list").innerHTML = audit.entries.length ? audit.entries.map((row) => `<div class="audit-row"><b>${esc(row.action)}</b><small>${esc(row.target_type)} #${esc(row.target_id)} · ${esc(row.created_at)}</small></div>`).join("") : '<p class="empty-state">لا توجد سجلات تدقيق بعد.</p>';
   document.getElementById("admin-layer-summary").textContent = `${layers.count} تعريف طبقة؛ جميعها غير موصولة حتى تفعيل موصل موثق.`;
-  document.getElementById("admin-source-summary").innerHTML = sources.sources.map((row) => `<div class="audit-row"><b>${esc(row.name)}</b><small>${row.adapter_available ? "موصل متاح للاستدعاء اليدوي" : "غير مهيأ"} · لم تُحدّث الحالة تلقائيًا</small></div>`).join("");
+  const sourceState = { online: "متصل عند آخر طلب", connected_empty: "متصل؛ لا نتائج", timeout: "انتهت المهلة", limited: "حدّ الطلبات", error: "استجابة غير ناجحة", invalid_response: "استجابة غير صالحة", unavailable: "تعذر الاتصال", not_configured: "غير مهيأ", not_connected: "لم يُطلب بعد" };
+  document.getElementById("admin-source-summary").innerHTML = sources.sources.map((row) => {
+    const state = sourceState[row.state] || row.state;
+    const lastSuccess = row.last_success_at ? ` · آخر نجاح ${esc(row.last_success_at)}` : "";
+    const count = row.record_count == null ? "" : ` · سجلات آخر طلب ${esc(row.record_count)}`;
+    return `<div class="audit-row"><b>${esc(row.name)} · ${esc(state)}</b><small>${row.adapter_available ? "الموصل متاح لطلب مباشر" : "غير مهيأ"}${lastSuccess}${count}<br>${esc(row.message || "")}</small></div>`;
+  }).join("");
   const userHost = document.getElementById("user-list");
   userHost.innerHTML = users.users.map((row) => `<article class="review-card user-card"><b>${esc(row.username)} · ${esc(row.role)}</b><small>${row.is_active ? "نشط" : "معطل"}</small><label>الدور<select data-user-role="${row.id}"><option value="reviewer" ${row.role === "reviewer" ? "selected" : ""}>مراجع</option><option value="analyst" ${row.role === "analyst" ? "selected" : ""}>محلل</option><option value="viewer" ${row.role === "viewer" ? "selected" : ""}>قارئ</option><option value="admin" ${row.role === "admin" ? "selected" : ""}>مسؤول</option></select></label><label><input type="checkbox" data-user-active="${row.id}" ${row.is_active ? "checked" : ""}> حساب نشط</label><button class="secondary-button save-user" data-id="${row.id}">حفظ الصلاحية</button></article>`).join("");
   userHost.querySelectorAll(".save-user").forEach((button) => button.addEventListener("click", async () => {

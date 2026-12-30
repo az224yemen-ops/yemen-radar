@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.database import get_session
 from app.models import AuditEntry, Event, NewsItem, User
 from app.providers.adapters import ADAPTERS
-from app.providers.catalog import provider_snapshot
+from app.providers.catalog import provider_snapshot, record_provider_result
 from app.security import hash_password, verify_password
 
 
@@ -122,7 +122,9 @@ def provider_snapshot_live(provider_id: str) -> dict[str, object]:
     if adapter is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Provider is not configured for direct access")
-    return adapter()
+    result = adapter()
+    record_provider_result(result)
+    return result
 
 
 @router.get("/events")

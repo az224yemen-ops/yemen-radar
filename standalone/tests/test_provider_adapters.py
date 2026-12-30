@@ -12,6 +12,7 @@ from app.providers.adapters import (
     check_usgs,
 )
 from app.api.v1 import provider_snapshot_live
+from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result
 
 
 def response(payload, status=200):
@@ -113,3 +114,25 @@ def test_provider_route_refuses_unconfigured_sources_without_network():
     with pytest.raises(HTTPException) as missing:
         provider_snapshot_live("ais")
     assert missing.value.status_code == 404
+
+
+def test_source_catalog_tracks_only_explicit_provider_results():
+    clear_provider_status()
+    initial = next(row for row in provider_snapshot() if row["id"] == "usgs")
+    assert initial["state"] == "not_connected"
+    assert initial["is_live"] is False
+    record_provider_result({"provider": "usgs", "state": "online", "count": 4,
+                            "fetched_at": "2026-01-01T00:00:00+00:00"})
+    connected = next(row for row in provider_snapshot() if row["id"] == "usgs")
+    assert connected["state"] == "online"
+    assert connected["is_live"] is True
+    assert connected["record_count"] == 4
+    assert connected["last_success_at"] == "2026-01-01T00:00:00+00:00"
+    record_provider_result({"provider": "usgs", "state": "timeout", "count": 0,
+                            "detail": "Provider request timed out."})
+    failed = next(row for row in provider_snapshot() if row["id"] == "usgs")
+    assert failed["state"] == "timeout"
+    assert failed["is_live"] is False
+    assert failed["last_success_at"] == connected["last_success_at"]
+    assert failed["last_failure_at"] is not None
+    clear_provider_status()

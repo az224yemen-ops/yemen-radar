@@ -162,7 +162,11 @@ function renderSources(sources) {
   document.getElementById("source-count").textContent = String(sources.length);
   sources.forEach((source) => { state.providers[source.id] = source; });
   const host = document.getElementById("source-grid");
-  host.innerHTML = sources.map((source) => `<article class="source-card" id="source-${escapeHtml(source.id)}"><b>${escapeHtml(source.name)}</b><small>${escapeHtml(source.domain)} · ${escapeHtml(source.access)}</small><span class="source-state" data-provider-state>${source.state === "not_configured" ? "يتطلب إعدادًا" : "لم يُطلب بعد"}</span><small data-provider-detail>${escapeHtml(source.message)}</small>${source.adapter_available ? `<button class="secondary-button provider-refresh" type="button" data-provider="${escapeHtml(source.id)}">طلب لقطة الآن</button>` : ""}</article>`).join("");
+  host.innerHTML = sources.map((source) => {
+    const lastSuccess = source.last_success_at ? ` · آخر نجاح ${new Date(source.last_success_at).toLocaleString("ar")}` : "";
+    const count = source.record_count == null ? "" : ` · سجلات آخر طلب ${escapeHtml(source.record_count)}`;
+    return `<article class="source-card" id="source-${escapeHtml(source.id)}"><b>${escapeHtml(source.name)}</b><small>${escapeHtml(source.domain)} · ${escapeHtml(source.access)}</small><span class="source-state" data-provider-state data-state="${escapeHtml(source.state)}">${escapeHtml(stateLabel(source.state))}</span><small data-provider-detail>${escapeHtml(source.message)}${lastSuccess}${count}</small>${source.adapter_available ? `<button class="secondary-button provider-refresh" type="button" data-provider="${escapeHtml(source.id)}">طلب لقطة الآن</button>` : ""}</article>`;
+  }).join("");
   host.querySelectorAll(".provider-refresh").forEach((button) => button.addEventListener("click", () => loadProvider(button.dataset.provider, button)));
 }
 
@@ -202,7 +206,7 @@ function plotProviderResult(provider, result) {
   }
 }
 function stateLabel(value) {
-  return ({ online: "اتصال ناجح · بيانات مستلمة", connected_empty: "اتصال ناجح · لا سجلات ضمن الاستجابة", timeout: "انتهت مهلة المصدر", unavailable: "تعذر الاتصال بالمصدر", limited: "حد طلبات المصدر", invalid_response: "استجابة غير متوافقة", error: "خطأ HTTP من المصدر", invalid_request: "طلب غير صالح" })[value] || "حالة مصدر غير معروفة";
+  return ({ online: "اتصال ناجح · بيانات مستلمة", connected_empty: "اتصال ناجح · لا سجلات ضمن الاستجابة", timeout: "انتهت مهلة المصدر", unavailable: "تعذر الاتصال بالمصدر", limited: "حد طلبات المصدر", invalid_response: "استجابة غير متوافقة", error: "خطأ HTTP من المصدر", invalid_request: "طلب غير صالح", not_configured: "يتطلب إعدادًا", not_connected: "لم يُطلب منذ بدء الخدمة" })[value] || "حالة مصدر غير معروفة";
 }
 async function loadProvider(provider, button) {
   const card = document.getElementById(`source-${provider}`);
