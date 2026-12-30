@@ -202,9 +202,9 @@
       "health": "unconfigured"
     },
     {
-      "category": "seismic",
+      "category": "events",
       "key": "wildfires_thermal",
-      "provider": null,
+      "provider": "NASA EONET · wildfires",
       "default_enabled": false,
       "requires_key": false,
       "enabled": false,

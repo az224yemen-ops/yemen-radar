@@ -134,7 +134,7 @@ function renderLayers() {
   const query = document.getElementById("layer-search").value.trim().toLocaleLowerCase("ar");
   const visible = state.layers.filter((layer) => {
     const categoryMatch = state.category === "all" || layer.category === state.category;
-    const haystack = `${layer.key} ${layer.provider || ""} ${LABELS[layer.category] || layer.category}`.toLocaleLowerCase("ar");
+    const haystack = `${layer.key} ${layer.provider_id || ""} ${layer.provider || ""} ${LABELS[layer.category] || layer.category}`.toLocaleLowerCase("ar");
     return categoryMatch && haystack.includes(query);
   });
   document.getElementById("visible-layer-count").textContent = String(visible.length);
@@ -144,7 +144,8 @@ function renderLayers() {
     const available = Boolean(layer.adapter_available);
     const checked = state.layerEnabled[layer.key] ?? Boolean(layer.enabled);
     const stateText = layer.connection_state === "disabled_by_admin" ? "معطلة إداريًا" : available ? (checked ? "مفعلة" : "متاحة عند الطلب") : "غير موصولة";
-    return `<label class="layer-row" title="${available ? "البيانات تُطلب من المصدر عند التفعيل" : stateText}"><input type="checkbox" data-layer="${escapeHtml(layer.key)}" ${available ? "" : "disabled"} ${checked ? "checked" : ""} aria-label="${escapeHtml(layer.key)} ${available ? "تفعيل الطبقة" : stateText}"><span><b>${escapeHtml(layer.key.replaceAll("_", " "))}</b><small>${escapeHtml(layer.provider || "مصدر مرجعي غير محدد")} · ${escapeHtml(LABELS[layer.category] || layer.category)}</small></span><span class="layer-state">${stateText}</span></label>`;
+    const providerLabel = layer.provider || layer.provider_id || "مصدر مرجعي غير محدد";
+    return `<label class="layer-row" title="${available ? "البيانات تُطلب من المصدر عند التفعيل" : stateText}"><input type="checkbox" data-layer="${escapeHtml(layer.key)}" ${available ? "" : "disabled"} ${checked ? "checked" : ""} aria-label="${escapeHtml(layer.key)} ${available ? "تفعيل الطبقة" : stateText}"><span><b>${escapeHtml(layer.key.replaceAll("_", " "))}</b><small>${escapeHtml(providerLabel)} · ${escapeHtml(LABELS[layer.category] || layer.category)}</small></span><span class="layer-state">${stateText}</span></label>`;
   }).join("");
   list.querySelectorAll("input[data-layer]").forEach((input) => input.addEventListener("change", () => toggleLayer(input.dataset.layer, input.checked)));
 }
@@ -239,6 +240,11 @@ function renderProviderLayers() {
     if (result) plotProviderResult(provider, result);
   }
 }
+function formatProviderTimestamp(value) {
+  if (value == null || value === "") return "وقت المصدر غير متوفر";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? safeText(value) : date.toLocaleString("ar");
+}
 function plotProviderResult(provider, result) {
   const ids = providerMapIds(provider);
   for (const record of result.records || []) {
@@ -246,10 +252,17 @@ function plotProviderResult(provider, result) {
     if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) continue;
     const title = record.title || record.callsign || record.name || record.place || provider;
     const detail = record.magnitude != null ? ` · M ${record.magnitude}` : "";
+    const providerName = state.providers[provider]?.name || provider;
+    const sourceUrl = record.url || record.source_url;
+    const safeSourceUrl = typeof sourceUrl === "string" && /^https?:\/\//i.test(sourceUrl) ? sourceUrl : null;
+    const sourceTime = formatProviderTimestamp(record.time ?? record.updated ?? record.observed_at ?? record.published_at);
+    const sourceLink = safeSourceUrl
+      ? `<a href="${escapeHtml(safeSourceUrl)}" target="_blank" rel="noopener noreferrer">فتح سجل المصدر ↗</a>`
+      : "رابط المصدر غير متوفر";
     for (const id of ids) {
       if (!state.overlays[id] || typeof L === "undefined") continue;
       L.circleMarker([point.latitude, point.longitude], { radius: 6, color: "#00e5ff", fillColor: "#00e5ff", fillOpacity: 0.72, weight: 1.5 })
-        .bindPopup(`<b>${escapeHtml(title)}</b><br>${escapeHtml(provider)}${escapeHtml(detail)}<br><small>إحداثيات واردة من استجابة المصدر</small>`)
+        .bindPopup(`<b>${escapeHtml(title)}</b><br>${escapeHtml(providerName)}${escapeHtml(detail)}<br><small>توقيت المصدر: ${escapeHtml(sourceTime)}</small><br>${sourceLink}`)
         .addTo(state.overlays[id]);
     }
   }
@@ -266,7 +279,6 @@ async function loadProvider(provider, button) {
     if (stateNode) { stateNode.textContent = "طلب جارٍ"; stateNode.removeAttribute("data-state"); }
   try {
     const result = await api(`/api/v1/providers/${encodeURIComponent(provider)}/snapshot`, { timeout: 14000 });
-    state.providers[provider] = result;
     if (stateNode) { stateNode.textContent = stateLabel(result.state); stateNode.dataset.state = result.state; }
     if (detailNode) detailNode.textContent = `${result.count} سجل · آخر فحص ${result.last_checked_at ? new Date(result.last_checked_at).toLocaleString("ar") : "الآن"}${result.fetched_at ? ` · آخر نجاح ${new Date(result.fetched_at).toLocaleString("ar")}` : ""}${result.cached ? " · مخبأ 45 ثانية" : ""}${result.detail ? ` · ${result.detail}` : ""}`;
     state.providerData[provider] = result;
@@ -282,6 +294,11 @@ async function loadProvider(provider, button) {
     }).join("");
     output.innerHTML = `<div class="section-heading compact"><b>${escapeHtml(result.provider)} · ${escapeHtml(stateLabel(result.state))}</b><span>${result.count} سجل</span></div>${result.records?.length ? rows : `<p class="empty-state">${result.state === "connected_empty" ? "استجابة المصدر صحيحة لكنها بلا سجلات في نطاق الاستعلام." : escapeHtml(result.detail || "لا توجد بيانات لعرضها.")}</p>`}`;
   } catch (error) {
+    delete state.providerData[provider];
+    const linkedLayer = Object.entries(LAYER_PROVIDERS).find(([, value]) => value === provider)?.[0];
+    if (linkedLayer) state.layerEnabled[linkedLayer] = false;
+    renderProviderLayers();
+    renderLayers();
     if (stateNode) { stateNode.textContent = "فشل طلب اللقطة"; stateNode.dataset.state = "unavailable"; }
     if (detailNode) detailNode.textContent = error.name === "AbortError" ? "انتهت مهلة طلب الواجهة." : "تعذر الاتصال بخادم المنصة.";
     output.textContent = "تعذر استكمال طلب المصدر عبر API.";

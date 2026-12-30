@@ -33,6 +33,10 @@ def test_manifest_is_the_complete_48_layer_contract():
     assert api_result["count"] == 48
     enabled = {layer["key"] for layer in api_result["layers"] if layer["adapter_available"]}
     assert enabled == {"usgs_earthquakes", "civil_adsb", "wildfires_thermal"}
+    wildfire = next(layer for layer in api_result["layers"] if layer["key"] == "wildfires_thermal")
+    assert wildfire["category"] == "events"
+    assert wildfire["provider"] == "NASA EONET · wildfires"
+    assert wildfire["provider_id"] == "nasa_eonet_wildfires"
 
 
 def test_provider_catalog_does_not_claim_live_data():
