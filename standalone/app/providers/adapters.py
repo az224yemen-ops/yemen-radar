@@ -4,6 +4,7 @@ import ipaddress
 import json
 import math
 import os
+import re
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -22,8 +23,8 @@ _CACHE_LOCK = threading.Lock()
 _HEADERS = {"User-Agent": "YOSIN-Ar-Independent-Platform/0.1 (public-data client)"}
 
 
-def _cache_key(provider: str, params: dict[str, Any] | None = None) -> tuple[str, str]:
-    return provider, repr(sorted((params or {}).items()))
+def _cache_key(provider: str, url: str, params: dict[str, Any] | None = None) -> tuple[str, str]:
+    return provider, repr((url, sorted((params or {}).items())))
 
 
 def clear_provider_cache() -> None:
@@ -32,17 +33,71 @@ def clear_provider_cache() -> None:
 
 
 def _result(provider: str, state: str, records: list[dict[str, Any]] | None = None,
-            detail: str | None = None, source_url: str | None = None) -> dict[str, Any]:
+            detail: str | None = None, source_url: str | None = None, *,
+            received_count: int | None = None, invalid_count: int = 0,
+            duplicate_count: int = 0, latency_ms: int | None = None) -> dict[str, Any]:
     fetched_at = datetime.now(timezone.utc).isoformat()
     rows = records or []
-    return {"provider": provider, "state": state, "is_live": state in {"online", "connected_empty"},
-            "fetched_at": fetched_at if state in {"online", "connected_empty"} else None,
-            "count": len(rows), "records": rows, "detail": detail, "source_url": source_url, "cached": False}
+    geographic_count = sum(1 for row in rows if has_valid_geodata(row))
+    return {"provider": provider, "state": state, "is_live": state == "online" and bool(rows),
+            "fetched_at": fetched_at if state == "online" and rows else None,
+            "count": len(rows), "valid_count": len(rows),
+            "received_count": len(rows) if received_count is None else max(0, int(received_count)),
+            "invalid_count": max(0, int(invalid_count)), "duplicate_count": max(0, int(duplicate_count)),
+            "geographic_count": geographic_count,
+            "latency_ms": latency_ms, "records": rows, "detail": detail,
+            "source_url": source_url, "cached": False}
+
+
+def _valid_position(value: Any) -> bool:
+    return (
+        isinstance(value, list) and len(value) >= 2
+        and isinstance(value[0], (int, float)) and not isinstance(value[0], bool)
+        and isinstance(value[1], (int, float)) and not isinstance(value[1], bool)
+        and math.isfinite(value[0]) and math.isfinite(value[1])
+        and -180 <= value[0] <= 180 and -90 <= value[1] <= 90
+    )
+
+
+def _valid_geojson_geometry(geometry: Any) -> bool:
+    if not isinstance(geometry, dict) or not isinstance(geometry.get("coordinates"), list):
+        return False
+    kind, coords = geometry.get("type"), geometry["coordinates"]
+    if kind == "Point":
+        return _valid_position(coords)
+    if kind == "MultiPoint":
+        return bool(coords) and all(_valid_position(point) for point in coords)
+    if kind == "LineString":
+        return len(coords) >= 2 and all(_valid_position(point) for point in coords)
+    if kind == "MultiLineString":
+        return bool(coords) and all(isinstance(line, list) and len(line) >= 2 and all(_valid_position(point) for point in line) for line in coords)
+    if kind == "Polygon":
+        return bool(coords) and all(
+            isinstance(ring, list) and len(ring) >= 4 and all(_valid_position(point) for point in ring)
+            and ring[0][:2] == ring[-1][:2] for ring in coords
+        )
+    if kind == "MultiPolygon":
+        return bool(coords) and all(
+            isinstance(polygon, list) and bool(polygon) and all(
+                isinstance(ring, list) and len(ring) >= 4 and all(_valid_position(point) for point in ring)
+                and ring[0][:2] == ring[-1][:2] for ring in polygon
+            ) for polygon in coords
+        )
+    return False
+
+
+def has_valid_geodata(record: Any) -> bool:
+    if not isinstance(record, dict):
+        return False
+    point = record.get("point")
+    if isinstance(point, dict):
+        return _valid_position([point.get("longitude", point.get("lon")), point.get("latitude", point.get("lat"))])
+    return _valid_geojson_geometry(record.get("geometry"))
 
 
 def _get_json(provider: str, url: str, params: dict[str, Any] | None = None,
               transport: httpx.BaseTransport | None = None, use_cache: bool = True) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
-    cache_key = _cache_key(provider, params)
+    cache_key = _cache_key(provider, url, params)
     if use_cache and transport is None:
         with _CACHE_LOCK:
             item = _CACHE.get(cache_key)
@@ -50,33 +105,45 @@ def _get_json(provider: str, url: str, params: dict[str, Any] | None = None,
                 cached = dict(item[1])
                 cached["cached"] = True
                 return None, cached
+    started = time.perf_counter()
     try:
         with httpx.Client(timeout=_TIMEOUT, follow_redirects=False, trust_env=False,
                           headers=_HEADERS, transport=transport) as client:
             response = client.get(url, params=params)
         if response.status_code == 429:
-            return None, _result(provider, "limited", detail="The provider rate limit was reached.", source_url=url)
+            return None, _result(provider, "limited", detail="The provider rate limit was reached.", source_url=url,
+                                 latency_ms=round((time.perf_counter() - started) * 1000))
         if not response.is_success:
-            return None, _result(provider, "error", detail=f"Provider returned HTTP {response.status_code}.", source_url=url)
+            return None, _result(provider, "error", detail=f"Provider returned HTTP {response.status_code}.", source_url=url,
+                                 latency_ms=round((time.perf_counter() - started) * 1000))
         try:
             data = response.json()
         except ValueError:
-            return None, _result(provider, "invalid_response", detail="Provider response was not valid JSON.", source_url=url)
+            return None, _result(provider, "invalid_response", detail="Provider response was not valid JSON.", source_url=url,
+                                 latency_ms=round((time.perf_counter() - started) * 1000))
         if not isinstance(data, dict):
-            return None, _result(provider, "invalid_response", detail="Provider response had an unexpected JSON shape.", source_url=url)
+            return None, _result(provider, "invalid_response", detail="Provider response had an unexpected JSON shape.", source_url=url,
+                                 latency_ms=round((time.perf_counter() - started) * 1000))
+        data["_yosin_latency_ms"] = round((time.perf_counter() - started) * 1000)
         return data, None
     except httpx.TimeoutException:
-        return None, _result(provider, "timeout", detail="Provider request timed out.", source_url=url)
+        return None, _result(provider, "timeout", detail="Provider request timed out.", source_url=url,
+                             latency_ms=round((time.perf_counter() - started) * 1000))
     except httpx.HTTPError:
-        return None, _result(provider, "unavailable", detail="Provider connection failed.", source_url=url)
+        return None, _result(provider, "unavailable", detail="Provider connection failed.", source_url=url,
+                             latency_ms=round((time.perf_counter() - started) * 1000))
 
 
 def _finish(provider: str, url: str, records: list[dict[str, Any]], transport: httpx.BaseTransport | None,
-            use_cache: bool, detail: str | None = None, params: dict[str, Any] | None = None) -> dict[str, Any]:
-    state = "online" if records else "connected_empty"
-    result = _result(provider, state, records, detail, url)
+            use_cache: bool, detail: str | None = None, params: dict[str, Any] | None = None,
+            received_count: int | None = None, invalid_count: int = 0,
+            duplicate_count: int = 0, latency_ms: int | None = None) -> dict[str, Any]:
+    received = len(records) if received_count is None else received_count
+    state = "online" if records else "connected_empty" if received == 0 else "invalid_response"
+    result = _result(provider, state, records, detail, url, received_count=received,
+                     invalid_count=invalid_count, duplicate_count=duplicate_count, latency_ms=latency_ms)
     if use_cache and transport is None:
-        key = _cache_key(provider, params)
+        key = _cache_key(provider, url, params)
         with _CACHE_LOCK:
             _CACHE[key] = (time.monotonic() + _CACHE_SECONDS, result)
     return result
@@ -89,30 +156,55 @@ def check_usgs(transport: httpx.BaseTransport | None = None, use_cache: bool = T
         return failure
     features = data.get("features")
     if not isinstance(features, list):
-        return _result(provider, "invalid_response", detail="USGS response has no feature list.", source_url=url)
+        return _result(provider, "invalid_response", detail="USGS response has no feature list.", source_url=url,
+                       latency_ms=data.get("_yosin_latency_ms"))
     metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
     now_ms = datetime.now(timezone.utc).timestamp() * 1000
     generated = metadata.get("generated")
     if isinstance(generated, (int, float)) and generated > now_ms + 5 * 60 * 1000:
-        return _result(provider, "invalid_response", detail="USGS feed generation time is in the future.", source_url=url)
+        return _result(provider, "invalid_response", detail="USGS feed generation time is in the future.", source_url=url,
+                       received_count=len(features), latency_ms=data.get("_yosin_latency_ms"))
     records = []
+    seen_ids: set[str] = set()
+    invalid_count = 0
+    duplicate_count = 0
     for item in features[:100]:
         if not isinstance(item, dict):
+            invalid_count += 1
             continue
         props = item.get("properties")
         geometry = item.get("geometry")
-        props = props if isinstance(props, dict) else {}
-        geometry = geometry if isinstance(geometry, dict) else {}
+        identifier = item.get("id")
+        if not isinstance(props, dict) or not isinstance(geometry, dict) or not isinstance(identifier, str) or not identifier.strip():
+            invalid_count += 1
+            continue
         event_time = props.get("time")
-        if isinstance(event_time, (int, float)) and event_time > now_ms + 5 * 60 * 1000:
-            return _result(provider, "invalid_response", detail="USGS event timestamp is in the future.", source_url=url)
+        if (not isinstance(event_time, (int, float)) or isinstance(event_time, bool) or not math.isfinite(event_time)
+                or event_time <= 0 or event_time > now_ms + 5 * 60 * 1000):
+            invalid_count += 1
+            continue
         coords = geometry.get("coordinates") if isinstance(geometry, dict) else None
-        point = None
-        if isinstance(coords, list) and len(coords) >= 2 and all(isinstance(x, (int, float)) and math.isfinite(x) for x in coords[:2]):
-            point = {"longitude": float(coords[0]), "latitude": float(coords[1])}
-        records.append({"id": item.get("id"), "title": props.get("title"), "magnitude": props.get("mag"),
-                        "place": props.get("place"), "time": props.get("time"), "url": props.get("url"), "point": point})
-    return _finish(provider, url, records, transport, use_cache)
+        title, source_url = props.get("title"), props.get("url")
+        magnitude = props.get("mag")
+        if (geometry.get("type") != "Point" or not _valid_position(coords)
+                or not isinstance(title, str) or not title.strip()
+                or not isinstance(source_url, str) or urlparse(source_url).scheme != "https"
+                or (magnitude is not None and (not isinstance(magnitude, (int, float)) or isinstance(magnitude, bool) or not math.isfinite(magnitude)))):
+            invalid_count += 1
+            continue
+        if identifier in seen_ids:
+            duplicate_count += 1
+            continue
+        seen_ids.add(identifier)
+        records.append({"id": identifier, "title": title.strip(), "magnitude": magnitude,
+                        "place": props.get("place"), "time": int(event_time), "url": source_url,
+                        "point": {"longitude": float(coords[0]), "latitude": float(coords[1])},
+                        "depth_km": float(coords[2]) if len(coords) >= 3 and isinstance(coords[2], (int, float)) and math.isfinite(coords[2]) else None})
+    skipped = invalid_count + duplicate_count
+    detail = f"Skipped {invalid_count} invalid and {duplicate_count} duplicate feature(s)." if skipped else None
+    return _finish(provider, url, records, transport, use_cache, detail=detail, received_count=len(features),
+                   invalid_count=invalid_count, duplicate_count=duplicate_count,
+                   latency_ms=data.get("_yosin_latency_ms"))
 
 
 def check_eonet(transport: httpx.BaseTransport | None = None, use_cache: bool = True,
@@ -127,23 +219,59 @@ def check_eonet(transport: httpx.BaseTransport | None = None, use_cache: bool = 
         return failure
     events = data.get("events")
     if not isinstance(events, list):
-        return _result(provider, "invalid_response", detail="NASA EONET response has no event list.", source_url=url)
+        return _result(provider, "invalid_response", detail="NASA EONET response has no event list.", source_url=url,
+                       latency_ms=data.get("_yosin_latency_ms"))
     records = []
+    seen_ids: set[str] = set()
+    invalid_count = 0
+    duplicate_count = 0
     for item in events:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip() or not isinstance(item.get("title"), str) or not item["title"].strip():
+            invalid_count += 1
+            continue
+        categories = item.get("categories") if isinstance(item.get("categories"), list) else []
+        category_ids = {category.get("id") for category in categories if isinstance(category, dict)}
+        if wildfires_only and "wildfires" not in category_ids:
+            invalid_count += 1
+            continue
+        if item["id"] in seen_ids:
+            duplicate_count += 1
             continue
         geoms = item.get("geometry") if isinstance(item.get("geometry"), list) else []
-        point = None
-        if geoms:
-            last = geoms[-1]
-            coords = last.get("coordinates") if isinstance(last, dict) else None
-            if isinstance(coords, list) and len(coords) >= 2 and all(isinstance(x, (int, float)) and math.isfinite(x) for x in coords[:2]):
-                point = {"longitude": float(coords[0]), "latitude": float(coords[1])}
-        last_geometry = geoms[-1] if geoms and isinstance(geoms[-1], dict) else {}
-        records.append({"id": item.get("id"), "title": item.get("title"), "categories": item.get("categories", []),
-                        "updated": last_geometry.get("date"),
-                        "source_url": item.get("link"), "point": point})
-    return _finish(provider, url, records, transport, use_cache, params=params)
+        valid_geometries = []
+        for geometry in geoms:
+            if not isinstance(geometry, dict) or not _valid_geojson_geometry(geometry):
+                continue
+            raw_date = geometry.get("date")
+            try:
+                geometry_date = datetime.fromisoformat(str(raw_date).replace("Z", "+00:00"))
+                if geometry_date.tzinfo is None:
+                    geometry_date = geometry_date.replace(tzinfo=timezone.utc)
+                geometry_date = geometry_date.astimezone(timezone.utc)
+            except (TypeError, ValueError):
+                continue
+            if geometry_date <= datetime.now(timezone.utc) + timedelta(minutes=5):
+                valid_geometries.append((geometry_date, geometry))
+        last_geometry = max(valid_geometries, key=lambda row: row[0])[1] if valid_geometries else None
+        if (geoms and last_geometry is None) or (wildfires_only and last_geometry is None):
+            invalid_count += 1
+            continue
+        seen_ids.add(item["id"])
+        source_link = item.get("link") if isinstance(item.get("link"), str) else None
+        sources = [source.get("url") for source in item.get("sources", []) if isinstance(source, dict) and isinstance(source.get("url"), str)] if isinstance(item.get("sources"), list) else []
+        record = {"id": item["id"], "title": item["title"].strip(), "categories": categories,
+                  "updated": last_geometry.get("date") if last_geometry else None,
+                  "source_url": source_link, "source_urls": sources,
+                  "geometry": {"type": last_geometry["type"], "coordinates": last_geometry["coordinates"]} if last_geometry else None}
+        if last_geometry and last_geometry.get("type") == "Point":
+            coords = last_geometry["coordinates"]
+            record["point"] = {"longitude": float(coords[0]), "latitude": float(coords[1])}
+        records.append(record)
+    invalid_or_duplicate = invalid_count + duplicate_count
+    detail = f"Skipped {invalid_count} invalid and {duplicate_count} duplicate event(s)." if invalid_or_duplicate else None
+    return _finish(provider, url, records, transport, use_cache, detail=detail, params=params,
+                   received_count=len(events), invalid_count=invalid_count, duplicate_count=duplicate_count,
+                   latency_ms=data.get("_yosin_latency_ms"))
 
 
 def check_eonet_wildfires(transport: httpx.BaseTransport | None = None,
@@ -163,22 +291,54 @@ def check_adsb(lat: float = 15.5, lon: float = 47.5, distance_nm: int = 150,
         return failure
     aircraft = data.get("ac")
     if not isinstance(aircraft, list):
-        return _result(provider, "invalid_response", detail="ADSB.lol response has no aircraft list.", source_url=url)
-    records = []
+        return _result(provider, "invalid_response", detail="ADSB.lol response has no aircraft list.", source_url=url,
+                       latency_ms=data.get("_yosin_latency_ms"))
+    now = datetime.now(timezone.utc)
+    by_icao: dict[str, dict[str, Any]] = {}
+    invalid_count = 0
+    stale_count = 0
+    duplicate_count = 0
     for item in aircraft[:500]:
         if not isinstance(item, dict):
+            invalid_count += 1
             continue
         latitude, longitude = item.get("lat"), item.get("lon")
-        point = None
-        if isinstance(latitude, (int, float)) and isinstance(longitude, (int, float)) and math.isfinite(latitude) and math.isfinite(longitude):
-            point = {"latitude": float(latitude), "longitude": float(longitude)}
+        icao = item.get("hex")
+        seen = item.get("seen_pos")
+        if (not isinstance(icao, str) or not re.fullmatch(r"[0-9a-fA-F]{6}", icao)
+                or not isinstance(latitude, (int, float)) or isinstance(latitude, bool)
+                or not isinstance(longitude, (int, float)) or isinstance(longitude, bool)
+                or not math.isfinite(latitude) or not math.isfinite(longitude)
+                or not -90 <= latitude <= 90 or not -180 <= longitude <= 180
+                or not isinstance(seen, (int, float)) or isinstance(seen, bool) or not math.isfinite(seen) or seen < 0):
+            invalid_count += 1
+            continue
+        if seen > 120:
+            stale_count += 1
+            continue
+        observed = (now - timedelta(seconds=float(seen))).isoformat()
         flight = item.get("flight")
-        records.append({"icao24": item.get("hex"), "callsign": flight.strip() if isinstance(flight, str) else "",
-                        "registration": item.get("r"), "type": item.get("t"), "barometric_altitude": item.get("alt_baro"),
-                        "ground_speed": item.get("gs"), "track": item.get("track"), "last_position_seconds": item.get("seen_pos"),
-                        "point": point, "classification": "unknown"})
-    return _finish(provider, url, records, transport, use_cache,
-                   "Aircraft category is not inferred; military status is unknown unless separately sourced.")
+        record = {"id": icao.lower(), "icao24": icao.lower(), "callsign": flight.strip() if isinstance(flight, str) else "",
+                  "registration": item.get("r"), "type": item.get("t"), "barometric_altitude": item.get("alt_baro"),
+                  "ground_speed": item.get("gs"), "track": item.get("track"), "last_position_seconds": float(seen),
+                  "observed_at": observed, "observed_at_is_approximate": True,
+                  "point": {"latitude": float(latitude), "longitude": float(longitude)}, "classification": "unknown"}
+        previous = by_icao.get(icao.lower())
+        if previous is not None:
+            duplicate_count += 1
+        if previous is None or float(seen) < previous["last_position_seconds"]:
+            by_icao[icao.lower()] = record
+    records = list(by_icao.values())
+    if aircraft and not records and stale_count and not invalid_count:
+        return _result(provider, "stale", detail=f"All {stale_count} aircraft positions are older than 120 seconds.",
+                       source_url=url, received_count=len(aircraft), invalid_count=invalid_count,
+                       duplicate_count=duplicate_count, latency_ms=data.get("_yosin_latency_ms"))
+    parts = ["Aircraft category is not inferred; military status is unknown unless separately sourced."]
+    if invalid_count or stale_count or duplicate_count:
+        parts.append(f"Skipped {invalid_count} invalid, {stale_count} stale, and {duplicate_count} duplicate aircraft record(s).")
+    return _finish(provider, url, records, transport, use_cache, detail=" ".join(parts),
+                   received_count=len(aircraft), invalid_count=invalid_count + stale_count,
+                   duplicate_count=duplicate_count, latency_ms=data.get("_yosin_latency_ms"))
 
 
 def check_open_meteo(lat: float = 15.5, lon: float = 47.5,
@@ -262,7 +422,7 @@ def check_celestrak_tle(transport: httpx.BaseTransport | None = None,
     """Fetch public TLE elements without inferring positions from orbital elements."""
     provider, url = "celestrak_tle", "https://celestrak.org/NORAD/elements/gp.php"
     params = {"GROUP": "stations", "FORMAT": "tle"}
-    key = _cache_key(provider, params)
+    key = _cache_key(provider, url, params)
     if use_cache and transport is None:
         with _CACHE_LOCK:
             item = _CACHE.get(key)
@@ -381,7 +541,8 @@ def check_rss(transport: httpx.BaseTransport | None = None, use_cache: bool = Tr
     ):
         return _result(provider, "invalid_request", detail="RSS feeds must be a bounded list of public HTTPS URLs.")
     params = {"feeds": tuple(feed_urls)}
-    key = _cache_key(provider, params)
+    source_url = feed_urls[0]
+    key = _cache_key(provider, source_url, params)
     if use_cache and transport is None:
         with _CACHE_LOCK:
             item = _CACHE.get(key)
@@ -391,7 +552,6 @@ def check_rss(transport: httpx.BaseTransport | None = None, use_cache: bool = Tr
                 return cached
     records: list[dict[str, Any]] = []
     failures: list[str] = []
-    source_url = feed_urls[0]
     try:
         with httpx.Client(timeout=httpx.Timeout(4.0, connect=2.0), follow_redirects=False, trust_env=False,
                           headers={**_HEADERS, "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"},

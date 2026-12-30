@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from sqlalchemy import create_engine, inspect
@@ -13,10 +14,10 @@ from sqlalchemy.pool import StaticPool
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.models import Base  # noqa: E402
-from app.api.v1 import health as api_health, layers as api_layers  # noqa: E402
+from app.models import Base, LayerSetting, ProviderStatus, SourceSetting, utc_now  # noqa: E402
+from app.api.v1 import health as api_health, layers as api_layers, sources as api_sources  # noqa: E402
 from app.database import probe_database  # noqa: E402
-from app.providers.catalog import provider_snapshot  # noqa: E402
+from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result  # noqa: E402
 from app.security import hash_password, verify_password  # noqa: E402
 
 
@@ -33,10 +34,142 @@ def test_manifest_is_the_complete_48_layer_contract():
     assert api_result["count"] == 48
     enabled = {layer["key"] for layer in api_result["layers"] if layer["adapter_available"]}
     assert enabled == {"usgs_earthquakes", "civil_adsb", "wildfires_thermal"}
+    active_by_default = {layer["key"] for layer in api_result["layers"] if layer["enabled"]}
+    assert active_by_default == {"usgs_earthquakes", "civil_adsb", "wildfires_thermal"}
     wildfire = next(layer for layer in api_result["layers"] if layer["key"] == "wildfires_thermal")
     assert wildfire["category"] == "events"
     assert wildfire["provider"] == "NASA EONET · wildfires"
     assert wildfire["provider_id"] == "nasa_eonet_wildfires"
+    assert all(not layer["is_live"] for layer in api_result["layers"])
+    assert all(layer["health"] == "unconfigured" for layer in api_result["layers"])
+
+
+def test_explicit_database_controls_override_default_live_layer_selection():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        db.add(LayerSetting(layer_key="usgs_earthquakes", is_enabled=False))
+        db.add(SourceSetting(provider_id="adsb_lol", is_enabled=False))
+        db.commit()
+        api_result = api_layers(db)
+    engine.dispose()
+    active = {layer["key"] for layer in api_result["layers"] if layer["enabled"]}
+    assert active == {"wildfires_thermal"}
+    usgs = next(layer for layer in api_result["layers"] if layer["key"] == "usgs_earthquakes")
+    adsb = next(layer for layer in api_result["layers"] if layer["key"] == "civil_adsb")
+    assert usgs["connection_state"] == "available_on_demand"
+    assert usgs["adapter_available"] is True
+    assert usgs["enabled"] is False
+    assert adsb["connection_state"] == "disabled_by_admin"
+    assert adsb["adapter_available"] is True
+    assert adsb["enabled"] is False
+    assert adsb["is_live"] is False
+
+
+def test_layers_expose_only_recorded_provider_health_and_live_state():
+    clear_provider_status()
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    try:
+        Base.metadata.create_all(engine)
+        checked = utc_now()
+        with Session(engine) as db:
+            db.add_all([
+                ProviderStatus(provider_id="usgs", state="online", is_live=True, record_count=2,
+                               last_checked_at=checked, last_success_at=checked),
+                ProviderStatus(provider_id="adsb_lol", state="timeout", is_live=False, record_count=0,
+                               last_checked_at=checked),
+                ProviderStatus(provider_id="nasa_eonet_wildfires", state="invalid_response", is_live=False,
+                               record_count=0, last_checked_at=checked),
+            ])
+            db.commit()
+            record_provider_result({
+                "provider": "usgs", "state": "online", "count": 2,
+                "records": [{"point": {"latitude": 14.5, "longitude": 45.1}}, {"point": None}],
+                "last_checked_at": checked.isoformat(), "fetched_at": checked.isoformat(),
+            })
+            record_provider_result({
+                "provider": "adsb_lol", "state": "timeout", "count": 0,
+                "records": [], "last_checked_at": checked.isoformat(),
+            })
+            record_provider_result({
+                "provider": "nasa_eonet_wildfires", "state": "invalid_response", "count": 0,
+                "records": [], "last_checked_at": checked.isoformat(),
+            })
+            api_result = api_layers(db)
+
+        by_key = {layer["key"]: layer for layer in api_result["layers"]}
+        assert by_key["usgs_earthquakes"]["health"] == "online"
+        assert by_key["usgs_earthquakes"]["connection_state"] == "online"
+        assert by_key["usgs_earthquakes"]["is_live"] is True
+        assert by_key["usgs_earthquakes"]["record_count"] == 2
+        assert by_key["usgs_earthquakes"]["geographic_record_count"] == 1
+        assert by_key["civil_adsb"]["health"] == "timeout"
+        assert by_key["civil_adsb"]["connection_state"] == "timeout"
+        assert by_key["civil_adsb"]["is_live"] is False
+        assert by_key["wildfires_thermal"]["health"] == "invalid_response"
+        assert by_key["wildfires_thermal"]["connection_state"] == "invalid_response"
+        assert by_key["wildfires_thermal"]["is_live"] is False
+    finally:
+        engine.dispose()
+        clear_provider_status()
+
+
+def test_old_success_does_not_make_a_layer_live():
+    clear_provider_status()
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    try:
+        Base.metadata.create_all(engine)
+        checked = utc_now() - timedelta(seconds=601)
+        with Session(engine) as db:
+            db.add(ProviderStatus(provider_id="usgs", state="online", is_live=True, record_count=1,
+                                  last_checked_at=checked, last_success_at=checked))
+            db.commit()
+            record_provider_result({
+                "provider": "usgs", "state": "online", "count": 1,
+                "records": [{"point": {"latitude": 15, "longitude": 48}}],
+                "last_checked_at": checked.isoformat(), "fetched_at": checked.isoformat(),
+            })
+            api_result = api_layers(db)
+            sources_result = api_sources(db)
+        usgs = next(layer for layer in api_result["layers"] if layer["key"] == "usgs_earthquakes")
+        assert usgs["health"] == "online"
+        assert usgs["connection_state"] == "stale"
+        assert usgs["is_live"] is False
+        assert usgs["last_checked_at"] is not None
+        usgs_source = next(source for source in sources_result["sources"] if source["id"] == "usgs")
+        assert usgs_source["connection_state"] == "stale"
+        assert usgs_source["is_live"] is False
+    finally:
+        engine.dispose()
+        clear_provider_status()
+
+
+def test_recent_non_geographic_provider_records_are_not_map_live_and_unbound_layers_stay_unavailable():
+    clear_provider_status()
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    try:
+        Base.metadata.create_all(engine)
+        checked = utc_now()
+        with Session(engine) as db:
+            db.add(ProviderStatus(provider_id="usgs", state="online", is_live=True, record_count=1,
+                                  last_checked_at=checked, last_success_at=checked))
+            db.commit()
+            record_provider_result({
+                "provider": "usgs", "state": "online", "count": 1,
+                "records": [{"title": "No coordinates", "point": None}],
+                "last_checked_at": checked.isoformat(), "fetched_at": checked.isoformat(),
+            })
+            api_result = api_layers(db)
+        by_key = {layer["key"]: layer for layer in api_result["layers"]}
+        assert by_key["usgs_earthquakes"]["record_count"] == 1
+        assert by_key["usgs_earthquakes"]["geographic_record_count"] == 0
+        assert by_key["usgs_earthquakes"]["is_live"] is False
+        assert by_key["military_aviation_feed"]["adapter_available"] is False
+        assert by_key["military_aviation_feed"]["enabled"] is False
+        assert by_key["military_aviation_feed"]["connection_state"] == "not_connected"
+    finally:
+        engine.dispose()
+        clear_provider_status()
 
 
 def test_provider_catalog_does_not_claim_live_data():

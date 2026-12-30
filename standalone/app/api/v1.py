@@ -17,13 +17,27 @@ from app.database import get_session, probe_database
 from app.database import engine as database_engine
 from app.models import AuditEntry, Event, LayerSetting, NewsItem, ProviderStatus, SourceSetting, User, utc_now
 from app.providers.adapters import ADAPTERS
-from app.providers.catalog import LAYER_PROVIDER_BINDINGS, PROVIDERS, provider_snapshot, record_provider_result
+from app.providers.catalog import (
+    LAYER_PROVIDER_BINDINGS,
+    PROVIDERS,
+    checked_at_datetime,
+    freshness_seconds,
+    provider_snapshot,
+    record_provider_result,
+    result_is_fresh,
+)
 from app.security import hash_password, verify_password
 
 
 router = APIRouter(prefix="/api/v1")
 SessionDep = Annotated[Session, Depends(get_session)]
 _PROVIDER_REQUEST_LOCKS = {provider_id: threading.Lock() for provider_id in ADAPTERS}
+
+
+def _same_provider_check(left: object, right: object) -> bool:
+    first = checked_at_datetime(left)
+    second = checked_at_datetime(right)
+    return bool(first and second and abs((first - second).total_seconds()) < 0.001)
 
 
 class LoginBody(BaseModel):
@@ -115,26 +129,58 @@ def layers(db: SessionDep) -> dict[str, object]:
         raise HTTPException(status_code=503, detail="Layer manifest unavailable") from exc
     controls = {row.layer_key: row.is_enabled for row in db.scalars(select(LayerSetting)).all()}
     source_controls = {row.provider_id: row.is_enabled for row in db.scalars(select(SourceSetting)).all()}
-    items = [
-        {**item,
-         "provider_id": LAYER_PROVIDER_BINDINGS.get(item.get("key")),
-         "connection_state": (
-             "not_connected" if item.get("key") not in LAYER_PROVIDER_BINDINGS
-             else "disabled_by_admin" if source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True) is False
-             else "available_on_demand"
-         ),
-         "adapter_available": (
-             item.get("key") in LAYER_PROVIDER_BINDINGS
-             and source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True)
-         ),
-         "controllable": item.get("key") in LAYER_PROVIDER_BINDINGS,
-         "enabled": (
-             bool(controls.get(item.get("key"), False))
-             and source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True)
-         ) if item.get("key") in LAYER_PROVIDER_BINDINGS else False,
-         "is_live": False}
-        for item in manifest.get("layers", [])
-    ]
+    provider_statuses = {row.provider_id: row for row in db.scalars(select(ProviderStatus)).all()}
+    runtime_statuses = {item["id"]: item for item in provider_snapshot()}
+    items = []
+    for item in manifest.get("layers", []):
+        layer_key = item.get("key")
+        provider_id = LAYER_PROVIDER_BINDINGS.get(layer_key)
+        adapter_available = provider_id in ADAPTERS
+        source_enabled = bool(source_controls.get(provider_id, True)) if adapter_available else False
+        provider_status = provider_statuses.get(provider_id) if adapter_available else None
+        runtime_status = runtime_statuses.get(provider_id) if adapter_available else None
+        checked_at = provider_status.last_checked_at if provider_status is not None else None
+        runtime_matches = bool(provider_status and runtime_status and _same_provider_check(
+            checked_at, runtime_status.get("last_checked_at")
+        ))
+        fresh = bool(provider_status and result_is_fresh(provider_id, checked_at))
+        geographic_count = runtime_status.get("geographic_record_count") if runtime_matches else None
+        if not adapter_available:
+            connection_state = "not_connected"
+        elif not source_enabled:
+            connection_state = "disabled_by_admin"
+        elif provider_status is not None:
+            connection_state = (
+                "stale" if not fresh else provider_status.state if runtime_matches else "not_verified_in_process"
+            )
+        else:
+            connection_state = "available_on_demand"
+
+        layer = {
+            **item,
+            "provider_id": provider_id,
+            "connection_state": connection_state,
+            "adapter_available": bool(adapter_available),
+            "controllable": bool(adapter_available),
+            "enabled": (
+                bool(controls.get(layer_key, item.get("default_enabled", False)))
+                and source_enabled
+            ) if adapter_available else False,
+            "is_live": bool(
+                adapter_available and source_enabled and provider_status and provider_status.is_live
+                and fresh and runtime_matches and geographic_count and geographic_count > 0
+            ),
+        }
+        if provider_status is not None:
+            layer.update({
+                "health": provider_status.state,
+                "last_checked_at": provider_status.last_checked_at.isoformat(),
+                "last_success_at": provider_status.last_success_at.isoformat() if provider_status.last_success_at else None,
+                "record_count": provider_status.record_count,
+                "geographic_record_count": geographic_count,
+                "freshness_seconds": freshness_seconds(provider_id),
+            })
+        items.append(layer)
     return {"schema_version": manifest.get("schema_version"), "expected_count": manifest.get("locked_count"),
             "count": len(items), "layers": items}
 
@@ -143,8 +189,9 @@ def layers(db: SessionDep) -> dict[str, object]:
 def sources(db: SessionDep) -> dict[str, object]:
     controls = {row.provider_id: row.is_enabled for row in db.scalars(select(SourceSetting)).all()}
     status_rows = {row.provider_id: row for row in db.scalars(select(ProviderStatus)).all()}
+    runtime_statuses = {item["id"]: item for item in provider_snapshot()}
     items = []
-    for item in provider_snapshot():
+    for item in runtime_statuses.values():
         status_row = status_rows.get(item["id"])
         enabled = bool(controls.get(item["id"], item["adapter_available"]))
         row = {
@@ -157,18 +204,31 @@ def sources(db: SessionDep) -> dict[str, object]:
             if checked_at.tzinfo is None:
                 checked_at = checked_at.replace(tzinfo=timezone.utc)
             age_seconds = max(0, int((utc_now() - checked_at).total_seconds()))
+            fresh = result_is_fresh(item["id"], checked_at)
+            runtime_matches = _same_provider_check(checked_at, item.get("last_checked_at"))
+            connection_state = (
+                "disabled_by_admin" if not enabled else
+                "stale" if not fresh else
+                status_row.state if runtime_matches else "not_verified_in_process"
+            )
             row.update({
                 "state": status_row.state if enabled else "disabled_by_admin",
-                "is_live": bool(enabled and status_row.is_live),
+                "health": status_row.state,
+                "connection_state": connection_state,
+                "is_live": bool(enabled and fresh and runtime_matches and status_row.is_live),
                 "record_count": status_row.record_count,
+                "geographic_record_count": item.get("geographic_record_count") if runtime_matches else None,
                 "message": status_row.message if enabled else "عُطّل الطلب المباشر إداريًا؛ أوقات النجاح السابقة تاريخية.",
                 "last_checked_at": status_row.last_checked_at.isoformat(),
                 "age_seconds": age_seconds,
+                "freshness_seconds": freshness_seconds(item["id"]),
                 "last_success_at": status_row.last_success_at.isoformat() if status_row.last_success_at else None,
                 "last_failure_at": status_row.last_failure_at.isoformat() if status_row.last_failure_at else None,
             })
         elif not enabled:
             row.update({"state": "disabled_by_admin", "is_live": False,
+                        "health": item.get("health", "unconfigured"),
+                        "connection_state": "disabled_by_admin",
                         "message": "عُطّل الطلب المباشر إداريًا."})
         items.append(row)
     return {"count": len(items), "sources": items}
@@ -203,7 +263,9 @@ def provider_snapshot_live(provider_id: str, db: SessionDep) -> dict[str, object
         ))[:1000]
         status_row.last_checked_at = checked_at
         result["last_checked_at"] = checked_at.isoformat()
-        if status_row.is_live:
+        # A valid empty response is a successful provider check, but does not
+        # mean that the source currently has usable live records.
+        if result.get("state") in {"online", "connected_empty"}:
             raw_fetched = result.get("fetched_at")
             try:
                 status_row.last_success_at = datetime.fromisoformat(str(raw_fetched).replace("Z", "+00:00")) if raw_fetched else checked_at

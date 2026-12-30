@@ -60,6 +60,7 @@
           <span class="map-credit" id="map-credit">© OpenStreetMap contributors</span>
           <button class="secondary-button map-live-label" id="clear-provider-data" type="button">مسح علامات المصدر من الخريطة</button>
         </div>
+        <p id="map-action-feedback" class="form-message map-action-feedback" role="status" aria-live="polite"></p>
         <div class="map-layout">
           <div class="map-stack">
             <div id="map-unified" class="map-canvas active" role="tabpanel" aria-label="الخريطة الموحدة"></div>
@@ -67,7 +68,7 @@
             <div id="map-airspace" class="map-canvas" role="tabpanel" aria-label="خريطة الجو والفضاء" hidden></div>
             <div id="map-maritime" class="map-canvas" role="tabpanel" aria-label="خريطة الملاحة البحرية" hidden></div>
             <div id="map-earth" class="map-canvas" role="tabpanel" aria-label="خريطة الأرض والبيئة" hidden></div>
-            <div class="map-overlay-note" id="map-overlay-note">الخلفية الافتراضية صور أقمار صناعية من Esri مع تسميات وحدود جغرافية. لا تظهر علامات أحداث أو طائرات أو سفن إلا عند توفر سجلات موثقة.</div>
+            <div class="map-overlay-note" id="map-overlay-note">الخلفية الافتراضية صور أقمار صناعية من Esri مع تسميات وحدود جغرافية. تظهر الأحداث المنشورة ذات الإحداثيات الصالحة، وتُضاف علامات المصادر بعد استجابة موثقة فقط.</div>
           </div>
           <aside class="layer-panel">
             <div class="panel-title"><h3>الطبقات</h3><span id="visible-layer-count">0</span></div>
@@ -81,14 +82,23 @@
 
       <div class="lower-grid">
         <section class="panel news-panel" id="news-room"><div class="section-heading compact"><div><p class="eyebrow">EDITORIALLY VERIFIED</p><h2>غرفة الأخبار</h2></div><span class="badge muted">لا توجد أخبار منشورة</span></div><div id="news-list" class="empty-state">لم تُضف بعد مصادر إلى خط التحرير. ستظهر المواد هنا بعد الاستلام والمراجعة والنشر.</div></section>
-        <section class="panel event-panel"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED EVENTS</p><h2>الأحداث الجغرافية</h2></div><span class="badge muted">لا توجد سجلات</span></div><div id="event-list" class="empty-state">لا توجد أحداث منشورة في قاعدة المنصة المستقلة.</div></section>
+        <section class="panel event-panel"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED EVENTS</p><h2>الأحداث الجغرافية</h2></div><span id="event-list-count" class="badge muted" aria-live="polite">0 / 0</span></div><div class="event-controls" role="search" aria-label="تصفية الأحداث المنشورة"><label class="event-search-label"><span>بحث في السجل</span><input id="event-search" type="search" autocomplete="off" placeholder="العنوان أو المصدر أو الموقع" aria-label="بحث في عنوان الحدث أو مصدره أو موقعه"></label><label><span>الموقع</span><select id="event-location-filter" aria-label="تصفية الأحداث حسب توفر الإحداثيات"><option value="all">كل المواقع</option><option value="geo">بإحداثيات صالحة</option><option value="no-geo">دون إحداثيات</option></select></label><label><span>الفترة</span><select id="event-period-filter" aria-label="تصفية الأحداث حسب وقت التسجيل"><option value="all">كل الفترات</option><option value="24h">آخر 24 ساعة</option><option value="7d">آخر 7 أيام</option><option value="30d">آخر 30 يومًا</option></select></label><label><span>الترتيب</span><select id="event-sort" aria-label="ترتيب سجل الأحداث"><option value="newest">الأحدث أولًا</option><option value="oldest">الأقدم أولًا</option></select></label></div><div id="event-list" class="empty-state">لا توجد أحداث منشورة في قاعدة المنصة المستقلة.</div><p id="event-action-feedback" class="form-message event-action-feedback" role="status" aria-live="polite"></p></section>
       </div>
 
       <section class="panel timeline-panel" id="timeline-room"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED RECORDS</p><h2>الخط الزمني</h2></div><span class="badge muted">سجلات منشورة فقط</span></div><div id="timeline-list" class="empty-state">لا توجد سجلات منشورة في الخط الزمني.</div></section>
 
-      <section class="panel sources-panel" id="sources-room"><div class="section-heading compact"><div><p class="eyebrow">PROVENANCE & HEALTH</p><h2>حالة المصادر</h2></div><span class="source-legend"><i class="legend-muted"></i> حالة فعلية بعد الطلب · لا تحديث تلقائي</span></div><div id="source-grid" class="source-grid"><div class="empty-state">جارٍ تحميل كتالوج المصادر…</div></div><div id="provider-results" class="provider-results" aria-live="polite"></div></section>
+      <section class="panel sources-panel" id="sources-room"><div class="section-heading compact"><div><p class="eyebrow">PROVENANCE & HEALTH</p><h2>حالة المصادر</h2></div><span class="source-legend"><i class="legend-muted"></i> حالة ونتيجة آخر طلب · تحديث عند الطلب أو تفعيل طبقة مفعّلة · لا جدولة دورية</span></div><div id="source-grid" class="source-grid"><div class="empty-state">جارٍ تحميل كتالوج المصادر…</div></div><div id="provider-results" class="provider-results" aria-live="polite"></div></section>
       <footer class="footer"><span>رادار اليمن | YOSIN Ar</span><span>لا نعرض حالة اتصال حية بلا تحقق من المصدر.</span><a href="/admin">لوحة الإدارة</a></footer>
     </main>
   </div>
+  <dialog id="snapshot-dialog" class="snapshot-dialog" aria-labelledby="snapshot-title">
+    <div class="snapshot-dialog-heading"><div><p class="eyebrow">MAP CAPTURE</p><h2 id="snapshot-title"></h2></div><button class="secondary-button" id="snapshot-close" type="button" aria-label="إغلاق معاينة اللقطة">إغلاق</button></div>
+    <img id="snapshot-image" class="snapshot-image" alt="لقطة فعلية من خريطة الحدث">
+    <dl class="snapshot-metadata"><div><dt>وقت الالتقاط</dt><dd id="snapshot-time"></dd></div><div><dt>الإحداثيات</dt><dd id="snapshot-coordinates"></dd></div><div><dt>المصدر</dt><dd id="snapshot-source"></dd></div></dl>
+    <a id="snapshot-source-link" class="snapshot-source-link" target="_blank" rel="noopener noreferrer" hidden>فتح رابط المصدر ↗</a>
+    <p id="snapshot-feedback" class="form-message" role="status" aria-live="polite"></p>
+    <div class="snapshot-actions"><button class="primary-button" id="snapshot-download" type="button">تنزيل PNG</button><button class="secondary-button" id="snapshot-save" type="button">حفظ محليًا</button><a class="secondary-button" id="snapshot-open-image" target="_blank" rel="noopener noreferrer">فتح الصورة</a><button class="secondary-button" id="snapshot-recapture" type="button">إعادة الالتقاط</button></div>
+    <p class="snapshot-storage-note">الحفظ المحلي يضع الصورة في تخزين هذا المتصفح على هذا الجهاز؛ لا تُرفع إلى الخادم.</p>
+  </dialog>
 </body>
 </html>

@@ -296,7 +296,10 @@ def test_admin_source_and_layer_controls_persist_and_gate_requests(admin_session
 
     clear_provider_status()
     restored = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
-    assert restored["state"] == "connected_empty" and restored["is_live"] is True
+    assert restored["state"] == "connected_empty"
+    assert restored["health"] == "connected_empty"
+    assert restored["connection_state"] == "not_verified_in_process"
+    assert restored["is_live"] is False
     assert restored["last_checked_at"] is not None
 
     enabled = update_layer_setting("usgs_earthquakes", EnabledBody(enabled=True), db, admin)
