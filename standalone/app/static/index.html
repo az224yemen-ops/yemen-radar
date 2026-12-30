@@ -55,7 +55,7 @@
         <div class="map-toolbar">
           <label for="basemap-select">الخلفية</label>
           <select id="basemap-select" aria-label="اختيار خلفية الخريطة">
-            <option value="osm">OpenStreetMap</option><option value="street">Street · Carto</option><option value="dark">Dark · Carto</option><option value="satellite">Satellite · Esri</option><option value="hybrid">Hybrid · Esri + labels</option><option value="terrain">Terrain · OpenTopoMap</option><option value="imagery">Imagery · NASA GIBS</option>
+            <option value="hybrid" selected>Hybrid · Esri + labels · الافتراضي</option><option value="satellite">Satellite · Esri</option><option value="osm">OpenStreetMap</option><option value="street">Street · Carto</option><option value="dark">Dark · Carto</option><option value="terrain">Terrain · OpenTopoMap</option><option value="imagery">Imagery · NASA GIBS</option>
           </select>
           <span class="map-credit" id="map-credit">© OpenStreetMap contributors</span>
           <button class="secondary-button map-live-label" id="clear-provider-data" type="button">مسح علامات المصدر من الخريطة</button>
@@ -67,7 +67,7 @@
             <div id="map-airspace" class="map-canvas" role="tabpanel" aria-label="خريطة الجو والفضاء" hidden></div>
             <div id="map-maritime" class="map-canvas" role="tabpanel" aria-label="خريطة الملاحة البحرية" hidden></div>
             <div id="map-earth" class="map-canvas" role="tabpanel" aria-label="خريطة الأرض والبيئة" hidden></div>
-            <div class="map-overlay-note" id="map-overlay-note">الخريطة الأساسية جغرافية من OpenStreetMap. لا توجد علامات أحداث أو طائرات أو سفن حتى تتوفر سجلات موثقة.</div>
+            <div class="map-overlay-note" id="map-overlay-note">الخلفية الافتراضية صور أقمار صناعية من Esri مع تسميات وحدود جغرافية. لا تظهر علامات أحداث أو طائرات أو سفن إلا عند توفر سجلات موثقة.</div>
           </div>
           <aside class="layer-panel">
             <div class="panel-title"><h3>الطبقات</h3><span id="visible-layer-count">0</span></div>
