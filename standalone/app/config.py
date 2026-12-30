@@ -4,6 +4,14 @@ import os
 from dataclasses import dataclass
 
 
+def _normalize_database_url(value: str) -> str:
+    """Normalize Render's legacy postgres:// URL for SQLAlchemy's PostgreSQL dialect."""
+    value = value.strip()
+    if value.startswith("postgres://"):
+        return "postgresql://" + value[len("postgres://"):]
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     environment: str
@@ -16,7 +24,9 @@ class Settings:
     def from_env(cls) -> "Settings":
         environment = os.getenv("ENVIRONMENT", "development").strip().lower()
         secret_key = os.getenv("SECRET_KEY", "local-only-yosin-ar-secret-change-before-sharing")
-        database_url = os.getenv("DATABASE_URL", "sqlite:///./instance/yosin_local.sqlite3").strip()
+        database_url = _normalize_database_url(
+            os.getenv("DATABASE_URL", "sqlite:///./instance/yosin_local.sqlite3")
+        )
         placeholder = secret_key.lower().startswith(("replace-", "change-", "example-", "local-only-"))
         if environment == "production" and (placeholder or len(secret_key) < 32):
             raise RuntimeError("A unique SECRET_KEY of at least 32 characters is required for production")
