@@ -1,5 +1,5 @@
 # Independent service blueprint. This file does not create or modify resources by itself.
-# A dedicated PostgreSQL resource and credentials must be reviewed and supplied separately.
+# Temporary public preview only: SQLite is ephemeral; no PostgreSQL resource is declared.
 services:
   - type: web
     name: yemen-radar-yosin-ar-platform
