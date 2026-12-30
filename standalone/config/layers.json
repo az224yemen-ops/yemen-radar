@@ -70,7 +70,7 @@
       "category": "aviation",
       "key": "civil_adsb",
       "provider": "adsb_civil",
-      "default_enabled": false,
+      "default_enabled": true,
       "requires_key": false,
       "enabled": false,
       "health": "unconfigured"
@@ -205,7 +205,7 @@
       "category": "events",
       "key": "wildfires_thermal",
       "provider": "NASA EONET · wildfires",
-      "default_enabled": false,
+      "default_enabled": true,
       "requires_key": false,
       "enabled": false,
       "health": "unconfigured"

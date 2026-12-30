@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -30,27 +31,63 @@ def response(payload, status=200):
     return httpx.Response(status, json=payload)
 
 
+def usgs_feature(identifier="usgs-1", coordinates=None, event_time=None):
+    return {
+        "id": identifier,
+        "properties": {"title": "M 4.2 event", "mag": 4.2,
+                       "time": event_time or int(datetime.now(timezone.utc).timestamp() * 1000),
+                       "url": f"https://earthquake.usgs.gov/earthquakes/eventpage/{identifier}",
+                       "place": "Source-provided place"},
+        "geometry": {"type": "Point", "coordinates": coordinates or [44.2, 13.1, 10]},
+    }
+
+
 def test_usgs_normalizes_actual_geojson_coordinates_without_fabrication():
-    transport = httpx.MockTransport(lambda request: response({"features": [{
-        "id": "usgs-1", "properties": {"title": "M 4.2 event", "mag": 4.2},
-        "geometry": {"coordinates": [44.2, 13.1, 10]},
-    }] }))
+    transport = httpx.MockTransport(lambda request: response({"features": [usgs_feature()]}))
     result = check_usgs(transport=transport, use_cache=False)
     assert result["state"] == "online"
     assert result["records"][0]["point"] == {"longitude": 44.2, "latitude": 13.1}
+    assert result["records"][0]["url"].endswith("usgs-1")
+    assert result["records"][0]["time"] > 0
+    assert (result["received_count"], result["valid_count"], result["geographic_count"]) == (1, 1, 1)
 
 
 def test_usgs_empty_valid_feed_is_connected_empty():
     result = check_usgs(transport=httpx.MockTransport(lambda request: response({"features": []})), use_cache=False)
     assert result["state"] == "connected_empty"
     assert result["records"] == []
-    assert result["is_live"] is True
+    assert result["is_live"] is False
+    assert result["fetched_at"] is None
 
 
 def test_unexpected_provider_shape_is_not_reported_as_empty_success():
     result = check_usgs(transport=httpx.MockTransport(lambda request: response({"items": []})), use_cache=False)
     assert result["state"] == "invalid_response"
     assert result["is_live"] is False
+
+
+@pytest.mark.parametrize("adapter,payload,argument", [
+    (check_eonet_wildfires, {"events": []}, ()),
+    (check_adsb, {"ac": []}, (15.5, 47.5, 150)),
+])
+def test_priority_provider_valid_empty_response_is_distinct_from_bad_shape(adapter, payload, argument):
+    result = adapter(*argument, transport=httpx.MockTransport(lambda request: response(payload)), use_cache=False)
+    assert result["state"] == "connected_empty"
+    assert result["received_count"] == 0
+    assert result["valid_count"] == 0
+    assert result["is_live"] is False
+    assert result["fetched_at"] is None
+
+
+@pytest.mark.parametrize("adapter,payload,argument", [
+    (check_eonet_wildfires, {"items": []}, ()),
+    (check_adsb, {"aircraft": []}, (15.5, 47.5, 150)),
+])
+def test_priority_provider_missing_record_collection_is_invalid(adapter, payload, argument):
+    result = adapter(*argument, transport=httpx.MockTransport(lambda request: response(payload)), use_cache=False)
+    assert result["state"] == "invalid_response"
+    assert result["is_live"] is False
+    assert result["records"] == []
 
 
 def test_usgs_future_feed_generation_is_rejected():
@@ -70,6 +107,25 @@ def test_provider_http_and_network_failures_are_distinguished():
     assert network_result["state"] == "unavailable"
 
 
+@pytest.mark.parametrize("adapter", [check_usgs, check_eonet_wildfires, check_adsb])
+def test_priority_adapters_report_http_json_and_timeout_failures(adapter):
+    if adapter is check_adsb:
+        args = (15.5, 47.5, 150)
+    else:
+        args = ()
+    http_failure = adapter(*args, transport=httpx.MockTransport(lambda request: httpx.Response(503)), use_cache=False)
+    assert http_failure["state"] == "error"
+    assert http_failure["latency_ms"] is not None
+    invalid_json = adapter(*args, transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"not-json")), use_cache=False)
+    assert invalid_json["state"] == "invalid_response"
+    assert invalid_json["records"] == []
+    def timeout(request):
+        raise httpx.ReadTimeout("mock timeout", request=request)
+    timed_out = adapter(*args, transport=httpx.MockTransport(timeout), use_cache=False)
+    assert timed_out["state"] == "timeout"
+    assert timed_out["records"] == []
+
+
 def test_open_meteo_timeout_is_reported_without_records():
     def timeout(request):
         raise httpx.ReadTimeout("mock timeout", request=request)
@@ -80,10 +136,11 @@ def test_open_meteo_timeout_is_reported_without_records():
 
 def test_eonet_and_adsb_only_use_coordinates_returned_by_provider():
     eonet = check_eonet(transport=httpx.MockTransport(lambda request: response({"events": [
-        {"id": "e1", "title": "Storm", "geometry": [{"coordinates": [48.1, 15.2]}]}
+        {"id": "e1", "title": "Storm", "geometry": [{"date": datetime.now(timezone.utc).isoformat(),
+          "type": "Point", "coordinates": [48.1, 15.2]}]}
     ]})), use_cache=False)
     adsb = check_adsb(transport=httpx.MockTransport(lambda request: response({"ac": [
-        {"hex": "abc123", "flight": "YOS1", "lat": 14.5, "lon": 45.7}
+        {"hex": "abc123", "flight": "YOS1", "lat": 14.5, "lon": 45.7, "seen_pos": 3}
     ]})), use_cache=False)
     assert eonet["records"][0]["point"] == {"longitude": 48.1, "latitude": 15.2}
     assert adsb["records"][0]["point"] == {"latitude": 14.5, "longitude": 45.7}
@@ -94,13 +151,80 @@ def test_eonet_wildfire_adapter_requests_category_and_returns_provider_point():
     seen = []
     def respond(request):
         seen.append(request)
-        return response({"events": [{"id": "fire-1", "title": "Reported wildfire", "geometry": [
-            {"date": "2026-12-30T00:00:00Z", "coordinates": [45.2, 14.1]}
-        ]}]})
+        return response({"events": [{"id": "fire-1", "title": "Reported wildfire",
+            "categories": [{"id": "wildfires", "title": "Wildfires"}], "link": "https://eonet.gsfc.nasa.gov/api/v3/events/fire-1",
+            "geometry": [{"date": datetime.now(timezone.utc).isoformat(), "type": "Point", "coordinates": [45.2, 14.1]}]}]})
     result = check_eonet_wildfires(transport=httpx.MockTransport(respond), use_cache=False)
     assert seen[0].url.params.get("category") == "wildfires"
     assert result["provider"] == "nasa_eonet_wildfires"
     assert result["records"][0]["point"] == {"longitude": 45.2, "latitude": 14.1}
+
+
+def test_usgs_rejects_invalid_coordinates_and_deduplicates_ids():
+    duplicate = usgs_feature()
+    payload = {"features": [usgs_feature(coordinates=[181, 13]), usgs_feature(coordinates=[44, 91]), duplicate, duplicate]}
+    result = check_usgs(transport=httpx.MockTransport(lambda request: response(payload)), use_cache=False)
+    assert result["state"] == "online"
+    assert result["received_count"] == 4
+    assert result["valid_count"] == 1
+    assert result["invalid_count"] == 2
+    assert result["duplicate_count"] == 1
+    assert result["geographic_count"] == 1
+
+
+def test_eonet_preserves_polygon_geometry_and_does_not_invent_a_centroid():
+    geometry = {"date": datetime.now(timezone.utc).isoformat(), "type": "Polygon",
+                "coordinates": [[[45, 14], [46, 14], [46, 15], [45, 14]]]}
+    result = check_eonet_wildfires(transport=httpx.MockTransport(lambda request: response({"events": [{
+        "id": "fire-poly", "title": "Source polygon", "categories": [{"id": "wildfires"}],
+        "link": "https://eonet.gsfc.nasa.gov/event/fire-poly", "geometry": [geometry],
+    }]})), use_cache=False)
+    assert result["state"] == "online"
+    assert result["records"][0]["geometry"] == {"type": "Polygon", "coordinates": geometry["coordinates"]}
+    assert "point" not in result["records"][0]
+    assert result["geographic_count"] == 1
+
+
+def test_eonet_wildfire_filters_non_wildfire_and_invalid_or_duplicate_geometries():
+    now = datetime.now(timezone.utc).isoformat()
+    valid = {"id": "fire-1", "title": "Wildfire", "categories": [{"id": "wildfires"}],
+             "geometry": [{"date": now, "type": "Point", "coordinates": [45, 14]}]}
+    result = check_eonet_wildfires(transport=httpx.MockTransport(lambda request: response({"events": [
+        {"id": "not-fire", "title": "Not a fire", "categories": [{"id": "storms"}], "geometry": []},
+        valid, valid,
+        {"id": "bad-geometry", "title": "Bad geometry", "categories": [{"id": "wildfires"}],
+         "geometry": [{"date": now, "type": "Point", "coordinates": [181, 14]}]},
+    ]})), use_cache=False)
+    assert result["received_count"] == 4
+    assert result["valid_count"] == 1
+    assert result["invalid_count"] == 2
+    assert result["duplicate_count"] == 1
+
+
+def test_adsb_filters_invalid_coordinates_stale_positions_and_keeps_freshest_duplicate():
+    result = check_adsb(transport=httpx.MockTransport(lambda request: response({"ac": [
+        {"hex": "abc123", "lat": 14.5, "lon": 45.7, "seen_pos": 40},
+        {"hex": "abc123", "lat": 14.6, "lon": 45.8, "seen_pos": 2},
+        {"hex": "def456", "lat": 95, "lon": 44, "seen_pos": 1},
+        {"hex": "badhex", "lat": 14, "lon": 44, "seen_pos": 1},
+        {"hex": "123abc", "lat": 14, "lon": 44, "seen_pos": 180},
+    ]})), use_cache=False)
+    assert result["received_count"] == 5
+    assert result["valid_count"] == 1
+    assert result["invalid_count"] == 3
+    assert result["duplicate_count"] == 1
+    assert result["records"][0]["point"] == {"latitude": 14.6, "longitude": 45.8}
+    assert result["records"][0]["classification"] == "unknown"
+    assert result["records"][0]["observed_at_is_approximate"] is True
+
+
+def test_adsb_all_stale_positions_are_not_live():
+    result = check_adsb(transport=httpx.MockTransport(lambda request: response({"ac": [
+        {"hex": "abc123", "lat": 14, "lon": 44, "seen_pos": 200},
+    ]})), use_cache=False)
+    assert result["state"] == "stale"
+    assert result["is_live"] is False
+    assert result["valid_count"] == 0
 
 
 def test_gdelt_articles_are_not_given_geographic_coordinates():
@@ -213,7 +337,7 @@ def test_concurrent_snapshot_for_same_provider_is_rejected(monkeypatch):
         calls.append(1)
         started.set()
         assert release.wait(2)
-        return {"provider": "usgs", "state": "connected_empty", "is_live": True, "count": 0,
+        return {"provider": "usgs", "state": "connected_empty", "is_live": False, "count": 0,
                 "detail": None, "records": [], "source_url": "https://example.org/",
                 "fetched_at": datetime.now(timezone.utc).isoformat()}
 
@@ -228,6 +352,10 @@ def test_concurrent_snapshot_for_same_provider_is_rejected(monkeypatch):
                 assert conflict.value.status_code == 409
                 release.set()
                 assert first.result(timeout=2)["state"] == "connected_empty"
+                row = first_db.get(api_v1.ProviderStatus, "usgs")
+                assert row.is_live is False
+                assert row.last_success_at is not None
+                assert row.last_failure_at is None
                 assert len(calls) == 1
     finally:
         release.set()
@@ -247,18 +375,42 @@ def test_provider_route_refuses_unconfigured_sources_without_network():
         engine.dispose()
 
 
+def test_provider_route_refuses_administratively_disabled_source(monkeypatch):
+    from app.models import SourceSetting
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    called = []
+    monkeypatch.setitem(api_v1.ADAPTERS, "usgs", lambda: called.append(True))
+    try:
+        with Session(engine) as db:
+            db.add(SourceSetting(provider_id="usgs", is_enabled=False))
+            db.commit()
+            with pytest.raises(HTTPException) as disabled:
+                provider_snapshot_live("usgs", db)
+            assert disabled.value.status_code == 403
+            assert called == []
+    finally:
+        engine.dispose()
+
+
 def test_source_catalog_tracks_only_explicit_provider_results():
+    now = datetime.now(timezone.utc).isoformat()
     clear_provider_status()
     initial = next(row for row in provider_snapshot() if row["id"] == "usgs")
     assert initial["state"] == "not_connected"
     assert initial["is_live"] is False
-    record_provider_result({"provider": "usgs", "state": "online", "count": 4,
-                            "fetched_at": "2026-01-01T00:00:00+00:00"})
+    record_provider_result({"provider": "usgs", "state": "online", "is_live": True, "count": 1,
+                            "received_count": 4, "records": [{"point": {"longitude": 44.2, "latitude": 13.1}}],
+                            "fetched_at": now, "last_checked_at": now, "latency_ms": 123})
     connected = next(row for row in provider_snapshot() if row["id"] == "usgs")
     assert connected["state"] == "online"
     assert connected["is_live"] is True
-    assert connected["record_count"] == 4
-    assert connected["last_success_at"] == "2026-01-01T00:00:00+00:00"
+    assert connected["record_count"] == 1
+    assert connected["received_count"] == 4
+    assert connected["geographic_record_count"] == 1
+    assert connected["latency_ms"] == 123
+    assert connected["last_success_at"] == now
     record_provider_result({"provider": "usgs", "state": "timeout", "count": 0,
                             "detail": "Provider request timed out."})
     failed = next(row for row in provider_snapshot() if row["id"] == "usgs")
@@ -266,4 +418,5 @@ def test_source_catalog_tracks_only_explicit_provider_results():
     assert failed["is_live"] is False
     assert failed["last_success_at"] == connected["last_success_at"]
     assert failed["last_failure_at"] is not None
+    assert failed["received_count"] == 0
     clear_provider_status()
