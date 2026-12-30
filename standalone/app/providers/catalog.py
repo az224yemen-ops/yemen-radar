@@ -3,6 +3,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 from datetime import datetime, timezone
+import os
 
 from app.providers.adapters import ADAPTERS
 
@@ -20,6 +21,12 @@ PROVIDERS: list[dict[str, Any]] = [
     {"id": "rss", "name": "RSS feeds", "domain": "news", "access": "source_dependent", "state": "not_connected"},
     {"id": "copernicus", "name": "Copernicus Data Space", "domain": "satellite_imagery", "access": "account_or_quota", "state": "not_configured"},
 ]
+
+# Only these catalog entries have a tested adapter-to-layer mapping today.
+LAYER_PROVIDER_BINDINGS: dict[str, str] = {
+    "usgs_earthquakes": "usgs",
+    "civil_adsb": "adsb_lol",
+}
 
 _STATUS_LOCK = threading.Lock()
 _LAST_STATUS: dict[str, dict[str, Any]] = {}
@@ -62,15 +69,16 @@ def provider_snapshot() -> list[dict[str, Any]]:
         provider_id = provider["id"]
         adapter_available = provider_id in ADAPTERS
         status = status_copy.get(provider_id)
+        rss_not_configured = provider_id == "rss" and not os.getenv("RSS_FEED_URLS", "").strip()
         rows.append({
             **provider,
             "adapter_available": adapter_available,
-            "state": status["state"] if status else provider["state"],
+            "state": status["state"] if status else "not_configured" if rss_not_configured else provider["state"],
             "is_live": bool(status and status.get("is_live")),
             "last_success_at": status.get("last_success_at") if status else None,
             "last_failure_at": status.get("last_failure_at") if status else None,
             "record_count": status.get("record_count") if status else None,
-            "message": status.get("message") if status else (
+            "message": status.get("message") if status else ("RSS_FEED_URLS غير مهيأ؛ لن يرسل الموصل أي طلب." if rss_not_configured else
                 "الموصل متاح؛ لم يُطلب المصدر منذ بدء الخدمة."
                 if adapter_available else "يتطلب إعدادًا أو موصلًا مستقلًا ولم يُختبر."
             ),

@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.database import get_session, probe_database
 from app.database import engine as database_engine
-from app.models import AuditEntry, Event, NewsItem, User
+from app.models import AuditEntry, Event, LayerSetting, NewsItem, ProviderStatus, SourceSetting, User, utc_now
 from app.providers.adapters import ADAPTERS
-from app.providers.catalog import provider_snapshot, record_provider_result
+from app.providers.catalog import LAYER_PROVIDER_BINDINGS, PROVIDERS, provider_snapshot, record_provider_result
 from app.security import hash_password, verify_password
 
 
@@ -39,12 +39,21 @@ class NewsDraftBody(BaseModel):
     category: str = Field(default="unclassified", min_length=1, max_length=80)
 
 
+class NewsCreateBody(NewsDraftBody):
+    source_name: str = Field(min_length=1, max_length=240)
+    source_url: str = Field(min_length=1, max_length=2000)
+
+
 class EventDraftBody(BaseModel):
     title: str = Field(min_length=1, max_length=500)
     summary: str = Field(default="", max_length=12000)
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     source_url: str = Field(min_length=1, max_length=2000)
+
+
+class EnabledBody(BaseModel):
+    enabled: bool
 
 
 class UserCreateBody(BaseModel):
@@ -96,17 +105,31 @@ def health() -> dict[str, object]:
 
 
 @router.get("/layers")
-def layers() -> dict[str, object]:
+def layers(db: SessionDep) -> dict[str, object]:
     path = Path(__file__).resolve().parents[2] / "config" / "layers.json"
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=503, detail="Layer manifest unavailable") from exc
-    usable_layers = {"usgs_earthquakes", "civil_adsb"}
+    controls = {row.layer_key: row.is_enabled for row in db.scalars(select(LayerSetting)).all()}
+    source_controls = {row.provider_id: row.is_enabled for row in db.scalars(select(SourceSetting)).all()}
     items = [
         {**item,
-         "connection_state": "available_on_demand" if item.get("key") in usable_layers else "not_connected",
-         "adapter_available": item.get("key") in usable_layers,
+         "provider_id": LAYER_PROVIDER_BINDINGS.get(item.get("key")),
+         "connection_state": (
+             "not_connected" if item.get("key") not in LAYER_PROVIDER_BINDINGS
+             else "disabled_by_admin" if source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True) is False
+             else "available_on_demand"
+         ),
+         "adapter_available": (
+             item.get("key") in LAYER_PROVIDER_BINDINGS
+             and source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True)
+         ),
+         "controllable": item.get("key") in LAYER_PROVIDER_BINDINGS,
+         "enabled": (
+             bool(controls.get(item.get("key"), False))
+             and source_controls.get(LAYER_PROVIDER_BINDINGS[item["key"]], True)
+         ) if item.get("key") in LAYER_PROVIDER_BINDINGS else False,
          "is_live": False}
         for item in manifest.get("layers", [])
     ]
@@ -115,19 +138,73 @@ def layers() -> dict[str, object]:
 
 
 @router.get("/sources")
-def sources() -> dict[str, object]:
-    items = provider_snapshot()
+def sources(db: SessionDep) -> dict[str, object]:
+    controls = {row.provider_id: row.is_enabled for row in db.scalars(select(SourceSetting)).all()}
+    status_rows = {row.provider_id: row for row in db.scalars(select(ProviderStatus)).all()}
+    items = []
+    for item in provider_snapshot():
+        status_row = status_rows.get(item["id"])
+        enabled = bool(controls.get(item["id"], item["adapter_available"]))
+        row = {
+            **item,
+            "enabled": enabled,
+            "controllable": item["id"] in ADAPTERS,
+        }
+        if status_row is not None:
+            row.update({
+                "state": status_row.state if enabled else "disabled_by_admin",
+                "is_live": bool(enabled and status_row.is_live),
+                "record_count": status_row.record_count,
+                "message": status_row.message if enabled else "عُطّل الطلب المباشر إداريًا؛ أوقات النجاح السابقة تاريخية.",
+                "last_checked_at": status_row.last_checked_at.isoformat(),
+                "last_success_at": status_row.last_success_at.isoformat() if status_row.last_success_at else None,
+                "last_failure_at": status_row.last_failure_at.isoformat() if status_row.last_failure_at else None,
+            })
+        elif not enabled:
+            row.update({"state": "disabled_by_admin", "is_live": False,
+                        "message": "عُطّل الطلب المباشر إداريًا."})
+        items.append(row)
     return {"count": len(items), "sources": items}
 
 
 @router.get("/providers/{provider_id}/snapshot")
-def provider_snapshot_live(provider_id: str) -> dict[str, object]:
+def provider_snapshot_live(provider_id: str, db: SessionDep) -> dict[str, object]:
     """Fetch one allow-listed public provider on explicit user request only."""
     adapter = ADAPTERS.get(provider_id)
     if adapter is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="Provider is not configured for direct access")
+    source_setting = db.get(SourceSetting, provider_id)
+    if source_setting is not None and not source_setting.is_enabled:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Provider is disabled by an administrator")
     result = adapter()
+    status_row = db.get(ProviderStatus, provider_id)
+    if status_row is None:
+        status_row = ProviderStatus(provider_id=provider_id, state=str(result.get("state") or "error"))
+        db.add(status_row)
+    checked_at = utc_now()
+    status_row.state = str(result.get("state") or "error")
+    status_row.is_live = bool(result.get("is_live", result.get("state") in {"online", "connected_empty"}))
+    status_row.record_count = int(result.get("count") or 0)
+    status_row.message = str(result.get("detail") or (
+        "Provider response received." if status_row.is_live else "Provider request did not return usable data."
+    ))[:1000]
+    status_row.last_checked_at = checked_at
+    result["last_checked_at"] = checked_at.isoformat()
+    if status_row.is_live:
+        raw_fetched = result.get("fetched_at")
+        try:
+            status_row.last_success_at = datetime.fromisoformat(str(raw_fetched).replace("Z", "+00:00")) if raw_fetched else checked_at
+        except ValueError:
+            status_row.last_success_at = checked_at
+    else:
+        status_row.last_failure_at = checked_at
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Provider status could not be stored in the preview database")
     record_provider_result(result)
     return result
 
@@ -200,11 +277,35 @@ def _admin_news_row(row: NewsItem) -> dict[str, object]:
 @router.get("/admin/news")
 def admin_news(db: SessionDep, user: Annotated[User, Depends(content_reviewer)],
                status_filter: str = "review") -> dict[str, object]:
-    if status_filter not in {"review", "published", "draft"}:
+    if status_filter not in {"review", "published", "draft", "rejected"}:
         raise HTTPException(status_code=400, detail="Unsupported news status")
     rows = db.scalars(select(NewsItem).where(NewsItem.status == status_filter)
                       .order_by(NewsItem.received_at.desc()).limit(300)).all()
     return {"count": len(rows), "news": [_admin_news_row(row) for row in rows]}
+
+
+@router.post("/admin/news", status_code=201)
+def create_news_draft(body: NewsCreateBody, db: SessionDep,
+                      user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
+    parsed = urlparse(body.source_url)
+    if parsed.scheme != "https" or not parsed.netloc or not body.title.strip() or not body.source_name.strip():
+        raise HTTPException(status_code=422, detail="A title, source name, and HTTPS source URL are required")
+    if db.scalar(select(NewsItem.id).where(NewsItem.source_url == body.source_url)) is not None:
+        raise HTTPException(status_code=409, detail="A news item already uses this source URL")
+    row = NewsItem(title=body.title.strip(), source_name=body.source_name.strip(), source_url=body.source_url,
+                   summary=body.summary.strip(), category=body.category.strip(), status="review")
+    db.add(row)
+    try:
+        db.flush()
+        db.add(AuditEntry(actor_id=user.id, action="news_draft_created", target_type="news", target_id=str(row.id)))
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="A news item already uses this source URL") from exc
+    except Exception:
+        db.rollback()
+        raise
+    return {"news": _admin_news_row(row)}
 
 
 @router.post("/admin/news/import/gdelt")
@@ -246,6 +347,45 @@ def import_gdelt(body: ImportBody, db: SessionDep,
     return {"provider": "gdelt", "state": result["state"], "added_to_review": added, "skipped": skipped}
 
 
+@router.post("/admin/news/import/rss")
+def import_rss(db: SessionDep, user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
+    result = ADAPTERS["rss"](use_cache=False)
+    if result["state"] not in {"online", "connected_empty"}:
+        raise HTTPException(status_code=502, detail=f"RSS import unavailable: {result['state']}")
+    added = 0
+    skipped = 0
+    for item in result["records"]:
+        title, url = item.get("title"), item.get("url")
+        parsed = urlparse(url if isinstance(url, str) else "")
+        if not isinstance(title, str) or not title.strip() or parsed.scheme != "https" or not parsed.netloc:
+            skipped += 1
+            continue
+        if db.scalar(select(NewsItem.id).where(NewsItem.source_url == url)) is not None:
+            skipped += 1
+            continue
+        published_at = None
+        raw_date = item.get("published_at")
+        if isinstance(raw_date, str):
+            try:
+                published_at = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                if published_at.tzinfo is None:
+                    published_at = published_at.replace(tzinfo=timezone.utc)
+            except ValueError:
+                published_at = None
+        db.add(NewsItem(title=title[:700], source_name=str(item.get("domain") or "RSS")[:240],
+                        source_url=url, summary=str(item.get("summary") or "")[:12000],
+                        category="unclassified", status="review", published_at=published_at))
+        added += 1
+    db.add(AuditEntry(actor_id=user.id, action="news_import_review", target_type="news",
+                      detail=f"provider=rss added={added} skipped={skipped}"))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"provider": "rss", "state": result["state"], "added_to_review": added, "skipped": skipped}
+
+
 @router.patch("/admin/news/{news_id}")
 def update_news_draft(news_id: int, body: NewsDraftBody, db: SessionDep,
                       user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
@@ -284,6 +424,43 @@ def publish_news(news_id: int, db: SessionDep,
     return {"news": _admin_news_row(row)}
 
 
+@router.post("/admin/news/{news_id}/reject")
+def reject_news(news_id: int, db: SessionDep,
+                user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
+    row = db.get(NewsItem, news_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="News item not found")
+    if row.status != "review":
+        raise HTTPException(status_code=409, detail="Only review items may be rejected")
+    row.status, row.reviewed_by = "rejected", user.id
+    db.add(AuditEntry(actor_id=user.id, action="news_rejected", target_type="news", target_id=str(row.id)))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"news": _admin_news_row(row)}
+
+
+@router.delete("/admin/news/{news_id}")
+def delete_news(news_id: int, db: SessionDep,
+                user: Annotated[User, Depends(content_reviewer)]) -> dict[str, bool]:
+    row = db.get(NewsItem, news_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="News item not found")
+    if row.status == "published" and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only an administrator may delete published news")
+    db.add(AuditEntry(actor_id=user.id, action="news_deleted", target_type="news", target_id=str(row.id),
+                      detail=f"previous_status={row.status}"))
+    db.delete(row)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"deleted": True}
+
+
 @router.post("/admin/events")
 def create_event_draft(body: EventDraftBody, db: SessionDep,
                        user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
@@ -305,10 +482,35 @@ def create_event_draft(body: EventDraftBody, db: SessionDep,
     return {"event": {"id": row.id, "title": row.title, "status": row.status}}
 
 
+@router.patch("/admin/events/{event_id}")
+def update_event_draft(event_id: int, body: EventDraftBody, db: SessionDep,
+                       user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
+    row = db.get(Event, event_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if row.status != "draft":
+        raise HTTPException(status_code=409, detail="Only draft events may be edited")
+    parsed = urlparse(body.source_url)
+    if parsed.scheme != "https" or not parsed.netloc or not body.title.strip():
+        raise HTTPException(status_code=422, detail="A title and HTTPS source URL are required")
+    if (body.latitude is None) != (body.longitude is None):
+        raise HTTPException(status_code=422, detail="Provide both coordinates or neither")
+    row.title, row.summary, row.latitude, row.longitude, row.source_url = (
+        body.title.strip(), body.summary.strip(), body.latitude, body.longitude, body.source_url
+    )
+    db.add(AuditEntry(actor_id=user.id, action="event_draft_updated", target_type="event", target_id=str(row.id)))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"event": {"id": row.id, "title": row.title, "status": row.status}}
+
+
 @router.get("/admin/events")
 def admin_events(db: SessionDep, user: Annotated[User, Depends(content_reviewer)],
                  status_filter: str = "draft") -> dict[str, object]:
-    if status_filter not in {"draft", "published"}:
+    if status_filter not in {"draft", "published", "rejected"}:
         raise HTTPException(status_code=400, detail="Unsupported event status")
     rows = db.scalars(select(Event).where(Event.status == status_filter)
                       .order_by(Event.created_at.desc()).limit(300)).all()
@@ -336,6 +538,100 @@ def publish_event(event_id: int, db: SessionDep,
         db.rollback()
         raise
     return {"event": {"id": row.id, "title": row.title, "status": row.status}}
+
+
+@router.post("/admin/events/{event_id}/reject")
+def reject_event(event_id: int, db: SessionDep,
+                 user: Annotated[User, Depends(content_reviewer)]) -> dict[str, object]:
+    row = db.get(Event, event_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if row.status != "draft":
+        raise HTTPException(status_code=409, detail="Only draft events may be rejected")
+    row.status, row.reviewed_by = "rejected", user.id
+    db.add(AuditEntry(actor_id=user.id, action="event_rejected", target_type="event", target_id=str(row.id)))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"event": {"id": row.id, "title": row.title, "status": row.status}}
+
+
+@router.delete("/admin/events/{event_id}")
+def delete_event(event_id: int, db: SessionDep,
+                 user: Annotated[User, Depends(content_reviewer)]) -> dict[str, bool]:
+    row = db.get(Event, event_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    if row.status == "published" and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Only an administrator may delete published events")
+    db.add(AuditEntry(actor_id=user.id, action="event_deleted", target_type="event", target_id=str(row.id),
+                      detail=f"previous_status={row.status}"))
+    db.delete(row)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"deleted": True}
+
+
+@router.get("/admin/sources")
+def admin_sources(db: SessionDep, user: Annotated[User, Depends(administrator)]) -> dict[str, object]:
+    result = sources(db)
+    return result
+
+
+@router.patch("/admin/sources/{provider_id}")
+def update_source_setting(provider_id: str, body: EnabledBody, db: SessionDep,
+                          user: Annotated[User, Depends(administrator)]) -> dict[str, object]:
+    if provider_id not in ADAPTERS:
+        raise HTTPException(status_code=409, detail="This source has no supported direct adapter")
+    row = db.get(SourceSetting, provider_id)
+    if row is None:
+        row = SourceSetting(provider_id=provider_id, is_enabled=body.enabled, updated_by=user.id)
+        db.add(row)
+    else:
+        row.is_enabled, row.updated_by = body.enabled, user.id
+    db.add(AuditEntry(actor_id=user.id, action="source_access_updated", target_type="source",
+                      target_id=provider_id, detail=f"enabled={body.enabled}"))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"provider_id": row.provider_id, "enabled": row.is_enabled}
+
+
+@router.get("/admin/layers")
+def admin_layers(db: SessionDep, user: Annotated[User, Depends(administrator)]) -> dict[str, object]:
+    result = layers(db)
+    return result
+
+
+@router.patch("/admin/layers/{layer_key}")
+def update_layer_setting(layer_key: str, body: EnabledBody, db: SessionDep,
+                         user: Annotated[User, Depends(administrator)]) -> dict[str, object]:
+    if layer_key not in LAYER_PROVIDER_BINDINGS and body.enabled:
+        raise HTTPException(status_code=409, detail="This layer has no verified provider binding")
+    if layer_key not in {item["key"] for item in json.loads((Path(__file__).resolve().parents[2] / "config" / "layers.json").read_text(encoding="utf-8"))["layers"]}:
+        raise HTTPException(status_code=404, detail="Layer not found")
+    row = db.get(LayerSetting, layer_key)
+    if row is None:
+        row = LayerSetting(layer_key=layer_key, is_enabled=body.enabled, updated_by=user.id)
+        db.add(row)
+    else:
+        row.is_enabled, row.updated_by = body.enabled, user.id
+    db.add(AuditEntry(actor_id=user.id, action="layer_access_updated", target_type="layer",
+                      target_id=layer_key, detail=f"enabled={body.enabled}"))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"layer_key": row.layer_key, "enabled": row.is_enabled,
+            "provider_id": LAYER_PROVIDER_BINDINGS.get(layer_key)}
 
 
 @router.get("/admin/audit")

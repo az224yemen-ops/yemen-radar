@@ -3,16 +3,21 @@ from __future__ import annotations
 import httpx
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.providers.adapters import (
     check_adsb,
     check_eonet,
     check_gdelt,
     check_open_meteo,
+    check_rss,
     check_usgs,
 )
 from app.api.v1 import provider_snapshot_live
 from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result
+from app.models import Base
 
 
 def response(payload, status=200):
@@ -110,10 +115,43 @@ def test_cisa_advisory_and_iss_position_have_no_inferred_incident_fields():
     assert iss["records"][0]["latitude"] == 4.2
 
 
+def test_rss_requires_operator_configuration_and_parses_only_https_items(monkeypatch):
+    monkeypatch.delenv("RSS_FEED_URLS", raising=False)
+    unconfigured = check_rss(use_cache=False)
+    assert unconfigured["state"] == "not_configured"
+    xml = b"""<?xml version='1.0'?><rss version='2.0'><channel><item><title>Verified source headline</title><link>https://news.example/item</link><description>Source summary</description><pubDate>Wed, 10 Jun 2026 10:00:00 GMT</pubDate></item><item><title>Bad link</title><link>http://news.example/insecure</link></item></channel></rss>"""
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=xml))
+    result = check_rss(feed_urls=["https://news.example/rss"], transport=transport, use_cache=False)
+    assert result["state"] == "online"
+    assert result["count"] == 1
+    assert result["records"][0]["url"] == "https://news.example/item"
+    assert result["records"][0]["summary"] == "Source summary"
+    assert result["records"][0]["coordinates"] is None
+
+
+def test_rss_rejects_private_urls_and_malformed_xml():
+    blocked = check_rss(feed_urls=["https://127.0.0.1/feed"], use_cache=False)
+    assert blocked["state"] == "invalid_request"
+    malformed_port = check_rss(feed_urls=["https://news.example:not-a-port/feed"], use_cache=False)
+    assert malformed_port["state"] == "invalid_request"
+    malformed = check_rss(
+        feed_urls=["https://news.example/rss"],
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"<rss><")),
+        use_cache=False,
+    )
+    assert malformed["state"] == "invalid_response"
+
+
 def test_provider_route_refuses_unconfigured_sources_without_network():
-    with pytest.raises(HTTPException) as missing:
-        provider_snapshot_live("ais")
-    assert missing.value.status_code == 404
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as db:
+            with pytest.raises(HTTPException) as missing:
+                provider_snapshot_live("ais", db)
+            assert missing.value.status_code == 404
+    finally:
+        engine.dispose()
 
 
 def test_source_catalog_tracks_only_explicit_provider_results():

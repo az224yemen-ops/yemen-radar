@@ -141,9 +141,10 @@ function renderLayers() {
   const list = document.getElementById("layer-list");
   if (!visible.length) { list.innerHTML = '<div class="empty-state">لا توجد طبقات مطابقة.</div>'; return; }
   list.innerHTML = visible.map((layer) => {
-    const available = Boolean(LAYER_PROVIDERS[layer.key]);
-    const checked = Boolean(state.layerEnabled[layer.key]);
-    return `<label class="layer-row" title="${available ? "البيانات تُطلب من المصدر عند التفعيل" : "لا يوجد موصل مختبر لهذه الطبقة"}"><input type="checkbox" data-layer="${escapeHtml(layer.key)}" ${available ? "" : "disabled"} ${checked ? "checked" : ""} aria-label="${escapeHtml(layer.key)} ${available ? "تفعيل الطبقة" : "غير موصولة"}"><span><b>${escapeHtml(layer.key.replaceAll("_", " "))}</b><small>${escapeHtml(layer.provider || "مصدر مرجعي غير محدد")} · ${escapeHtml(LABELS[layer.category] || layer.category)}</small></span><span class="layer-state">${available ? (checked ? "مفعلة" : "متاحة عند الطلب") : "غير موصولة"}</span></label>`;
+    const available = Boolean(layer.adapter_available);
+    const checked = state.layerEnabled[layer.key] ?? Boolean(layer.enabled);
+    const stateText = layer.connection_state === "disabled_by_admin" ? "معطلة إداريًا" : available ? (checked ? "مفعلة" : "متاحة عند الطلب") : "غير موصولة";
+    return `<label class="layer-row" title="${available ? "البيانات تُطلب من المصدر عند التفعيل" : stateText}"><input type="checkbox" data-layer="${escapeHtml(layer.key)}" ${available ? "" : "disabled"} ${checked ? "checked" : ""} aria-label="${escapeHtml(layer.key)} ${available ? "تفعيل الطبقة" : stateText}"><span><b>${escapeHtml(layer.key.replaceAll("_", " "))}</b><small>${escapeHtml(layer.provider || "مصدر مرجعي غير محدد")} · ${escapeHtml(LABELS[layer.category] || layer.category)}</small></span><span class="layer-state">${stateText}</span></label>`;
   }).join("");
   list.querySelectorAll("input[data-layer]").forEach((input) => input.addEventListener("change", () => toggleLayer(input.dataset.layer, input.checked)));
 }
@@ -165,8 +166,14 @@ async function loadCatalogs() {
   ]);
   if (layerResult.status === "fulfilled") {
     state.layers = layerResult.value.layers || [];
+    state.layerEnabled = Object.fromEntries(state.layers.map((layer) => [layer.key, Boolean(layer.enabled && layer.adapter_available)]));
     renderCategories(); renderLayers();
     document.getElementById("layer-count").textContent = String(layerResult.value.count || 0);
+    const enabledProviders = [...new Set(state.layers.filter((layer) => layer.enabled && layer.adapter_available && layer.provider_id).map((layer) => layer.provider_id))];
+    for (const provider of enabledProviders) {
+      const button = document.querySelector(`.provider-refresh[data-provider="${provider}"]`);
+      await loadProvider(provider, button);
+    }
   } else { document.getElementById("layer-list").innerHTML = '<div class="empty-state">تعذّر تحميل كتالوج الطبقات من API.</div>'; }
   if (sourceResult.status === "fulfilled") renderSources(sourceResult.value.sources || []);
   else document.getElementById("source-grid").innerHTML = '<div class="empty-state">تعذّر تحميل حالة المصادر.</div>';
@@ -196,9 +203,11 @@ function renderSources(sources) {
   sources.forEach((source) => { state.providers[source.id] = source; });
   const host = document.getElementById("source-grid");
   host.innerHTML = sources.map((source) => {
+    const lastChecked = source.last_checked_at ? ` · آخر فحص ${new Date(source.last_checked_at).toLocaleString("ar")}` : "";
     const lastSuccess = source.last_success_at ? ` · آخر نجاح ${new Date(source.last_success_at).toLocaleString("ar")}` : "";
+    const lastFailure = source.last_failure_at ? ` · آخر فشل ${new Date(source.last_failure_at).toLocaleString("ar")}` : "";
     const count = source.record_count == null ? "" : ` · سجلات آخر طلب ${escapeHtml(source.record_count)}`;
-    return `<article class="source-card" id="source-${escapeHtml(source.id)}"><b>${escapeHtml(source.name)}</b><small>${escapeHtml(source.domain)} · ${escapeHtml(source.access)}</small><span class="source-state" data-provider-state data-state="${escapeHtml(source.state)}">${escapeHtml(stateLabel(source.state))}</span><small data-provider-detail>${escapeHtml(source.message)}${lastSuccess}${count}</small>${source.adapter_available ? `<button class="secondary-button provider-refresh" type="button" data-provider="${escapeHtml(source.id)}">طلب لقطة الآن</button>` : ""}</article>`;
+    return `<article class="source-card" id="source-${escapeHtml(source.id)}"><b>${escapeHtml(source.name)}</b><small>${escapeHtml(source.domain)} · ${escapeHtml(source.access)}</small><span class="source-state" data-provider-state data-state="${escapeHtml(source.state)}">${escapeHtml(stateLabel(source.state))}</span><small data-provider-detail>${escapeHtml(source.message)}${lastChecked}${lastSuccess}${lastFailure}${count}</small>${source.adapter_available && source.enabled ? `<button class="secondary-button provider-refresh" type="button" data-provider="${escapeHtml(source.id)}">طلب لقطة الآن</button>` : ""}</article>`;
   }).join("");
   host.querySelectorAll(".provider-refresh").forEach((button) => button.addEventListener("click", () => loadProvider(button.dataset.provider, button)));
 }
@@ -252,7 +261,7 @@ async function loadProvider(provider, button) {
     const result = await api(`/api/v1/providers/${encodeURIComponent(provider)}/snapshot`, { timeout: 14000 });
     state.providers[provider] = result;
     if (stateNode) { stateNode.textContent = stateLabel(result.state); stateNode.dataset.state = result.state; }
-    if (detailNode) detailNode.textContent = `${result.count} سجل · ${result.fetched_at ? new Date(result.fetched_at).toLocaleString("ar") : "لا يوجد وقت نجاح"}${result.cached ? " · مخبأ 45 ثانية" : ""}${result.detail ? ` · ${result.detail}` : ""}`;
+    if (detailNode) detailNode.textContent = `${result.count} سجل · آخر فحص ${result.last_checked_at ? new Date(result.last_checked_at).toLocaleString("ar") : "الآن"}${result.fetched_at ? ` · آخر نجاح ${new Date(result.fetched_at).toLocaleString("ar")}` : ""}${result.cached ? " · مخبأ 45 ثانية" : ""}${result.detail ? ` · ${result.detail}` : ""}`;
     state.providerData[provider] = result;
     const linkedLayer = Object.entries(LAYER_PROVIDERS).find(([, value]) => value === provider)?.[0];
     if (linkedLayer) state.layerEnabled[linkedLayer] = result.state === "online" && result.records.some((row) => row.point || (Number.isFinite(row.latitude) && Number.isFinite(row.longitude)));

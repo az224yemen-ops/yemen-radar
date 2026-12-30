@@ -9,15 +9,28 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.v1 import (
     EventDraftBody,
+    EnabledBody,
     ImportBody,
+    NewsCreateBody,
     NewsDraftBody,
     admin_events,
     admin_news,
     create_event_draft,
+    create_news_draft,
+    delete_event,
+    delete_news,
     import_gdelt,
+    import_rss,
+    layers,
     publish_event,
     publish_news,
+    reject_event,
+    reject_news,
+    sources,
     update_news_draft,
+    update_event_draft,
+    update_layer_setting,
+    update_source_setting,
     administrator,
     content_reviewer,
     UserCreateBody,
@@ -32,7 +45,7 @@ from app.api.v1 import (
     public_news,
 )
 from app.main import app
-from app.models import AuditEntry, Base, Event, NewsItem, User
+from app.models import AuditEntry, Base, Event, NewsItem, ProviderStatus, SourceSetting, User, utc_now
 from app.security import hash_password
 
 
@@ -75,6 +88,24 @@ def test_manual_gdelt_import_adds_only_review_records(admin_session, monkeypatch
     assert result["added_to_review"] == 1
     assert row.status == "review"
     assert db.scalar(select(AuditEntry.action).where(AuditEntry.action == "news_import_review")) is not None
+
+
+def test_manual_rss_import_deduplicates_and_adds_only_review_records(admin_session, monkeypatch):
+    db, admin = admin_session
+    item = NewsItem(title="Already imported", source_name="feed", source_url="https://news.example/old", status="review")
+    db.add(item); db.commit()
+    module = __import__("app.api.v1", fromlist=["ADAPTERS"])
+    monkeypatch.setitem(module.ADAPTERS, "rss", lambda **kwargs: {
+        "state": "online", "records": [
+            {"title": "Duplicate", "url": "https://news.example/old", "domain": "news.example"},
+            {"title": "New sourced headline", "url": "https://news.example/new", "domain": "news.example",
+             "summary": "Feed summary", "published_at": "2026-06-10T10:00:00+00:00"},
+        ]
+    })
+    result = import_rss(db, admin)
+    row = db.scalar(select(NewsItem).where(NewsItem.source_url == "https://news.example/new"))
+    assert result["added_to_review"] == 1 and result["skipped"] == 1
+    assert row.status == "review" and row.summary == "Feed summary"
 
 
 def test_event_draft_is_not_public_until_reviewed(admin_session):
@@ -179,3 +210,96 @@ def test_public_news_never_returns_review_rows(admin_session):
     result = public_news(db)
     assert [item["title"] for item in result["news"]] == ["public"]
     assert all("reviewed_by" not in item for item in result["news"])
+
+
+def test_news_create_reject_publish_and_delete_are_persisted_and_audited(admin_session):
+    db, admin = admin_session
+    created = create_news_draft(NewsCreateBody(
+        title="Sourced report", source_name="Wire", source_url="https://wire.example/report",
+        summary="Needs review", category="news",
+    ), db, admin)
+    news_id = created["news"]["id"]
+    assert db.get(NewsItem, news_id).status == "review"
+    rejected = create_news_draft(NewsCreateBody(
+        title="Rejected report", source_name="Wire", source_url="https://wire.example/rejected",
+    ), db, admin)
+    rejected_id = rejected["news"]["id"]
+    assert reject_news(rejected_id, db, admin)["news"]["status"] == "rejected"
+    assert [row["id"] for row in public_news(db)["news"]] == []
+    assert publish_news(news_id, db, admin)["news"]["status"] == "published"
+    assert [row["id"] for row in public_news(db)["news"]] == [news_id]
+    assert delete_news(news_id, db, admin) == {"deleted": True}
+    assert db.get(NewsItem, news_id) is None
+    assert db.scalar(select(AuditEntry.id).where(AuditEntry.action == "news_deleted",
+                                                 AuditEntry.target_id == str(news_id))) is not None
+
+
+def test_events_can_be_edited_rejected_published_and_deleted_with_audit(admin_session):
+    db, admin = admin_session
+    created = create_event_draft(EventDraftBody(
+        title="Initial", summary="Draft", latitude=15.0, longitude=45.0,
+        source_url="https://source.example/event",
+    ), db, admin)
+    event_id = created["event"]["id"]
+    updated = update_event_draft(event_id, EventDraftBody(
+        title="Updated", summary="Edited before review", latitude=15.1, longitude=45.1,
+        source_url="https://source.example/event-v2",
+    ), db, admin)
+    assert updated["event"]["title"] == "Updated"
+    assert publish_event(event_id, db, admin)["event"]["status"] == "published"
+    with pytest.raises(HTTPException) as immutable:
+        update_event_draft(event_id, EventDraftBody(
+            title="Late edit", source_url="https://source.example/event-v3",
+        ), db, admin)
+    assert immutable.value.status_code == 409
+    rejected = create_event_draft(EventDraftBody(
+        title="Reject me", source_url="https://source.example/reject",
+    ), db, admin)
+    rejected_id = rejected["event"]["id"]
+    assert reject_event(rejected_id, db, admin)["event"]["status"] == "rejected"
+    assert delete_event(event_id, db, admin) == {"deleted": True}
+    assert db.get(Event, event_id) is None
+    assert db.scalar(select(AuditEntry.id).where(AuditEntry.action == "event_deleted",
+                                                 AuditEntry.target_id == str(event_id))) is not None
+
+
+def test_admin_source_and_layer_controls_persist_and_gate_requests(admin_session, monkeypatch):
+    db, admin = admin_session
+    import app.api.v1 as api_v1
+
+    result = update_source_setting("usgs", EnabledBody(enabled=False), db, admin)
+    assert result == {"provider_id": "usgs", "enabled": False}
+    usgs = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
+    assert usgs["enabled"] is False
+    db.add(ProviderStatus(provider_id="usgs", state="online", is_live=True, record_count=1,
+                          message="previous check", last_checked_at=utc_now(), last_success_at=utc_now()))
+    db.commit()
+    usgs = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
+    assert usgs["state"] == "disabled_by_admin" and usgs["is_live"] is False
+    assert usgs["last_success_at"] is not None
+    with pytest.raises(HTTPException) as blocked:
+        api_v1.provider_snapshot_live("usgs", db)
+    assert blocked.value.status_code == 403
+    update_source_setting("usgs", EnabledBody(enabled=True), db, admin)
+    monkeypatch.setitem(api_v1.ADAPTERS, "usgs", lambda: {
+        "provider": "usgs", "state": "connected_empty", "count": 0,
+        "records": [], "fetched_at": "2026-06-10T00:00:00+00:00", "detail": "Test adapter response",
+    })
+    assert api_v1.provider_snapshot_live("usgs", db)["state"] == "connected_empty"
+    persisted = db.get(ProviderStatus, "usgs")
+    assert persisted is not None and persisted.state == "connected_empty" and persisted.is_live is True
+    from app.providers.catalog import clear_provider_status
+
+    clear_provider_status()
+    restored = next(row for row in sources(db)["sources"] if row["id"] == "usgs")
+    assert restored["state"] == "connected_empty" and restored["is_live"] is True
+    assert restored["last_checked_at"] is not None
+
+    enabled = update_layer_setting("usgs_earthquakes", EnabledBody(enabled=True), db, admin)
+    assert enabled["enabled"] is True and enabled["provider_id"] == "usgs"
+    layer = next(row for row in layers(db)["layers"] if row["key"] == "usgs_earthquakes")
+    assert layer["enabled"] is True
+    with pytest.raises(HTTPException) as unsupported:
+        update_layer_setting("geopolitical_incidents", EnabledBody(enabled=True), db, admin)
+    assert unsupported.value.status_code == 409
+    assert db.scalar(select(SourceSetting.is_enabled).where(SourceSetting.provider_id == "usgs")) is True

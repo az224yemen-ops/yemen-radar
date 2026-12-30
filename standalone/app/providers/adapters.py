@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import ipaddress
+import json
 import math
+import os
 import threading
 import time
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -241,6 +247,160 @@ def check_iss(transport: httpx.BaseTransport | None = None, use_cache: bool = Tr
     return _finish(provider, url, [record], transport, use_cache)
 
 
+def _rss_feed_urls() -> tuple[list[str] | None, str | None]:
+    raw = os.getenv("RSS_FEED_URLS", "").strip()
+    if not raw:
+        return None, "RSS_FEED_URLS is not configured."
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        return [], "RSS_FEED_URLS must be a JSON array of HTTPS URLs."
+    if not isinstance(value, list) or not value or len(value) > 5 or any(not isinstance(item, str) for item in value):
+        return [], "RSS_FEED_URLS must contain between 1 and 5 HTTPS URLs."
+    return value, None
+
+
+def _safe_feed_url(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname
+        port = parsed.port
+    except (TypeError, ValueError):
+        return False
+    if parsed.scheme != "https" or not hostname or parsed.username or parsed.password:
+        return False
+    if port not in (None, 443):
+        return False
+    host = hostname.rstrip(".").lower()
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    return address.is_global
+
+
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def _rss_items(root: ET.Element) -> list[ET.Element] | None:
+    root_name = _xml_local_name(root.tag)
+    if root_name == "rss":
+        channel = next((child for child in root if _xml_local_name(child.tag) == "channel"), None)
+        return [child for child in channel if _xml_local_name(child.tag) == "item"] if channel is not None else None
+    if root_name == "feed":
+        return [child for child in root if _xml_local_name(child.tag) == "entry"]
+    return None
+
+
+def _rss_text(item: ET.Element, name: str) -> str | None:
+    child = next((entry for entry in item if _xml_local_name(entry.tag) == name), None)
+    if child is None:
+        return None
+    if name == "link" and child.attrib.get("href"):
+        return child.attrib["href"].strip()
+    return (child.text or "").strip() or None
+
+
+def check_rss(transport: httpx.BaseTransport | None = None, use_cache: bool = True,
+              feed_urls: list[str] | None = None) -> dict[str, Any]:
+    """Read a bounded, explicitly configured list of public RSS/Atom feeds."""
+    provider = "rss"
+    if feed_urls is None:
+        feed_urls, config_error = _rss_feed_urls()
+        if feed_urls is None:
+            return _result(provider, "not_configured", detail=config_error)
+        if config_error:
+            return _result(provider, "invalid_request", detail=config_error)
+    if not isinstance(feed_urls, list) or not 1 <= len(feed_urls) <= 5 or any(
+        not isinstance(url, str) or not _safe_feed_url(url) for url in feed_urls
+    ):
+        return _result(provider, "invalid_request", detail="RSS feeds must be a bounded list of public HTTPS URLs.")
+    params = {"feeds": tuple(feed_urls)}
+    key = _cache_key(provider, params)
+    if use_cache and transport is None:
+        with _CACHE_LOCK:
+            item = _CACHE.get(key)
+            if item and item[0] > time.monotonic():
+                cached = dict(item[1])
+                cached["cached"] = True
+                return cached
+    records: list[dict[str, Any]] = []
+    failures: list[str] = []
+    source_url = feed_urls[0]
+    try:
+        with httpx.Client(timeout=httpx.Timeout(4.0, connect=2.0), follow_redirects=False, trust_env=False,
+                          headers={**_HEADERS, "Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"},
+                          transport=transport) as client:
+            for feed_url in feed_urls:
+                response = client.get(feed_url)
+                if response.status_code == 429:
+                    if not records:
+                        return _result(provider, "limited", detail="An RSS provider rate limit was reached.", source_url=feed_url)
+                    failures.append("rate_limited")
+                    continue
+                if not response.is_success:
+                    failures.append(f"http_{response.status_code}")
+                    continue
+                if len(response.content) > 1_000_000:
+                    failures.append("response_too_large")
+                    continue
+                try:
+                    root = ET.fromstring(response.content)
+                except ET.ParseError:
+                    failures.append("invalid_xml")
+                    continue
+                items = _rss_items(root)
+                if items is None:
+                    failures.append("invalid_feed_shape")
+                    continue
+                hostname = urlparse(feed_url).hostname or "RSS"
+                for entry in items[:50]:
+                    title = _rss_text(entry, "title")
+                    link = _rss_text(entry, "link")
+                    if not title or not link or not _safe_feed_url(link):
+                        continue
+                    raw_date = _rss_text(entry, "pubdate") or _rss_text(entry, "published") or _rss_text(entry, "updated")
+                    published_at = None
+                    if raw_date:
+                        try:
+                            parsed_date = parsedate_to_datetime(raw_date)
+                            published_at = parsed_date.astimezone(timezone.utc).isoformat() if parsed_date.tzinfo else parsed_date.replace(tzinfo=timezone.utc).isoformat()
+                        except (TypeError, ValueError, OverflowError):
+                            try:
+                                parsed_date = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                                published_at = parsed_date.astimezone(timezone.utc).isoformat() if parsed_date.tzinfo else parsed_date.replace(tzinfo=timezone.utc).isoformat()
+                            except ValueError:
+                                published_at = None
+                    summary = _rss_text(entry, "description") or _rss_text(entry, "summary") or ""
+                    records.append({"title": title[:700], "url": link, "domain": hostname[:240],
+                                    "published_at": published_at, "summary": summary[:12000],
+                                    "coordinates": None})
+                    if len(records) >= 100:
+                        break
+                if len(records) >= 100:
+                    break
+    except httpx.TimeoutException:
+        if not records:
+            return _result(provider, "timeout", detail="RSS request timed out.", source_url=source_url)
+        failures.append("timeout")
+    except httpx.HTTPError:
+        if not records:
+            return _result(provider, "unavailable", detail="RSS connection failed.", source_url=source_url)
+        failures.append("unavailable")
+
+    # Drop duplicate links across configured feeds without inventing content.
+    unique_records = list({row["url"]: row for row in reversed(records)}.values())[::-1]
+    if failures and not unique_records:
+        state = "invalid_response" if any(value.startswith(("invalid_", "response_too_large")) for value in failures) else "error"
+        return _result(provider, state, detail="No configured RSS feed returned a valid feed document.", source_url=source_url)
+    result = _finish(provider, source_url, unique_records, transport, use_cache,
+                     "Partial feed failures: " + ", ".join(failures) if failures else None, params=params)
+    return result
+
+
 ADAPTERS = {
     "usgs": check_usgs,
     "nasa_eonet": check_eonet,
@@ -249,4 +409,5 @@ ADAPTERS = {
     "cisa_kev": check_cisa,
     "gdelt": check_gdelt,
     "iss": check_iss,
+    "rss": check_rss,
 }

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from sqlalchemy import create_engine, inspect
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +25,11 @@ def test_manifest_is_the_complete_48_layer_contract():
     assert manifest["locked_count"] == 48
     assert len(manifest["layers"]) == 48
     assert len({layer["key"] for layer in manifest["layers"]}) == 48
-    api_result = api_layers()
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        api_result = api_layers(db)
+    engine.dispose()
     assert api_result["count"] == 48
     enabled = {layer["key"] for layer in api_result["layers"] if layer["adapter_available"]}
     assert enabled == {"usgs_earthquakes", "civil_adsb"}
@@ -59,7 +64,7 @@ def test_database_probe_reports_missing_schema_without_creating_it():
         result = probe_database(engine)
         assert result["database"] == "connected"
         assert result["schema"] == "incomplete"
-        assert set(result["missing_tables"]) == {"users", "events", "news_items", "audit_entries"}
+        assert set(result["missing_tables"]) == set(Base.metadata.tables)
         assert inspect(engine).get_table_names() == []
     finally:
         engine.dispose()

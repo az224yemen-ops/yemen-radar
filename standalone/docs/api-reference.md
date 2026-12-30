@@ -10,6 +10,15 @@ The interactive OpenAPI document is available at `/docs` when the app is running
 | GET | `/api/v1/layers` | public | 48-layer metadata and connector availability |
 | GET | `/api/v1/sources` | public | Source configuration catalog; no upstream request |
 | GET | `/api/v1/providers/{provider_id}/snapshot` | public, allowlist | Explicit, bounded on-demand public provider request |
+| POST | `/api/v1/admin/news` | reviewer/admin | Create a sourced news item in review only; source URL must be HTTPS |
+| POST | `/api/v1/admin/news/import/rss` | reviewer/admin | Explicitly fetch configured RSS/Atom feeds and deduplicate into review |
+| POST | `/api/v1/admin/news/{id}/reject` | reviewer/admin | Reject a review item and record an audit entry |
+| DELETE | `/api/v1/admin/news/{id}` | reviewer/admin | Delete a non-published item; only admin can delete published news; audit is retained |
+| PATCH | `/api/v1/admin/events/{id}` | reviewer/admin | Edit a draft event only |
+| POST | `/api/v1/admin/events/{id}/reject` | reviewer/admin | Reject a draft event and record an audit entry |
+| DELETE | `/api/v1/admin/events/{id}` | reviewer/admin | Delete a non-published event; only admin can delete a published event; audit is retained |
+| GET/PATCH | `/api/v1/admin/sources[/{provider_id}]` | admin | Read and persist direct-adapter enable/disable controls |
+| GET/PATCH | `/api/v1/admin/layers[/{layer_key}]` | admin | Read and persist supported layer controls; enabling an unbound layer returns `409` |
 | GET | `/api/v1/events` | public | Published events only |
 | GET | `/api/v1/news` | public | Published news only; allowlisted fields |
 | GET | `/api/v1/timeline` | public | Combined published news/events, sorted by their source/record time |
