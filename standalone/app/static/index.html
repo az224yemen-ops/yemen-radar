@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05090f">
+  <meta name="description" content="رادار اليمن | YOSIN Ar — منصة مستقلة للرصد والتحقق الجيوسياسي">
+  <title>رادار اليمن | YOSIN Ar</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="رادار اليمن الصفحة الرئيسية">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="2"/><path d="M24 24 38 13M24 6v4M42 24h-4M24 42v-4M6 24h4"/></svg></span>
+      <span><b>رادار اليمن</b><small>YOSIN Ar · OPEN SOURCE INTELLIGENCE</small></span>
+    </a>
+    <div class="top-meta"><span class="status-dot"></span><span id="system-state">جارٍ فحص الخدمة</span><time id="utc-clock">--:--:-- UTC</time></div>
+    <a class="admin-link" href="/admin" aria-label="فتح لوحة الإدارة">الإدارة <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <div class="app-shell" id="top">
+    <aside class="rail" aria-label="التنقل الرئيسي">
+      <a class="rail-item active" href="#overview"><span>◈</span><b>الرئيسية</b></a>
+      <a class="rail-item" href="#map-room"><span>◎</span><b>الخرائط</b></a>
+      <a class="rail-item" href="#news-room"><span>▤</span><b>الأخبار</b></a>
+      <a class="rail-item" href="#sources-room"><span>⌁</span><b>المصادر</b></a>
+      <div class="rail-note">التحقق قبل العرض<br>المصدر قبل الاستنتاج</div>
+    </aside>
+
+    <main class="main-content">
+      <section class="welcome-row" id="overview">
+        <div><p class="eyebrow">مركز الرصد والتحقق الجيوسياسي</p><h1>ارصد الحدث، تحقق من المصدر، افهم المشهد.</h1><p class="lede">لوحة مستقلة تعرض حالة البيانات بوضوح. لن تظهر حركة أو أخبار حية قبل ربط المصدر والتحقق من الاستجابة.</p></div>
+        <div class="scope-chip"><span class="pulse-ring"></span><span>نطاق الرصد</span><b>اليمن · البحر الأحمر · العالم</b></div>
+      </section>
+
+      <section class="stat-grid" aria-label="ملخص المنصة">
+        <article class="stat-card"><span>أحداث منشورة</span><strong id="event-count">—</strong><small>من قاعدة المنصة المستقلة</small></article>
+        <article class="stat-card"><span>أخبار معتمدة</span><strong id="news-count">—</strong><small>لا تشمل مواد قيد المراجعة</small></article>
+        <article class="stat-card"><span>مصادر معرفة</span><strong id="source-count">—</strong><small>حالة الاتصال مفصولة عن التعريف</small></article>
+        <article class="stat-card accent-card"><span>طبقات الخريطة</span><strong id="layer-count">—</strong><small>تعريفات الطبقات المحفوظة</small></article>
+      </section>
+
+      <section class="workspace" id="map-room">
+        <div class="section-heading"><div><p class="eyebrow">GEOSPATIAL OPERATIONS</p><h2>غرفة الخرائط</h2></div><span class="quiet-state" id="map-library-state">تهيئة مكتبة الخريطة…</span></div>
+        <div class="map-tabs" role="tablist" aria-label="مساحات الخرائط">
+          <button class="map-tab active" role="tab" aria-selected="true" data-map="unified">الخريطة الموحدة</button>
+          <button class="map-tab" role="tab" aria-selected="false" data-map="events">الأحداث والصراع</button>
+          <button class="map-tab" role="tab" aria-selected="false" data-map="airspace">الجو والفضاء</button>
+          <button class="map-tab" role="tab" aria-selected="false" data-map="maritime">الملاحة البحرية</button>
+          <button class="map-tab" role="tab" aria-selected="false" data-map="earth">الأرض والبيئة</button>
+        </div>
+        <div class="map-toolbar">
+          <label for="basemap-select">الخلفية</label>
+          <select id="basemap-select" aria-label="اختيار خلفية الخريطة">
+            <option value="hybrid" selected>Hybrid · Esri + labels · الافتراضي</option><option value="satellite">Satellite · Esri</option><option value="osm">OpenStreetMap</option><option value="street">Street · Carto</option><option value="dark">Dark · Carto</option><option value="terrain">Terrain · OpenTopoMap</option><option value="imagery">Imagery · NASA GIBS</option>
+          </select>
+          <span class="map-credit" id="map-credit">© OpenStreetMap contributors</span>
+          <button class="secondary-button map-live-label" id="clear-provider-data" type="button">مسح علامات المصدر من الخريطة</button>
+        </div>
+        <div class="map-layout">
+          <div class="map-stack">
+            <div id="map-unified" class="map-canvas active" role="tabpanel" aria-label="الخريطة الموحدة"></div>
+            <div id="map-events" class="map-canvas" role="tabpanel" aria-label="خريطة الأحداث والصراع" hidden></div>
+            <div id="map-airspace" class="map-canvas" role="tabpanel" aria-label="خريطة الجو والفضاء" hidden></div>
+            <div id="map-maritime" class="map-canvas" role="tabpanel" aria-label="خريطة الملاحة البحرية" hidden></div>
+            <div id="map-earth" class="map-canvas" role="tabpanel" aria-label="خريطة الأرض والبيئة" hidden></div>
+            <div class="map-overlay-note" id="map-overlay-note">الخلفية الافتراضية صور أقمار صناعية من Esri مع تسميات وحدود جغرافية. لا تظهر علامات أحداث أو طائرات أو سفن إلا عند توفر سجلات موثقة.</div>
+          </div>
+          <aside class="layer-panel">
+            <div class="panel-title"><h3>الطبقات</h3><span id="visible-layer-count">0</span></div>
+            <label class="search-box"><span aria-hidden="true">⌕</span><input id="layer-search" type="search" placeholder="ابحث في الطبقات" autocomplete="off"></label>
+            <div class="category-filters" id="layer-categories" aria-label="تصفية حسب الفئة"></div>
+            <div class="layer-list" id="layer-list"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>
+            <p class="layer-note">التعريف لا يعني توفر بيانات حية. ستُفعّل الطبقة بعد ربط مصدرها والتحقق منه.</p>
+          </aside>
+        </div>
+      </section>
+
+      <div class="lower-grid">
+        <section class="panel news-panel" id="news-room"><div class="section-heading compact"><div><p class="eyebrow">EDITORIALLY VERIFIED</p><h2>غرفة الأخبار</h2></div><span class="badge muted">لا توجد أخبار منشورة</span></div><div id="news-list" class="empty-state">لم تُضف بعد مصادر إلى خط التحرير. ستظهر المواد هنا بعد الاستلام والمراجعة والنشر.</div></section>
+        <section class="panel event-panel"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED EVENTS</p><h2>الأحداث الجغرافية</h2></div><span class="badge muted">لا توجد سجلات</span></div><div id="event-list" class="empty-state">لا توجد أحداث منشورة في قاعدة المنصة المستقلة.</div></section>
+      </div>
+
+      <section class="panel timeline-panel" id="timeline-room"><div class="section-heading compact"><div><p class="eyebrow">PUBLISHED RECORDS</p><h2>الخط الزمني</h2></div><span class="badge muted">سجلات منشورة فقط</span></div><div id="timeline-list" class="empty-state">لا توجد سجلات منشورة في الخط الزمني.</div></section>
+
+      <section class="panel sources-panel" id="sources-room"><div class="section-heading compact"><div><p class="eyebrow">PROVENANCE & HEALTH</p><h2>حالة المصادر</h2></div><span class="source-legend"><i class="legend-muted"></i> حالة فعلية بعد الطلب · لا تحديث تلقائي</span></div><div id="source-grid" class="source-grid"><div class="empty-state">جارٍ تحميل كتالوج المصادر…</div></div><div id="provider-results" class="provider-results" aria-live="polite"></div></section>
+      <footer class="footer"><span>رادار اليمن | YOSIN Ar</span><span>لا نعرض حالة اتصال حية بلا تحقق من المصدر.</span><a href="/admin">لوحة الإدارة</a></footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Independent service blueprint. This file does not create or modify resources by itself.
+# Temporary public preview only: SQLite is ephemeral; no PostgreSQL resource is declared.
+services:
+  - type: web
+    name: yemen-radar-yosin-ar-platform
+    branch: build/yosin-ar-platform
+    runtime: docker
+    plan: free
+    rootDir: standalone
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /readyz
+    autoDeployTrigger: commit
+    envVars:
+      - key: ENVIRONMENT
+        value: preview
+      - key: SESSION_HTTPS_ONLY
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: sqlite:////tmp/yosin-ar-preview.sqlite3
+      - key: PREVIEW_ADMIN_USERNAME
+        value: yosin-preview-admin
+      - key: PREVIEW_ADMIN_PASSWORD
+        generateValue: true
