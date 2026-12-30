@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi import HTTPException
@@ -43,6 +45,19 @@ class DatabaseProbeTests(unittest.TestCase):
         self.assertEqual(health["schema"], "ready")
         self.assertEqual(ready["database"], "connected")
         self.assertEqual(ready["schema"], "ready")
+
+    def test_unavailable_database_is_reported_without_exposing_driver_error(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            missing_parent = Path(directory) / "missing-parent" / "blocked.sqlite3"
+            engine = create_engine(f"sqlite:///{missing_parent.as_posix()}")
+            try:
+                from app.database import probe_database
+
+                result = probe_database(engine)
+                self.assertEqual(result, {"database": "unavailable", "schema": "unknown"})
+                self.assertFalse(missing_parent.exists())
+            finally:
+                engine.dispose()
 
 
 if __name__ == "__main__":
