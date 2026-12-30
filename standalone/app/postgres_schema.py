@@ -26,8 +26,13 @@ def validate_postgres_target(raw_url: str | None) -> URL:
     """Validate an explicitly named test target without opening a connection."""
     if not raw_url:
         raise ValueError("Set an explicit PostgreSQL test target URL")
+    # Render may expose its internal PostgreSQL URL with the legacy postgres://
+    # scheme. SQLAlchemy requires postgresql://; normalize before validation.
+    normalized_url = raw_url.strip()
+    if normalized_url.startswith("postgres://"):
+        normalized_url = "postgresql://" + normalized_url[len("postgres://"):]
     try:
-        url = make_url(raw_url)
+        url = make_url(normalized_url)
     except Exception as exc:
         raise ValueError("PostgreSQL target URL is malformed") from exc
     if not url.drivername.startswith("postgresql"):
@@ -85,9 +90,6 @@ def _type_signature(value: Any, dialect: Any | None = None) -> tuple[Any, ...]:
     if isinstance(value, Float):
         return ("float",)
     if isinstance(value, DateTime):
-        # SQLite reflects all datetimes as DATETIME and does not persist the
-        # timezone flag. PostgreSQL does preserve it, so retain that check
-        # there while comparing SQLite schemas by their actual storage type.
         timezone = bool(value.timezone) if getattr(dialect, "name", None) != "sqlite" else None
         return ("datetime", timezone)
     if isinstance(value, Text):
@@ -236,8 +238,6 @@ def initialize_empty_postgres(engine: Engine, url: URL) -> dict[str, Any]:
             can_create = connection.execute(text("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")).scalar_one()
             if not can_create:
                 raise RuntimeError("The PostgreSQL role cannot create tables in public")
-            # create_all is used solely for a catalog-confirmed empty database,
-            # never as an upgrade path for an existing schema.
             Base.metadata.create_all(connection, checkfirst=False)
             state, issues = postgres_schema_state(connection)
             if state != "ready":
