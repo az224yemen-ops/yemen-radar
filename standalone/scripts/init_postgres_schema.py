@@ -26,6 +26,11 @@ def main() -> None:
         required=True,
         help="Must exactly match --schema to authorize creation",
     )
+    parser.add_argument(
+        "--runtime-role",
+        required=True,
+        help="Existing application role that will receive access to the isolated schema",
+    )
     args = parser.parse_args()
 
     if args.schema == "public" or args.confirm_schema != args.schema:
@@ -48,6 +53,7 @@ def main() -> None:
             url,
             args.schema,
             confirmation=args.confirm_schema,
+            runtime_role=args.runtime_role,
         )
     except Exception:
         raise SystemExit(
