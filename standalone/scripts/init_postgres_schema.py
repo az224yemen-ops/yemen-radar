@@ -55,9 +55,18 @@ def main() -> None:
             confirmation=args.confirm_schema,
             runtime_role=args.runtime_role,
         )
-    except Exception:
+    except Exception as exc:
+        # SQLAlchemy normally hides URL passwords; explicitly scrub the raw URL too.
+        detail = str(exc)
+        if raw_url:
+            detail = detail.replace(raw_url, "[database URL redacted]")
+        safe_url = url.render_as_string(hide_password=True)
+        detail = detail.replace(safe_url, "[database URL redacted]")
+        print(
+            f"PostgreSQL isolated-schema setup failed ({type(exc).__name__}): {detail[:1200]}",
+            file=sys.stderr,
+        )
         raise SystemExit(
-            "PostgreSQL isolated-schema setup failed or found an unsafe target. "
             "No success was assumed; the transaction was rolled back where supported."
         )
     finally:
