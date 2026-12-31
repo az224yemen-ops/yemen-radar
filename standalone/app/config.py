@@ -19,7 +19,7 @@ def _database_schema(database_url: str) -> str | None:
         return "public" if database_url.startswith("postgresql") else None
     value = raw.strip()
     if not value:
-        return None
+        raise RuntimeError("DB_SCHEMA cannot be empty when explicitly configured")
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", value):
         raise RuntimeError("DB_SCHEMA must be a simple PostgreSQL schema identifier")
     return value
@@ -47,6 +47,8 @@ class Settings:
             raise RuntimeError("A unique SECRET_KEY of at least 32 characters is required for production")
         if environment == "production" and (not database_url or database_url.startswith("sqlite:")):
             raise RuntimeError("Production requires a dedicated persistent PostgreSQL DATABASE_URL")
+        if environment == "production" and database_url.startswith("postgresql") and database_schema in {None, "public"}:
+            raise RuntimeError("Production requires an explicitly configured isolated DB_SCHEMA; public is protected")
         return cls(
             environment=environment,
             database_url=database_url,
