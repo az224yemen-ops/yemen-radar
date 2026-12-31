@@ -39,6 +39,8 @@ def main() -> None:
     # Schema selection must happen before importing app.models / app.postgres_schema.
     os.environ["DB_SCHEMA"] = args.schema
     raw_url = os.environ.get("YOSIN_PG_SCHEMA_URL") or os.environ.get("DATABASE_URL")
+    if raw_url:
+        os.environ["DATABASE_URL"] = raw_url
     try:
         from app.postgres_schema import initialize_isolated_schema, validate_postgres_target
 
