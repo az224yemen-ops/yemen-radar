@@ -20,7 +20,8 @@ def test_postgres_schema_defaults_to_public_and_can_be_overridden(monkeypatch):
 
 
 @pytest.mark.parametrize("invalid", ["public; DROP SCHEMA public", "a.b", "has space", ""])
-def test_invalid_schema_names_are_rejected_or_use_default(monkeypatch, invalid):
+def test_invalid_schema_names_are_rejected(monkeypatch, invalid):
+    monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("DATABASE_URL", "postgresql://tester@example.invalid/yosin_test")
     monkeypatch.setenv("DB_SCHEMA", invalid)
     with pytest.raises(RuntimeError, match="DB_SCHEMA"):
