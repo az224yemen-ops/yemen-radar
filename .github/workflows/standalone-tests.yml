@@ -1,0 +1,41 @@
+name: Standalone platform tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone-tests.yml"
+  push:
+    branches: [fix/configurable-postgres-schema]
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: standalone/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r standalone/requirements.txt pytest
+      - name: Run standalone tests
+        working-directory: standalone
+        env:
+          ENVIRONMENT: test
+          SECRET_KEY: test-only-secret-key-with-more-than-32-characters
+          DATABASE_URL: sqlite://
+        run: python -m pytest -q tests
