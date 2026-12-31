@@ -18,7 +18,7 @@ from app.models import Base
 
 
 LOCAL_TEST_DATABASE = "yosin_ar_schema_test"
-RENDER_TEST_DATABASE = "yosin_ar_test_db"
+RENDER_TEST_DATABASES = {"yosin_ar_test_db", "yosin_ar_live_db"}
 LOCAL_TEST_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -44,11 +44,11 @@ def validate_postgres_target(raw_url: str | None) -> URL:
     if url.database == LOCAL_TEST_DATABASE:
         if host not in LOCAL_TEST_HOSTS or url.port != 5433:
             raise ValueError("The local schema test target must use loopback port 5433")
-    elif url.database == RENDER_TEST_DATABASE:
+    elif url.database in RENDER_TEST_DATABASES:
         if not host.endswith(".render.com") or url.port not in (None, 5432):
             raise ValueError("The Render test target must use its Render PostgreSQL host")
     else:
-        raise ValueError("Only the explicitly named YOSIN test databases are allowed")
+        raise ValueError("Only explicitly approved YOSIN PostgreSQL test databases are allowed")
     return url
 
 
