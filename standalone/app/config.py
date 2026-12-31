@@ -14,6 +14,8 @@ def _normalize_database_url(value: str) -> str:
 
 
 def _database_schema(database_url: str) -> str | None:
+    if database_url.startswith("sqlite:"):
+        return None
     raw = os.getenv("DB_SCHEMA")
     if raw is None:
         return "public" if database_url.startswith("postgresql") else None
