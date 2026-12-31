@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+from app.config import Settings
+
+
+def test_postgres_schema_defaults_to_public_and_can_be_overridden(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://tester@example.invalid/yosin_test")
+    monkeypatch.delenv("DB_SCHEMA", raising=False)
+    assert Settings.from_env().database_schema == "public"
+
+    monkeypatch.setenv("DB_SCHEMA", "yosin_ar_app")
+    assert Settings.from_env().database_schema == "yosin_ar_app"
+
+
+@pytest.mark.parametrize("invalid", ["public; DROP SCHEMA public", "a.b", "has space", ""])
+def test_invalid_schema_names_are_rejected_or_use_default(monkeypatch, invalid):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://tester@example.invalid/yosin_test")
+    monkeypatch.setenv("DB_SCHEMA", invalid)
+    if invalid == "":
+        assert Settings.from_env().database_schema is None
+    else:
+        with pytest.raises(RuntimeError, match="DB_SCHEMA"):
+            Settings.from_env()
+
+
+def test_configured_schema_is_applied_to_all_orm_tables_and_foreign_keys():
+    code = """
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
+from app.models import Base, Event
+assert Base.metadata.schema == "yosin_ar_app"
+assert all(table.schema == "yosin_ar_app" for table in Base.metadata.tables.values())
+ddl = str(CreateTable(Event.__table__).compile(dialect=postgresql.dialect()))
+assert "CREATE TABLE yosin_ar_app.events" in ddl
+assert "REFERENCES yosin_ar_app.users" in ddl
+"""
+    env = os.environ.copy()
+    env.update({
+        "DATABASE_URL": "postgresql://tester@example.invalid/yosin_test",
+        "DB_SCHEMA": "yosin_ar_app",
+    })
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
