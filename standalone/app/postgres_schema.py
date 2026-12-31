@@ -103,7 +103,7 @@ def _type_signature(value: Any, dialect: Any | None = None) -> tuple[Any, ...]:
 def schema_differences(inspector: Any, dialect: Any, schema: str | None = "public", *, check_indexes: bool = True) -> list[str]:
     """Compare reflected tables, columns, keys, constraints, and indexes to ORM metadata."""
     issues: list[str] = []
-    expected_tables = set(Base.metadata.tables)
+    expected_tables = {table.name for table in Base.metadata.tables.values()}
     actual_tables = set(inspector.get_table_names(schema=schema))
     if actual_tables != expected_tables:
         issues.append("table set differs from ORM metadata")
