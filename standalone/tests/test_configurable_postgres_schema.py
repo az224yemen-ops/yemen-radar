@@ -77,11 +77,11 @@ def test_isolated_initializer_refuses_public_and_unconfirmed_targets_before_conn
 
     engine = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
     with pytest.raises(ValueError, match="non-public"):
-        initialize_isolated_schema(engine, None, "public", confirmation="public")
+        initialize_isolated_schema(engine, None, "public", confirmation="public", runtime_role="app_role")
     with pytest.raises(ValueError, match="confirmation"):
-        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="wrong")
+        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="wrong", runtime_role="app_role")
     with pytest.raises(ValueError, match="DB_SCHEMA"):
-        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="yosin_ar_app")
+        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="yosin_ar_app", runtime_role="app_role")
 
 
 def test_sqlite_preview_remains_schema_less_even_if_db_schema_is_set(monkeypatch):
