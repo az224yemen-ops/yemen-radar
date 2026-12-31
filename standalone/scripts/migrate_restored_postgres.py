@@ -174,6 +174,9 @@ def apply_migration(connection) -> None:
     Base.metadata.create_all(bind=connection, checkfirst=True)
 
     connection.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_events_status ON public.events (status)"
+    ))
+    connection.execute(text(
         "ALTER TABLE public.events "
         "ADD CONSTRAINT fk_events_reviewed_by_users "
         "FOREIGN KEY (reviewed_by) REFERENCES public.users(id) ON DELETE SET NULL"
