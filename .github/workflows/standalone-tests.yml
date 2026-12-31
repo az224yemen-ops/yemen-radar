@@ -1,0 +1,73 @@
+name: Standalone platform tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone-tests.yml"
+  push:
+    branches: [fix/configurable-postgres-schema]
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: standalone/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r standalone/requirements.txt pytest
+      - name: Prepare isolated PostgreSQL integration target
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -p 5433 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE DATABASE yosin_ar_schema_test;
+          CREATE ROLE yosin_ci_initializer LOGIN PASSWORD 'ci-initializer-password';
+          CREATE ROLE yosin_ci_runtime LOGIN PASSWORD 'ci-runtime-password';
+          GRANT CONNECT, CREATE ON DATABASE yosin_ar_schema_test TO yosin_ci_initializer;
+          SQL
+      - name: Initialize and verify isolated PostgreSQL schema
+        working-directory: standalone
+        env:
+          DB_SCHEMA: yosin_ar_app
+          YOSIN_PG_SCHEMA_URL: postgresql://yosin_ci_initializer:ci-initializer-password@127.0.0.1:5433/yosin_ar_schema_test
+        run: |
+          python scripts/init_postgres_schema.py --schema yosin_ar_app --confirm-schema yosin_ar_app --runtime-role yosin_ci_runtime
+          PGPASSWORD=ci-initializer-password psql -h 127.0.0.1 -p 5433 -U yosin_ci_initializer -d yosin_ar_schema_test -v ON_ERROR_STOP=1 -c "SELECT current_database(), (SELECT count(*) FROM information_schema.tables WHERE table_schema='public') AS public_tables, (SELECT count(*) FROM information_schema.tables WHERE table_schema='yosin_ar_app' AND table_type='BASE TABLE') AS app_tables"
+      - name: Run standalone tests
+        working-directory: standalone
+        env:
+          ENVIRONMENT: test
+          SECRET_KEY: test-only-secret-key-with-more-than-32-characters
+          DATABASE_URL: sqlite://
+        run: python -m pytest -q tests

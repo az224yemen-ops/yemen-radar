@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.schema import CreateSchema
 from sqlalchemy.engine import Connection, Engine, URL, make_url
 from sqlalchemy.inspection import inspect
 from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, String, Text
@@ -102,7 +103,7 @@ def _type_signature(value: Any, dialect: Any | None = None) -> tuple[Any, ...]:
 def schema_differences(inspector: Any, dialect: Any, schema: str | None = "public", *, check_indexes: bool = True) -> list[str]:
     """Compare reflected tables, columns, keys, constraints, and indexes to ORM metadata."""
     issues: list[str] = []
-    expected_tables = set(Base.metadata.tables)
+    expected_tables = {table.name for table in Base.metadata.tables.values()}
     actual_tables = set(inspector.get_table_names(schema=schema))
     if actual_tables != expected_tables:
         issues.append("table set differs from ORM metadata")
@@ -246,3 +247,105 @@ def initialize_empty_postgres(engine: Engine, url: URL) -> dict[str, Any]:
         else:
             created = False
     return {"database": identity["database"], "tables": len(Base.metadata.tables), "created": created, "schema": "ready"}
+
+
+
+def initialize_isolated_schema(
+    engine: Engine,
+    url: URL,
+    schema: str,
+    *,
+    confirmation: str,
+    runtime_role: str,
+) -> dict[str, Any]:
+    """Create the app ORM in a new, explicitly confirmed non-public schema.
+
+    Existing schemas (including public) are inspected but never modified.
+    All DDL is transactional on PostgreSQL; any failure rolls back the schema
+    and its tables. This function is only called by the manual CLI.
+    """
+    import re
+
+    if schema == "public" or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", schema):
+        raise ValueError("An isolated non-public schema name is required")
+    if confirmation != schema:
+        raise ValueError("Explicit schema confirmation did not match")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", runtime_role):
+        raise ValueError("A valid runtime database role name is required")
+    if Base.metadata.schema != schema:
+        raise ValueError("DB_SCHEMA must match the explicitly confirmed schema")
+    if engine.dialect.name != "postgresql":
+        raise ValueError("The isolated schema initializer requires PostgreSQL")
+
+    with engine.begin() as connection:
+        identity = verify_postgres_identity(connection, url)
+        verify_non_elevated_role(connection)
+        connection.execute(text("SELECT pg_advisory_xact_lock(741294928343::bigint)"))
+
+        inspector = inspect(connection)
+        if schema in set(inspector.get_schema_names()):
+            raise RuntimeError("Target schema already exists; refusing to modify or adopt it")
+
+        can_create = connection.execute(
+            text("SELECT has_database_privilege(current_user, current_database(), 'CREATE')")
+        ).scalar_one()
+        if not can_create:
+            raise RuntimeError("The PostgreSQL role lacks CREATE privilege on this database")
+        runtime_role_exists = connection.execute(
+            text("SELECT 1 FROM pg_roles WHERE rolname = :role_name"),
+            {"role_name": runtime_role},
+        ).scalar_one_or_none()
+        if runtime_role_exists is None:
+            raise RuntimeError("The configured runtime database role does not exist")
+
+        connection.execute(CreateSchema(schema))
+        Base.metadata.create_all(connection, checkfirst=False)
+
+        inspector = inspect(connection)
+        actual_tables = set(inspector.get_table_names(schema=schema))
+        expected_tables = {table.name for table in Base.metadata.tables.values()}
+        if actual_tables != expected_tables:
+            raise RuntimeError("Created schema table inventory did not match ORM metadata")
+        issues = schema_differences(inspector, connection.dialect, schema, check_indexes=True)
+        if issues:
+            raise RuntimeError("Created schema did not match ORM metadata")
+
+        unexpected_objects = (
+            set(inspector.get_view_names(schema=schema))
+            | set(inspector.get_materialized_view_names(schema=schema))
+            | set(inspector.get_foreign_table_names(schema=schema))
+        )
+        if unexpected_objects:
+            raise RuntimeError("Unexpected objects appeared in the isolated schema")
+
+        preparer = connection.dialect.identifier_preparer
+        quoted_schema = preparer.quote(schema)
+        quoted_runtime_role = preparer.quote(runtime_role)
+        quoted_initializer_role = preparer.quote(identity["user"])
+        connection.exec_driver_sql(
+            f"GRANT USAGE ON SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"ALTER DEFAULT PRIVILEGES FOR ROLE {quoted_initializer_role} IN SCHEMA {quoted_schema} "
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"ALTER DEFAULT PRIVILEGES FOR ROLE {quoted_initializer_role} IN SCHEMA {quoted_schema} "
+            f"GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {quoted_runtime_role}"
+        )
+
+    return {
+        "database": identity["database"],
+        "schema": schema,
+        "runtime_role": runtime_role,
+        "tables": len(Base.metadata.tables),
+        "created": True,
+        "schema_status": "ready",
+        "public_schema_modified": False,
+    }

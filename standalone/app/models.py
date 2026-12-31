@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, MetaData, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.config import settings
 
 
 def utc_now() -> datetime:
@@ -11,7 +13,7 @@ def utc_now() -> datetime:
 
 
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(schema=settings.database_schema)
 
 
 class User(Base):

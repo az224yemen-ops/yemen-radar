@@ -12,6 +12,7 @@ def test_production_requires_strong_secret_and_persistent_database(monkeypatch):
     with pytest.raises(RuntimeError, match="PostgreSQL"):
         Settings.from_env()
     monkeypatch.setenv("DATABASE_URL", "postgresql://isolated@example.invalid/test")
+    monkeypatch.setenv("DB_SCHEMA", "yosin_ar_app")
     assert Settings.from_env().database_url.startswith("postgresql://")
 
 
