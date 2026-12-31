@@ -303,7 +303,7 @@ def initialize_isolated_schema(
 
         inspector = inspect(connection)
         actual_tables = set(inspector.get_table_names(schema=schema))
-        expected_tables = set(Base.metadata.tables)
+        expected_tables = {table.name for table in Base.metadata.tables.values()}
         if actual_tables != expected_tables:
             raise RuntimeError("Created schema table inventory did not match ORM metadata")
         issues = schema_differences(inspector, connection.dialect, schema, check_indexes=True)
