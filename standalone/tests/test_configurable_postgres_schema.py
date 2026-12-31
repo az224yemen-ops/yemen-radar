@@ -82,3 +82,9 @@ def test_isolated_initializer_refuses_public_and_unconfirmed_targets_before_conn
         initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="wrong")
     with pytest.raises(ValueError, match="DB_SCHEMA"):
         initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="yosin_ar_app")
+
+
+def test_sqlite_preview_remains_schema_less_even_if_db_schema_is_set(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///./instance/preview.sqlite3")
+    monkeypatch.setenv("DB_SCHEMA", "yosin_ar_app")
+    assert Settings.from_env().database_schema is None
