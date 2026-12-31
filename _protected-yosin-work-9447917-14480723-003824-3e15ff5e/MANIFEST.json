@@ -1,0 +1,59 @@
+{
+  "repository": "E:\\مجلد المشروع\\yemen-radar-yosin-ar-build",
+  "branch": "build/yosin-ar-platform",
+  "head": "9447917fe2491e74218f6c17641a2c0ddb800f35",
+  "created_utc": "2026-12-31T21:38:25.2739146Z",
+  "file_count": 10,
+  "files": [
+    {
+      "path": "standalone/Dockerfile",
+      "sha256": "50C24834EA6F536363AE099C59772433E747A4B75615653DD1F85695F7F27E06",
+      "bytes": 447
+    },
+    {
+      "path": "standalone/app/main.py",
+      "sha256": "206A2BCE572DC8A5C949706FA0228F97DA580998AF4E20937E502A44364C1F31",
+      "bytes": 3422
+    },
+    {
+      "path": "standalone/docs/architecture.md",
+      "sha256": "199500CD8D0446ABEC819C674564779526ECDF2200C811871A485E6121AF9C0D",
+      "bytes": 6605
+    },
+    {
+      "path": "standalone/docs/operator-guide.md",
+      "sha256": "5F7FC25F77539AD52539DBFF9AF6523772600C25CE708F2F3B8BF9F12CFE175A",
+      "bytes": 7815
+    },
+    {
+      "path": "standalone/tests/test_foundation.py",
+      "sha256": "5F94F6AD56374D66FAC700F8C0099F813EF86930DC9210217D14143972DA6555",
+      "bytes": 16853
+    },
+    {
+      "path": "standalone/app/postgres_schema.py",
+      "sha256": "188A0CA6003E7894F9442ACD288B98106FDD970DA93E2DE9EEDC9095D1BD0767",
+      "bytes": 11754
+    },
+    {
+      "path": "standalone/scripts/init_postgres_schema.py",
+      "sha256": "9E58C582EB34C9841F595DC19A01868CA55EF8946EF7513C4D065D7535246361",
+      "bytes": 1299
+    },
+    {
+      "path": "standalone/scripts/migrate_sqlite_to_postgres.py",
+      "sha256": "199F5BF29A1896C3430209BCC60DDB42D7334C9F684B3C1DCEECEF735B588288",
+      "bytes": 13474
+    },
+    {
+      "path": "standalone/scripts/prepare_preview_database.py",
+      "sha256": "BEF69B522F88B28DFE8804F0120B39BEF968A274B0BEF0C2220C5246A824C809",
+      "bytes": 1681
+    },
+    {
+      "path": "standalone/tests/test_postgres_migration_tools.py",
+      "sha256": "3D274EFB5F3CE2699E11AD05243A412E7749ABA289295AF3B607ADB904C6B108",
+      "bytes": 13279
+    }
+  ]
+}
