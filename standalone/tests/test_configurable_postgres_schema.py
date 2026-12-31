@@ -67,3 +67,17 @@ def test_production_postgres_refuses_implicit_or_public_schema(monkeypatch):
 
     monkeypatch.setenv("DB_SCHEMA", "yosin_ar_app")
     assert Settings.from_env().database_schema == "yosin_ar_app"
+
+
+def test_isolated_initializer_refuses_public_and_unconfirmed_targets_before_connecting():
+    from types import SimpleNamespace
+
+    from app.postgres_schema import initialize_isolated_schema
+
+    engine = SimpleNamespace(dialect=SimpleNamespace(name="postgresql"))
+    with pytest.raises(ValueError, match="non-public"):
+        initialize_isolated_schema(engine, None, "public", confirmation="public")
+    with pytest.raises(ValueError, match="confirmation"):
+        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="wrong")
+    with pytest.raises(ValueError, match="DB_SCHEMA"):
+        initialize_isolated_schema(engine, None, "yosin_ar_app", confirmation="yosin_ar_app")
