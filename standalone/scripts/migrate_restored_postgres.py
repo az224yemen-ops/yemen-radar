@@ -111,6 +111,9 @@ def preflight(connection, url) -> tuple[set[str], set[str]]:
         )
 
     if "schema_migrations" in tables:
+        migration_columns = {column["name"] for column in inspector.get_columns("schema_migrations", schema="public")}
+        if not {"version", "applied_at"}.issubset(migration_columns):
+            fail("Existing schema_migrations table has an unknown shape.")
         applied = connection.execute(
             text("SELECT version FROM public.schema_migrations WHERE version = :version"),
             {"version": MIGRATION_VERSION},
@@ -176,7 +179,7 @@ def apply_migration(connection) -> None:
         "FOREIGN KEY (reviewed_by) REFERENCES public.users(id) ON DELETE SET NULL"
     ))
     connection.execute(text(
-        "CREATE TABLE public.schema_migrations ("
+        "CREATE TABLE IF NOT EXISTS public.schema_migrations ("
         "version VARCHAR(80) PRIMARY KEY, "
         "applied_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP)"
     ))
@@ -194,9 +197,9 @@ def verify_schema(connection) -> None:
         raise RuntimeError(f"Post-migration tables are missing: {', '.join(missing_tables)}")
 
     event_columns = {column["name"]: column for column in inspector.get_columns("events", schema="public")}
-    expected_types = {"latitude": "FLOAT", "longitude": "FLOAT", "reviewed_by": "INTEGER"}
+    expected_types = {"latitude": "DOUBLE PRECISION", "longitude": "DOUBLE PRECISION", "reviewed_by": "INTEGER"}
     for name, expected in expected_types.items():
-        actual = event_columns[name]["type"].__class__.__name__.upper()
+        actual = str(event_columns[name]["type"]).upper()
         if expected not in actual:
             raise RuntimeError(f"events.{name} has unexpected type after migration: {actual}")
 
