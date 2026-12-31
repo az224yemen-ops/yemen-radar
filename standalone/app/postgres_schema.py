@@ -256,6 +256,7 @@ def initialize_isolated_schema(
     schema: str,
     *,
     confirmation: str,
+    runtime_role: str,
 ) -> dict[str, Any]:
     """Create the app ORM in a new, explicitly confirmed non-public schema.
 
@@ -269,6 +270,8 @@ def initialize_isolated_schema(
         raise ValueError("An isolated non-public schema name is required")
     if confirmation != schema:
         raise ValueError("Explicit schema confirmation did not match")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", runtime_role):
+        raise ValueError("A valid runtime database role name is required")
     if Base.metadata.schema != schema:
         raise ValueError("DB_SCHEMA must match the explicitly confirmed schema")
     if engine.dialect.name != "postgresql":
@@ -288,6 +291,12 @@ def initialize_isolated_schema(
         ).scalar_one()
         if not can_create:
             raise RuntimeError("The PostgreSQL role lacks CREATE privilege on this database")
+        runtime_role_exists = connection.execute(
+            text("SELECT 1 FROM pg_roles WHERE rolname = :role_name"),
+            {"role_name": runtime_role},
+        ).scalar_one_or_none()
+        if runtime_role_exists is None:
+            raise RuntimeError("The configured runtime database role does not exist")
 
         connection.execute(CreateSchema(schema))
         Base.metadata.create_all(connection, checkfirst=False)
@@ -309,9 +318,32 @@ def initialize_isolated_schema(
         if unexpected_objects:
             raise RuntimeError("Unexpected objects appeared in the isolated schema")
 
+        preparer = connection.dialect.identifier_preparer
+        quoted_schema = preparer.quote(schema)
+        quoted_runtime_role = preparer.quote(runtime_role)
+        quoted_initializer_role = preparer.quote(identity["user"])
+        connection.exec_driver_sql(
+            f"GRANT USAGE ON SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {quoted_schema} TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"ALTER DEFAULT PRIVILEGES FOR ROLE {quoted_initializer_role} IN SCHEMA {quoted_schema} "
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {quoted_runtime_role}"
+        )
+        connection.exec_driver_sql(
+            f"ALTER DEFAULT PRIVILEGES FOR ROLE {quoted_initializer_role} IN SCHEMA {quoted_schema} "
+            f"GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {quoted_runtime_role}"
+        )
+
     return {
         "database": identity["database"],
         "schema": schema,
+        "runtime_role": runtime_role,
         "tables": len(Base.metadata.tables),
         "created": True,
         "schema_status": "ready",
