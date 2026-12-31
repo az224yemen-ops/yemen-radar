@@ -18,7 +18,7 @@ python scripts/create_admin.py
 python -m uvicorn app.main:app --host 127.0.0.1 --port 10000
 ```
 
-ملف SQLite يجب ألا يكون موجودًا مسبقًا عند التهيئة. أداة التهيئة ترفض قاعدة غير SQLite أو مسارًا خارج `standalone/instance`. لا يهيئ استيراد التطبيق المخطط. عند التشغيل الإنتاجي يلزم `SECRET_KEY` فريد لا يقل عن 32 حرفًا، و`SESSION_HTTPS_ONLY=true`، و`DATABASE_URL` لقاعدة مستقلة. لا يوجد حتى الآن منشئ PostgreSQL أو ترحيل مخطط معتمد.
+ملف SQLite يجب ألا يكون موجودًا مسبقًا عند التهيئة. أداة التهيئة ترفض قاعدة غير SQLite أو مسارًا خارج `standalone/instance`. لا يهيئ استيراد التطبيق المخطط. عند التشغيل الإنتاجي يلزم `SECRET_KEY` فريد لا يقل عن 32 حرفًا، و`SESSION_HTTPS_ONLY=true`، و`DATABASE_URL` لقاعدة مستقلة. يوجد الآن سكربت ترحيل محروس لنسخة الاستعادة المحلية فقط؛ راجع [دليل ترحيل PostgreSQL](docs/postgres-restore-migration.md). لا يشغّل التطبيق أي DDL تلقائياً عند الإقلاع، ولا يستهدف السكربت قواعد Render أو الإنتاج.
 
 ## التحقق
 
