@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.schema import CreateSchema
 from sqlalchemy.engine import Connection, Engine, URL, make_url
 from sqlalchemy.inspection import inspect
 from sqlalchemy.sql.sqltypes import Boolean, DateTime, Float, Integer, String, Text
@@ -246,3 +247,73 @@ def initialize_empty_postgres(engine: Engine, url: URL) -> dict[str, Any]:
         else:
             created = False
     return {"database": identity["database"], "tables": len(Base.metadata.tables), "created": created, "schema": "ready"}
+
+
+
+def initialize_isolated_schema(
+    engine: Engine,
+    url: URL,
+    schema: str,
+    *,
+    confirmation: str,
+) -> dict[str, Any]:
+    """Create the app ORM in a new, explicitly confirmed non-public schema.
+
+    Existing schemas (including public) are inspected but never modified.
+    All DDL is transactional on PostgreSQL; any failure rolls back the schema
+    and its tables. This function is only called by the manual CLI.
+    """
+    import re
+
+    if schema == "public" or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,62}", schema):
+        raise ValueError("An isolated non-public schema name is required")
+    if confirmation != schema:
+        raise ValueError("Explicit schema confirmation did not match")
+    if Base.metadata.schema != schema:
+        raise ValueError("DB_SCHEMA must match the explicitly confirmed schema")
+    if engine.dialect.name != "postgresql":
+        raise ValueError("The isolated schema initializer requires PostgreSQL")
+
+    with engine.begin() as connection:
+        identity = verify_postgres_identity(connection, url)
+        verify_non_elevated_role(connection)
+        connection.execute(text("SELECT pg_advisory_xact_lock(741294928343::bigint)"))
+
+        inspector = inspect(connection)
+        if schema in set(inspector.get_schema_names()):
+            raise RuntimeError("Target schema already exists; refusing to modify or adopt it")
+
+        can_create = connection.execute(
+            text("SELECT has_database_privilege(current_user, current_database(), 'CREATE')")
+        ).scalar_one()
+        if not can_create:
+            raise RuntimeError("The PostgreSQL role lacks CREATE privilege on this database")
+
+        connection.execute(CreateSchema(schema))
+        Base.metadata.create_all(connection, checkfirst=False)
+
+        inspector = inspect(connection)
+        actual_tables = set(inspector.get_table_names(schema=schema))
+        expected_tables = set(Base.metadata.tables)
+        if actual_tables != expected_tables:
+            raise RuntimeError("Created schema table inventory did not match ORM metadata")
+        issues = schema_differences(inspector, connection.dialect, schema, check_indexes=True)
+        if issues:
+            raise RuntimeError("Created schema did not match ORM metadata")
+
+        unexpected_objects = (
+            set(inspector.get_view_names(schema=schema))
+            | set(inspector.get_materialized_view_names(schema=schema))
+            | set(inspector.get_foreign_table_names(schema=schema))
+        )
+        if unexpected_objects:
+            raise RuntimeError("Unexpected objects appeared in the isolated schema")
+
+    return {
+        "database": identity["database"],
+        "schema": schema,
+        "tables": len(Base.metadata.tables),
+        "created": True,
+        "schema_status": "ready",
+        "public_schema_modified": False,
+    }
