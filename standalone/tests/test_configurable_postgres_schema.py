@@ -23,11 +23,8 @@ def test_postgres_schema_defaults_to_public_and_can_be_overridden(monkeypatch):
 def test_invalid_schema_names_are_rejected_or_use_default(monkeypatch, invalid):
     monkeypatch.setenv("DATABASE_URL", "postgresql://tester@example.invalid/yosin_test")
     monkeypatch.setenv("DB_SCHEMA", invalid)
-    if invalid == "":
-        assert Settings.from_env().database_schema is None
-    else:
-        with pytest.raises(RuntimeError, match="DB_SCHEMA"):
-            Settings.from_env()
+    with pytest.raises(RuntimeError, match="DB_SCHEMA"):
+        Settings.from_env()
 
 
 def test_configured_schema_is_applied_to_all_orm_tables_and_foreign_keys():
@@ -54,3 +51,19 @@ assert "REFERENCES yosin_ar_app.users" in ddl
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_production_postgres_refuses_implicit_or_public_schema(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://tester@example.invalid/yosin_test")
+    monkeypatch.delenv("DB_SCHEMA", raising=False)
+    monkeypatch.setenv("SECRET_KEY", "x" * 48)
+    with pytest.raises(RuntimeError, match="isolated DB_SCHEMA"):
+        Settings.from_env()
+
+    monkeypatch.setenv("DB_SCHEMA", "public")
+    with pytest.raises(RuntimeError, match="public is protected"):
+        Settings.from_env()
+
+    monkeypatch.setenv("DB_SCHEMA", "yosin_ar_app")
+    assert Settings.from_env().database_schema == "yosin_ar_app"
