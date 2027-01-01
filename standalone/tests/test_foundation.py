@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+from starlette.middleware.gzip import GZipMiddleware
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -21,7 +22,7 @@ from app.api.v1 import (health as api_health, layers as api_layers, public_analy
 from app.database import probe_database  # noqa: E402
 from app.providers.catalog import clear_provider_status, provider_snapshot, record_provider_result  # noqa: E402
 from app.security import hash_password, verify_password  # noqa: E402
-from app.main import app as fastapi_app, country_page, map_page, sources_page  # noqa: E402
+from app.main import app as fastapi_app, country_page, map_page, sources_page, _response_cache_control  # noqa: E402
 
 
 def test_manifest_is_the_complete_48_layer_contract():
@@ -256,6 +257,17 @@ def test_yemen_country_observatory_has_real_api_backed_template():
     assert 'src="/assets/country.js"' in html
     assert "نافذة المشاهدة" in html
     assert "لا تُنسب الأخبار إلى اليمن" in html
+
+
+def test_http_compression_and_cache_policy_are_configured_safely():
+    assert any(item.cls is GZipMiddleware and item.kwargs.get("minimum_size") == 1024
+               and item.kwargs.get("compresslevel") == 5 for item in fastapi_app.user_middleware)
+    assert _response_cache_control("/assets/app.js") == "public, max-age=300, must-revalidate"
+    assert _response_cache_control("/api/v1/providers/usgs/snapshot") == "private, no-store"
+    assert _response_cache_control("/api/v1/admin/overview") == "private, no-store"
+    assert _response_cache_control("/api/v1/auth/login") == "private, no-store"
+    assert _response_cache_control("/api/v1/auth/me") == "private, no-store"
+    assert _response_cache_control("/admin") == "no-cache, max-age=0, must-revalidate"
 
 
 def test_password_hash_is_salted_and_verifies():

@@ -71,6 +71,9 @@ function sourceMetrics(row) {
 function sourceLayerNames(providerId) {
   return sourceLayers.filter((layer) => layer.provider_id === providerId).map((layer) => layer.key);
 }
+function sourceLayerMapUrl(layerKey) {
+  return `/map?layers=${encodeURIComponent(layerKey)}`;
+}
 function renderSourceCatalog() {
   const host = document.getElementById("sources-catalog");
   const filter = document.getElementById("sources-filter").value;
@@ -81,9 +84,10 @@ function renderSourceCatalog() {
   host.innerHTML = visible.map((row) => {
     const official = SOURCE_OFFICIAL_URLS[row.id];
     const layers = sourceLayerNames(row.id);
+    const layerLinks = layers.map((key) => `<a href="${sourceEsc(sourceLayerMapUrl(key))}">${sourceEsc(key.replaceAll("_", " "))} ↗</a>`).join(" · ");
     const state = sourceStatus(row);
     const canRequest = row.adapter_available && row.enabled && row.controllable;
-    return `<article class="source-method-card" data-source-card="${sourceEsc(row.id)}"><div><h3>${sourceEsc(row.name || row.id)}</h3><p>${sourceEsc(row.domain || "نوع البيانات غير موثق")} · ${sourceEsc(row.access || "طريقة الوصول غير موثقة")}</p><p>${row.adapter_available ? "الموصل منفذ" : "لا يوجد موصل متاح في هذا الإصدار"} · ${row.enabled ? "مسموح إدارياً" : "معطل إدارياً"}</p>${official ? `<a href="${sourceEsc(official)}" target="_blank" rel="noopener noreferrer">الموقع أو التوثيق الرسمي ↗</a>` : "<small>رابط رسمي غير محدد في الكتالوج</small>"}<small>الترخيص وإعادة الاستخدام: غير موثق هنا؛ راجع الشروط الرسمية قبل إعادة النشر.</small></div><div class="source-method-metrics"><b class="source-method-state" data-state="${sourceEsc(state)}">${sourceEsc(sourceStatusText(row))}</b><small>آخر محاولة: ${sourceFormatTime(row.last_checked_at)}</small><small>آخر نجاح: ${sourceFormatTime(row.last_success_at)}</small><small>${sourceEsc(sourceMetrics(row))}</small><small>${sourceEsc(row.message || "لا توجد رسالة نتيجة محفوظة.")}</small></div><div><p>الطبقات المرتبطة: <span class="source-method-layers">${layers.length ? sourceEsc(layers.join(" · ")) : "لا توجد طبقة مرتبطة"}</span></p><div class="source-method-actions"><button class="secondary-button" type="button" data-source-refresh="${sourceEsc(row.id)}" ${canRequest ? "" : "disabled"}>طلب تحديث صريح</button><small>${canRequest ? "يرسل طلباً للمزود الآن" : row.adapter_available ? "يتطلب تمكيناً إدارياً" : "لا يمكن الطلب"}</small></div></div><p class="source-result-message" data-source-message hidden></p></article>`;
+    return `<article class="source-method-card" data-source-card="${sourceEsc(row.id)}"><div><h3>${sourceEsc(row.name || row.id)}</h3><p>${sourceEsc(row.domain || "نوع البيانات غير موثق")} · ${sourceEsc(row.access || "طريقة الوصول غير موثقة")}</p><p>${row.adapter_available ? "الموصل منفذ" : "لا يوجد موصل متاح في هذا الإصدار"} · ${row.enabled ? "مسموح إدارياً" : "معطل إدارياً"}</p>${official ? `<a href="${sourceEsc(official)}" target="_blank" rel="noopener noreferrer">الموقع أو التوثيق الرسمي ↗</a>` : "<small>رابط رسمي غير محدد في الكتالوج</small>"}<small>الترخيص وإعادة الاستخدام: غير موثق هنا؛ راجع الشروط الرسمية قبل إعادة النشر.</small></div><div class="source-method-metrics"><b class="source-method-state" data-state="${sourceEsc(state)}">${sourceEsc(sourceStatusText(row))}</b><small>آخر محاولة: ${sourceFormatTime(row.last_checked_at)}</small><small>آخر نجاح: ${sourceFormatTime(row.last_success_at)}</small><small>${sourceEsc(sourceMetrics(row))}</small><small>${sourceEsc(row.message || "لا توجد رسالة نتيجة محفوظة.")}</small></div><div><p>الطبقات المرتبطة: <span class="source-method-layers">${layers.length ? layerLinks : "لا توجد طبقة مرتبطة"}</span></p><div class="source-method-actions"><button class="secondary-button" type="button" data-source-refresh="${sourceEsc(row.id)}" ${canRequest ? "" : "disabled"}>طلب تحديث صريح</button><small>${canRequest ? "يرسل طلباً للمزود الآن" : row.adapter_available ? "يتطلب تمكيناً إدارياً" : "لا يمكن الطلب"}</small></div></div><p class="source-result-message" data-source-message hidden></p></article>`;
   }).join("");
   host.querySelectorAll("[data-source-refresh]").forEach((button) => button.addEventListener("click", () => requestSourceRefresh(button)));
 }

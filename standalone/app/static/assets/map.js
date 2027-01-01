@@ -13,6 +13,7 @@ const MAP_CATEGORY_LABELS = {
   environment: "بيئة", satellite: "أقمار صناعية", weather: "طقس", cyber: "أمن سيبراني",
   economy: "اقتصاد", markets: "أسواق", reference: "مرجعية",
 };
+const MAP_PROVIDER_REFRESH_MS = 5 * 60 * 1000;
 
 function mapText(value) { return String(value == null ? "" : value); }
 function mapEsc(value) {
@@ -101,6 +102,44 @@ function mapRecordMatches(record) {
 function mapProviderGeographicCount(result) {
   const count = result?.geographic_record_count ?? result?.geographic_count;
   return Number.isInteger(count) && count >= 0 ? count : null;
+}
+function mapProviderIsFresh(provider, now = Date.now()) {
+  if (provider?.is_live !== true) return false;
+  const lastSuccess = Date.parse(provider.last_success_at || provider.fetched_at || "");
+  if (!Number.isFinite(lastSuccess)) return false;
+  const freshnessSeconds = Number(provider.freshness_seconds);
+  const windowMs = Number.isFinite(freshnessSeconds) && freshnessSeconds > 0
+    ? freshnessSeconds * 1000
+    : MAP_PROVIDER_REFRESH_MS;
+  const age = now - lastSuccess;
+  return age >= -30000 && age <= windowMs;
+}
+function mapProviderAgeLabel(provider, now = Date.now()) {
+  const lastSuccess = Date.parse(provider?.last_success_at || provider?.fetched_at || "");
+  if (!Number.isFinite(lastSuccess)) return "لم يثبت نجاح سابق";
+  const ageSeconds = Math.max(0, Math.floor((now - lastSuccess) / 1000));
+  const age = ageSeconds < 60 ? `${ageSeconds} ث` : ageSeconds < 3600 ? `${Math.floor(ageSeconds / 60)} د` : `${Math.floor(ageSeconds / 3600)} س`;
+  return `${mapProviderIsFresh(provider, now) ? "حديثة" : "متأخرة"} · منذ ${age}`;
+}
+function selectedMapProviderIds() {
+  return [...new Set(mapState.layers
+    .filter((layer) => mapState.selectedLayerKeys.has(layer.key)
+      && layer.adapter_available
+      && layer.connection_state !== "disabled_by_admin"
+      && mapState.sources.get(layer.provider_id)?.enabled !== false)
+    .map((layer) => layer.provider_id)
+    .filter(Boolean))];
+}
+function restoreSharedMapLayers() {
+  const validKeys = new Set(mapState.layers
+    .filter((layer) => layer.adapter_available
+      && layer.connection_state !== "disabled_by_admin"
+      && mapState.sources.get(layer.provider_id)?.enabled !== false)
+    .map((layer) => layer.key));
+  mapState.selectedLayerKeys = new Set([...mapState.selectedLayerKeys].filter((key) => validKeys.has(key)));
+  renderMapLayers();
+  renderMapData();
+  return selectedMapProviderIds();
 }
 function mapShareState(urlValue, view = {}) {
   const url = new URL(urlValue);
@@ -231,14 +270,16 @@ function renderMapLayers() {
     const usable = Boolean(layer.adapter_available && layer.connection_state !== "disabled_by_admin" && provider?.enabled !== false);
     const checked = mapState.selectedLayerKeys.has(layer.key);
     const hasResult = mapState.providerData.has(layer.provider_id);
+    const fresh = mapProviderIsFresh(provider);
     const loading = mapState.loadingProviders.has(layer.provider_id);
     const requestError = mapState.requestErrors.get(layer.provider_id);
     const failedLastRequest = ["timeout", "unavailable", "error", "invalid_response", "limited", "not_configured", "stale"].includes(provider?.state);
-    const stateLabel = !layer.adapter_available ? "لا موصل" : !usable ? "معطل إداريًا" : loading ? "جارٍ طلب المصدر…" : requestError ? (hasResult ? "فشل API · أبقينا السابق" : "فشل API") : failedLastRequest ? (hasResult ? "فشل آخر طلب · السابق غير حي" : "فشل آخر طلب") : provider?.is_live && hasResult ? "بيانات حديثة" : hasResult ? "نتيجة سابقة بالجلسة" : checked ? "محدد؛ لم يُطلب" : "متاح عند الطلب";
-    const statusClass = !usable ? "disabled" : !requestError && provider?.is_live && hasResult ? "live" : "";
+    const stateLabel = !layer.adapter_available ? "لا موصل" : !usable ? "معطل إداريًا" : loading ? "جارٍ طلب المصدر…" : requestError ? (hasResult ? "فشل API · أبقينا السابق" : "فشل API") : failedLastRequest ? (hasResult ? "فشل آخر طلب · السابق غير حي" : "فشل آخر طلب") : fresh && hasResult ? "بيانات حديثة" : hasResult && provider?.last_success_at ? "بيانات متأخرة · السابق ظاهر" : hasResult ? "نتيجة سابقة بالجلسة" : checked ? "محدد؛ لم يُطلب" : "متاح عند الطلب";
+    const statusClass = !usable ? "disabled" : !requestError && fresh && hasResult ? "live" : "";
     const lastChecked = provider?.last_checked_at ? `آخر محاولة ${mapEsc(new Date(provider.last_checked_at).toLocaleString("ar"))}` : "لم يُطلب منذ بدء الخدمة";
+    const lastSuccess = provider?.last_success_at ? ` · آخر نجاح ${mapEsc(new Date(provider.last_success_at).toLocaleString("ar"))} · ${mapEsc(mapProviderAgeLabel(provider))}` : " · لم يثبت نجاح سابق";
     const count = mapLayerMetrics(layer);
-    return `<div class="map-layer-row"><input id="map-layer-${mapEsc(layer.key)}" type="checkbox" data-map-layer="${mapEsc(layer.key)}" ${checked ? "checked" : ""} ${usable ? "" : "disabled"}><label for="map-layer-${mapEsc(layer.key)}"><b>${mapEsc(layer.key.replaceAll("_", " "))}</b><small>${mapEsc(layer.provider || layer.provider_id || "مصدر غير معيّن")}</small><small>${mapEsc(count)}</small></label><span class="map-layer-state ${statusClass}">${mapEsc(stateLabel)}<small>${lastChecked}</small></span>${usable ? `<button class="map-layer-refresh" type="button" data-refresh-layer="${mapEsc(layer.key)}" aria-label="تحديث ${mapEsc(layer.key)}" title="طلب تحديث من المصدر">↻</button>` : "<span class=\"map-layer-refresh-placeholder\" aria-hidden=\"true\"></span>"}</div>`;
+    return `<div class="map-layer-row"><input id="map-layer-${mapEsc(layer.key)}" type="checkbox" data-map-layer="${mapEsc(layer.key)}" ${checked ? "checked" : ""} ${usable ? "" : "disabled"}><label for="map-layer-${mapEsc(layer.key)}"><b>${mapEsc(layer.key.replaceAll("_", " "))}</b><small>${mapEsc(layer.provider || layer.provider_id || "مصدر غير معيّن")}</small><small>${mapEsc(count)}</small></label><span class="map-layer-state ${statusClass}">${mapEsc(stateLabel)}<small>${lastChecked}${lastSuccess}</small></span>${usable ? `<button class="map-layer-refresh" type="button" data-refresh-layer="${mapEsc(layer.key)}" aria-label="تحديث ${mapEsc(layer.key)}" title="طلب تحديث من المصدر">↻</button>` : "<span class=\"map-layer-refresh-placeholder\" aria-hidden=\"true\"></span>"}</div>`;
   }).join("")}</div></section>`).join("");
   host.querySelectorAll("input[data-map-layer]").forEach((input) => input.addEventListener("change", () => toggleMapLayer(input.dataset.mapLayer, input.checked)));
   host.querySelectorAll("button[data-refresh-layer]").forEach((button) => button.addEventListener("click", async () => {
@@ -354,7 +395,7 @@ function renderMapData() {
   document.getElementById("map-adapter-count").textContent = String(supported);
   const freshResults = [...mapState.providerData.keys()].filter((providerId) => {
     const source = mapState.sources.get(providerId), result = mapState.providerData.get(providerId);
-    return source?.is_live === true && result?.state === "online" && !mapState.requestErrors.has(providerId);
+    return mapProviderIsFresh(source) && result?.state === "online" && !mapState.requestErrors.has(providerId);
   }).length;
   document.getElementById("map-fresh-count").textContent = String(freshResults);
   if (mapState.selectedItemKey) {
@@ -430,10 +471,22 @@ async function refreshMap() {
   setMapFeedback("جارٍ تحديث سجل المنصة وكتالوجاتها…");
   try {
     await loadMapCatalogs();
-    const providers = [...new Set(mapState.layers.filter((layer) => mapState.selectedLayerKeys.has(layer.key) && layer.adapter_available).map((layer) => layer.provider_id))];
+    const providers = selectedMapProviderIds();
     for (const provider of providers) await requestMapProvider(provider);
     setMapFeedback(`اكتمل تحديث ما أمكن طلبه · ${mapState.events.length} حدث في استجابة API. راجع حالة كل موصل أعلاه.`);
   } catch (error) { setMapFeedback(error.message, true); }
+}
+function scheduleSelectedMapRefresh() {
+  let lastRefresh = Date.now();
+  const refreshSelected = async () => {
+    if (document.visibilityState === "hidden" || Date.now() - lastRefresh < MAP_PROVIDER_REFRESH_MS) return;
+    const providers = selectedMapProviderIds();
+    if (!providers.length) return;
+    lastRefresh = Date.now();
+    for (const providerId of providers) await requestMapProvider(providerId);
+  };
+  window.setInterval(refreshSelected, MAP_PROVIDER_REFRESH_MS);
+  document.addEventListener("visibilitychange", refreshSelected);
 }
 function setMapFeedback(message, error = false) {
   const node = document.getElementById("map-feedback");
@@ -466,8 +519,8 @@ function wireMapControls(share) {
   mapState.selectedLayerKeys = new Set(share.selectedLayerKeys);
   document.getElementById("map-window").value = mapState.window;
   document.getElementById("map-search").value = mapState.query;
-  document.getElementById("map-window").addEventListener("change", (event) => { mapState.window = event.target.value; renderMapData(); });
-  document.getElementById("map-search").addEventListener("input", (event) => { mapState.query = event.target.value; renderMapLayers(); renderMapData(); });
+  document.getElementById("map-window").addEventListener("change", (event) => { mapState.window = event.target.value; renderMapData(); updateMapShareUrl(); });
+  document.getElementById("map-search").addEventListener("input", (event) => { mapState.query = event.target.value; renderMapLayers(); renderMapData(); updateMapShareUrl(); });
   document.getElementById("map-basemap").value = share.basemap;
   document.getElementById("map-basemap").addEventListener("change", (event) => { setMapBasemap(event.target.value); updateMapShareUrl(); });
   document.getElementById("map-refresh").addEventListener("click", refreshMap);
@@ -494,6 +547,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   const ready = initializeInteractiveMap(share);
   try {
     await loadMapCatalogs();
+    const sharedProviders = restoreSharedMapLayers();
+    if (sharedProviders.length) {
+      setMapFeedback(`استُعيد رابط العرض؛ جارٍ طلب ${sharedProviders.length} موصلًا للطبقات المحددة فقط.`);
+      await Promise.allSettled(sharedProviders.map((providerId) => requestMapProvider(providerId)));
+      renderMapLayers();
+      renderMapData();
+    }
+    scheduleSelectedMapRefresh();
     if (ready && share.regionId !== "world") {
       const region = mapState.regions.find((item) => item.id === share.regionId);
       if (region) mapState.map.fitBounds([[region.south, region.west], [region.north, region.east]], { padding: [24, 24] });

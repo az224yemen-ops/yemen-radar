@@ -7,4 +7,4 @@ COPY app ./app
 COPY config ./config
 COPY scripts ./scripts
 EXPOSE 10000
-CMD ["sh", "-c", "if [ \"${ENVIRONMENT:-development}\" = \"preview\" ]; then python scripts/init_preview_schema.py; fi; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
+CMD ["sh", "-c", "if [ \"${ENVIRONMENT:-development}\" = \"preview\" ]; then python scripts/prepare_preview_database.py; fi; exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]

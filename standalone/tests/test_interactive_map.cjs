@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, "..", "app", "static", "asse
 function harness() {
   const context = { URL, Date, Number, String, Map, Set, AbortController, setTimeout, clearTimeout,
     document: { addEventListener() {} }, window: { location: { href: "https://local.invalid/map" } } };
-  vm.runInNewContext(`${source}\nglobalThis.__map = { mapEventSourceName, mapTimeValue, mapWithinWindow, mapCoordinates, mapGeometryEnvelope, mapShareState, mapReadShare, mapRecordMatches, mapProviderGeographicCount, mapState };`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__map = { mapEventSourceName, mapTimeValue, mapWithinWindow, mapCoordinates, mapGeometryEnvelope, mapShareState, mapReadShare, mapRecordMatches, mapProviderGeographicCount, mapProviderIsFresh, mapProviderAgeLabel, selectedMapProviderIds, mapState };`, context);
   return context.__map;
 }
 
@@ -76,6 +76,35 @@ test("provider geographic metric accepts the adapter contract without inventing 
   assert.equal(map.mapProviderGeographicCount({}), null);
 });
 
+test("shared map layers request only distinct, enabled providers with implemented adapters", () => {
+  const map = harness();
+  map.mapState.layers = [
+    { key: "usgs_earthquakes", provider_id: "usgs", adapter_available: true },
+    { key: "usgs_secondary", provider_id: "usgs", adapter_available: true },
+    { key: "civil_adsb", provider_id: "adsb_lol", adapter_available: true },
+    { key: "ais_vessels", provider_id: "ais", adapter_available: false },
+    { key: "opensky", provider_id: "opensky", adapter_available: true, connection_state: "disabled_by_admin" },
+  ];
+  map.mapState.sources.set("usgs", { enabled: true });
+  map.mapState.sources.set("adsb_lol", { enabled: false });
+  map.mapState.sources.set("opensky", { enabled: true });
+  map.mapState.selectedLayerKeys = new Set(["usgs_earthquakes", "usgs_secondary", "civil_adsb", "ais_vessels", "opensky"]);
+  assert.deepEqual(Array.from(map.selectedMapProviderIds()), ["usgs"]);
+});
+
+test("map source freshness expires by each provider window and labels retained data as delayed", () => {
+  const map = harness();
+  const now = Date.parse("2026-12-30T12:00:00Z");
+  const recent = { is_live: true, last_success_at: "2026-12-30T11:59:00Z", freshness_seconds: 180 };
+  const stale = { ...recent, last_success_at: "2026-12-30T11:55:00Z" };
+  assert.equal(map.mapProviderIsFresh(recent, now), true);
+  assert.match(map.mapProviderAgeLabel(recent, now), /^حديثة ·/);
+  assert.equal(map.mapProviderIsFresh(stale, now), false);
+  assert.match(map.mapProviderAgeLabel(stale, now), /^متأخرة ·/);
+  assert.equal(map.mapProviderIsFresh({ ...recent, is_live: false }, now), false);
+  assert.equal(map.mapProviderIsFresh({ is_live: true }, now), false);
+});
+
 test("regional and text filters select only records matching API-derived bounds", () => {
   const map = harness();
   map.mapState.regions = [{ id: "yemen", south: 11, north: 20, west: 42, east: 56 }];
@@ -92,7 +121,7 @@ test("regional and text filters select only records matching API-derived bounds"
 test("source page status distinguishes known, adapter, disabled and actually live states", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "app", "static", "assets", "sources.js"), "utf8");
   const context = { URL, Date, String, Set, Map, document: { addEventListener() {} } };
-  vm.runInNewContext(`${source}\nglobalThis.__sources = { sourceStatus, sourceStatusText, sourcePassesFilter, sourceMetrics, sourceLayerNames };`, context);
+  vm.runInNewContext(`${source}\nglobalThis.__sources = { sourceStatus, sourceStatusText, sourcePassesFilter, sourceMetrics, sourceLayerNames, sourceLayerMapUrl };`, context);
   const api = context.__sources;
   assert.equal(api.sourceStatus({ adapter_available: false, enabled: true, state: "not_connected" }), "not_connected");
   assert.equal(api.sourceStatus({ adapter_available: true, enabled: false, connection_state: "disabled_by_admin" }), "disabled_by_admin");
@@ -100,6 +129,8 @@ test("source page status distinguishes known, adapter, disabled and actually liv
   assert.equal(api.sourcePassesFilter({ id: "usgs", name: "USGS", adapter_available: true, enabled: true, state: "not_connected" }, "adapter", ""), true);
   assert.equal(api.sourcePassesFilter({ id: "usgs", name: "USGS", adapter_available: true, enabled: true, is_live: false }, "live", ""), false);
   assert.match(api.sourceMetrics({ received_count: 8, valid_count: 6, geographic_record_count: 4, latency_ms: 120 }), /المستلم: 8 · الصالح: 6 · الجغرافي: 4 · الزمن: 120 ms/);
+  assert.equal(api.sourceLayerMapUrl("usgs_earthquakes"), "/map?layers=usgs_earthquakes");
+  assert.equal(api.sourceLayerMapUrl("layer with space"), "/map?layers=layer%20with%20space");
 });
 
 test("interactive map draws only valid API events and requested provider records", () => {
@@ -133,7 +164,7 @@ test("interactive map draws only valid API events and requested provider records
     { id: 1, title: "Published record", source_name: "Verified source", source_url: "https://source.example/1", latitude: 15, longitude: 47, created_at: "2026-12-30T11:00:00Z" },
     { id: 2, title: "Invalid coordinates", latitude: 95, longitude: 44 },
   ];
-  map.mapState.sources.set("usgs", { id: "usgs", name: "USGS", received_count: 1, valid_count: 1, geographic_record_count: 1, is_live: true });
+  map.mapState.sources.set("usgs", { id: "usgs", name: "USGS", received_count: 1, valid_count: 1, geographic_record_count: 1, is_live: true, last_success_at: new Date(Date.now() - 10000).toISOString(), freshness_seconds: 600 });
   map.mapState.layers = [{ key: "usgs_earthquakes", provider_id: "usgs", adapter_available: true }];
   map.mapState.providerData.set("usgs", { provider: "USGS", state: "online", records: [{ title: "Earthquake", point: { latitude: 16, longitude: 48 }, time: Date.parse("2026-12-30T11:20:00Z"), url: "https://earthquake.usgs.gov/event/1" }] });
   map.mapState.builtAt = "2026-12-30T12:00:00Z";
